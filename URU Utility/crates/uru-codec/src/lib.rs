@@ -109,13 +109,37 @@ impl CompressionEngine for ZstdEngine {
     }
 }
 
+pub struct Lzma2Engine;
+
+impl CompressionEngine for Lzma2Engine {
+    fn algorithm(&self) -> Algorithm {
+        Algorithm::Lzma2
+    }
+
+    fn compress(&self, input: &[u8], _params: &CodecParams) -> Result<Vec<u8>, CodecError> {
+        let mut reader = std::io::Cursor::new(input);
+        let mut compressed = Vec::new();
+        lzma_rs::lzma2_compress(&mut reader, &mut compressed)
+            .map_err(|e| CodecError::CorruptData(format!("LZMA2 compression failure: {}", e)))?;
+        Ok(compressed)
+    }
+
+    fn decompress(&self, input: &[u8]) -> Result<Vec<u8>, CodecError> {
+        let mut reader = std::io::Cursor::new(input);
+        let mut decompressed = Vec::new();
+        lzma_rs::lzma2_decompress(&mut reader, &mut decompressed)
+            .map_err(|e| CodecError::CorruptData(format!("LZMA2 decompression failure: {}", e)))?;
+        Ok(decompressed)
+    }
+}
+
 /// Factory helper to obtain an engine instance for a given algorithm
 pub fn get_engine(algo: Algorithm) -> Box<dyn CompressionEngine> {
     match algo {
         Algorithm::Store => Box::new(StoreEngine),
         Algorithm::Deflate => Box::new(DeflateEngine),
         Algorithm::Zstd => Box::new(ZstdEngine),
-        Algorithm::Lzma2 => Box::new(ZstdEngine), // Fallback / placeholder for M1
+        Algorithm::Lzma2 => Box::new(Lzma2Engine),
     }
 }
 
@@ -145,6 +169,15 @@ mod tests {
     fn test_zstd_roundtrip() {
         let data = b"Zstandard ultra-fast high-ratio compression in URU!";
         let engine = ZstdEngine;
+        let comp = engine.compress(data, &CodecParams::default()).unwrap();
+        let decomp = engine.decompress(&comp).unwrap();
+        assert_eq!(decomp, data);
+    }
+
+    #[test]
+    fn test_lzma2_roundtrip() {
+        let data = b"LZMA2 maximum-density compression engine in URU codec!";
+        let engine = Lzma2Engine;
         let comp = engine.compress(data, &CodecParams::default()).unwrap();
         let decomp = engine.decompress(&comp).unwrap();
         assert_eq!(decomp, data);

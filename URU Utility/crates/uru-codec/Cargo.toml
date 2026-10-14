@@ -12,3 +12,5 @@ zstd.workspace = true
 thiserror.workspace = true
 serde.workspace = true
 tracing.workspace = true
+lzma-rs.workspace = true
+

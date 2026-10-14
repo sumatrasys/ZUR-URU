@@ -35,6 +35,7 @@ rand = "0.8"
 # Codecs & Compression
 flate2 = "1.0"
 zstd = "0.13"
+lzma-rs = "0.3"
 
 # Archive formats
 tar = "0.4"
