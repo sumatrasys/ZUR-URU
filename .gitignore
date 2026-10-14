@@ -4,7 +4,15 @@ target/
 *.log
 __pycache__/
 *.pyc
+*.pyo
 *.a
 *.o
+*.so
+*.dll
+*.dylib
 bin/
-
+*:Zone.Identifier*
+.DS_Store
+*.egg-info/
+dist/
+build/
