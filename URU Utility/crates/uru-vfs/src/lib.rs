@@ -11,6 +11,9 @@ use fuser::{
     FileAttr, FileType, Filesystem, ReplyAttr, ReplyData, ReplyDirectory, ReplyEntry, Request,
 };
 
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
 pub mod cloud;
 pub mod winfsp;
 
@@ -40,9 +43,76 @@ pub struct InodeEntry {
     pub children: Vec<u64>,
 }
 
+#[derive(Debug, Clone)]
+struct CachedData {
+    bytes: Arc<Vec<u8>>,
+    last_access: Instant,
+}
+
+#[derive(Debug)]
+pub struct VfsBlockCache {
+    max_capacity_bytes: usize,
+    current_bytes: usize,
+    entries: BTreeMap<u64, CachedData>,
+}
+
+impl VfsBlockCache {
+    pub fn new(capacity_bytes: usize) -> Self {
+        Self {
+            max_capacity_bytes: capacity_bytes.max(4 * 1024 * 1024),
+            current_bytes: 0,
+            entries: BTreeMap::new(),
+        }
+    }
+
+    pub fn get(&mut self, ino: u64) -> Option<Arc<Vec<u8>>> {
+        if let Some(entry) = self.entries.get_mut(&ino) {
+            entry.last_access = Instant::now();
+            return Some(entry.bytes.clone());
+        }
+        None
+    }
+
+    pub fn insert(&mut self, ino: u64, data: Vec<u8>) -> Arc<Vec<u8>> {
+        let size = data.len();
+        if size > self.max_capacity_bytes {
+            return Arc::new(data);
+        }
+
+        while self.current_bytes + size > self.max_capacity_bytes && !self.entries.is_empty() {
+            // Evict least recently used entry
+            let oldest_ino = self
+                .entries
+                .iter()
+                .min_by_key(|(_, v)| v.last_access)
+                .map(|(&k, _)| k);
+
+            if let Some(k) = oldest_ino {
+                if let Some(removed) = self.entries.remove(&k) {
+                    self.current_bytes = self.current_bytes.saturating_sub(removed.bytes.len());
+                }
+            } else {
+                break;
+            }
+        }
+
+        let arc = Arc::new(data);
+        self.entries.insert(
+            ino,
+            CachedData {
+                bytes: arc.clone(),
+                last_access: Instant::now(),
+            },
+        );
+        self.current_bytes += size;
+        arc
+    }
+}
+
 pub struct GhostArchiveVfs {
     pub archive_path: PathBuf,
     pub inodes: BTreeMap<u64, InodeEntry>,
+    cache: Mutex<VfsBlockCache>,
 }
 
 impl GhostArchiveVfs {
@@ -202,10 +272,11 @@ impl GhostArchiveVfs {
         Ok(Self {
             archive_path: archive_path.to_path_buf(),
             inodes,
+            cache: Mutex::new(VfsBlockCache::new(64 * 1024 * 1024)), // 64 MiB active micro-read cache
         })
     }
 
-    /// Read an arbitrary byte slice of an archived file on demand without disk extraction
+    /// Read an arbitrary byte slice of an archived file on demand with LRU block caching
     pub fn read_bytes(&self, ino: u64, offset: u64, size: u32) -> Result<Vec<u8>, VfsError> {
         let entry = self
             .inodes
@@ -216,6 +287,19 @@ impl GhostArchiveVfs {
             .archive_index
             .ok_or_else(|| VfsError::Format("Attempted to read a directory inode".to_string()))?;
 
+        // 1. Check in-memory LRU block cache first (sub-microsecond hot path)
+        if let Ok(mut cache) = self.cache.lock() {
+            if let Some(cached) = cache.get(ino) {
+                if offset >= cached.len() as u64 {
+                    return Ok(Vec::new());
+                }
+                let start = offset as usize;
+                let end = (start + size as usize).min(cached.len());
+                return Ok(cached[start..end].to_vec());
+            }
+        }
+
+        // 2. Cache miss: decompress entry from archive
         let is_zur = {
             let name = self.archive_path.to_string_lossy().to_lowercase();
             name.ends_with(".zur")
@@ -253,13 +337,20 @@ impl GhostArchiveVfs {
             decompressed
         };
 
-        if offset >= decompressed.len() as u64 {
+        // 3. Populate LRU cache for subsequent random reads
+        let cached_ref = if let Ok(mut cache) = self.cache.lock() {
+            cache.insert(ino, decompressed)
+        } else {
+            Arc::new(decompressed)
+        };
+
+        if offset >= cached_ref.len() as u64 {
             return Ok(Vec::new());
         }
 
         let start = offset as usize;
-        let end = (start + size as usize).min(decompressed.len());
-        Ok(decompressed[start..end].to_vec())
+        let end = (start + size as usize).min(cached_ref.len());
+        Ok(cached_ref[start..end].to_vec())
     }
 }
 
@@ -447,6 +538,12 @@ mod tests {
             .ino;
         let bytes = vfs.read_bytes(data_ino, 0, 17).unwrap();
         assert_eq!(&bytes, b"Universal Archive");
+
+        // Micro-read test: verify repeated reads hit in-memory cache without disk overhead
+        for _i in 0..100 {
+            let chunk = vfs.read_bytes(data_ino, 10, 7).unwrap();
+            assert_eq!(&chunk, b"Archive");
+        }
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }

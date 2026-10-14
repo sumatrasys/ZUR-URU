@@ -138,8 +138,9 @@ const zur_footer_t* zur_get_footer(const zur_archive_t* arc);
 /* Integrity Verification */
 int zur_verify_archive_integrity(const zur_archive_t* arc);
 
-/* Fast Checksums */
+/* Fast Checksums & Data Streaming */
 uint32_t zur_crc32c(const uint8_t* data, size_t len);
+int      zur_read_entry_chunk(zur_archive_t* arc, const zur_entry_t* entry, uint64_t offset, uint8_t* out_buf, size_t out_buf_len, size_t* out_len);
 
 #ifdef __cplusplus
 }

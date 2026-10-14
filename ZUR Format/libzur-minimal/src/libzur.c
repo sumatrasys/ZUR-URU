@@ -234,7 +234,11 @@ zur_archive_t* zur_open_file(const char* path, int* err) {
         return NULL;
     }
 
-    fseek(f, 0, SEEK_END);
+    if (fseek(f, 0, SEEK_END) != 0) {
+        fclose(f);
+        if (err) *err = ZUR_ERR_IO;
+        return NULL;
+    }
     long len = ftell(f);
     if (len < 64 + 128) {
         fclose(f);
@@ -242,30 +246,180 @@ zur_archive_t* zur_open_file(const char* path, int* err) {
         return NULL;
     }
 
-    uint8_t* buf = (uint8_t*)malloc(len);
-    if (!buf) {
+    // 1. Seek and verify 64-byte Header
+    if (fseek(f, 0, SEEK_SET) != 0) {
         fclose(f);
         if (err) *err = ZUR_ERR_IO;
         return NULL;
     }
-
-    fseek(f, 0, SEEK_SET);
-    if (fread(buf, 1, len, f) != (size_t)len) {
-        free(buf);
+    zur_header_t header;
+    if (fread(&header, 1, 64, f) != 64) {
         fclose(f);
         if (err) *err = ZUR_ERR_IO;
         return NULL;
     }
+    if (memcmp(header.magic, ZUR_MAGIC, 8) != 0) {
+        fclose(f);
+        if (err) *err = ZUR_ERR_INVALID_MAGIC;
+        return NULL;
+    }
+    uint32_t calc_hcrc = zur_crc32c((const uint8_t*)&header, 60);
+    if (calc_hcrc != header.header_crc32c) {
+        fclose(f);
+        if (err) *err = ZUR_ERR_CHECKSUM_MISMATCH;
+        return NULL;
+    }
 
-    zur_archive_t* arc = zur_open_memory(buf, len, err);
+    // 2. Seek and verify 128-byte Footer without buffering archive payload
+    if (fseek(f, len - 128, SEEK_SET) != 0) {
+        fclose(f);
+        if (err) *err = ZUR_ERR_IO;
+        return NULL;
+    }
+    zur_footer_t footer;
+    if (fread(&footer, 1, 128, f) != 128) {
+        fclose(f);
+        if (err) *err = ZUR_ERR_IO;
+        return NULL;
+    }
+    if (memcmp(footer.footer_magic, ZUR_FOOTER_MAGIC, 8) != 0) {
+        fclose(f);
+        if (err) *err = ZUR_ERR_INVALID_MAGIC;
+        return NULL;
+    }
+    uint32_t calc_fcrc = zur_crc32c((const uint8_t*)&footer, 124);
+    if (calc_fcrc != footer.footer_crc32c) {
+        fclose(f);
+        if (err) *err = ZUR_ERR_CHECKSUM_MISMATCH;
+        return NULL;
+    }
+
+    zur_archive_t* arc = (zur_archive_t*)calloc(1, sizeof(zur_archive_t));
     if (!arc) {
-        free(buf);
         fclose(f);
+        if (err) *err = ZUR_ERR_IO;
         return NULL;
     }
-
+    arc->header = header;
+    arc->footer = footer;
+    arc->mem_buffer = NULL;
+    arc->mem_len = (size_t)len;
     arc->file_handle = f;
+
+    size_t capacity = 64;
+    arc->entries = (zur_entry_t*)malloc(capacity * sizeof(zur_entry_t));
+    arc->entries_count = 0;
+
+    // 3. Scan frame headers by seeking directly across frame offsets
+    size_t offset = 64;
+    while (offset + 24 <= (size_t)len - 128) {
+        if (fseek(f, offset, SEEK_SET) != 0) break;
+        zur_frame_outer_t outer;
+        if (fread(&outer, 1, 24, f) != 24) break;
+
+        if (memcmp(outer.frame_magic, ZUR_FRAME_MAGIC, 4) != 0) {
+            offset++;
+            continue;
+        }
+
+        uint32_t outer_crc = zur_crc32c((const uint8_t*)&outer, 20);
+        if (outer_crc != outer.crc32c) {
+            offset++;
+            continue;
+        }
+
+        if (outer.stored_len >= 16 + 32) {
+            zur_frame_inner_t inner;
+            if (fread(&inner, 1, 16, f) == 16 && inner.frame_type == ZUR_FRAME_ENTRY) {
+                size_t payload_len = outer.stored_len - 16 - 32;
+                uint8_t* payload = (uint8_t*)malloc(payload_len);
+                if (payload) {
+                    if (fread(payload, 1, payload_len, f) == payload_len) {
+                        zur_entry_t entry;
+                        memset(&entry, 0, sizeof(entry));
+                        size_t consumed = 0;
+                        if (parse_entry_record(payload, payload_len, &consumed, &entry) == ZUR_OK) {
+                            if (arc->entries_count >= capacity) {
+                                capacity *= 2;
+                                arc->entries = (zur_entry_t*)realloc(arc->entries, capacity * sizeof(zur_entry_t));
+                            }
+                            arc->entries[arc->entries_count++] = entry;
+                        }
+                    }
+                    free(payload);
+                }
+            }
+        }
+
+        offset += 24 + outer.stored_len;
+    }
+
+    rebuild_full_paths(arc);
+
+    if (err) *err = ZUR_OK;
     return arc;
+}
+
+int zur_read_entry_chunk(zur_archive_t* arc, const zur_entry_t* entry, uint64_t offset, uint8_t* out_buf, size_t out_buf_len, size_t* out_len) {
+    if (!arc || !entry || !out_buf || !out_len || out_buf_len == 0) {
+        return ZUR_ERR_INVALID_ARG;
+    }
+
+    *out_len = 0;
+    if (offset >= entry->file_size) {
+        return ZUR_OK;
+    }
+
+    // Determine target slice length capped at remaining file bytes
+    uint64_t rem = entry->file_size - offset;
+    size_t to_read = (size_t)(rem < (uint64_t)out_buf_len ? rem : (uint64_t)out_buf_len);
+
+    // If entry has no extents or file size is 0, nothing to read
+    if (entry->extents_count == 0) {
+        *out_len = 0;
+        return ZUR_OK;
+    }
+
+    // Walk extents to locate the chunk covering the requested offset
+    uint64_t cur_extent_start = 0;
+    for (size_t i = 0; i < entry->extents_count; ++i) {
+        const zur_extent_t* ext = &entry->extents[i];
+        uint64_t ext_len = (ext->tag == 1) ? ext->hole_len : (uint64_t)ext->chunk.chunk_len;
+        uint64_t cur_extent_end = cur_extent_start + ext_len;
+
+        if (offset >= cur_extent_start && offset < cur_extent_end) {
+            uint64_t in_ext_offset = offset - cur_extent_start;
+            uint64_t avail_in_ext = ext_len - in_ext_offset;
+            size_t copy_size = (size_t)(to_read < avail_in_ext ? to_read : avail_in_ext);
+
+            if (ext->tag == 1) {
+                // Sparse hole extent: fill with zeros
+                memset(out_buf, 0, copy_size);
+                *out_len = copy_size;
+                return ZUR_OK;
+            } else {
+                // Chunk extent
+                uint64_t raw_payload_pos = ext->chunk.block_frame_offset + 24 + 16 + ext->chunk.offset_in_raw_block + in_ext_offset;
+                if (arc->file_handle) {
+                    if (fseek(arc->file_handle, raw_payload_pos, SEEK_SET) == 0) {
+                        size_t bytes_read = fread(out_buf, 1, copy_size, arc->file_handle);
+                        *out_len = bytes_read;
+                        return ZUR_OK;
+                    }
+                    return ZUR_ERR_IO;
+                } else if (arc->mem_buffer && raw_payload_pos + copy_size <= arc->mem_len) {
+                    memcpy(out_buf, arc->mem_buffer + raw_payload_pos, copy_size);
+                    *out_len = copy_size;
+                    return ZUR_OK;
+                }
+                return ZUR_ERR_IO;
+            }
+        }
+
+        cur_extent_start = cur_extent_end;
+    }
+
+    return ZUR_OK;
 }
 
 void zur_close(zur_archive_t* arc) {

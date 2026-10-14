@@ -38,6 +38,7 @@
 struct zur_archive_reader {
     zur_archive_t *arc;
     size_t current_entry_idx;
+    uint64_t entry_bytes_read;
     uint8_t *decomp_buffer;
     size_t decomp_buffer_cap;
 };
@@ -90,6 +91,59 @@ archive_read_format_zur_read_header(struct zur_archive_reader *zur, const zur_en
 
     *out_entry = zur_entry_by_index(zur->arc, zur->current_entry_idx);
     zur->current_entry_idx++;
+    zur->entry_bytes_read = 0;
+
+    return ARCHIVE_OK;
+}
+
+/*
+ * Streams uncompressed data blocks for the current entry to libarchive.
+ */
+int
+archive_read_format_zur_read_data(
+    struct zur_archive_reader *zur,
+    const void **buff,
+    size_t *size,
+    int64_t *offset
+)
+{
+    if (!zur || !buff || !size || !offset || !zur->arc) {
+        return ARCHIVE_FATAL;
+    }
+
+    if (zur->current_entry_idx == 0) {
+        return ARCHIVE_FAILED;
+    }
+
+    const zur_entry_t *entry = zur_entry_by_index(zur->arc, zur->current_entry_idx - 1);
+    if (!entry) {
+        return ARCHIVE_FATAL;
+    }
+
+    if (zur->entry_bytes_read >= entry->file_size) {
+        *size = 0;
+        return ARCHIVE_EOF;
+    }
+
+    size_t bytes_read = 0;
+    int rc = zur_read_entry_chunk(
+        zur->arc,
+        entry,
+        zur->entry_bytes_read,
+        zur->decomp_buffer,
+        zur->decomp_buffer_cap,
+        &bytes_read
+    );
+
+    if (rc != ZUR_OK || bytes_read == 0) {
+        *size = 0;
+        return (zur->entry_bytes_read >= entry->file_size) ? ARCHIVE_EOF : ARCHIVE_FAILED;
+    }
+
+    *buff = zur->decomp_buffer;
+    *size = bytes_read;
+    *offset = (int64_t)zur->entry_bytes_read;
+    zur->entry_bytes_read += bytes_read;
 
     return ARCHIVE_OK;
 }

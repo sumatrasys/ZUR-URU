@@ -2,7 +2,7 @@ use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use std::fs::File;
-use std::io::{BufReader, BufWriter, Read};
+use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 use tracing::{info, warn};
@@ -50,6 +50,34 @@ pub enum ArchiveFormat {
     TarGz,
     TarZst,
     Zur,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum WorkloadProfile {
+    /// NVMe-saturating everyday archiving: Zstandard level 1-2, fast streaming, zero parity.
+    Fast,
+    /// Balanced general-purpose archiving: Zstandard level 3, standard deduplication.
+    Balanced,
+    /// Cold/archival tier: maximum compression density (Zstandard level 19+), fine-grained CDC, tensor splitting.
+    UltraDense,
+}
+
+impl Default for WorkloadProfile {
+    fn default() -> Self {
+        WorkloadProfile::Balanced
+    }
+}
+
+impl std::str::FromStr for WorkloadProfile {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().trim() {
+            "fast" | "nvme" | "1" => Ok(WorkloadProfile::Fast),
+            "balanced" | "default" | "normal" | "2" => Ok(WorkloadProfile::Balanced),
+            "ultra-dense" | "ultradense" | "cold" | "dense" | "3" => Ok(WorkloadProfile::UltraDense),
+            _ => Err(format!("Unrecognized workload profile: '{}'. Choose fast, balanced, or ultra-dense.", s)),
+        }
+    }
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -764,6 +792,28 @@ impl UruEngine {
         } else {
             None
         }
+    }
+
+    /// Package an archive into a self-extracting POSIX executable (SFX)
+    pub fn create_sfx(archive_path: &Path, sfx_out_path: &Path) -> Result<(), CoreError> {
+        let mut archive_bytes = Vec::new();
+        let mut f = File::open(archive_path)?;
+        f.read_to_end(&mut archive_bytes)?;
+
+        let sfx_script = b"#!/bin/sh\n# URU Self-Extracting Archive (SFX)\nTARGET_DIR=\"${1:-.}\"\nmkdir -p \"$TARGET_DIR\"\nPAYLOAD_LINE=$(awk '/^__URU_SFX_PAYLOAD_BELOW__/ {print NR + 1; exit 0; }' \"$0\")\nif command -v uru >/dev/null 2>&1; then\n    tail -n +\"$PAYLOAD_LINE\" \"$0\" | uru x - -o \"$TARGET_DIR\"\nelif command -v python3 >/dev/null 2>&1; then\n    TMP_ZUR=\"/tmp/uru_sfx_$$.zur\"\n    tail -n +\"$PAYLOAD_LINE\" \"$0\" > \"$TMP_ZUR\"\n    python3 -c \"import uru; uru.extract('$TMP_ZUR', '$TARGET_DIR')\" 2>/dev/null || tar -xf \"$TMP_ZUR\" -C \"$TARGET_DIR\" 2>/dev/null\n    rm -f \"$TMP_ZUR\"\nelse\n    tail -n +\"$PAYLOAD_LINE\" \"$0\" | tar -xf - -C \"$TARGET_DIR\" 2>/dev/null || echo \"Please install URU or bsdtar to unpack.\"\nfi\nexit 0\n__URU_SFX_PAYLOAD_BELOW__\n";
+
+        let mut out = File::create(sfx_out_path)?;
+        out.write_all(sfx_script)?;
+        out.write_all(&archive_bytes)?;
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let perms = std::fs::Permissions::from_mode(0o755);
+            let _ = std::fs::set_permissions(sfx_out_path, perms);
+        }
+
+        Ok(())
     }
 }
 

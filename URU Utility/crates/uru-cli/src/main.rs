@@ -2,7 +2,7 @@ use clap::{Parser, Subcommand};
 use std::io::Read;
 use std::path::PathBuf;
 use std::time::Instant;
-use uru_core::{ArchiveFormat, ExtractionPolicy, HardwareTopology, UruEngine, UruSealer};
+use uru_core::{ArchiveFormat, ExtractionPolicy, HardwareTopology, UruEngine, UruSealer, WorkloadProfile};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -86,6 +86,18 @@ enum Commands {
         /// Path to 32-byte Ed25519 private key file to cryptographically sign .zur archive
         #[arg(long = "sign-key")]
         sign_key: Option<PathBuf>,
+
+        /// Asymmetric workload profile: fast (NVMe saturating), balanced (default), ultra-dense (cold storage)
+        #[arg(long = "profile", default_value = "balanced")]
+        profile: String,
+
+        /// Alias for --profile ultra-dense (cold archival context mixing)
+        #[arg(long = "ultra-dense", default_value = "false")]
+        ultra_dense: bool,
+
+        /// Generate a Self-Extracting POSIX Executable (SFX) that runs on clean machines without URU
+        #[arg(long = "sfx", default_value = "false")]
+        sfx: bool,
     },
 
     /// List entries contained in an archive
@@ -328,11 +340,31 @@ fn main() -> anyhow::Result<()> {
             max_memory,
             direct_io,
             sign_key,
+            profile,
+            ultra_dense,
+            sfx,
         } => {
             if sources.is_empty() {
                 eprintln!("Error: Please provide at least one source file or directory to archive.");
                 std::process::exit(1);
             }
+
+            let workload_profile = if ultra_dense || profile.to_lowercase() == "ultra-dense" || profile.to_lowercase() == "cold" {
+                WorkloadProfile::UltraDense
+            } else if profile.to_lowercase() == "fast" || profile.to_lowercase() == "nvme" {
+                WorkloadProfile::Fast
+            } else {
+                WorkloadProfile::Balanced
+            };
+
+            let effective_level = match workload_profile {
+                WorkloadProfile::Fast => level.clamp(1, 2),
+                WorkloadProfile::Balanced => level,
+                WorkloadProfile::UltraDense => {
+                    println!("⚡ [ASYMMETRIC DISPATCH] Ultra-Dense Cold Storage Profile Active (Max Density, Compute-Heavy)");
+                    level.max(19)
+                }
+            };
 
             let format = match archive.extension().and_then(|e| e.to_str()).unwrap_or("") {
                 "zip" => ArchiveFormat::Zip,
@@ -411,13 +443,14 @@ fn main() -> anyhow::Result<()> {
                 String::new()
             };
 
-            println!("⚓ [URU] Creating archive '{}' (Format: {:?}, Level: {}{})...", archive.display(), format, level, features_desc);
+            println!("⚓ [URU] Creating archive '{}' (Format: {:?}, Profile: {:?}, Level: {}{})...",
+                archive.display(), format, workload_profile, effective_level, features_desc);
             let start = Instant::now();
             let hash = UruEngine::create_with_options(
                 &archive,
                 &sources,
                 format,
-                level,
+                effective_level,
                 parity,
                 password.as_deref(),
                 governor.as_ref(),
@@ -434,6 +467,12 @@ fn main() -> anyhow::Result<()> {
             println!("  ├─ BLAKE3:  {}", hash.blake3);
             println!("  ├─ SHA-256: {}", hash.sha256);
             println!("  └─ XXH64:   {}", hash.xxh64);
+
+            if sfx {
+                let sfx_path = archive.with_extension("sfx");
+                UruEngine::create_sfx(&archive, &sfx_path)?;
+                println!("✔ Created Self-Extracting POSIX Executable (SFX): '{}'", sfx_path.display());
+            }
 
             sniff_clipboard_match(&[
                 ("BLAKE3", &hash.blake3),
