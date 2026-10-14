@@ -1,5 +1,6 @@
-use crate::block::read_block_at;
+use crate::block::{decompress_block_body_with_key, read_block_at_with_key};
 use crate::error::ZurError;
+use crate::erasure::CauchyReedSolomon;
 use crate::index::ArchiveIndex;
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -18,10 +19,21 @@ pub struct ZurReader<R: Read + Seek> {
     path_map: HashMap<u64, String>,
     path_to_id: HashMap<String, u64>,
     block_cache: HashMap<u64, Vec<u8>>,
+    master_key: Option<[u8; 32]>,
 }
 
 impl<R: Read + Seek> ZurReader<R> {
-    pub fn open(mut reader: R) -> Result<Self, ZurError> {
+    pub fn open(reader: R) -> Result<Self, ZurError> {
+        Self::open_internal(reader, None)
+    }
+
+    pub fn open_with_password(reader: R, password: &str) -> Result<Self, ZurError> {
+        let mut r = Self::open_internal(reader, None)?;
+        r.unlock_with_password(password)?;
+        Ok(r)
+    }
+
+    fn open_internal(mut reader: R, master_key: Option<[u8; 32]>) -> Result<Self, ZurError> {
         let total_size = reader.seek(SeekFrom::End(0))?;
         if total_size < 64 + 128 {
             return Err(ZurError::CorruptFrame(format!(
@@ -66,7 +78,53 @@ impl<R: Read + Seek> ZurReader<R> {
             path_map,
             path_to_id,
             block_cache: HashMap::new(),
+            master_key,
         })
+    }
+
+    pub fn unlock_with_password(&mut self, password: &str) -> Result<(), ZurError> {
+        let total_size = self.reader.seek(SeekFrom::End(0))?;
+        let mut offset = 64u64;
+
+        while offset + 24 <= total_size {
+            self.reader.seek(SeekFrom::Start(offset))?;
+            let outer = match FrameOuterHeader::read_from(&mut self.reader) {
+                Ok(o) => o,
+                Err(_) => {
+                    offset += 1;
+                    continue;
+                }
+            };
+
+            let frame_len = 24 + outer.stored_len as u64;
+            if offset + frame_len > total_size {
+                break;
+            }
+
+            if outer.stored_len >= 16 + 32 {
+                let mut inner_bytes = [0u8; 16];
+                if self.reader.read_exact(&mut inner_bytes).is_ok() {
+                    let mut cur = &inner_bytes[..];
+                    if let Ok(inner) = FrameInnerHeader::read_from(&mut cur) {
+                        if inner.frame_type == frame_types::KEYSLOTS {
+                            let payload_len = outer.stored_len as usize - 16 - 32;
+                            let mut payload = vec![0u8; payload_len];
+                            self.reader.read_exact(&mut payload)?;
+
+                            let keyslots: crate::crypto::KeyslotsFrame = serde_json::from_slice(&payload)
+                                .map_err(|e| ZurError::CorruptFrame(format!("Invalid KEYSLOTS frame: {}", e)))?;
+                            let master_key = keyslots.unlock_with_password(password)?;
+                            self.master_key = Some(master_key);
+                            return Ok(());
+                        }
+                    }
+                }
+            }
+
+            offset += frame_len;
+        }
+
+        Err(ZurError::CorruptFrame("No KEYSLOTS frame found in archive".to_string()))
     }
 
     pub fn header(&self) -> &ZurHeader {
@@ -131,10 +189,15 @@ impl<R: Read + Seek> ZurReader<R> {
                     }
                 }
                 ExtentMapping::Chunk(desc) => {
-                    // Check LRU cache or read block
+                    // Check LRU cache or read block (with in-place self-healing recovery)
                     if !self.block_cache.contains_key(&desc.block_frame_offset) {
-                        let raw_block =
-                            read_block_at(&mut self.reader, desc.block_frame_offset)?;
+                        let raw_block = match read_block_at_with_key(&mut self.reader, desc.block_frame_offset, self.master_key.as_ref()) {
+                            Ok(b) => b,
+                            Err(_) => {
+                                // Attempt self-healing reconstruction with Reed-Solomon parity
+                                self.recover_block_with_parity(desc.block_frame_offset)?
+                            }
+                        };
                         self.block_cache
                             .insert(desc.block_frame_offset, raw_block);
                     }
@@ -236,6 +299,212 @@ impl<R: Read + Seek> ZurReader<R> {
         Ok(extracted_count)
     }
 
+    /// Recovers a corrupted block at `target_block_offset` using Reed-Solomon parity frames
+    pub fn recover_block_with_parity(&mut self, target_block_offset: u64) -> Result<Vec<u8>, ZurError> {
+        let total_size = self.reader.seek(SeekFrom::End(0))?;
+        let mut offset = 64u64;
+
+        struct ParityGroupMeta {
+            group_id: u32,
+            k: usize,
+            m: usize,
+            target_idx: usize,
+            target_len: usize,
+            target_hash: [u8; 32],
+            blocks: Vec<(u64, u32, [u8; 32])>,
+            meta_len: usize,
+        }
+
+        let mut group_meta: Option<ParityGroupMeta> = None;
+
+        // Pass 1: Scan for the PARITY frame that protects target_block_offset
+        while offset + 24 <= total_size {
+            self.reader.seek(SeekFrom::Start(offset))?;
+            let outer = match FrameOuterHeader::read_from(&mut self.reader) {
+                Ok(o) => o,
+                Err(_) => {
+                    offset += 1;
+                    continue;
+                }
+            };
+
+            let frame_len = 24 + outer.stored_len as u64;
+            if offset + frame_len > total_size {
+                break;
+            }
+
+            if outer.stored_len >= 16 + 8 {
+                let mut inner_bytes = [0u8; 16];
+                if self.reader.read_exact(&mut inner_bytes).is_ok() {
+                    let mut cur = &inner_bytes[..];
+                    if let Ok(inner) = FrameInnerHeader::read_from(&mut cur) {
+                        if inner.frame_type == frame_types::PARITY {
+                            let mut k_bytes = [0u8; 4];
+                            let mut m_bytes = [0u8; 4];
+                            if self.reader.read_exact(&mut k_bytes).is_ok()
+                                && self.reader.read_exact(&mut m_bytes).is_ok()
+                            {
+                                let k = u32::from_le_bytes(k_bytes) as usize;
+                                let m = u32::from_le_bytes(m_bytes) as usize;
+                                let meta_len = 8 + k * 44;
+
+                                if outer.stored_len as usize >= 16 + meta_len + 32 {
+                                    let mut block_info = Vec::with_capacity(k);
+                                    let mut found_target = None;
+
+                                    for blk_i in 0..k {
+                                        let mut b_off = [0u8; 8];
+                                        let mut b_len = [0u8; 4];
+                                        let mut b_hash = [0u8; 32];
+                                        if self.reader.read_exact(&mut b_off).is_err()
+                                            || self.reader.read_exact(&mut b_len).is_err()
+                                            || self.reader.read_exact(&mut b_hash).is_err()
+                                        {
+                                            break;
+                                        }
+                                        let off = u64::from_le_bytes(b_off);
+                                        let len = u32::from_le_bytes(b_len);
+                                        if off == target_block_offset {
+                                            found_target = Some((blk_i, len as usize, b_hash));
+                                        }
+                                        block_info.push((off, len, b_hash));
+                                    }
+
+                                    if let Some((t_idx, t_len, t_hash)) = found_target {
+                                        let group_id = inner.aux >> 16;
+                                        group_meta = Some(ParityGroupMeta {
+                                            group_id,
+                                            k,
+                                            m,
+                                            target_idx: t_idx,
+                                            target_len: t_len,
+                                            target_hash: t_hash,
+                                            blocks: block_info,
+                                            meta_len,
+                                        });
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            offset += frame_len;
+        }
+
+        let meta = group_meta.ok_or_else(|| {
+            ZurError::CorruptFrame(format!(
+                "No PARITY frame found protecting block at offset {}",
+                target_block_offset
+            ))
+        })?;
+
+        let max_len = meta
+            .blocks
+            .iter()
+            .map(|(_, l, _)| *l as usize)
+            .max()
+            .unwrap_or(0);
+        let mut shards: Vec<Option<Vec<u8>>> = vec![None; meta.k + meta.m];
+
+        // Pass 2: Read all surviving data blocks in the group
+        for (i, (b_off, b_len, b_hash)) in meta.blocks.iter().enumerate() {
+            if i == meta.target_idx {
+                continue; // This is the corrupted block we want to heal
+            }
+
+            self.reader.seek(SeekFrom::Start(*b_off))?;
+            if let Ok(outer) = FrameOuterHeader::read_from(&mut self.reader) {
+                if outer.stored_len == *b_len {
+                    let mut body = vec![0u8; outer.stored_len as usize];
+                    if self.reader.read_exact(&mut body).is_ok() {
+                        if blake3::hash(&body).as_bytes() == b_hash {
+                            body.resize(max_len, 0);
+                            shards[i] = Some(body);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pass 3: Collect all surviving parity shards for this group
+        offset = 64u64;
+        while offset + 24 <= total_size {
+            self.reader.seek(SeekFrom::Start(offset))?;
+            let outer = match FrameOuterHeader::read_from(&mut self.reader) {
+                Ok(o) => o,
+                Err(_) => {
+                    offset += 1;
+                    continue;
+                }
+            };
+
+            let frame_len = 24 + outer.stored_len as u64;
+            if offset + frame_len > total_size {
+                break;
+            }
+
+            if outer.stored_len as usize >= 16 + meta.meta_len + max_len + 32 {
+                let mut full_body = vec![0u8; outer.stored_len as usize];
+                if self.reader.read_exact(&mut full_body).is_ok() {
+                    let mut inner_cur = &full_body[0..16];
+                    if let Ok(inner) = FrameInnerHeader::read_from(&mut inner_cur) {
+                        if inner.frame_type == frame_types::PARITY
+                            && (inner.aux >> 16) == meta.group_id
+                        {
+                            let shard_idx = (inner.aux & 0xFFFF) as usize;
+                            if shard_idx < meta.m && shards[meta.k + shard_idx].is_none() {
+                                // Verify frame blake3
+                                let hash_offset = full_body.len() - 32;
+                                let expected_hash = &full_body[hash_offset..];
+                                let calc_hash = blake3::hash(&full_body[..hash_offset]);
+                                if calc_hash.as_bytes() == expected_hash {
+                                    let p_start = 16 + meta.meta_len;
+                                    let p_end = p_start + max_len;
+                                    let parity_bytes = full_body[p_start..p_end].to_vec();
+                                    shards[meta.k + shard_idx] = Some(parity_bytes);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            offset += frame_len;
+        }
+
+        let present_count = shards.iter().filter(|s| s.is_some()).count();
+        if present_count < meta.k {
+            return Err(ZurError::CorruptFrame(format!(
+                "Cannot reconstruct corrupted block {}: only {}/{} required shards available",
+                target_block_offset, present_count, meta.k
+            )));
+        }
+
+        let rs = CauchyReedSolomon::new(meta.k, meta.m)?;
+        rs.reconstruct(&mut shards)?;
+
+        let mut recovered_body = shards[meta.target_idx].take().ok_or_else(|| {
+            ZurError::CorruptFrame("Reconstruction failed to populate target shard".to_string())
+        })?;
+        recovered_body.truncate(meta.target_len);
+
+        let recovered_hash = blake3::hash(&recovered_body);
+        if recovered_hash.as_bytes() != &meta.target_hash {
+            return Err(ZurError::HashMismatch {
+                expected: hex_encode(&meta.target_hash),
+                calculated: hex_encode(recovered_hash.as_bytes()),
+            });
+        }
+
+        self.reader.seek(SeekFrom::Start(target_block_offset))?;
+        let target_seq = FrameOuterHeader::read_from(&mut self.reader)
+            .map(|o| o.seq)
+            .unwrap_or(0);
+
+        decompress_block_body_with_key(&recovered_body, self.master_key.as_ref(), target_seq)
+    }
+
     /// Linear Crash Recovery Scanner (Section 5.2 of Specification)
     /// Scans sequentially from offset 0x40 forward, finds all ENTRY frames, and recovers file tree
     pub fn reconstruct_from_journal(mut reader: R) -> Result<Self, ZurError> {
@@ -307,6 +576,7 @@ impl<R: Read + Seek> ZurReader<R> {
             path_map,
             path_to_id,
             block_cache: HashMap::new(),
+            master_key: None,
         })
     }
 }

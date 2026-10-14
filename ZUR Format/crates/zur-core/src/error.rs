@@ -23,4 +23,7 @@ pub enum ZurError {
 
     #[error("Codec error: {0}")]
     Codec(String),
+
+    #[error("Serialization error: {0}")]
+    Serialization(#[from] serde_json::Error),
 }

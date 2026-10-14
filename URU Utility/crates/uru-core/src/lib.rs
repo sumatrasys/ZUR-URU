@@ -12,6 +12,9 @@ pub use uru_crypto::{HashBundle, SimdMultiHashTee};
 pub use uru_hardware::HardwareTopology;
 pub use uru_policy::{CanonicalPath, ExtractionPolicy, PolicyError};
 
+pub mod seal;
+pub use seal::{RepairReport, SealReport, UruSealer};
+
 #[derive(Error, Debug)]
 pub enum CoreError {
     #[error("I/O failure: {0}")]
@@ -28,6 +31,12 @@ pub enum CoreError {
 
     #[error("Archive corruption detected: {0}")]
     Corruption(String),
+
+    #[error("Resource not found: {0}")]
+    NotFound(String),
+
+    #[error("Serialization failure: {0}")]
+    Serialization(#[from] serde_json::Error),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,6 +128,16 @@ impl UruEngine {
         archive_path: &Path,
         dest_dir: &Path,
         policy: &ExtractionPolicy,
+    ) -> Result<ExtractionReport, CoreError> {
+        Self::extract_with_password(archive_path, dest_dir, policy, None)
+    }
+
+    /// Extract an archive safely with optional password decryption
+    pub fn extract_with_password(
+        archive_path: &Path,
+        dest_dir: &Path,
+        policy: &ExtractionPolicy,
+        password: Option<&str>,
     ) -> Result<ExtractionReport, CoreError> {
         let format = Self::detect_format(archive_path)?;
         std::fs::create_dir_all(dest_dir)?;
@@ -300,8 +319,13 @@ impl UruEngine {
             }
             ArchiveFormat::Zur => {
                 let file = File::open(archive_path)?;
-                let mut reader = zur_core::ZurReader::open(file)
-                    .map_err(|e| CoreError::Corruption(format!("Failed to open .zur archive: {}", e)))?;
+                let mut reader = if let Some(pwd) = password {
+                    zur_core::ZurReader::open_with_password(file, pwd)
+                        .map_err(|e| CoreError::Corruption(format!("Failed to unlock .zur archive: {}", e)))?
+                } else {
+                    zur_core::ZurReader::open(file)
+                        .map_err(|e| CoreError::Corruption(format!("Failed to open .zur archive: {}", e)))?
+                };
 
                 let entries = reader.entries().to_vec();
                 for entry in &entries {
@@ -433,6 +457,27 @@ impl UruEngine {
         format: ArchiveFormat,
         level: u32,
     ) -> Result<HashBundle, CoreError> {
+        Self::create_with_parity(archive_path, sources, format, level, 0)
+    }
+
+    pub fn create_with_parity(
+        archive_path: &Path,
+        sources: &[PathBuf],
+        format: ArchiveFormat,
+        level: u32,
+        parity_percent: u8,
+    ) -> Result<HashBundle, CoreError> {
+        Self::create_with_parity_and_password(archive_path, sources, format, level, parity_percent, None)
+    }
+
+    pub fn create_with_parity_and_password(
+        archive_path: &Path,
+        sources: &[PathBuf],
+        format: ArchiveFormat,
+        level: u32,
+        parity_percent: u8,
+        password: Option<&str>,
+    ) -> Result<HashBundle, CoreError> {
         let mut hash_tee = SimdMultiHashTee::new();
 
         match format {
@@ -495,7 +540,7 @@ impl UruEngine {
             }
             ArchiveFormat::Zur => {
                 let file = File::create(archive_path)?;
-                let mut writer = zur_core::ZurWriter::new(file)
+                let mut writer = zur_core::ZurWriter::with_options(file, parity_percent, password)
                     .map_err(|e| CoreError::Corruption(format!("Failed to initialize ZurWriter: {}", e)))?;
 
                 for src in sources {

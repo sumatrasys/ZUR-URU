@@ -1,7 +1,7 @@
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 use std::time::Instant;
-use uru_core::{ArchiveFormat, ExtractionPolicy, HardwareTopology, UruEngine};
+use uru_core::{ArchiveFormat, ExtractionPolicy, HardwareTopology, UruEngine, UruSealer};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -35,6 +35,10 @@ enum Commands {
         /// Preserve setuid/setgid privilege bits (requires elevated rights)
         #[arg(long, default_value = "false")]
         preserve_permissions: bool,
+
+        /// Decryption password for encrypted archives (.zur)
+        #[arg(long = "password")]
+        password: Option<String>,
     },
 
     /// Create an archive from files or directories
@@ -49,6 +53,14 @@ enum Commands {
         /// Compression level (1-9 for zip/gzip, 1-22 for zstd)
         #[arg(short = 'l', long = "level", default_value = "6")]
         level: u32,
+
+        /// Reed-Solomon parity redundancy percentage (0-100%, for .zur archives)
+        #[arg(short = 'p', long = "parity", default_value = "0")]
+        parity: u8,
+
+        /// Encryption password for zero-trust authenticated encryption (.zur archives)
+        #[arg(long = "password")]
+        password: Option<String>,
     },
 
     /// List entries contained in an archive
@@ -104,6 +116,32 @@ enum Commands {
         /// Mountpoint directory
         mountpoint: PathBuf,
     },
+
+    /// Create a detached Reed-Solomon sidecar container for any file (External Sealing)
+    #[command(name = "seal")]
+    Seal {
+        /// Target file to seal (e.g. raw disk image, database, VM image, archive)
+        target: PathBuf,
+
+        /// Custom path for sidecar output (defaults to <target>.zur-seal)
+        #[arg(short = 'o', long = "out")]
+        out: Option<PathBuf>,
+
+        /// Reed-Solomon parity redundancy percentage (default: 10%)
+        #[arg(short = 'p', long = "parity", default_value = "10")]
+        parity: u8,
+    },
+
+    /// Audit and repair damaged sectors in-place using a detached sidecar container
+    #[command(name = "repair")]
+    Repair {
+        /// Target file to repair
+        target: PathBuf,
+
+        /// Path to the sidecar container (defaults to <target>.zur-seal or <target>.zur)
+        #[arg(short = 's', long = "seal")]
+        seal: Option<PathBuf>,
+    },
 }
 
 fn main() -> anyhow::Result<()> {
@@ -122,6 +160,7 @@ fn main() -> anyhow::Result<()> {
             out_dir,
             max_ratio,
             preserve_permissions,
+            password,
         } => {
             let dest = out_dir.unwrap_or_else(|| PathBuf::from("."));
             let mut policy = ExtractionPolicy::default();
@@ -130,7 +169,7 @@ fn main() -> anyhow::Result<()> {
 
             println!("⚓ [URU] Extracting '{}' -> '{}'...", archive.display(), dest.display());
             let start = Instant::now();
-            let report = UruEngine::extract(&archive, &dest, &policy)?;
+            let report = UruEngine::extract_with_password(&archive, &dest, &policy, password.as_deref())?;
             let elapsed = start.elapsed();
 
             println!("✔ Successfully extracted {} files ({:.2} MB) in {:.3}s",
@@ -153,6 +192,8 @@ fn main() -> anyhow::Result<()> {
             archive,
             sources,
             level,
+            parity,
+            password,
         } => {
             if sources.is_empty() {
                 eprintln!("Error: Please provide at least one source file or directory to archive.");
@@ -178,9 +219,21 @@ fn main() -> anyhow::Result<()> {
                 }
             };
 
-            println!("⚓ [URU] Creating archive '{}' (Format: {:?}, Level: {})...", archive.display(), format, level);
+            let mut features = Vec::new();
+            if parity > 0 {
+                features.push(format!("Reed-Solomon Parity: {}%", parity));
+            }
+            if password.is_some() {
+                features.push("Argon2id + XChaCha20-Poly1305 Encrypted".to_string());
+            }
+            let features_desc = if !features.is_empty() {
+                format!(", {}", features.join(", "))
+            } else {
+                String::new()
+            };
+            println!("⚓ [URU] Creating archive '{}' (Format: {:?}, Level: {}{})...", archive.display(), format, level, features_desc);
             let start = Instant::now();
-            let hash = UruEngine::create(&archive, &sources, format, level)?;
+            let hash = UruEngine::create_with_parity_and_password(&archive, &sources, format, level, parity, password.as_deref())?;
             let elapsed = start.elapsed();
 
             let out_size = std::fs::metadata(&archive)?.len();
@@ -337,6 +390,42 @@ fn main() -> anyhow::Result<()> {
             #[cfg(not(target_os = "linux"))]
             {
                 eprintln!("Ghost-Mount VFS on this OS requires WinFsp/macFUSE.");
+            }
+        }
+        Commands::Seal {
+            target,
+            out,
+            parity,
+        } => {
+            println!("🛡 [URU] Sealing '{}' with {}% Reed-Solomon redundancy...", target.display(), parity);
+            let start = Instant::now();
+            let report = UruSealer::seal(&target, out.as_deref(), parity)?;
+            let elapsed = start.elapsed();
+
+            println!("✔ File successfully sealed in {:.3}s", elapsed.as_secs_f64());
+            println!("  ├─ Sidecar:     {}", report.sidecar_path.display());
+            println!("  ├─ File Size:   {:.2} MB ({} bytes)", report.total_bytes as f64 / (1024.0 * 1024.0), report.total_bytes);
+            println!("  ├─ CDC Chunks:  {}", report.chunk_count);
+            println!("  ├─ RS Groups:   {}", report.group_count);
+            println!("  ├─ Parity:      {}%", report.parity_percent);
+            println!("  └─ BLAKE3:      {}", report.target_blake3);
+        }
+        Commands::Repair { target, seal } => {
+            println!("🩹 [URU] Auditing and repairing '{}'...", target.display());
+            let start = Instant::now();
+            let report = UruSealer::repair(&target, seal.as_deref())?;
+            let elapsed = start.elapsed();
+
+            if report.corrupt_chunks == 0 {
+                println!("✔ Integrity verified: 0 corrupt sectors found. Target is 100% healthy!");
+            } else {
+                println!("✔ Successfully repaired {} corrupt sectors in {:.3}s!", report.repaired_chunks, elapsed.as_secs_f64());
+                println!("  ├─ Target:        {}", report.target_file.display());
+                println!("  ├─ Total Chunks:  {}", report.total_chunks);
+                println!("  ├─ Corrupt Found: {}", report.corrupt_chunks);
+                println!("  ├─ Repaired:      {}", report.repaired_chunks);
+                println!("  ├─ Restored BLAKE3: {}", report.target_blake3);
+                println!("  └─ Status:        100% BIT-FOR-BIT RESTORED");
             }
         }
     }

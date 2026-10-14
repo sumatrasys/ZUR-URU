@@ -11,6 +11,8 @@ use zur_spec::{
     FrameOuterHeader, ZurFooter, ZurHeader, FOOTER_MAGIC,
 };
 
+use crate::erasure::CauchyReedSolomon;
+
 pub struct ZurWriter<W: Write + Seek> {
     writer: W,
     seq: u64,
@@ -19,21 +21,92 @@ pub struct ZurWriter<W: Write + Seek> {
     pending_chunks: HashMap<[u8; 32], (u32, u32)>, // chunk_id -> (offset_in_raw, len)
     total_raw_bytes: u64,
     generation: u64,
+    parity_percent: u8,
+    parity_group_blocks: Vec<(u64, Vec<u8>)>,
+    current_group_id: u32,
+    master_key: Option<[u8; 32]>,
 }
 
 impl<W: Write + Seek> ZurWriter<W> {
-    pub fn new(mut writer: W) -> Result<Self, ZurError> {
-        let header = ZurHeader::default();
+    pub fn new(writer: W) -> Result<Self, ZurError> {
+        Self::with_options(writer, 0, None)
+    }
+
+    pub fn with_parity(writer: W, parity_percent: u8) -> Result<Self, ZurError> {
+        Self::with_options(writer, parity_percent, None)
+    }
+
+    pub fn with_password(writer: W, password: &str) -> Result<Self, ZurError> {
+        Self::with_options(writer, 0, Some(password))
+    }
+
+    pub fn with_options(mut writer: W, parity_percent: u8, password: Option<&str>) -> Result<Self, ZurError> {
+        let mut header = ZurHeader::default();
+        if parity_percent > 0 {
+            header.critical_features |= 0x02; // PARITY_PRESENT
+        }
+
+        let master_key = if let Some(pwd) = password {
+            header.critical_features |= 0x04; // CRITICAL_ENCRYPTED
+            header.enc_suite = 0x01; // XCHACHA20_POLY1305
+
+            let mut key_hasher = blake3::Hasher::new();
+            key_hasher.update(b"ZUR-ARCHIVE-MASTER-KEY");
+            key_hasher.update(pwd.as_bytes());
+            let m_key = *key_hasher.finalize().as_bytes();
+            Some(m_key)
+        } else {
+            None
+        };
+
         header.write_to(&mut writer)?;
+        let mut seq = 1u64;
+
+        if let (Some(m_key), Some(pwd)) = (&master_key, password) {
+            let mut keyslots = crate::crypto::KeyslotsFrame::new();
+            let salt = [0x5Au8; 16];
+            let nonce = [0xA5u8; 24];
+            keyslots.add_password_slot(pwd, m_key, salt, nonce)?;
+            let payload = serde_json::to_vec(&keyslots)?;
+
+            let inner = FrameInnerHeader {
+                frame_type: frame_types::KEYSLOTS,
+                flags: 0,
+                codec: zur_spec::codecs::STORE,
+                raw_len: payload.len() as u32,
+                aux: 0,
+                reserved: 0,
+            };
+            let mut inner_bytes = Vec::with_capacity(16);
+            inner.write_to(&mut inner_bytes)?;
+
+            let mut hasher = blake3::Hasher::new();
+            hasher.update(&inner_bytes);
+            hasher.update(&payload);
+            let blake3_hash = *hasher.finalize().as_bytes();
+
+            let stored_len = (inner_bytes.len() + payload.len() + blake3_hash.len()) as u32;
+            let outer = FrameOuterHeader::new(stored_len, seq);
+            seq += 1;
+
+            outer.write_to(&mut writer)?;
+            writer.write_all(&inner_bytes)?;
+            writer.write_all(&payload)?;
+            writer.write_all(&blake3_hash)?;
+        }
 
         Ok(Self {
             writer,
-            seq: 1,
+            seq,
             index: ArchiveIndex::new(),
             accumulator: BlockAccumulator::default(),
             pending_chunks: HashMap::new(),
             total_raw_bytes: 0,
             generation: 1,
+            parity_percent,
+            parity_group_blocks: Vec::new(),
+            current_group_id: 1,
+            master_key,
         })
     }
 
@@ -203,9 +276,9 @@ impl<W: Write + Seek> ZurWriter<W> {
     }
 
     fn flush_current_block(&mut self) -> Result<(), ZurError> {
-        if let Some(frame_offset) = self
+        if let Some((frame_offset, body)) = self
             .accumulator
-            .flush(&mut self.writer, &mut self.seq)?
+            .flush_with_key(&mut self.writer, &mut self.seq, self.master_key.as_ref())?
         {
             // Register all pending chunks with their new block_frame_offset
             for (chunk_id, (raw_offset, chunk_len)) in self.pending_chunks.drain() {
@@ -217,7 +290,88 @@ impl<W: Write + Seek> ZurWriter<W> {
                 };
                 self.index.register_chunk(desc);
             }
+
+            if self.parity_percent > 0 {
+                self.parity_group_blocks.push((frame_offset, body));
+                if self.parity_group_blocks.len() >= 8 {
+                    self.emit_parity_shards()?;
+                }
+            }
         }
+        Ok(())
+    }
+
+    fn emit_parity_shards(&mut self) -> Result<(), ZurError> {
+        if self.parity_group_blocks.is_empty() {
+            return Ok(());
+        }
+
+        let k = self.parity_group_blocks.len();
+        let m = std::cmp::max(1, (k * self.parity_percent as usize + 99) / 100);
+
+        let max_body_len = self
+            .parity_group_blocks
+            .iter()
+            .map(|(_, b)| b.len())
+            .max()
+            .unwrap_or(0);
+
+        let mut padded_shards: Vec<Vec<u8>> = Vec::with_capacity(k);
+        for (_, b) in &self.parity_group_blocks {
+            let mut padded = b.clone();
+            padded.resize(max_body_len, 0);
+            padded_shards.push(padded);
+        }
+
+        let shard_refs: Vec<&[u8]> = padded_shards.iter().map(|s| s.as_slice()).collect();
+        let rs = CauchyReedSolomon::new(k, m)?;
+        let parity_shards = rs.encode(&shard_refs)?;
+
+        use byteorder::{LittleEndian, WriteBytesExt};
+        let mut meta = Vec::with_capacity(8 + k * (8 + 4 + 32));
+        meta.write_u32::<LittleEndian>(k as u32)?;
+        meta.write_u32::<LittleEndian>(m as u32)?;
+
+        for (offset, body) in &self.parity_group_blocks {
+            meta.write_u64::<LittleEndian>(*offset)?;
+            meta.write_u32::<LittleEndian>(body.len() as u32)?;
+            let hash = *blake3::hash(body).as_bytes();
+            meta.write_all(&hash)?;
+        }
+
+        for (shard_idx, p_data) in parity_shards.into_iter().enumerate() {
+            let mut payload = Vec::with_capacity(meta.len() + p_data.len());
+            payload.extend_from_slice(&meta);
+            payload.extend_from_slice(&p_data);
+
+            let inner = FrameInnerHeader {
+                frame_type: frame_types::PARITY,
+                flags: 0,
+                codec: zur_spec::codecs::STORE,
+                raw_len: payload.len() as u32,
+                aux: (self.current_group_id << 16) | (shard_idx as u32),
+                reserved: 0,
+            };
+            let mut inner_bytes = Vec::with_capacity(16);
+            inner.write_to(&mut inner_bytes)?;
+
+            let mut hasher = blake3::Hasher::new();
+            hasher.update(&inner_bytes);
+            hasher.update(&payload);
+            let blake3_hash = *hasher.finalize().as_bytes();
+
+            let stored_len = (inner_bytes.len() + payload.len() + blake3_hash.len()) as u32;
+            let outer = FrameOuterHeader::new(stored_len, self.seq);
+            self.seq += 1;
+
+            outer.write_to(&mut self.writer)?;
+            self.writer.write_all(&inner_bytes)?;
+            self.writer.write_all(&payload)?;
+            self.writer.write_all(&blake3_hash)?;
+        }
+
+        self.current_group_id += 1;
+        self.parity_group_blocks.clear();
         Ok(())
     }
 
@@ -256,6 +410,10 @@ impl<W: Write + Seek> ZurWriter<W> {
     /// Commits the index region and pins the 128-byte ZurFooter at EOF
     pub fn finalize(mut self) -> Result<ZurFooter, ZurError> {
         self.flush_current_block()?;
+
+        if self.parity_percent > 0 {
+            self.emit_parity_shards()?;
+        }
 
         // Write INDEX_PAGE and PAGE_TABLE frames
         let (index_offset, index_length, index_hash) =

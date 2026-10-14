@@ -46,7 +46,16 @@ impl BlockAccumulator {
         &mut self,
         writer: &mut W,
         seq: &mut u64,
-    ) -> Result<Option<u64>, ZurError> {
+    ) -> Result<Option<(u64, Vec<u8>)>, ZurError> {
+        self.flush_with_key(writer, seq, None)
+    }
+
+    pub fn flush_with_key<W: Write + Seek>(
+        &mut self,
+        writer: &mut W,
+        seq: &mut u64,
+        master_key: Option<&[u8; 32]>,
+    ) -> Result<Option<(u64, Vec<u8>)>, ZurError> {
         if self.raw_buffer.is_empty() {
             return Ok(None);
         }
@@ -58,16 +67,23 @@ impl BlockAccumulator {
         let compressed = zstd::encode_all(&self.raw_buffer[..], 3)
             .map_err(|e| ZurError::Codec(format!("Zstd compression failed: {}", e)))?;
 
-        let (codec, payload) = if compressed.len() < self.raw_buffer.len() {
+        let (codec, mut payload) = if compressed.len() < self.raw_buffer.len() {
             (codecs::ZSTD, compressed)
         } else {
             (codecs::STORE, std::mem::take(&mut self.raw_buffer))
         };
 
+        let mut flags = 0u8;
+        if let Some(key) = master_key {
+            let nonce = crate::crypto::derive_frame_nonce(key, *seq);
+            payload = crate::crypto::encrypt_frame_payload(key, &nonce, &payload)?;
+            flags |= 0x01; // FRAME_FLAG_ENCRYPTED
+        }
+
         // Prepare Inner Header (16 bytes)
         let inner = FrameInnerHeader {
             frame_type: frame_types::BLOCK,
-            flags: 0,
+            flags,
             codec,
             raw_len,
             aux: 0,
@@ -82,42 +98,42 @@ impl BlockAccumulator {
         hasher.update(&payload);
         let blake3_hash = *hasher.finalize().as_bytes();
 
-        // Stored length = inner (16) + payload + blake3 (32)
-        let stored_len = (inner_bytes.len() + payload.len() + blake3_hash.len()) as u32;
+        let mut body = Vec::with_capacity(inner_bytes.len() + payload.len() + blake3_hash.len());
+        body.extend_from_slice(&inner_bytes);
+        body.extend_from_slice(&payload);
+        body.extend_from_slice(&blake3_hash);
 
         // Outer Header (24 bytes)
+        let stored_len = body.len() as u32;
         let outer = FrameOuterHeader::new(stored_len, *seq);
         *seq += 1;
 
-        // Write outer header
+        // Write outer header and body
         outer.write_to(writer)?;
-
-        // Write body
-        writer.write_all(&inner_bytes)?;
-        writer.write_all(&payload)?;
-        writer.write_all(&blake3_hash)?;
+        writer.write_all(&body)?;
 
         self.raw_buffer.clear();
-        Ok(Some(frame_offset))
+        Ok(Some((frame_offset, body)))
     }
 }
 
-/// Reads and decompresses a BLOCK frame from an arbitrary offset in a .zur file
-pub fn read_block_at<R: Read + Seek>(reader: &mut R, offset: u64) -> Result<Vec<u8>, ZurError> {
-    reader.seek(SeekFrom::Start(offset))?;
+/// Decompresses and authenticates a BLOCK frame body
+pub fn decompress_block_body(body: &[u8]) -> Result<Vec<u8>, ZurError> {
+    decompress_block_body_with_key(body, None, 0)
+}
 
-    // Read outer header
-    let outer = FrameOuterHeader::read_from(reader)?;
-
-    if (outer.stored_len as usize) < 16 + 32 {
+/// Decompresses and authenticates a BLOCK frame body with optional master key decryption
+pub fn decompress_block_body_with_key(
+    body: &[u8],
+    master_key: Option<&[u8; 32]>,
+    seq: u64,
+) -> Result<Vec<u8>, ZurError> {
+    if body.len() < 16 + 32 {
         return Err(ZurError::CorruptFrame(format!(
-            "Stored frame length {} is too small for inner header and hash",
-            outer.stored_len
+            "Block body length {} is too small for inner header and hash",
+            body.len()
         )));
     }
-
-    let mut body = vec![0u8; outer.stored_len as usize];
-    reader.read_exact(&mut body)?;
 
     let inner_and_payload_len = body.len() - 32;
     let declared_hash = &body[inner_and_payload_len..];
@@ -142,13 +158,30 @@ pub fn read_block_at<R: Read + Seek>(reader: &mut R, offset: u64) -> Result<Vec<
         )));
     }
 
-    let payload = &body[16..inner_and_payload_len];
+    let raw_payload = &body[16..inner_and_payload_len];
+
+    // If frame is encrypted, decrypt with master key and frame nonce
+    let decrypted_buf;
+    let payload = if (inner.flags & 0x01) != 0 {
+        let key = master_key.ok_or_else(|| {
+            ZurError::CorruptFrame(
+                "Block frame is encrypted. Please provide the archive password or identity key."
+                    .to_string(),
+            )
+        })?;
+        let nonce = crate::crypto::derive_frame_nonce(key, seq);
+        decrypted_buf = crate::crypto::decrypt_frame_payload(key, &nonce, raw_payload)?;
+        &decrypted_buf[..]
+    } else {
+        raw_payload
+    };
 
     // Decompress based on codec
     let raw = match inner.codec {
         codecs::STORE => payload.to_vec(),
         codecs::ZSTD => zstd::decode_all(payload)
             .map_err(|e| ZurError::Codec(format!("Zstd decompression failed: {}", e)))?,
+        codecs::FLOAT_SPLIT => crate::tensor::decompress_floats_split_zstd(payload, inner.raw_len as usize)?,
         other => {
             return Err(ZurError::Codec(format!("Unsupported codec ID: {}", other)));
         }
@@ -163,6 +196,35 @@ pub fn read_block_at<R: Read + Seek>(reader: &mut R, offset: u64) -> Result<Vec<
     }
 
     Ok(raw)
+}
+
+/// Reads and decompresses a BLOCK frame from an arbitrary offset in a .zur file
+pub fn read_block_at<R: Read + Seek>(reader: &mut R, offset: u64) -> Result<Vec<u8>, ZurError> {
+    read_block_at_with_key(reader, offset, None)
+}
+
+/// Reads and decompresses a BLOCK frame with optional decryption
+pub fn read_block_at_with_key<R: Read + Seek>(
+    reader: &mut R,
+    offset: u64,
+    master_key: Option<&[u8; 32]>,
+) -> Result<Vec<u8>, ZurError> {
+    reader.seek(SeekFrom::Start(offset))?;
+
+    // Read outer header
+    let outer = FrameOuterHeader::read_from(reader)?;
+
+    if (outer.stored_len as usize) < 16 + 32 {
+        return Err(ZurError::CorruptFrame(format!(
+            "Stored frame length {} is too small for inner header and hash",
+            outer.stored_len
+        )));
+    }
+
+    let mut body = vec![0u8; outer.stored_len as usize];
+    reader.read_exact(&mut body)?;
+
+    decompress_block_body_with_key(&body, master_key, outer.seq)
 }
 
 mod hex {
@@ -188,7 +250,7 @@ mod tests {
         let (off1, _) = acc.append_chunk(chunk1);
         let (off2, _) = acc.append_chunk(chunk2);
 
-        let frame_offset = acc.flush(&mut buffer, &mut seq).unwrap().unwrap();
+        let (frame_offset, _) = acc.flush(&mut buffer, &mut seq).unwrap().unwrap();
         assert_eq!(frame_offset, 0);
         assert_eq!(seq, 2);
 

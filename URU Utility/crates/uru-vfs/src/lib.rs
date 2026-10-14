@@ -11,6 +11,12 @@ use fuser::{
     FileAttr, FileType, Filesystem, ReplyAttr, ReplyData, ReplyDirectory, ReplyEntry, Request,
 };
 
+pub mod cloud;
+pub mod winfsp;
+
+pub use cloud::HttpRangeReader;
+pub use winfsp::{WinFspGhostMount, WinFspMountConfig};
+
 #[derive(Error, Debug)]
 pub enum VfsError {
     #[error("I/O error: {0}")]

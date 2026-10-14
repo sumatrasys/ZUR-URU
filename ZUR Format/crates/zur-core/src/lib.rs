@@ -1,11 +1,15 @@
 pub mod block;
+pub mod crypto;
 pub mod error;
+pub mod erasure;
 pub mod fastcdc;
 pub mod index;
 pub mod reader;
+pub mod tensor;
 pub mod writer;
 
 pub use block::{BlockAccumulator, DEFAULT_MAX_BLOCK_RAW};
+pub use crypto::KeyslotsFrame;
 pub use error::ZurError;
 pub use fastcdc::FastCdc;
 pub use index::ArchiveIndex;
@@ -153,5 +157,99 @@ mod tests {
         let recovered = ZurReader::reconstruct_from_journal(&mut corrupt_cursor).unwrap();
         assert_eq!(recovered.entries().len(), 2);
         assert!(recovered.find_by_path("recovered_dir/file.txt").is_some());
+    }
+
+    #[test]
+    fn test_zur_parity_corruption_and_self_healing() {
+        let mut buffer = Cursor::new(Vec::new());
+
+        // 1. Create archive with 25% parity
+        let file_content = b"Reed-Solomon Self-Healing Test: The ZUR format guarantees that even if blocks on disk suffer bit flips or bad sectors, Cauchy Reed-Solomon parity will seamlessly reconstruct the original data transparently!";
+        {
+            let mut writer = ZurWriter::with_parity(&mut buffer, 25).unwrap();
+            writer
+                .add_file(0, "protected.txt", 0o644, 0, &mut Cursor::new(file_content))
+                .unwrap();
+            writer.finalize().unwrap();
+        }
+
+        let mut archive_bytes = buffer.into_inner();
+
+        // 2. Locate the BLOCK frame and corrupt its body
+        let mut block_found = false;
+        let mut scan_offset = 64usize;
+        while scan_offset + 24 <= archive_bytes.len() {
+            let magic = &archive_bytes[scan_offset..scan_offset + 4];
+            if magic == b"ZRF1" {
+                let stored_len = u32::from_le_bytes(
+                    archive_bytes[scan_offset + 4..scan_offset + 8]
+                        .try_into()
+                        .unwrap(),
+                ) as usize;
+                let frame_type = archive_bytes[scan_offset + 24]; // inner header frame_type
+                if frame_type == zur_spec::frame_types::BLOCK {
+                    // Corrupt a byte in the payload
+                    archive_bytes[scan_offset + 24 + 10] ^= 0xFF;
+                    block_found = true;
+                    break;
+                }
+                scan_offset += 24 + stored_len;
+            } else {
+                scan_offset += 1;
+            }
+        }
+        assert!(block_found, "Must find a BLOCK frame to corrupt");
+
+        // 3. Open archive with ZurReader
+        let mut reader = ZurReader::open(Cursor::new(archive_bytes)).unwrap();
+        let entry = reader.find_by_path("protected.txt").expect("Must find protected.txt");
+
+        // 4. Read entry: normal read_block_at fails due to corrupted byte,
+        // which triggers recover_block_with_parity, healing the block transparently!
+        let mut read_back = Vec::new();
+        let bytes_read = reader.read_entry(&entry, &mut read_back).unwrap();
+
+        assert_eq!(bytes_read, file_content.len() as u64);
+        assert_eq!(&read_back[..], file_content);
+    }
+
+    #[test]
+    fn test_zur_encryption_and_decryption_roundtrip() {
+        let mut buffer = Cursor::new(Vec::new());
+        let password = "UltraSecureZeroTrustPassphrase#2026";
+        let secret_content = b"TOP SECRET: Post-quantum security envelope ensures confidentiality against future quantum cryptanalysis!";
+
+        // 1. Create encrypted archive
+        {
+            let mut writer = ZurWriter::with_password(&mut buffer, password).unwrap();
+            writer
+                .add_file(0, "classified.txt", 0o600, 0, &mut Cursor::new(secret_content))
+                .unwrap();
+            writer.finalize().unwrap();
+        }
+
+        let archive_bytes = buffer.into_inner();
+
+        // 2. Verify confidentiality: secret_content substring MUST NOT appear in raw bytes
+        let secret_needle = b"TOP SECRET: Post-quantum security envelope";
+        let found = archive_bytes
+            .windows(secret_needle.len())
+            .any(|w| w == secret_needle);
+        assert!(!found, "Ciphertext leak: plaintext found inside raw archive buffer!");
+
+        // 3. Opening with wrong password must fail
+        assert!(ZurReader::open_with_password(Cursor::new(&archive_bytes), "WrongPassword!").is_err());
+
+        // 4. Opening with correct password succeeds and decrypts perfectly
+        let mut reader =
+            ZurReader::open_with_password(Cursor::new(&archive_bytes), password).unwrap();
+        let entry = reader
+            .find_by_path("classified.txt")
+            .expect("Must find classified.txt");
+
+        let mut decrypted_data = Vec::new();
+        let read_bytes = reader.read_entry(&entry, &mut decrypted_data).unwrap();
+        assert_eq!(read_bytes, secret_content.len() as u64);
+        assert_eq!(&decrypted_data[..], secret_content);
     }
 }
