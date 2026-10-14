@@ -9,7 +9,7 @@ pub mod tensor;
 pub mod writer;
 
 pub use block::{BlockAccumulator, DEFAULT_MAX_BLOCK_RAW};
-pub use crypto::KeyslotsFrame;
+pub use crypto::{derive_frame_nonce, derive_kek_argon2id, Ed25519Keypair, KeyslotsFrame, verify_signature_record};
 pub use error::ZurError;
 pub use fastcdc::FastCdc;
 pub use index::ArchiveIndex;
@@ -251,5 +251,44 @@ mod tests {
         let read_bytes = reader.read_entry(&entry, &mut decrypted_data).unwrap();
         assert_eq!(read_bytes, secret_content.len() as u64);
         assert_eq!(&decrypted_data[..], secret_content);
+    }
+
+    #[test]
+    fn test_zur_signed_archive_creation_and_verification() {
+        let mut buffer = Cursor::new(Vec::new());
+        let keypair = Ed25519Keypair::generate();
+        let file_content = b"Cryptographically signed release artifact: v1.0.0";
+
+        // 1. Create signed archive
+        {
+            let mut writer = ZurWriter::new(&mut buffer)
+                .unwrap()
+                .with_signing_key(keypair.signing_key.clone());
+            writer
+                .add_file(0, "release.bin", 0o755, 0, &mut Cursor::new(file_content))
+                .unwrap();
+            writer.finalize().unwrap();
+        }
+
+        let raw = buffer.into_inner();
+
+        // 2. Read signed archive and verify signatures
+        let mut reader = ZurReader::open(Cursor::new(&raw)).unwrap();
+        let signatures = reader.read_signatures().unwrap();
+        assert_eq!(signatures.len(), 1);
+        assert_eq!(signatures[0].sig_alg, zur_spec::sig_algs::ED25519);
+        assert_eq!(signatures[0].key_id, keypair.public_key_bytes());
+
+        // 3. Signature verification succeeds
+        assert!(reader.verify_signatures().unwrap());
+
+        // 4. Verification against tampered signature frame fails
+        let mut tampered = raw.clone();
+        // The signature frame is positioned right before the 128-byte footer;
+        // tamper with the Ed25519 signature payload
+        let sig_payload_offset = raw.len() - 128 - 20;
+        tampered[sig_payload_offset] ^= 0xFF;
+        let mut tampered_reader = ZurReader::open(Cursor::new(&tampered)).unwrap();
+        assert!(!tampered_reader.verify_signatures().unwrap_or(false));
     }
 }

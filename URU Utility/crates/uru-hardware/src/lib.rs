@@ -1,10 +1,15 @@
 use serde::{Deserialize, Serialize};
 
+pub mod memory;
+pub use memory::MemoryGovernor;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HardwareTopology {
     pub os: String,
     pub arch: String,
     pub logical_cores: usize,
+    pub total_ram_bytes: u64,
+    pub available_ram_bytes: u64,
     pub simd_extensions: Vec<String>,
     pub gpu_detected: Option<String>,
     pub recommended_packs: Vec<RecommendedPack>,
@@ -25,6 +30,7 @@ impl HardwareTopology {
         let logical_cores = std::thread::available_parallelism()
             .map(|n| n.get())
             .unwrap_or(1);
+        let (total_ram_bytes, available_ram_bytes) = MemoryGovernor::probe_system_ram();
 
         let mut simd_extensions = Vec::new();
 
@@ -80,6 +86,8 @@ impl HardwareTopology {
             os,
             arch,
             logical_cores,
+            total_ram_bytes,
+            available_ram_bytes,
             simd_extensions,
             gpu_detected,
             recommended_packs,
@@ -121,5 +129,7 @@ mod tests {
         assert!(topology.logical_cores >= 1);
         assert!(!topology.os.is_empty());
         assert!(!topology.arch.is_empty());
+        assert!(topology.total_ram_bytes > 0);
+        assert!(topology.available_ram_bytes > 0);
     }
 }

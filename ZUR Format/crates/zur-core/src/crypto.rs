@@ -180,6 +180,84 @@ pub fn derive_frame_nonce(master_key: &[u8; 32], seq: u64) -> [u8; 24] {
     nonce
 }
 
+/// Ed25519 Keypair helper for archive signing and supply-chain attestation
+pub struct Ed25519Keypair {
+    pub signing_key: ed25519_dalek::SigningKey,
+    pub verifying_key: ed25519_dalek::VerifyingKey,
+}
+
+impl Ed25519Keypair {
+    pub fn generate() -> Self {
+        use rand::rngs::OsRng;
+        let signing_key = ed25519_dalek::SigningKey::generate(&mut OsRng);
+        let verifying_key = signing_key.verifying_key();
+        Self {
+            signing_key,
+            verifying_key,
+        }
+    }
+
+    pub fn from_bytes(bytes: &[u8; 32]) -> Self {
+        let signing_key = ed25519_dalek::SigningKey::from_bytes(bytes);
+        let verifying_key = signing_key.verifying_key();
+        Self {
+            signing_key,
+            verifying_key,
+        }
+    }
+
+    pub fn public_key_bytes(&self) -> [u8; 32] {
+        self.verifying_key.to_bytes()
+    }
+
+    pub fn sign_root_hash(&self, root_hash: &[u8; 32]) -> zur_spec::SignatureRecord {
+        use ed25519_dalek::Signer;
+        let signature = self.signing_key.sign(root_hash);
+        let timestamp_sec = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+
+        zur_spec::SignatureRecord {
+            sig_alg: zur_spec::sig_algs::ED25519,
+            key_id: self.public_key_bytes(),
+            timestamp_sec,
+            signature_bytes: signature.to_vec(),
+        }
+    }
+}
+
+pub fn verify_signature_record(
+    record: &zur_spec::SignatureRecord,
+    root_hash: &[u8; 32],
+) -> Result<bool, ZurError> {
+    use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+    if record.sig_alg != zur_spec::sig_algs::ED25519 {
+        return Err(ZurError::CorruptFrame(format!(
+            "Unsupported signature algorithm ID: {}",
+            record.sig_alg
+        )));
+    }
+
+    let verifying_key = VerifyingKey::from_bytes(&record.key_id)
+        .map_err(|e| ZurError::CorruptFrame(format!("Invalid Ed25519 public key ID: {}", e)))?;
+
+    if record.signature_bytes.len() != 64 {
+        return Err(ZurError::CorruptFrame(
+            "Ed25519 signature must be exactly 64 bytes".to_string(),
+        ));
+    }
+
+    let mut sig_arr = [0u8; 64];
+    sig_arr.copy_from_slice(&record.signature_bytes);
+    let signature = Signature::from_bytes(&sig_arr);
+
+    match verifying_key.verify(root_hash, &signature) {
+        Ok(_) => Ok(true),
+        Err(_) => Ok(false),
+    }
+}
+
 fn hex_encode(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{:02x}", b)).collect()
 }
@@ -226,5 +304,32 @@ mod tests {
         let mut corrupted = ciphertext.clone();
         corrupted[5] ^= 0xFF;
         assert!(decrypt_frame_payload(&master_key, &nonce, &corrupted).is_err());
+    }
+
+    #[test]
+    fn test_ed25519_sign_and_verify_roundtrip() {
+        let keypair = Ed25519Keypair::generate();
+        let root_hash = [0x5Au8; 32];
+
+        // 1. Sign root hash
+        let record = keypair.sign_root_hash(&root_hash);
+        assert_eq!(record.sig_alg, zur_spec::sig_algs::ED25519);
+        assert_eq!(record.key_id, keypair.public_key_bytes());
+        assert_eq!(record.signature_bytes.len(), 64);
+
+        // 2. Verification succeeds
+        let valid = verify_signature_record(&record, &root_hash).unwrap();
+        assert!(valid);
+
+        // 3. Verification fails against tampered root hash
+        let wrong_hash = [0x5Bu8; 32];
+        let invalid = verify_signature_record(&record, &wrong_hash).unwrap();
+        assert!(!invalid);
+
+        // 4. Verification fails against tampered signature byte
+        let mut tampered_record = record.clone();
+        tampered_record.signature_bytes[10] ^= 0x01;
+        let tampered_res = verify_signature_record(&tampered_record, &root_hash).unwrap();
+        assert!(!tampered_res);
     }
 }

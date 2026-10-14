@@ -1,0 +1,19 @@
+[package]
+name = "uru-plugin-abi"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Stable C-ABI plugin interface and .npack capability pack loader for URU"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+ed25519-dalek.workspace = true
+blake3.workspace = true
+zstd.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+rand.workspace = true

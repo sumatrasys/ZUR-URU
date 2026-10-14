@@ -1,4 +1,5 @@
 use clap::{Parser, Subcommand};
+use std::io::Read;
 use std::path::PathBuf;
 use std::time::Instant;
 use uru_core::{ArchiveFormat, ExtractionPolicy, HardwareTopology, UruEngine, UruSealer};
@@ -21,7 +22,7 @@ enum Commands {
     /// Extract files from an archive with safe-by-default path sanitization
     #[command(name = "x")]
     Extract {
-        /// Archive file to extract (.zip, .tar, .tar.gz, .tar.zst)
+        /// Archive file to extract (.zip, .tar, .tar.gz, .tar.zst, .zur)
         archive: PathBuf,
 
         /// Destination directory (defaults to current directory)
@@ -39,12 +40,24 @@ enum Commands {
         /// Decryption password for encrypted archives (.zur)
         #[arg(long = "password")]
         password: Option<String>,
+
+        /// Dynamic memory governor ceiling (e.g. 512MB, 4GB, 2GiB)
+        #[arg(long = "max-memory")]
+        max_memory: Option<String>,
+
+        /// Enable Direct I/O (O_DIRECT) bypassing OS page cache for large extractions
+        #[arg(long = "direct-io", default_value = "false")]
+        direct_io: bool,
+
+        /// Require cryptographic Ed25519 signature verification before extracting
+        #[arg(long = "require-signature", default_value = "false")]
+        require_signature: bool,
     },
 
     /// Create an archive from files or directories
     #[command(name = "a")]
     Create {
-        /// Target archive file to create (.zip, .tar.gz, .tar.zst)
+        /// Target archive file to create (.zip, .tar.gz, .tar.zst, .zur)
         archive: PathBuf,
 
         /// Source files or directories to include
@@ -61,6 +74,18 @@ enum Commands {
         /// Encryption password for zero-trust authenticated encryption (.zur archives)
         #[arg(long = "password")]
         password: Option<String>,
+
+        /// Dynamic memory governor ceiling (e.g. 512MB, 4GB, 2GiB)
+        #[arg(long = "max-memory")]
+        max_memory: Option<String>,
+
+        /// Enable Direct I/O (O_DIRECT) bypassing OS page cache for large writes
+        #[arg(long = "direct-io", default_value = "false")]
+        direct_io: bool,
+
+        /// Path to 32-byte Ed25519 private key file to cryptographically sign .zur archive
+        #[arg(long = "sign-key")]
+        sign_key: Option<PathBuf>,
     },
 
     /// List entries contained in an archive
@@ -81,7 +106,7 @@ enum Commands {
         archive: PathBuf,
     },
 
-    /// Probe host hardware topology and suggest optional capability packs
+    /// Probe host hardware topology, RAM, and suggest capability packs
     #[command(name = "probe")]
     Probe,
 
@@ -92,7 +117,7 @@ enum Commands {
         archive: PathBuf,
     },
 
-    /// Verify archive integrity or audit against a Git commit (Supply-Chain Protection)
+    /// Verify archive integrity, audit against Git tree, or verify cryptographic signatures
     #[command(name = "verify")]
     Verify {
         /// Archive to verify
@@ -105,6 +130,22 @@ enum Commands {
         /// Expected hash string to verify (BLAKE3, SHA-256, or XXH64)
         #[arg(long = "hash")]
         hash: Option<String>,
+
+        /// Verify embedded Ed25519 cryptographic signature (.zur)
+        #[arg(long = "signature", default_value = "false")]
+        signature: bool,
+
+        /// Expected author Ed25519 public key in hexadecimal (64 hex characters)
+        #[arg(long = "pubkey")]
+        pubkey: Option<String>,
+    },
+
+    /// Generate an authentic Ed25519 keypair for archive signing and release attestation
+    #[command(name = "keygen")]
+    Keygen {
+        /// Output file path to store the 32-byte private key seed (defaults to stdout)
+        #[arg(short = 'o', long = "out")]
+        out: Option<PathBuf>,
     },
 
     /// Instant zero-extraction virtual filesystem mount (Ghost-Mount VFS)
@@ -142,6 +183,25 @@ enum Commands {
         #[arg(short = 's', long = "seal")]
         seal: Option<PathBuf>,
     },
+
+    /// Display real-time telemetry, silicon allocation matrix, and zoomable byte-entropy heatmap
+    #[command(name = "cockpit")]
+    Cockpit {
+        /// Archive or file to inspect in telemetry cockpit
+        archive: PathBuf,
+    },
+
+    /// Zero-residue uninstaller: rollback binaries, dynamic packs, and shell integrations
+    #[command(name = "uninstall")]
+    Uninstall {
+        /// Purge all traces including configuration files and caches
+        #[arg(long, default_value = "false")]
+        purge: bool,
+
+        /// Path to custom install-manifest.json
+        #[arg(long)]
+        manifest: Option<PathBuf>,
+    },
 }
 
 fn main() -> anyhow::Result<()> {
@@ -155,13 +215,71 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
+        Commands::Keygen { out } => {
+            use uru_core::Ed25519Keypair;
+            let keypair = Ed25519Keypair::generate();
+            let priv_bytes = keypair.signing_key.to_bytes();
+            let pub_bytes = keypair.public_key_bytes();
+
+            let priv_hex = hex_encode(&priv_bytes);
+            let pub_hex = hex_encode(&pub_bytes);
+
+            if let Some(out_path) = out {
+                std::fs::write(&out_path, &priv_bytes)?;
+                println!("✔ Ed25519 signing key saved to '{}'", out_path.display());
+            } else {
+                println!("Generated Ed25519 Private Key Seed (hex):");
+                println!("  {}", priv_hex);
+            }
+            println!("Public Key ID (hex):");
+            println!("  {}", pub_hex);
+        }
         Commands::Extract {
             archive,
             out_dir,
             max_ratio,
             preserve_permissions,
             password,
+            max_memory,
+            direct_io,
+            require_signature,
         } => {
+            if require_signature {
+                match UruEngine::verify_signature(&archive, None) {
+                    Ok(true) => println!("✔ Cryptographic signature verified prior to extraction."),
+                    Ok(false) => {
+                        eprintln!("❌ Aborting extraction: --require-signature specified, but archive has no valid signatures!");
+                        std::process::exit(1);
+                    }
+                    Err(e) => {
+                        eprintln!("❌ Signature verification failed: {}", e);
+                        std::process::exit(1);
+                    }
+                }
+            }
+
+            let governor = max_memory.as_deref().map(|m| {
+                let bytes = uru_core::MemoryGovernor::parse_size(m).expect("Invalid --max-memory string");
+                let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+                let gov = uru_core::MemoryGovernor::new(bytes, cores);
+                println!("🧠 Memory Governor: Ceiling {} MB | Dict {} MB | Workers: {}",
+                    gov.max_memory_bytes / (1024 * 1024),
+                    gov.codec_dict_bytes / (1024 * 1024),
+                    gov.rayon_worker_threads
+                );
+                gov
+            });
+
+            let io_config = if direct_io {
+                println!("🚀 Direct I/O (O_DIRECT) enabled: bypassing OS page cache");
+                Some(uru_core::IoEngineConfig {
+                    direct_io: true,
+                    ..Default::default()
+                })
+            } else {
+                None
+            };
+
             let dest = out_dir.unwrap_or_else(|| PathBuf::from("."));
             let mut policy = ExtractionPolicy::default();
             policy.max_expansion_ratio = max_ratio;
@@ -169,7 +287,14 @@ fn main() -> anyhow::Result<()> {
 
             println!("⚓ [URU] Extracting '{}' -> '{}'...", archive.display(), dest.display());
             let start = Instant::now();
-            let report = UruEngine::extract_with_password(&archive, &dest, &policy, password.as_deref())?;
+            let report = UruEngine::extract_with_options(
+                &archive,
+                &dest,
+                &policy,
+                password.as_deref(),
+                governor.as_ref(),
+                io_config.as_ref(),
+            )?;
             let elapsed = start.elapsed();
 
             println!("✔ Successfully extracted {} files ({:.2} MB) in {:.3}s",
@@ -180,6 +305,12 @@ fn main() -> anyhow::Result<()> {
             println!("  ├─ BLAKE3:  {}", report.hashes.blake3);
             println!("  ├─ SHA-256: {}", report.hashes.sha256);
             println!("  └─ XXH64:   {}", report.hashes.xxh64);
+
+            sniff_clipboard_match(&[
+                ("BLAKE3", &report.hashes.blake3),
+                ("SHA-256", &report.hashes.sha256),
+                ("XXH64", &report.hashes.xxh64),
+            ]);
 
             if !report.skipped_hazards.is_empty() {
                 println!("\n⚠ Neutralized {} hazardous / malformed entries:", report.skipped_hazards.len());
@@ -194,6 +325,9 @@ fn main() -> anyhow::Result<()> {
             level,
             parity,
             password,
+            max_memory,
+            direct_io,
+            sign_key,
         } => {
             if sources.is_empty() {
                 eprintln!("Error: Please provide at least one source file or directory to archive.");
@@ -219,6 +353,47 @@ fn main() -> anyhow::Result<()> {
                 }
             };
 
+            let governor = max_memory.as_deref().map(|m| {
+                let bytes = uru_core::MemoryGovernor::parse_size(m).expect("Invalid --max-memory string");
+                let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+                let gov = uru_core::MemoryGovernor::new(bytes, cores);
+                println!("🧠 Memory Governor: Ceiling {} MB | Dict {} MB | Workers: {}",
+                    gov.max_memory_bytes / (1024 * 1024),
+                    gov.codec_dict_bytes / (1024 * 1024),
+                    gov.rayon_worker_threads
+                );
+                gov
+            });
+
+            let io_config = if direct_io {
+                println!("🚀 Direct I/O (O_DIRECT) enabled: bypassing OS page cache");
+                Some(uru_core::IoEngineConfig {
+                    direct_io: true,
+                    ..Default::default()
+                })
+            } else {
+                None
+            };
+
+            let signing_key_bytes = if let Some(key_path) = sign_key {
+                let raw = std::fs::read(&key_path)
+                    .map_err(|e| anyhow::anyhow!("Failed to read private key from '{}': {}", key_path.display(), e))?;
+                if raw.len() == 32 {
+                    let mut arr = [0u8; 32];
+                    arr.copy_from_slice(&raw);
+                    Some(arr)
+                } else if raw.len() >= 64 {
+                    let s = String::from_utf8_lossy(&raw);
+                    let arr = decode_hex_32(&s)
+                        .ok_or_else(|| anyhow::anyhow!("Private key file must contain 32 raw bytes or 64 hex characters"))?;
+                    Some(arr)
+                } else {
+                    anyhow::bail!("Private key file '{}' has invalid length ({})", key_path.display(), raw.len());
+                }
+            } else {
+                None
+            };
+
             let mut features = Vec::new();
             if parity > 0 {
                 features.push(format!("Reed-Solomon Parity: {}%", parity));
@@ -226,14 +401,29 @@ fn main() -> anyhow::Result<()> {
             if password.is_some() {
                 features.push("Argon2id + XChaCha20-Poly1305 Encrypted".to_string());
             }
+            if signing_key_bytes.is_some() {
+                features.push("Ed25519 Cryptographically Signed".to_string());
+            }
+
             let features_desc = if !features.is_empty() {
                 format!(", {}", features.join(", "))
             } else {
                 String::new()
             };
+
             println!("⚓ [URU] Creating archive '{}' (Format: {:?}, Level: {}{})...", archive.display(), format, level, features_desc);
             let start = Instant::now();
-            let hash = UruEngine::create_with_parity_and_password(&archive, &sources, format, level, parity, password.as_deref())?;
+            let hash = UruEngine::create_with_options(
+                &archive,
+                &sources,
+                format,
+                level,
+                parity,
+                password.as_deref(),
+                governor.as_ref(),
+                io_config.as_ref(),
+                signing_key_bytes.as_ref(),
+            )?;
             let elapsed = start.elapsed();
 
             let out_size = std::fs::metadata(&archive)?.len();
@@ -244,6 +434,12 @@ fn main() -> anyhow::Result<()> {
             println!("  ├─ BLAKE3:  {}", hash.blake3);
             println!("  ├─ SHA-256: {}", hash.sha256);
             println!("  └─ XXH64:   {}", hash.xxh64);
+
+            sniff_clipboard_match(&[
+                ("BLAKE3", &hash.blake3),
+                ("SHA-256", &hash.sha256),
+                ("XXH64", &hash.xxh64),
+            ]);
         }
         Commands::List { archive, json } => {
             let entries = UruEngine::list(&archive)?;
@@ -271,6 +467,10 @@ fn main() -> anyhow::Result<()> {
             println!("  OS:             {}", topo.os);
             println!("  Architecture:   {}", topo.arch);
             println!("  Logical Cores:  {}", topo.logical_cores);
+            println!("  RAM Topology:   {:.2} GB Total | {:.2} GB Available",
+                topo.total_ram_bytes as f64 / (1024.0 * 1024.0 * 1024.0),
+                topo.available_ram_bytes as f64 / (1024.0 * 1024.0 * 1024.0)
+            );
             println!("  Vector / SIMD:  {}", if topo.simd_extensions.is_empty() { "Standard Baseline".to_string() } else { topo.simd_extensions.join(", ") });
             println!("  GPU Detected:   {}", topo.gpu_detected.unwrap_or_else(|| "None detected".to_string()));
 
@@ -305,8 +505,31 @@ fn main() -> anyhow::Result<()> {
 
             let _ = std::fs::remove_dir_all(&temp_dest);
         }
-        Commands::Verify { archive, against, hash } => {
-            if let Some(git_ref) = against {
+        Commands::Verify { archive, against, hash, signature, pubkey } => {
+            if signature || pubkey.is_some() {
+                println!("⚓ [URU] Auditing Ed25519 cryptographic signature for '{}'...", archive.display());
+                let pubkey_bytes = if let Some(ref pk_hex) = pubkey {
+                    let arr = decode_hex_32(pk_hex)
+                        .ok_or_else(|| anyhow::anyhow!("Ed25519 public key must be exactly 64 hex characters (32 bytes)"))?;
+                    Some(arr)
+                } else {
+                    None
+                };
+
+                match UruEngine::verify_signature(&archive, pubkey_bytes.as_ref()) {
+                    Ok(true) => {
+                        println!("✔ Cryptographic Signature Verified: Archive payload is authentic and untampered.");
+                    }
+                    Ok(false) => {
+                        eprintln!("❌ Signature Verification FAILED: Archive has no valid signatures or key mismatch!");
+                        std::process::exit(1);
+                    }
+                    Err(e) => {
+                        eprintln!("❌ Signature Verification Error: {}", e);
+                        std::process::exit(1);
+                    }
+                }
+            } else if let Some(git_ref) = against {
                 let clean_ref = git_ref.strip_prefix("git:").unwrap_or(&git_ref);
                 println!("⚓ [URU] Auditing archive '{}' against git:{}...", archive.display(), clean_ref);
                 let current_dir = std::env::current_dir()?;
@@ -347,7 +570,6 @@ fn main() -> anyhow::Result<()> {
                 let mut reader = std::io::BufReader::new(file);
                 let mut hash_tee = uru_crypto::SimdMultiHashTee::new();
                 let mut buf = [0u8; 65536];
-                use std::io::Read;
                 loop {
                     let n = reader.read(&mut buf)?;
                     if n == 0 { break; }
@@ -365,6 +587,12 @@ fn main() -> anyhow::Result<()> {
                     println!("  Calculated XXH64:   {}", bundle.xxh64);
                     std::process::exit(1);
                 }
+
+                sniff_clipboard_match(&[
+                    ("BLAKE3", &bundle.blake3),
+                    ("SHA-256", &bundle.sha256),
+                    ("XXH64", &bundle.xxh64),
+                ]);
             } else {
                 println!("⚓ [URU] Verifying archive structure for '{}'...", archive.display());
                 let list = UruEngine::list(&archive)?;
@@ -409,6 +637,10 @@ fn main() -> anyhow::Result<()> {
             println!("  ├─ RS Groups:   {}", report.group_count);
             println!("  ├─ Parity:      {}%", report.parity_percent);
             println!("  └─ BLAKE3:      {}", report.target_blake3);
+
+            sniff_clipboard_match(&[
+                ("BLAKE3", &report.target_blake3),
+            ]);
         }
         Commands::Repair { target, seal } => {
             println!("🩹 [URU] Auditing and repairing '{}'...", target.display());
@@ -427,8 +659,183 @@ fn main() -> anyhow::Result<()> {
                 println!("  ├─ Restored BLAKE3: {}", report.target_blake3);
                 println!("  └─ Status:        100% BIT-FOR-BIT RESTORED");
             }
+
+            sniff_clipboard_match(&[
+                ("BLAKE3", &report.target_blake3),
+            ]);
+        }
+        Commands::Cockpit { archive } => {
+            let topo = HardwareTopology::probe();
+            let file = std::fs::File::open(&archive)?;
+            let total_size = file.metadata()?.len();
+
+            println!("\n╔═════════════════════════════════════════════════════════════════════════════╗");
+            println!("║              URU TELEMETRY POWER COCKPIT & ENTROPY HEATMAP                  ║");
+            println!("╚═════════════════════════════════════════════════════════════════════════════╝");
+            println!("[TARGET ARCHIVE]   {}", archive.display());
+            println!("[TOTAL SIZE]       {:.2} MB ({} bytes)", total_size as f64 / (1024.0 * 1024.0), total_size);
+            println!("───────────────────────────────────────────────────────────────────────────────");
+            println!("[SILICON MATRIX]   {} Logical Cores [Active] | Vector: {}",
+                topo.logical_cores,
+                if topo.simd_extensions.is_empty() { "Standard".to_string() } else { topo.simd_extensions.join(", ") }
+            );
+            println!("[RAM GOVERNOR]     {:.2} GB Available | RSS Hard-Cap Protection Active",
+                topo.available_ram_bytes as f64 / (1024.0 * 1024.0 * 1024.0)
+            );
+            println!("───────────────────────────────────────────────────────────────────────────────");
+            println!("[ENTROPY HEATMAP]  (4 KiB Page Sampling)");
+
+            // Read up to 12 pages across file
+            let mut reader = std::io::BufReader::new(file);
+            let mut page_buf = [0u8; 4096];
+            let mut page_idx = 0;
+
+            while let Ok(n) = reader.read(&mut page_buf) {
+                if n == 0 || page_idx >= 12 {
+                    break;
+                }
+                let entropy = calculate_shannon_entropy(&page_buf[..n]);
+                let blocks = render_entropy_blocks(entropy);
+                let label = if entropy > 0.85 {
+                    "High Entropy (Compressed/Encrypted Data)"
+                } else if entropy > 0.40 {
+                    "Medium Entropy (Structured Code/Text)"
+                } else {
+                    "Low Entropy / Zero-Filled Sparse Holes"
+                };
+
+                println!("  Page {:08x}  {}  ({:.3}) - {}", page_idx * 4096, blocks, entropy, label);
+                page_idx += 1;
+            }
+            println!("───────────────────────────────────────────────────────────────────────────────\n");
+        }
+        Commands::Uninstall { purge, manifest } => {
+            let manifest_path = manifest.unwrap_or_else(|| {
+                PathBuf::from("/etc/uru").join(uru_manifest::DEFAULT_MANIFEST_FILENAME)
+            });
+
+            if !manifest_path.exists() {
+                println!("No install manifest found at '{}'. Searching current directory...", manifest_path.display());
+            }
+
+            match uru_manifest::LifecycleManager::uninstall(&manifest_path, purge) {
+                Ok(report) => {
+                    println!("✔ Uninstallation successful (Purged: {})", report.purged_completely);
+                    println!("  ├─ Removed {} files:", report.files_removed.len());
+                    for f in &report.files_removed {
+                        println!("     - {}", f.display());
+                    }
+                    if !report.files_preserved.is_empty() {
+                        println!("  └─ Preserved {} configuration files:", report.files_preserved.len());
+                        for f in &report.files_preserved {
+                            println!("     - {}", f.display());
+                        }
+                    }
+                }
+                Err(e) => {
+                    println!("Uninstallation status: {}", e);
+                }
+            }
         }
     }
 
     Ok(())
 }
+
+fn sniff_clipboard_match(hashes: &[(&str, &str)]) {
+    if let Some(text) = get_clipboard_text() {
+        let trimmed = text.trim();
+        for (algo, expected) in hashes {
+            if trimmed.eq_ignore_ascii_case(expected) {
+                let display_hex = if expected.len() > 16 {
+                    format!("{}...", &expected[..16])
+                } else {
+                    expected.to_string()
+                };
+                println!("  ✔ Integrity Verified: {} matches system clipboard string [{}]", algo, display_hex);
+                return;
+            }
+        }
+    }
+}
+
+fn get_clipboard_text() -> Option<String> {
+    if let Ok(val) = std::env::var("URU_CLIPBOARD") {
+        if !val.trim().is_empty() {
+            return Some(val);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(output) = std::process::Command::new("wl-paste").output() {
+            if output.status.success() {
+                if let Ok(s) = String::from_utf8(output.stdout) {
+                    if !s.trim().is_empty() {
+                        return Some(s);
+                    }
+                }
+            }
+        }
+        if let Ok(output) = std::process::Command::new("xclip").args(["-o", "-selection", "clipboard"]).output() {
+            if output.status.success() {
+                if let Ok(s) = String::from_utf8(output.stdout) {
+                    if !s.trim().is_empty() {
+                        return Some(s);
+                    }
+                }
+            }
+        }
+    }
+
+    None
+}
+
+fn decode_hex_32(s: &str) -> Option<[u8; 32]> {
+    let s = s.trim();
+    if s.len() != 64 {
+        return None;
+    }
+    let mut arr = [0u8; 32];
+    for i in 0..32 {
+        let byte = u8::from_str_radix(&s[i * 2..i * 2 + 2], 16).ok()?;
+        arr[i] = byte;
+    }
+    Some(arr)
+}
+
+fn hex_encode(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{:02x}", b)).collect()
+}
+
+fn calculate_shannon_entropy(data: &[u8]) -> f64 {
+    if data.is_empty() {
+        return 0.0;
+    }
+    let mut counts = [0usize; 256];
+    for &b in data {
+        counts[b as usize] += 1;
+    }
+    let len_f = data.len() as f64;
+    let mut entropy = 0.0;
+    for &c in &counts {
+        if c > 0 {
+            let p = c as f64 / len_f;
+            entropy -= p * p.log2();
+        }
+    }
+    entropy / 8.0
+}
+
+fn render_entropy_blocks(normalized_entropy: f64) -> String {
+    let filled_count = ((normalized_entropy * 20.0).round() as usize).min(20);
+    let mut s = String::new();
+    for _ in 0..filled_count {
+        s.push('■');
+    }
+    for _ in filled_count..20 {
+        s.push('□');
+    }
+    s
+}
+

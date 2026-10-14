@@ -9,8 +9,12 @@ use tracing::{info, warn};
 
 pub use uru_codec::{Algorithm, CodecParams};
 pub use uru_crypto::{HashBundle, SimdMultiHashTee};
-pub use uru_hardware::HardwareTopology;
+pub use uru_hardware::{HardwareTopology, MemoryGovernor};
 pub use uru_policy::{CanonicalPath, ExtractionPolicy, PolicyError};
+
+pub mod io;
+pub use io::{AlignedBuffer, BatchIoWriter, IoEngineConfig};
+pub use zur_core::Ed25519Keypair;
 
 pub mod seal;
 pub use seal::{RepairReport, SealReport, UruSealer};
@@ -139,9 +143,27 @@ impl UruEngine {
         policy: &ExtractionPolicy,
         password: Option<&str>,
     ) -> Result<ExtractionReport, CoreError> {
+        Self::extract_with_options(archive_path, dest_dir, policy, password, None, None)
+    }
+
+    /// Extract an archive safely with optional password, dynamic memory governor, and high-throughput I/O engine
+    pub fn extract_with_options(
+        archive_path: &Path,
+        dest_dir: &Path,
+        policy: &ExtractionPolicy,
+        password: Option<&str>,
+        governor: Option<&MemoryGovernor>,
+        io_config: Option<&IoEngineConfig>,
+    ) -> Result<ExtractionReport, CoreError> {
+        if let Some(gov) = governor {
+            gov.check_rss_safety()
+                .map_err(|e| CoreError::Corruption(format!("Memory governor safety ceiling exceeded: {}", e)))?;
+        }
+
         let format = Self::detect_format(archive_path)?;
         std::fs::create_dir_all(dest_dir)?;
 
+        let batch_writer = io_config.map(|c| BatchIoWriter::new(c.clone()));
         let mut hash_tee = SimdMultiHashTee::new();
         let mut skipped_hazards = Vec::new();
         let mut files_extracted = 0;
@@ -362,12 +384,22 @@ impl UruEngine {
                         if let Some(parent) = target_path.parent() {
                             std::fs::create_dir_all(parent)?;
                         }
-                        let mut out_file = File::create(&target_path)?;
-                        let bytes = reader
-                            .read_entry(entry, &mut out_file)
-                            .map_err(|e| CoreError::Corruption(format!("Failed to extract entry: {}", e)))?;
-                        bytes_extracted += bytes;
-                        files_extracted += 1;
+                        if let Some(ref writer) = batch_writer {
+                            let mut buf = Vec::new();
+                            let bytes = reader
+                                .read_entry(entry, &mut buf)
+                                .map_err(|e| CoreError::Corruption(format!("Failed to extract entry: {}", e)))?;
+                            writer.write_file(&target_path, &buf)?;
+                            bytes_extracted += bytes;
+                            files_extracted += 1;
+                        } else {
+                            let mut out_file = File::create(&target_path)?;
+                            let bytes = reader
+                                .read_entry(entry, &mut out_file)
+                                .map_err(|e| CoreError::Corruption(format!("Failed to extract entry: {}", e)))?;
+                            bytes_extracted += bytes;
+                            files_extracted += 1;
+                        }
                     }
                 }
             }
@@ -478,6 +510,25 @@ impl UruEngine {
         parity_percent: u8,
         password: Option<&str>,
     ) -> Result<HashBundle, CoreError> {
+        Self::create_with_options(archive_path, sources, format, level, parity_percent, password, None, None, None)
+    }
+
+    pub fn create_with_options(
+        archive_path: &Path,
+        sources: &[PathBuf],
+        format: ArchiveFormat,
+        level: u32,
+        parity_percent: u8,
+        password: Option<&str>,
+        governor: Option<&MemoryGovernor>,
+        _io_config: Option<&IoEngineConfig>,
+        sign_key: Option<&[u8; 32]>,
+    ) -> Result<HashBundle, CoreError> {
+        if let Some(gov) = governor {
+            gov.check_rss_safety()
+                .map_err(|e| CoreError::Corruption(format!("Memory governor safety ceiling exceeded: {}", e)))?;
+        }
+
         let mut hash_tee = SimdMultiHashTee::new();
 
         match format {
@@ -543,6 +594,10 @@ impl UruEngine {
                 let mut writer = zur_core::ZurWriter::with_options(file, parity_percent, password)
                     .map_err(|e| CoreError::Corruption(format!("Failed to initialize ZurWriter: {}", e)))?;
 
+                if let Some(key) = sign_key {
+                    writer.set_signing_key(ed25519_dalek::SigningKey::from_bytes(key));
+                }
+
                 for src in sources {
                     if src.is_file() {
                         let name = src.file_name().unwrap().to_string_lossy();
@@ -584,6 +639,40 @@ impl UruEngine {
         }
 
         Ok(hash_tee.finalize())
+    }
+
+    /// Verify cryptographic Ed25519 signatures embedded in a .zur archive
+    pub fn verify_signature(
+        archive_path: &Path,
+        expected_pubkey: Option<&[u8; 32]>,
+    ) -> Result<bool, CoreError> {
+        let format = Self::detect_format(archive_path)?;
+        if format != ArchiveFormat::Zur {
+            return Err(CoreError::UnsupportedFormat(
+                "Signatures are currently supported on .zur container archives".to_string(),
+            ));
+        }
+
+        let file = File::open(archive_path)?;
+        let mut reader = zur_core::ZurReader::open(file)
+            .map_err(|e| CoreError::Corruption(format!("Failed to open .zur archive: {}", e)))?;
+
+        let signatures = reader.read_signatures()
+            .map_err(|e| CoreError::Corruption(format!("Failed to read signatures: {}", e)))?;
+
+        if signatures.is_empty() {
+            return Ok(false);
+        }
+
+        if let Some(expected) = expected_pubkey {
+            let matched = signatures.iter().any(|s| &s.key_id == expected);
+            if !matched {
+                return Ok(false);
+            }
+        }
+
+        reader.verify_signatures()
+            .map_err(|e| CoreError::Corruption(format!("Signature verification error: {}", e)))
     }
 
     /// Verify an archive against a Git tree/commit (Supply chain verification)

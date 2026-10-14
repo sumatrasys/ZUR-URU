@@ -25,6 +25,7 @@ pub struct ZurWriter<W: Write + Seek> {
     parity_group_blocks: Vec<(u64, Vec<u8>)>,
     current_group_id: u32,
     master_key: Option<[u8; 32]>,
+    signing_key: Option<ed25519_dalek::SigningKey>,
 }
 
 impl<W: Write + Seek> ZurWriter<W> {
@@ -107,7 +108,17 @@ impl<W: Write + Seek> ZurWriter<W> {
             parity_group_blocks: Vec::new(),
             current_group_id: 1,
             master_key,
+            signing_key: None,
         })
+    }
+
+    pub fn with_signing_key(mut self, key: ed25519_dalek::SigningKey) -> Self {
+        self.signing_key = Some(key);
+        self
+    }
+
+    pub fn set_signing_key(&mut self, key: ed25519_dalek::SigningKey) {
+        self.signing_key = Some(key);
     }
 
     /// Adds a directory entry to the archive
@@ -426,6 +437,41 @@ impl<W: Write + Seek> ZurWriter<W> {
         root_hasher.update(&self.total_raw_bytes.to_le_bytes());
         root_hasher.update(&(self.index.entries.len() as u64).to_le_bytes());
         let root_hash = *root_hasher.finalize().as_bytes();
+
+        if let Some(ref sk) = self.signing_key {
+            let keypair = crate::crypto::Ed25519Keypair {
+                signing_key: sk.clone(),
+                verifying_key: sk.verifying_key(),
+            };
+            let sig_record = keypair.sign_root_hash(&root_hash);
+            let mut sig_payload = Vec::new();
+            sig_record.write_to(&mut sig_payload)?;
+
+            let inner = FrameInnerHeader {
+                frame_type: frame_types::SIGNATURE,
+                flags: 0,
+                codec: zur_spec::codecs::STORE,
+                raw_len: sig_payload.len() as u32,
+                aux: 0,
+                reserved: 0,
+            };
+            let mut inner_bytes = Vec::with_capacity(16);
+            inner.write_to(&mut inner_bytes)?;
+
+            let mut hasher = blake3::Hasher::new();
+            hasher.update(&inner_bytes);
+            hasher.update(&sig_payload);
+            let blake3_hash = *hasher.finalize().as_bytes();
+
+            let stored_len = (inner_bytes.len() + sig_payload.len() + blake3_hash.len()) as u32;
+            let outer = FrameOuterHeader::new(stored_len, self.seq);
+            self.seq += 1;
+
+            outer.write_to(&mut self.writer)?;
+            self.writer.write_all(&inner_bytes)?;
+            self.writer.write_all(&sig_payload)?;
+            self.writer.write_all(&blake3_hash)?;
+        }
 
         let footer = ZurFooter {
             footer_magic: FOOTER_MAGIC,

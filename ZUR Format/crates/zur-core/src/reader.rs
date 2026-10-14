@@ -579,6 +579,78 @@ impl<R: Read + Seek> ZurReader<R> {
             master_key: None,
         })
     }
+
+    /// Scan and extract all Ed25519 / Post-Quantum signature records present in the archive
+    pub fn read_signatures(&mut self) -> Result<Vec<zur_spec::SignatureRecord>, ZurError> {
+        let total_size = self.reader.seek(SeekFrom::End(0))?;
+        let mut signatures = Vec::new();
+        let mut offset = 64u64;
+
+        while offset + 24 <= total_size {
+            self.reader.seek(SeekFrom::Start(offset))?;
+            let outer = match FrameOuterHeader::read_from(&mut self.reader) {
+                Ok(o) => o,
+                Err(_) => {
+                    offset += 1;
+                    continue;
+                }
+            };
+
+            let frame_len = 24 + outer.stored_len as u64;
+            if offset + frame_len > total_size {
+                break;
+            }
+
+            if outer.stored_len >= 16 + 32 {
+                let mut inner_bytes = [0u8; 16];
+                if self.reader.read_exact(&mut inner_bytes).is_ok() {
+                    let mut cur = &inner_bytes[..];
+                    if let Ok(inner) = FrameInnerHeader::read_from(&mut cur) {
+                        if inner.frame_type == frame_types::SIGNATURE {
+                            let payload_len = outer.stored_len as usize - 16 - 32;
+                            let mut payload = vec![0u8; payload_len];
+                            self.reader.read_exact(&mut payload)?;
+                            let mut blake3_expected = [0u8; 32];
+                            self.reader.read_exact(&mut blake3_expected)?;
+
+                            let mut hasher = blake3::Hasher::new();
+                            hasher.update(&inner_bytes);
+                            hasher.update(&payload);
+                            let calc = hasher.finalize();
+                            if calc.as_bytes() != &blake3_expected {
+                                return Err(ZurError::CorruptFrame("Signature frame BLAKE3 verification failed".to_string()));
+                            }
+
+                            let mut p_cur = &payload[..];
+                            if let Ok(record) = zur_spec::SignatureRecord::read_from(&mut p_cur) {
+                                signatures.push(record);
+                            }
+                        }
+                    }
+                }
+            }
+
+            offset += frame_len;
+        }
+
+        Ok(signatures)
+    }
+
+    /// Verifies all detached signatures against the archive's root hash
+    pub fn verify_signatures(&mut self) -> Result<bool, ZurError> {
+        let signatures = self.read_signatures()?;
+        if signatures.is_empty() {
+            return Ok(false);
+        }
+
+        for sig in &signatures {
+            if !crate::crypto::verify_signature_record(sig, &self.footer.root_hash)? {
+                return Ok(false);
+            }
+        }
+
+        Ok(true)
+    }
 }
 
 fn hex_encode(bytes: &[u8]) -> String {

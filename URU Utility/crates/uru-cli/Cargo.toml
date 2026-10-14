@@ -16,6 +16,7 @@ uru-policy.workspace = true
 uru-crypto.workspace = true
 uru-hardware.workspace = true
 uru-vfs.workspace = true
+uru-manifest.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 fuser.workspace = true

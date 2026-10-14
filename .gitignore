@@ -2,3 +2,9 @@ target/
 **/target/
 *.tmp
 *.log
+__pycache__/
+*.pyc
+*.a
+*.o
+bin/
+

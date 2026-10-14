@@ -388,6 +388,46 @@ pub mod frame_types {
     pub const PAD: u8 = 0x7F;
 }
 
+pub mod sig_algs {
+    pub const ED25519: u8 = 0x01;
+    pub const ML_DSA: u8 = 0x02; // Post-Quantum Dilithium
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SignatureRecord {
+    pub sig_alg: u8,
+    pub key_id: [u8; 32],
+    pub timestamp_sec: u64,
+    pub signature_bytes: Vec<u8>,
+}
+
+impl SignatureRecord {
+    pub fn write_to<W: Write>(&self, w: &mut W) -> Result<(), SpecError> {
+        w.write_u8(self.sig_alg)?;
+        w.write_all(&self.key_id)?;
+        w.write_u64::<LittleEndian>(self.timestamp_sec)?;
+        w.write_u32::<LittleEndian>(self.signature_bytes.len() as u32)?;
+        w.write_all(&self.signature_bytes)?;
+        Ok(())
+    }
+
+    pub fn read_from<R: Read>(r: &mut R) -> Result<Self, SpecError> {
+        let sig_alg = r.read_u8()?;
+        let mut key_id = [0u8; 32];
+        r.read_exact(&mut key_id)?;
+        let timestamp_sec = r.read_u64::<LittleEndian>()?;
+        let sig_len = r.read_u32::<LittleEndian>()? as usize;
+        let mut signature_bytes = vec![0u8; sig_len];
+        r.read_exact(&mut signature_bytes)?;
+        Ok(Self {
+            sig_alg,
+            key_id,
+            timestamp_sec,
+            signature_bytes,
+        })
+    }
+}
+
 pub mod codecs {
     pub const STORE: u16 = 0x00;
     pub const ZSTD: u16 = 0x01;

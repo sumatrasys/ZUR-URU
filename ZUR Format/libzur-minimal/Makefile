@@ -2,12 +2,14 @@ CC ?= gcc
 CFLAGS ?= -Wall -Wextra -pedantic -std=c99 -O2 -Iinclude
 AR ?= ar
 
+OBJS = src/libzur.o src/archive_read_support_format_zur.o
+
 all: libzur.a bin/zur-dump
 
-libzur.a: src/libzur.o
+libzur.a: $(OBJS)
 	$(AR) rcs $@ $^
 
-src/libzur.o: src/libzur.c include/libzur.h
+src/%.o: src/%.c include/libzur.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 bin/zur-dump: examples/zur-dump.c libzur.a
