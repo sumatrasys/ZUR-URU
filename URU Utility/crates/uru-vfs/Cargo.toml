@@ -1,0 +1,19 @@
+[package]
+name = "uru-vfs"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Ghost-Mount virtual filesystem engine (FUSE / WinFsp) for instant archive mounting in URU"
+
+[dependencies]
+uru-core.workspace = true
+uru-policy.workspace = true
+zur-core.workspace = true
+zip.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+fuser.workspace = true

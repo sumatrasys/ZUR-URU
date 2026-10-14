@@ -1,0 +1,13 @@
+[package]
+name = "zur-spec"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Binary wire format specification, bit layouts, headers, and framing constants for .zur"
+
+[dependencies]
+crc32fast.workspace = true
+byteorder.workspace = true
+thiserror.workspace = true
+serde.workspace = true

@@ -1,0 +1,292 @@
+use crate::block::BlockAccumulator;
+use crate::error::ZurError;
+use crate::fastcdc::FastCdc;
+use crate::index::ArchiveIndex;
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::{Read, Seek, Write};
+use std::path::Path;
+use zur_spec::{
+    entry_types, frame_types, ChunkDescriptor, EntryRecord, ExtentMapping, FrameInnerHeader,
+    FrameOuterHeader, ZurFooter, ZurHeader, FOOTER_MAGIC,
+};
+
+pub struct ZurWriter<W: Write + Seek> {
+    writer: W,
+    seq: u64,
+    index: ArchiveIndex,
+    accumulator: BlockAccumulator,
+    pending_chunks: HashMap<[u8; 32], (u32, u32)>, // chunk_id -> (offset_in_raw, len)
+    total_raw_bytes: u64,
+    generation: u64,
+}
+
+impl<W: Write + Seek> ZurWriter<W> {
+    pub fn new(mut writer: W) -> Result<Self, ZurError> {
+        let header = ZurHeader::default();
+        header.write_to(&mut writer)?;
+
+        Ok(Self {
+            writer,
+            seq: 1,
+            index: ArchiveIndex::new(),
+            accumulator: BlockAccumulator::default(),
+            pending_chunks: HashMap::new(),
+            total_raw_bytes: 0,
+            generation: 1,
+        })
+    }
+
+    /// Adds a directory entry to the archive
+    pub fn add_directory(
+        &mut self,
+        parent_id: u64,
+        name: &str,
+        mode: u32,
+        mtime_nanos: i64,
+    ) -> Result<u64, ZurError> {
+        let entry_id = self.index.allocate_id();
+        let entry = EntryRecord {
+            entry_id,
+            parent_id,
+            entry_type: entry_types::DIRECTORY,
+            name: name.to_string(),
+            mode,
+            mtime_nanos,
+            file_size: 0,
+            file_blake3: [0u8; 32],
+            extents: Vec::new(),
+        };
+
+        // Write ENTRY journal frame
+        self.write_entry_frame(&entry)?;
+        self.index.insert_entry(entry);
+        Ok(entry_id)
+    }
+
+    /// Adds a file entry to the archive by reading all bytes from `reader`
+    pub fn add_file<R: Read>(
+        &mut self,
+        parent_id: u64,
+        name: &str,
+        mode: u32,
+        mtime_nanos: i64,
+        reader: &mut R,
+    ) -> Result<u64, ZurError> {
+        let mut content = Vec::new();
+        reader.read_to_end(&mut content)?;
+
+        let file_size = content.len() as u64;
+        let file_blake3 = *blake3::hash(&content).as_bytes();
+
+        let mut extents = Vec::new();
+
+        if !content.is_empty() {
+            let chunks: Vec<_> = FastCdc::new(&content).collect();
+            for c in chunks {
+                let chunk_data = &content[c.offset..c.offset + c.length];
+                let chunk_id = *blake3::hash(chunk_data).as_bytes();
+
+                // Check global dedup cache
+                if let Some(desc) = self.index.get_chunk(&chunk_id) {
+                    extents.push(ExtentMapping::Chunk(desc.clone()));
+                    continue;
+                }
+
+                // Append to block accumulator
+                let (raw_offset, is_full) = self.accumulator.append_chunk(chunk_data);
+                self.pending_chunks
+                    .insert(chunk_id, (raw_offset, c.length as u32));
+
+                if is_full {
+                    self.flush_current_block()?;
+                    // Now descriptor is in global chunk cache
+                    let desc = self
+                        .index
+                        .get_chunk(&chunk_id)
+                        .expect("Just flushed chunk must exist in cache")
+                        .clone();
+                    extents.push(ExtentMapping::Chunk(desc));
+                }
+            }
+
+            // Flush remaining chunks so this file's extents are fully resolved in its journal frame
+            if !self.pending_chunks.is_empty() {
+                self.flush_current_block()?;
+            }
+
+            // If any chunks were appended, resolve any extents not yet resolved
+            if extents.len() < FastCdc::new(&content).count() {
+                for c in FastCdc::new(&content) {
+                    let chunk_data = &content[c.offset..c.offset + c.length];
+                    let chunk_id = *blake3::hash(chunk_data).as_bytes();
+                    if let Some(desc) = self.index.get_chunk(&chunk_id) {
+                        if !extents.iter().any(|e| match e {
+                            ExtentMapping::Chunk(d) => d.chunk_id == chunk_id,
+                            _ => false,
+                        }) {
+                            extents.push(ExtentMapping::Chunk(desc.clone()));
+                        }
+                    }
+                }
+            }
+        }
+
+        let entry_id = self.index.allocate_id();
+        let entry = EntryRecord {
+            entry_id,
+            parent_id,
+            entry_type: entry_types::FILE,
+            name: name.to_string(),
+            mode,
+            mtime_nanos,
+            file_size,
+            file_blake3,
+            extents,
+        };
+
+        // Write ENTRY journal frame
+        self.write_entry_frame(&entry)?;
+        self.index.insert_entry(entry);
+        self.total_raw_bytes += file_size;
+
+        Ok(entry_id)
+    }
+
+    /// Recursively indexes and archives a directory tree on disk
+    pub fn add_tree(&mut self, root_path: &Path) -> Result<(), ZurError> {
+        self.add_tree_recursive(root_path, 0)?;
+        Ok(())
+    }
+
+    fn add_tree_recursive(&mut self, current_path: &Path, parent_id: u64) -> Result<(), ZurError> {
+        let entries = std::fs::read_dir(current_path)?;
+        let mut sorted_entries = Vec::new();
+        for entry in entries {
+            sorted_entries.push(entry?);
+        }
+        sorted_entries.sort_by_key(|e| e.file_name());
+
+        for entry in sorted_entries {
+            let path = entry.path();
+            let file_name = entry.file_name().to_string_lossy().to_string();
+            let metadata = entry.metadata()?;
+
+            let mode = {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    metadata.permissions().mode()
+                }
+                #[cfg(not(unix))]
+                {
+                    0o755
+                }
+            };
+
+            let mtime_nanos = metadata
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_nanos() as i64)
+                .unwrap_or(0);
+
+            if metadata.is_dir() {
+                let dir_id = self.add_directory(parent_id, &file_name, mode, mtime_nanos)?;
+                self.add_tree_recursive(&path, dir_id)?;
+            } else if metadata.is_file() {
+                let mut f = File::open(&path)?;
+                self.add_file(parent_id, &file_name, mode, mtime_nanos, &mut f)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn flush_current_block(&mut self) -> Result<(), ZurError> {
+        if let Some(frame_offset) = self
+            .accumulator
+            .flush(&mut self.writer, &mut self.seq)?
+        {
+            // Register all pending chunks with their new block_frame_offset
+            for (chunk_id, (raw_offset, chunk_len)) in self.pending_chunks.drain() {
+                let desc = ChunkDescriptor {
+                    chunk_id,
+                    block_frame_offset: frame_offset,
+                    offset_in_raw_block: raw_offset,
+                    chunk_len,
+                };
+                self.index.register_chunk(desc);
+            }
+        }
+        Ok(())
+    }
+
+    fn write_entry_frame(&mut self, entry: &EntryRecord) -> Result<(), ZurError> {
+        let mut raw_bytes = Vec::new();
+        entry.write_to(&mut raw_bytes)?;
+
+        let inner = FrameInnerHeader {
+            frame_type: frame_types::ENTRY,
+            flags: 0,
+            codec: zur_spec::codecs::STORE,
+            raw_len: raw_bytes.len() as u32,
+            aux: entry.entry_id as u32,
+            reserved: 0,
+        };
+        let mut inner_bytes = Vec::with_capacity(16);
+        inner.write_to(&mut inner_bytes)?;
+
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(&inner_bytes);
+        hasher.update(&raw_bytes);
+        let blake3_hash = *hasher.finalize().as_bytes();
+
+        let stored_len = (inner_bytes.len() + raw_bytes.len() + blake3_hash.len()) as u32;
+        let outer = FrameOuterHeader::new(stored_len, self.seq);
+        self.seq += 1;
+
+        outer.write_to(&mut self.writer)?;
+        self.writer.write_all(&inner_bytes)?;
+        self.writer.write_all(&raw_bytes)?;
+        self.writer.write_all(&blake3_hash)?;
+
+        Ok(())
+    }
+
+    /// Commits the index region and pins the 128-byte ZurFooter at EOF
+    pub fn finalize(mut self) -> Result<ZurFooter, ZurError> {
+        self.flush_current_block()?;
+
+        // Write INDEX_PAGE and PAGE_TABLE frames
+        let (index_offset, index_length, index_hash) =
+            self.index
+                .write_index_region(&mut self.writer, &mut self.seq, self.generation)?;
+
+        // Compute container root hash (Merkle root combining index hash and entry count)
+        let mut root_hasher = blake3::Hasher::new();
+        root_hasher.update(&index_hash);
+        root_hasher.update(&self.total_raw_bytes.to_le_bytes());
+        root_hasher.update(&(self.index.entries.len() as u64).to_le_bytes());
+        let root_hash = *root_hasher.finalize().as_bytes();
+
+        let footer = ZurFooter {
+            footer_magic: FOOTER_MAGIC,
+            generation: self.generation,
+            index_offset,
+            index_length,
+            index_hash,
+            root_hash,
+            prev_footer_offset: 0,
+            total_raw_bytes: self.total_raw_bytes,
+            entry_count: self.index.entries.len() as u64,
+            reserved: 0,
+            footer_crc32: 0,
+        };
+
+        // Write 128-byte footer pinned at EOF
+        footer.write_to(&mut self.writer)?;
+        self.writer.flush()?;
+
+        Ok(footer)
+    }
+}

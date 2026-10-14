@@ -1,0 +1,21 @@
+[package]
+name = "zur-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Reference implementation of the .zur (Universal Archive) format"
+
+[dependencies]
+zur-spec = { path = "../zur-spec" }
+crc32fast.workspace = true
+blake3.workspace = true
+zstd.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+byteorder.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

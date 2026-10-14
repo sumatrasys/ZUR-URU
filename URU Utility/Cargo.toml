@@ -6,6 +6,7 @@ members = [
     "crates/uru-crypto",
     "crates/uru-codec",
     "crates/uru-hardware",
+    "crates/uru-vfs",
     "crates/uru-cli",
 ]
 
@@ -46,6 +47,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 toml = "0.8"
 raw-cpuid = "11.1"
+fuser = { version = "0.15", default-features = false }
 
 # Internal Workspace Crates
 uru-policy = { path = "crates/uru-policy" }
@@ -53,3 +55,5 @@ uru-crypto = { path = "crates/uru-crypto" }
 uru-codec = { path = "crates/uru-codec" }
 uru-hardware = { path = "crates/uru-hardware" }
 uru-core = { path = "crates/uru-core" }
+uru-vfs = { path = "crates/uru-vfs" }
+zur-core = { path = "../ZUR Format/crates/zur-core" }

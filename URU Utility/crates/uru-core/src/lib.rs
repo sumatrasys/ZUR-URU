@@ -138,11 +138,19 @@ impl UruEngine {
                 reader.read_to_end(&mut raw_buf)?;
                 hash_tee.update(&raw_buf);
 
-                let cursor = std::io::Cursor::new(raw_buf);
+                let cursor = std::io::Cursor::new(&raw_buf);
                 let mut zip = zip::ZipArchive::new(cursor)?;
 
+                struct SafeZipItem {
+                    index: usize,
+                    target_path: PathBuf,
+                    mode: Option<u32>,
+                }
+
+                let mut valid_files = Vec::new();
+
                 for i in 0..zip.len() {
-                    let mut entry = zip.by_index(i)?;
+                    let entry = zip.by_index(i)?;
                     let raw_name = entry.name().to_string();
 
                     // Security check 1: Parse and sanitize canonical path
@@ -179,25 +187,57 @@ impl UruEngine {
                         if let Some(parent) = target_path.parent() {
                             std::fs::create_dir_all(parent)?;
                         }
+                        valid_files.push(SafeZipItem {
+                            index: i,
+                            target_path,
+                            mode: entry.unix_mode(),
+                        });
+                    }
+                }
 
-                        let mut out_file = File::create(&target_path)?;
-                        let copied = std::io::copy(&mut entry, &mut out_file)?;
-                        bytes_extracted += copied;
-                        files_extracted += 1;
+                // Parallel decompression and extraction via Rayon
+                use rayon::prelude::*;
+                let raw_bytes_ref = &raw_buf[..];
+                let num_threads = rayon::current_num_threads();
+                let chunk_size = (valid_files.len() / num_threads).max(1);
 
-                        // Clamping file permissions
-                        if let Some(mode) = entry.unix_mode() {
-                            #[cfg(unix)]
-                            {
-                                use std::os::unix::fs::PermissionsExt;
-                                let safe_mode = policy.sanitize_mode(mode);
-                                let _ = std::fs::set_permissions(
-                                    &target_path,
-                                    std::fs::Permissions::from_mode(safe_mode),
-                                );
+                let par_results: Result<Vec<(usize, u64)>, std::io::Error> = valid_files
+                    .par_chunks(chunk_size)
+                    .map(|chunk| {
+                        let cursor = std::io::Cursor::new(raw_bytes_ref);
+                        let mut local_zip = zip::ZipArchive::new(cursor)
+                            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+                        let mut local_count = 0;
+                        let mut local_bytes = 0;
+
+                        for item in chunk {
+                            let mut entry = local_zip.by_index(item.index)
+                                .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+                            let mut out_file = File::create(&item.target_path)?;
+                            let copied = std::io::copy(&mut entry, &mut out_file)?;
+                            local_count += 1;
+                            local_bytes += copied;
+
+                            if let Some(mode) = item.mode {
+                                #[cfg(unix)]
+                                {
+                                    use std::os::unix::fs::PermissionsExt;
+                                    let safe_mode = policy.sanitize_mode(mode);
+                                    let _ = std::fs::set_permissions(
+                                        &item.target_path,
+                                        std::fs::Permissions::from_mode(safe_mode),
+                                    );
+                                }
                             }
                         }
-                    }
+
+                        Ok((local_count, local_bytes))
+                    })
+                    .collect();
+
+                for (count, bytes) in par_results? {
+                    files_extracted += count;
+                    bytes_extracted += bytes;
                 }
             }
             ArchiveFormat::Tar | ArchiveFormat::TarGz | ArchiveFormat::TarZst => {
@@ -259,9 +299,53 @@ impl UruEngine {
                 }
             }
             ArchiveFormat::Zur => {
-                return Err(CoreError::UnsupportedFormat(
-                    ".zur native decoding will be fully wired in Milestone M5".to_string(),
-                ));
+                let file = File::open(archive_path)?;
+                let mut reader = zur_core::ZurReader::open(file)
+                    .map_err(|e| CoreError::Corruption(format!("Failed to open .zur archive: {}", e)))?;
+
+                let entries = reader.entries().to_vec();
+                for entry in &entries {
+                    let rel_path = match reader.get_path(entry.entry_id) {
+                        Some(p) => p.to_string(),
+                        None => continue,
+                    };
+
+                    let canonical = match CanonicalPath::parse(&rel_path) {
+                        Ok(p) => p,
+                        Err(e) => {
+                            warn!("Blocked dangerous .zur entry '{}': {}", rel_path, e);
+                            skipped_hazards.push(format!("{}: {}", rel_path, e));
+                            continue;
+                        }
+                    };
+
+                    let target_path = match canonical.resolve_beneath(dest_dir) {
+                        Ok(p) => p,
+                        Err(e) => {
+                            skipped_hazards.push(format!("{}: {}", rel_path, e));
+                            continue;
+                        }
+                    };
+
+                    if let Err(e) = policy.check_ratio(1, entry.file_size) {
+                        skipped_hazards.push(format!("{}: {}", rel_path, e));
+                        continue;
+                    }
+
+                    if entry.entry_type == 1 {
+                        std::fs::create_dir_all(&target_path)?;
+                    } else if entry.entry_type == 0 {
+                        if let Some(parent) = target_path.parent() {
+                            std::fs::create_dir_all(parent)?;
+                        }
+                        let mut out_file = File::create(&target_path)?;
+                        let bytes = reader
+                            .read_entry(entry, &mut out_file)
+                            .map_err(|e| CoreError::Corruption(format!("Failed to extract entry: {}", e)))?;
+                        bytes_extracted += bytes;
+                        files_extracted += 1;
+                    }
+                }
             }
         }
 
@@ -322,7 +406,20 @@ impl UruEngine {
                 }
             }
             ArchiveFormat::Zur => {
-                return Err(CoreError::UnsupportedFormat(".zur listing in M5".to_string()));
+                let file = File::open(archive_path)?;
+                let reader = zur_core::ZurReader::open(file)
+                    .map_err(|e| CoreError::Corruption(format!("Failed to open .zur archive: {}", e)))?;
+
+                for entry in reader.entries() {
+                    let rel_path = reader.get_path(entry.entry_id).unwrap_or(&entry.name).to_string();
+                    list.push(ArchiveEntryInfo {
+                        name: rel_path,
+                        uncompressed_size: entry.file_size,
+                        compressed_size: None,
+                        is_dir: entry.entry_type == 1,
+                        mode: Some(entry.mode),
+                    });
+                }
             }
         }
 
@@ -396,7 +493,38 @@ impl UruEngine {
                 }
                 tar.finish()?;
             }
-            _ => return Err(CoreError::UnsupportedFormat("Creation for this format deferred to M3/M5".to_string())),
+            ArchiveFormat::Zur => {
+                let file = File::create(archive_path)?;
+                let mut writer = zur_core::ZurWriter::new(file)
+                    .map_err(|e| CoreError::Corruption(format!("Failed to initialize ZurWriter: {}", e)))?;
+
+                for src in sources {
+                    if src.is_file() {
+                        let name = src.file_name().unwrap().to_string_lossy();
+                        let mut f = File::open(src)?;
+                        let meta = src.metadata()?;
+                        let mode = {
+                            #[cfg(unix)]
+                            {
+                                use std::os::unix::fs::PermissionsExt;
+                                meta.permissions().mode()
+                            }
+                            #[cfg(not(unix))]
+                            {
+                                0o644
+                            }
+                        };
+                        writer.add_file(0, &name, mode, 0, &mut f)
+                            .map_err(|e| CoreError::Corruption(e.to_string()))?;
+                    } else if src.is_dir() {
+                        writer.add_tree(src)
+                            .map_err(|e| CoreError::Corruption(e.to_string()))?;
+                    }
+                }
+                writer.finalize()
+                    .map_err(|e| CoreError::Corruption(format!("Failed to finalize Zur archive: {}", e)))?;
+            }
+            _ => return Err(CoreError::UnsupportedFormat("Tar uncompressed creation not implemented".to_string())),
         }
 
         // Compute hash of the created archive

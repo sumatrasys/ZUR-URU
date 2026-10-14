@@ -94,6 +94,16 @@ enum Commands {
         #[arg(long = "hash")]
         hash: Option<String>,
     },
+
+    /// Instant zero-extraction virtual filesystem mount (Ghost-Mount VFS)
+    #[command(name = "mount")]
+    Mount {
+        /// Archive file to mount (.zip, .zur)
+        archive: PathBuf,
+
+        /// Mountpoint directory
+        mountpoint: PathBuf,
+    },
 }
 
 fn main() -> anyhow::Result<()> {
@@ -153,12 +163,15 @@ fn main() -> anyhow::Result<()> {
                 "zip" => ArchiveFormat::Zip,
                 "gz" | "tgz" => ArchiveFormat::TarGz,
                 "zst" | "tzst" => ArchiveFormat::TarZst,
+                "zur" => ArchiveFormat::Zur,
                 _ => {
                     let name = archive.to_string_lossy().to_lowercase();
                     if name.ends_with(".tar.gz") {
                         ArchiveFormat::TarGz
                     } else if name.ends_with(".tar.zst") {
                         ArchiveFormat::TarZst
+                    } else if name.ends_with(".zur") {
+                        ArchiveFormat::Zur
                     } else {
                         ArchiveFormat::Zip
                     }
@@ -303,6 +316,27 @@ fn main() -> anyhow::Result<()> {
                 println!("⚓ [URU] Verifying archive structure for '{}'...", archive.display());
                 let list = UruEngine::list(&archive)?;
                 println!("✔ Valid archive containing {} entries.", list.len());
+            }
+        }
+        Commands::Mount { archive, mountpoint } => {
+            println!("⚓ [URU] Ghost-Mounting '{}' -> '{}'...", archive.display(), mountpoint.display());
+            std::fs::create_dir_all(&mountpoint)?;
+            let vfs = uru_vfs::GhostArchiveVfs::new(&archive)?;
+            println!("✔ VFS Inode Tree indexed: {} inodes", vfs.inodes.len());
+            println!("  Mounted read-only at '{}'. Press Ctrl+C to unmount.", mountpoint.display());
+
+            #[cfg(target_os = "linux")]
+            {
+                use fuser::MountOption;
+                let options = vec![
+                    MountOption::RO,
+                    MountOption::FSName("uru-ghost-mount".to_string()),
+                ];
+                fuser::mount2(vfs, &mountpoint, &options)?;
+            }
+            #[cfg(not(target_os = "linux"))]
+            {
+                eprintln!("Ghost-Mount VFS on this OS requires WinFsp/macFUSE.");
             }
         }
     }
