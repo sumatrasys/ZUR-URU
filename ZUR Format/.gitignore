@@ -1,0 +1,4 @@
+target/
+libzur-minimal/bin/
+libzur-minimal/*.a
+libzur-minimal/src/*.o
