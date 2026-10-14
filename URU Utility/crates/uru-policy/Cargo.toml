@@ -1,0 +1,12 @@
+[package]
+name = "uru-policy"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Safe-by-default security policies, path sanitization, and sandboxing for URU"
+
+[dependencies]
+thiserror.workspace = true
+tracing.workspace = true
+serde.workspace = true

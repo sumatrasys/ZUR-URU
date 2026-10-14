@@ -1,0 +1,14 @@
+[package]
+name = "uru-codec"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Pluggable CompressionEngine trait and dynamically switched codec backends for URU"
+
+[dependencies]
+flate2.workspace = true
+zstd.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+tracing.workspace = true

@@ -1,0 +1,55 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/uru-core",
+    "crates/uru-policy",
+    "crates/uru-crypto",
+    "crates/uru-codec",
+    "crates/uru-hardware",
+    "crates/uru-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["URU Project Contributors"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/uru-project/uru"
+keywords = ["archive", "compression", "zip", "tar", "zur"]
+categories = ["command-line-utilities", "compression"]
+
+[workspace.dependencies]
+# Cryptography & Integrity
+blake3 = "1.5"
+sha2 = "0.10"
+twox-hash = "1.6"
+
+# Codecs & Compression
+flate2 = "1.0"
+zstd = "0.13"
+
+# Archive formats
+tar = "0.4"
+zip = { version = "2.1", default-features = false, features = ["deflate", "bzip2", "time"] }
+
+# CLI & Terminal Experience
+clap = { version = "4.5", features = ["derive", "cargo"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+indicatif = "0.17"
+
+# Concurrency & Systems
+rayon = "1.10"
+thiserror = "1.0"
+anyhow = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+raw-cpuid = "11.1"
+
+# Internal Workspace Crates
+uru-policy = { path = "crates/uru-policy" }
+uru-crypto = { path = "crates/uru-crypto" }
+uru-codec = { path = "crates/uru-codec" }
+uru-hardware = { path = "crates/uru-hardware" }
+uru-core = { path = "crates/uru-core" }

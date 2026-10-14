@@ -1,0 +1,14 @@
+[package]
+name = "uru-hardware"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "CPUID vectoring, hardware topology prober, and dynamic capability pack suggestions for URU"
+
+[dependencies]
+serde.workspace = true
+tracing.workspace = true
+
+[target.'cfg(any(target_arch = "x86", target_arch = "x86_64"))'.dependencies]
+raw-cpuid.workspace = true

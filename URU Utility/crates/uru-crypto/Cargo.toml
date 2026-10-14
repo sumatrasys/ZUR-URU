@@ -1,0 +1,14 @@
+[package]
+name = "uru-crypto"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "SIMD Multi-Hash Tee and Cryptographic Verification for URU"
+
+[dependencies]
+blake3.workspace = true
+sha2.workspace = true
+twox-hash.workspace = true
+thiserror.workspace = true
+serde.workspace = true
