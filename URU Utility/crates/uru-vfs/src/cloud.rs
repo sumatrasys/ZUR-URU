@@ -1,3 +1,6 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
 

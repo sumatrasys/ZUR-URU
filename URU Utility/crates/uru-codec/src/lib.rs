@@ -1,7 +1,13 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 use flate2::read::{GzDecoder, GzEncoder};
 use flate2::Compression;
 use std::io::Read;
 use thiserror::Error;
+
+pub mod numeric;
+pub mod prefilter;
 
 #[derive(Error, Debug)]
 pub enum CodecError {
@@ -27,13 +33,17 @@ pub enum Algorithm {
 pub struct CodecParams {
     pub level: u32,
     pub dictionary_size: usize,
+    /// Maximum decompressed output size allowed (guards against decompression bombs).
+    /// Defaults to 256 MiB. Callers should set this from MemoryGovernor::codec_dict_bytes.
+    pub max_output_bytes: usize,
 }
 
 impl Default for CodecParams {
     fn default() -> Self {
         Self {
             level: 6,
-            dictionary_size: 4 * 1024 * 1024, // 4 MiB
+            dictionary_size: 4 * 1024 * 1024, // 4 MiB dictionary
+            max_output_bytes: 256 * 1024 * 1024, // 256 MiB safe default
         }
     }
 }
@@ -42,6 +52,11 @@ pub trait CompressionEngine: Send + Sync {
     fn algorithm(&self) -> Algorithm;
     fn compress(&self, input: &[u8], params: &CodecParams) -> Result<Vec<u8>, CodecError>;
     fn decompress(&self, input: &[u8]) -> Result<Vec<u8>, CodecError>;
+    /// Decompress with an explicit output size ceiling (default: calls decompress).
+    /// Override in engines that support a configurable limit (e.g. ZstdEngine).
+    fn decompress_bounded(&self, input: &[u8], _max_output_bytes: usize) -> Result<Vec<u8>, CodecError> {
+        self.decompress(input)
+    }
     fn is_hardware_accelerated(&self) -> bool {
         false
     }
@@ -103,8 +118,12 @@ impl CompressionEngine for ZstdEngine {
     }
 
     fn decompress(&self, input: &[u8]) -> Result<Vec<u8>, CodecError> {
-        // Safe limit: default max 64 MiB block
-        let decompressed = zstd::bulk::decompress(input, 64 * 1024 * 1024)?;
+        // Use the default 256 MiB ceiling; prefer decompress_bounded when governor is available.
+        self.decompress_bounded(input, CodecParams::default().max_output_bytes)
+    }
+
+    fn decompress_bounded(&self, input: &[u8], max_output_bytes: usize) -> Result<Vec<u8>, CodecError> {
+        let decompressed = zstd::bulk::decompress(input, max_output_bytes)?;
         Ok(decompressed)
     }
 }

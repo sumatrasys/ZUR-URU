@@ -1,0 +1,13 @@
+[package]
+name = "uru-lidar-spatial"
+version = "1.0.0"
+edition = "2021"
+authors = ["Saleesh <https://github.com/saleesh4u>"]
+license = "MIT OR Apache-2.0"
+description = "LiDAR 3D Point Cloud Spatial Sorter & Delta Filter for URU"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Pure zero-dependency Rust for maximum portability and speed

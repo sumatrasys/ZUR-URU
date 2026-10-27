@@ -1,3 +1,6 @@
+# Project Architect: Saleesh (https://github.com/saleesh4u)
+# Contact: https://github.com/saleesh4u
+
 """
 URU Compression & Archive Universal Python Bindings
 High-throughput, memory-governed archive operations and silicon telemetry prober.
@@ -96,6 +99,14 @@ def _get_lib() -> ctypes.CDLL:
         ]
 
     return _lib
+
+
+# Pre-warm dynamic library at module import time to avoid first-call latency spike.
+try:
+    _lib = _get_lib()
+except Exception:
+    # Deferred load: library might be compiled after installation or specified via LIBURU_PATH
+    pass
 
 
 class UruError(Exception):

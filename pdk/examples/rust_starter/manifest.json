@@ -1,0 +1,15 @@
+{
+  "name": "uru-rust-starter",
+  "version": "1.0.0",
+  "author": "Rust Developer <rustacean@example.com>",
+  "license": "MIT OR Apache-2.0",
+  "homepage": "https://github.com/developer/uru-rust-plugin",
+  "target_os": "any",
+  "target_arch": "any",
+  "capabilities": ["CHUNK_TRANSFORM", "RUST_ACCEL"],
+  "supported_extensions": [".dat", ".bin"],
+  "description": "Safe Rust cdylib acceleration plugin for URU.",
+  "detailed_description": "Implements high-speed data transformation using 100% memory-safe Rust compiled as a cdylib conforming to the frozen C-ABI UruPluginInterface.\n\nDemonstrates zero-dependency data filtering, thread-safe concurrent execution, and bit-exact reconstruction.",
+  "how_to_use": "Usage Instructions:\n1. Build release library: cargo build --release\n2. Package container: uru plugin package -m manifest.json -p target/release/libmy_plugin.so -k key.pem -o my_plugin.npack\n3. Install via URU GUI (Options -> Plugins) or copy to plugins directory.",
+  "payload_hash_blake3": ""
+}

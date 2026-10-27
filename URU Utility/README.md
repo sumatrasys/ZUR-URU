@@ -3,108 +3,228 @@
 [![License: MIT or Apache-2.0](https://img.shields.io/badge/License-MIT%20or%20Apache--2.0-blue.svg)](LICENSE-MIT)
 [![Build Status](https://img.shields.io/badge/Build-Passing-brightgreen.svg)]()
 [![Rust](https://img.shields.io/badge/Rust-1.80%2B-orange.svg)]()
+[![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20macOS%20%7C%20Windows-blue.svg)]()
 
 > **The Trustworthy, High-Performance Systems Archiver**  
-> Engineered in Rust with hardware-saturating asynchronous I/O, inline SIMD cryptographic verification, and safe-by-default execution.
+> Engineered in safe Rust with hardware-saturating asynchronous I/O, inline SIMD cryptographic verification, memory governance, zero-residue OS integration, and safe-by-default execution.
 
 ---
 
 ## ⚓ Overview
 
-URU is an ultra-modern systems archive utility designed to replace legacy tools (7-Zip, WinRAR, bsdtar). It saturates PCIe 4.0/5.0 NVMe drives, blocks archive-borne exploits by default, computes inline multi-hash cryptographic checksums in a single pass, and serves as the official host engine for the upcoming [`.zur` format](../ZUR%20Format/ARCHITECTURE_AND_PROJECT_PLAN.md).
+URU is a next-generation systems archive utility engineered to surpass legacy archivers (7-Zip, WinRAR, bsdtar). It saturates PCIe 4.0/5.0 NVMe drives via Direct I/O (`O_DIRECT`), blocks archive-borne exploits by default, computes inline multi-hash cryptographic checksums in a single pass, provides instant read-only Ghost-Mount virtual filesystem access, and serves as the reference host implementation for the next-generation [`.zur` format](../../ZUR%20Format/ARCHITECTURE_AND_PROJECT_PLAN.md).
 
 ---
 
 ## 🚀 Key Features
 
-* **Safe-by-Default Extraction:** Tokenized canonical path parsing neutralizes Zip Slip (`..`, `.`), absolute path escapes (`/`, `C:\`), and NTFS Alternate Data Streams (`:`) before filesystem allocation.
-* **Zip-Bomb & Ratio Defenses:** Enforces dynamic expansion ratios and memory ceilings, preventing decompression memory exhaustion attacks.
-* **Single-Pass Multi-Hash Tee:** Computes `BLAKE3`, `SHA-256`, and `XXH64` simultaneously in CPU cache during a single I/O pass.
-* **Silicon Topology Probing (`uru probe`):** Interrogates host CPU vector capabilities (AVX2, AVX-512, ARM NEON) and recommends hardware acceleration packs (`.npack`).
-* **Clean-Room & Zero-Copyleft:** Built 100% in safe Rust under permissive dual licenses (Apache-2.0 / MIT) with zero copyleft dependencies.
+* **Safe-by-Default Security Envelope (`uru-policy`):** Tokenized canonical path parsing neutralizes Zip Slip (`..`, `.`), absolute path escapes (`/`, `C:\`), NTFS Alternate Data Streams (`:`), and null byte injection before filesystem allocation. Strips elevated Unix permissions (`setuid`, `setgid`, `sticky`).
+* **Decompression Bomb & Memory Governor (`uru-hardware`):** Strictly enforces expansion ratio ceilings (default 1000:1) and caps decompression RAM consumption via `/proc/meminfo` and RSS tracking.
+* **Single-Pass SIMD Multi-Hash Tee (`uru-crypto`):** Computes `BLAKE3`, `SHA-256`, and `XXH64` concurrently in CPU cache during a single streaming pass—zero extra I/O overhead.
+* **Silicon Topology Probing (`uru probe`):** Probes CPU SIMD extensions (AVX2, AVX-512, ARM NEON), host memory budget, and GPUs (NVIDIA CUDA, AMD ROCm, Intel OneAPI, Apple Metal).
+* **Ghost-Mount VFS (`uru mount` / `uru-vfs`):** Instant zero-extraction mount via FUSE (Linux) and WinFsp (Windows) backed by a 64 MiB LRU block cache and HTTP Range cloud support.
+* **Resilient Bit-Rot Self-Healing (`uru seal` / `uru repair`):** Cauchy Reed-Solomon erasure coding enables recovery from physical storage bit-rot and partial file corruption.
+* **Cryptographic Signatures (`uru keygen` / `uru verify`):** Ed25519 asymmetric signatures and Argon2id / XChaCha20-Poly1305 authenticated encryption.
+* **Zero-Residue Lifecycle Management (`uru-manifest`):** Clean uninstall support, transactional manifest logging, and atomic shell/registry integration.
+* **Cross-Language Integration:** First-class C ABI shared library (`uru-ffi` / `liburu.so`) and high-level Python bindings (`uru-py`).
+* **Clean-Room & Zero-Copyleft:** Built 100% in safe Rust under dual MIT/Apache-2.0 licenses with zero GPL/LGPL dependencies (enforced by cargo-deny).
 
 ---
 
 ## 📦 Workspace Architecture
 
-```
-URU Utility/
-├── crates/
-│   ├── uru-policy/     # Security envelope, path sanitization, Zip Slip rejection, ratio limits
-│   ├── uru-crypto/     # SIMD Multi-Hash Tee (BLAKE3, SHA-256, XXH64) and verification
-│   ├── uru-codec/      # CompressionEngine trait & pluggable backends (Store, Deflate, Zstd)
-│   ├── uru-hardware/   # CPUID vectoring & hardware topology prober
-│   ├── uru-core/       # Core orchestrator, safe archive parsers (ZIP, TAR, GZ, ZST)
-│   └── uru-cli/        # High-performance terminal CLI (uru executable)
-├── Cargo.toml          # Virtual workspace root
-├── .deny.toml          # Automated copyleft rejection gatekeeper
-├── LICENSE-MIT         # Permissive MIT License
-└── LICENSE-APACHE      # Permissive Apache-2.0 License
-```
+The `URU Utility` workspace is organized into modular crates:
+
+| Crate | Responsibility |
+|---|---|
+| [`uru-policy`](crates/uru-policy/) | Security envelope, tokenized path sanitization, Zip Slip rejection, ratio limits |
+| [`uru-crypto`](crates/uru-crypto/) | SIMD multi-hash tee (BLAKE3 + SHA-256 + XXH64), clipboard hash sniffing |
+| [`uru-codec`](crates/uru-codec/) | `CompressionEngine` trait with Store, Deflate, Zstandard, and LZMA2 engines |
+| [`uru-hardware`](crates/uru-hardware/) | Silicon topology probing, MemoryGovernor, Direct I/O (`O_DIRECT`) aligned buffers |
+| [`uru-core`](crates/uru-core/) | Universal format orchestrator (ZIP, TAR, TAR.GZ, TAR.ZST, ZUR), SFX, Git auditor |
+| [`uru-vfs`](crates/uru-vfs/) | Ghost-Mount VFS engine (FUSE / WinFsp stubs), LRU block cache, HTTP Range reader |
+| [`uru-plugin-abi`](crates/uru-plugin-abi/) | Stable C-ABI plugin interface and signed `.npack` hardware acceleration loader |
+| [`uru-manifest`](crates/uru-manifest/) | Transactional installation manifest, OS desktop/shell integration, clean uninstall |
+| [`uru-ffi`](crates/uru-ffi/) | C-compatible dynamic library (`liburu.so` / `uru.dll`) for third-party embedding |
+| [`uru-cli`](crates/uru-cli/) | Production command-line binary (`uru`) |
+| [`bindings/python`](bindings/python/) | `uru-py` universal Python bindings with native `liburu` dynamic loading |
 
 ---
 
-## 🛠️ Building & Running
+## 🛠️ Building & Testing
 
 ### Prerequisites
 * Rust toolchain (1.80+): `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`
+* C Compiler (optional, for C ABI tests and `libzur-minimal`): `gcc` or `clang`
 
-### Build
+### Build Release Binaries
 ```bash
-# Build release binary
+# Build the CLI executable
 cargo build --release --bin uru
 
-# The binary will be available at target/release/uru
+# Build the C-compatible dynamic library (target/release/liburu.so)
+cargo build --release -p uru-ffi
 ```
 
-### Run Tests
+### Run Comprehensive Test Suite
 ```bash
-cargo test
+# Run all workspace unit, integration, and security tests
+cargo test --workspace
 ```
 
 ---
 
-## 💻 CLI Usage Examples
+## 💻 CLI Commands & Usage
 
-### 1. Safe Extraction (`uru x`)
+URU provides 13 high-performance commands:
+
+### 1. Extract Archives (`uru x`)
+Safely unpacks archives with automatic directory traversal rejection and privilege sanitization.
 ```bash
-# Extract with safe-by-default sanitization (neutralizes traversal attacks)
-uru x archive.zip -o ./destination
+# Basic safe extraction
+uru x archive.tar.zst -o ./destination
+
+# Constrain extraction to 512 MB RAM ceiling
+uru x archive.zip -o ./destination --max-memory 512MB
+
+# Enable Direct I/O for maximum PCIe NVMe throughput
+uru x large_dataset.zur -o /mnt/nvme --direct-io
+
+# Require valid Ed25519 signature before extracting
+uru x package.zur -o ./out --require-signature
 ```
 
-### 2. Create an Archive (`uru a`)
+### 2. Create Archives (`uru a`)
+Compress files or directories into high-performance archives.
 ```bash
-# Create a high-performance archive with inline hash verification
-uru a backup.tar.zst ./data -l 6
-uru a project.zip ./src ./Cargo.toml -l 9
+# Standard archive creation (Zstandard level 6)
+uru a backup.tar.zst ./data
+
+# Using workload profiles (fast, balanced, ultra-dense)
+uru a release.tar.zst ./build --profile ultra-dense
+
+# Create self-extracting archive (SFX executable)
+uru a installer ./src --sfx
+
+# Cryptographically sign a .zur archive
+uru a secure_dist.zur ./assets --sign-key release.key
 ```
 
 ### 3. List Archive Contents (`uru l`)
+Inspect file listings without extracting to disk.
 ```bash
 # Human-readable table
-uru l dataset.zip
+uru l archive.zur
 
-# Machine-readable JSON for CI/CD pipelines
-uru l dataset.zip --json
+# Machine-readable JSON output for automated CI/CD pipelines
+uru l archive.zip --json
 ```
 
-### 4. Supply-Chain & Hash Verification (`uru verify`)
+### 4. Test Archive Integrity (`uru t`)
+Performs decompression verification and block integrity checks.
 ```bash
-# Verify release archive against Git commit (CVE-2024-3094 backdoor detection)
-uru verify release.tar.gz --against git:v1.0.0
-
-# Verify single-pass cryptographic hash (BLAKE3, SHA-256, or XXH64)
-uru verify release.tar.gz --hash 7e44a0fc9db13b741dda375a77f0b423f0a9d7d195609e96b96b660911518e45
+uru t archive.tar.zst
 ```
 
-### 5. Hardware Topology Prober (`uru probe`)
+### 5. Probe Silicon & Hardware (`uru probe`)
+Discovers CPU SIMD extensions, system RAM topology, and GPU acceleration.
 ```bash
 uru probe
 ```
 
+### 6. Benchmark Performance (`uru bench`)
+Measures decompression throughput and latency on disk or target directories.
+```bash
+uru bench archive.tar.zst --bench-dir /mnt/nvme/bench
+```
+
+### 7. Audit & Verify Integrity (`uru verify`)
+Verify cryptographic hashes, embedded Ed25519 signatures, or audit release archives against Git commits.
+```bash
+# Check against Git commit (detects supply-chain backdoors e.g. CVE-2024-3094)
+uru verify release.tar.gz --against git:v1.0.0
+
+# Verify against expected hash (BLAKE3, SHA-256, or XXH64)
+uru verify release.tar.gz --hash <HASH>
+
+# Verify embedded Ed25519 signature in .zur container
+uru verify package.zur --signature --pubkey <64-HEX-PUBKEY>
+```
+
+### 8. Generate Ed25519 Keypairs (`uru keygen`)
+Generates Ed25519 private keys and displays public key IDs.
+```bash
+uru keygen -o release.key
+```
+
+### 9. Instant Ghost-Mount VFS (`uru mount`)
+Mounts an archive as a read-only filesystem without extracting it to disk.
+```bash
+uru mount archive.zur /mnt/archive
+```
+
+### 10. Seal with Erasure Coding (`uru seal`)
+Injects Cauchy Reed-Solomon parity data into an archive for bit-rot immunity.
+```bash
+# Seal with 10% parity overhead (recovers up to 10% damaged bytes)
+uru seal archive.zur --parity-percent 10
+```
+
+### 11. Repair Corrupted Archives (`uru repair`)
+Scans and reconstructs corrupted or truncated archives using Reed-Solomon parity frames.
+```bash
+uru repair corrupted.zur -o repaired.zur
+```
+
+### 12. Interactive Telemetry Cockpit (`uru cockpit`)
+Displays real-time silicon capabilities and Shannon entropy heatmaps for binary data analysis.
+```bash
+uru cockpit firmware.bin
+```
+
+### 13. Zero-Residue Uninstall (`uru uninstall`)
+Purges shell extensions, OS context menus, and registry entries without leaving orphaned files.
+```bash
+uru uninstall --purge-config
+```
+
 ---
 
-## 📚 Documentation & Project Plans
-* [URU Systems Architecture Blueprint & Technical Plan](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/URU%20Utility/ARCHITECTURE_AND_PROJECT_PLAN.md)
-* [Dual-Track IP & Licensing Strategy](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/docs/LICENSING_AND_IP_STRATEGY.md)
-* [ZUR Format Specification & Roadmap](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/ZUR%20Format/ARCHITECTURE_AND_PROJECT_PLAN.md)
+## 🐍 Python Bindings (`uru-py`)
+
+Install or use Python bindings directly:
+```python
+import uru
+
+# Probe silicon topology
+info = uru.probe_hardware()
+print(f"Cores: {info['logical_cores']}, RAM: {info['total_ram_bytes']}")
+
+# Safe archive extraction
+uru.extract("dataset.tar.zst", "./output", max_memory="1GB")
+
+# Create signed .zur archive
+uru.create("data.zur", ["file1.txt", "file2.csv"], codec="zstd", level=6)
+
+# Verify archive integrity
+root_hash = uru.verify("data.zur")
+print(f"Verified Root Hash: {root_hash}")
+```
+
+---
+
+## 📄 License
+
+URU is dual-licensed under:
+* **MIT License** ([LICENSE-MIT](LICENSE-MIT))
+* **Apache License 2.0** ([LICENSE-APACHE](LICENSE-APACHE))
+
+Free for personal, academic, and commercial use.
+
+---
+
+## 👤 Project Architect & Contact
+
+* **Project Architect:** Saleesh
+* **Contact & Profile:** [https://github.com/saleesh4u](https://github.com/saleesh4u)
+

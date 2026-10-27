@@ -1,3 +1,6 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 use serde::{Deserialize, Serialize};
 use std::fs::File;
 use std::io::{Read, Write};
@@ -191,8 +194,8 @@ pub mod shell {
         format!(
             r#"[Desktop Entry]
 Type=Application
-Name=URU Systems Archiver
-Comment=Safe-by-default, Hardware-saturating Systems Archiver
+Name=URU - Universal aRchiving Utility
+Comment=Universal aRchiving Utility
 Exec={exe_path} %F
 Icon=uru
 Terminal=true
@@ -262,7 +265,7 @@ mod tests {
         assert!(reg.contains("C:\\Program Files\\URU\\uru.exe"));
 
         let desktop = shell::generate_linux_desktop_entry("/usr/local/bin/uru");
-        assert!(desktop.contains("Name=URU Systems Archiver"));
+        assert!(desktop.contains("Name=URU - Universal aRchiving Utility"));
         assert!(desktop.contains("Exec=/usr/local/bin/uru"));
     }
 }

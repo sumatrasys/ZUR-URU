@@ -1,0 +1,15 @@
+{
+  "name": "uru-c-starter",
+  "version": "1.0.0",
+  "author": "Your Name <you@example.com>",
+  "license": "MIT OR Apache-2.0",
+  "homepage": "https://github.com/your-username/my-uru-plugin",
+  "target_os": "any",
+  "target_arch": "any",
+  "capabilities": ["CHUNK_TRANSFORM", "C_ACCEL"],
+  "supported_extensions": [".dat", ".bin"],
+  "description": "Short 1-line description of the C plugin.",
+  "detailed_description": "Detailed explanation of what this plugin does, why it exists, the technical transform algorithm, and the compression or throughput advantages it delivers.",
+  "how_to_use": "Step-by-step usage guide:\n1. Place the compiled .so / .dll or packaged .npack in the URU plugins directory.\n2. Open URU -> Options -> Plugins & Hardware Acceleration Packs.\n3. Verify the plugin is listed as Active.\n4. When archiving supported files or invoking via CLI (uru a archive.zur file --plugin <name>), the plugin accelerates processing.",
+  "payload_hash_blake3": ""
+}

@@ -1,0 +1,15 @@
+{
+  "name": "uru-cuda-starter",
+  "version": "1.0.0",
+  "author": "NVIDIA / Third-Party Developer <dev@example.com>",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/developer/uru-cuda-plugin",
+  "target_os": "windows",
+  "target_arch": "x86_64",
+  "capabilities": ["CUDA", "GPU_ACCELERATION", "CHUNK_TRANSFORM"],
+  "supported_extensions": [".bin", ".dat", ".raw"],
+  "description": "High-throughput NVIDIA CUDA tensor acceleration plugin for URU.",
+  "detailed_description": "Offloads data transforms and heavy entropy reduction computations to NVIDIA CUDA GPU Tensor/Streaming Multiprocessors, achieving multi-gigabyte-per-second pipeline saturation.\n\nAutomatically manages asynchronous CUDA streams, page-locked pinned memory transfers, and GPU kernel launches.\n\nIf the system lacks an NVIDIA GPU or the CUDA driver is absent, it returns URU_PLUGIN_ERR_HARDWARE_NA to remain in Standby without crashing.",
+  "how_to_use": "Usage Instructions:\n1. Ensure an NVIDIA GeForce/RTX/Tesla GPU is installed with current display drivers.\n2. Install package into URU plugins directory using the Plugin Manager GUI or CLI.\n3. The plugin will be detected and activated for supported data streams automatically.",
+  "payload_hash_blake3": ""
+}

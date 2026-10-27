@@ -1,3 +1,6 @@
+# Project Architect: Saleesh (https://github.com/saleesh4u)
+# Contact: https://github.com/saleesh4u
+
 CC ?= gcc
 CFLAGS ?= -Wall -Wextra -pedantic -std=c99 -O2 -Iinclude
 AR ?= ar

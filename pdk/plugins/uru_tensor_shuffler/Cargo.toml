@@ -1,0 +1,13 @@
+[package]
+name = "uru-tensor-shuffler"
+version = "1.0.0"
+edition = "2021"
+authors = ["Saleesh <https://github.com/saleesh4u>"]
+license = "MIT OR Apache-2.0"
+description = "AI & LLM Quantized Model Weight Shuffler & Bit-Plane Separator for URU"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Pure zero-dependency safe Rust

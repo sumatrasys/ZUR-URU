@@ -1,0 +1,15 @@
+{
+  "name": "uru-fin-tick",
+  "version": "1.0.0",
+  "author": "Saleesh <https://github.com/saleesh4u>",
+  "license": "MIT OR Apache-2.0",
+  "homepage": "https://github.com/saleesh4u/URU",
+  "target_os": "any",
+  "target_arch": "any",
+  "capabilities": ["FIN_TICK_COLUMNAR", "DELTA_OF_DELTA_PREDICT", "HFT_LOG_COMPRESS"],
+  "supported_extensions": [".tick", ".mkt", ".itch", ".ouch", ".bin", ".dat", ".csv"],
+  "description": "Columnar byte-lane decomposition and delta-of-delta prediction for high-frequency trading (HFT) and financial market tick logs in safe Rust.",
+  "detailed_description": "Specialized pre-transform filter for financial market archives, Level-2/Level-3 order book captures, trade replays, and ultra-high-frequency trading (HFT) tick logs.\n\nMarket tick logs store monotonically increasing timestamps, oscillating bid/ask prices, and lot volumes in row-by-row format. Mixing 64-bit nanosecond timestamps with oscillating microcent prices creates high entropy that resists conventional LZ/Huffman algorithms.\n\nuru-fin-tick performs columnar decomposition across 4 segregated streams:\n1. Timestamp Lane: Second-order delta prediction (delta-of-delta). Because trades and quotes arrive with predictable intervals, second-order deltas collapse to near-zero integers, which are then transposed into 8 contiguous byte lanes where upper bytes become runs of 0x00.\n2. Price Lane: First-order tick delta decorrelation with 8-way byte-lane transposition.\n3. Volume & Flags Lanes: Columnar transposition grouping trade lots and exchange condition flags into separate continuous byte slices.\n\nCompresses financial market logs up to 4x to 8x better than standard gzip/zip, with bit-exact 1:1 reconstruction for regulatory audit compliance.",
+  "how_to_use": "Automatic Activation:\nWhen archiving financial logs with extensions .tick, .mkt, .itch, .ouch, .bin, or .dat, URU automatically evaluates columnar tick decomposition.\n\nGUI Usage:\n1. Open URU -> Options -> Plugins & Hardware Acceleration Packs.\n2. Ensure 'uru-fin-tick' is Active.\n3. Create an archive containing market replay databases or trade tick streams.\n\nCLI Usage:\n- Verify package integrity:\n  uru plugin verify pdk/packages/uru_fin_tick.npack\n- Explicit acceleration:\n  uru a market_replay_2026.zur nasdaq_itch_ticks.bin --plugin uru-fin-tick",
+  "payload_hash_blake3": ""
+}

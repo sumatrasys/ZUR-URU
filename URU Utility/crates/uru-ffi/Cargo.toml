@@ -1,3 +1,6 @@
+# Project Architect: Saleesh (https://github.com/saleesh4u)
+# Contact: https://github.com/saleesh4u
+
 [package]
 name = "uru-ffi"
 version.workspace = true
@@ -11,9 +14,11 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
 uru-core.workspace = true
+uru-vfs.workspace = true
 uru-hardware.workspace = true
 uru-manifest.workspace = true
 uru-crypto.workspace = true
+uru-pronom.workspace = true
 zur-core.workspace = true
 anyhow.workspace = true
 tracing.workspace = true

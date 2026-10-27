@@ -1,4 +1,7 @@
-use std::collections::BTreeMap;
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
+use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -15,9 +18,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 pub mod cloud;
+pub mod distributed;
 pub mod winfsp;
 
 pub use cloud::HttpRangeReader;
+pub use distributed::{
+    BlockPublishReport, ChunkLocation, ClusterNode, ClusterTelemetry, DistributedChunkProvider,
+    MockClusterMeshProvider, TieredVfsBlockCache, TransportType,
+};
 pub use winfsp::{WinFspGhostMount, WinFspMountConfig};
 
 #[derive(Error, Debug)]
@@ -40,6 +48,8 @@ pub struct InodeEntry {
     pub is_dir: bool,
     pub size: u64,
     pub archive_index: Option<usize>,
+    /// O(1) name → child inode map for fast VFS lookups.
+    pub child_map: HashMap<String, u64>,
     pub children: Vec<u64>,
 }
 
@@ -53,7 +63,7 @@ struct CachedData {
 pub struct VfsBlockCache {
     max_capacity_bytes: usize,
     current_bytes: usize,
-    entries: BTreeMap<u64, CachedData>,
+    entries: HashMap<u64, CachedData>,
 }
 
 impl VfsBlockCache {
@@ -61,7 +71,7 @@ impl VfsBlockCache {
         Self {
             max_capacity_bytes: capacity_bytes.max(4 * 1024 * 1024),
             current_bytes: 0,
-            entries: BTreeMap::new(),
+            entries: HashMap::new(),
         }
     }
 
@@ -130,6 +140,7 @@ impl GhostArchiveVfs {
                 is_dir: true,
                 size: 0,
                 archive_index: None,
+                child_map: HashMap::new(),
                 children: Vec::new(),
             },
         );
@@ -168,19 +179,10 @@ impl GhostArchiveVfs {
                     let is_leaf = depth == parts.len() - 1;
                     let is_dir = if is_leaf { entry.entry_type == 1 } else { true };
 
-                    let existing_ino = {
-                        let parent_entry = inodes.get(&curr_parent).unwrap();
-                        let mut found = None;
-                        for &child_ino in &parent_entry.children {
-                            if let Some(child) = inodes.get(&child_ino) {
-                                if child.name == *part {
-                                    found = Some(child_ino);
-                                    break;
-                                }
-                            }
-                        }
-                        found
-                    };
+                    // O(1) lookup via child_map
+                    let existing_ino = inodes
+                        .get(&curr_parent)
+                        .and_then(|p| p.child_map.get(*part).copied());
 
                     if let Some(child_ino) = existing_ino {
                         curr_parent = child_ino;
@@ -195,11 +197,15 @@ impl GhostArchiveVfs {
                             is_dir,
                             size: if is_leaf { entry.file_size } else { 0 },
                             archive_index: if is_leaf && !is_dir { Some(entry.entry_id as usize) } else { None },
+                            child_map: HashMap::new(),
                             children: Vec::new(),
                         };
 
                         inodes.insert(new_ino, new_entry);
-                        inodes.get_mut(&curr_parent).unwrap().children.push(new_ino);
+                        if let Some(parent) = inodes.get_mut(&curr_parent) {
+                            parent.child_map.insert(part.to_string(), new_ino);
+                            parent.children.push(new_ino);
+                        }
                         curr_parent = new_ino;
                     }
                 }
@@ -225,19 +231,10 @@ impl GhostArchiveVfs {
                     let is_leaf = depth == parts.len() - 1;
                     let is_dir = if is_leaf { entry.is_dir() } else { true };
 
-                    let existing_ino = {
-                        let parent_entry = inodes.get(&curr_parent).unwrap();
-                        let mut found = None;
-                        for &child_ino in &parent_entry.children {
-                            if let Some(child) = inodes.get(&child_ino) {
-                                if child.name == *part {
-                                    found = Some(child_ino);
-                                    break;
-                                }
-                            }
-                        }
-                        found
-                    };
+                    // O(1) lookup via child_map
+                    let existing_ino = inodes
+                        .get(&curr_parent)
+                        .and_then(|p| p.child_map.get(*part).copied());
 
                     if let Some(child_ino) = existing_ino {
                         curr_parent = child_ino;
@@ -252,11 +249,15 @@ impl GhostArchiveVfs {
                             is_dir,
                             size: if is_leaf { entry.size() } else { 0 },
                             archive_index: if is_leaf && !is_dir { Some(i) } else { None },
+                            child_map: HashMap::new(),
                             children: Vec::new(),
                         };
 
                         inodes.insert(new_ino, new_entry);
-                        inodes.get_mut(&curr_parent).unwrap().children.push(new_ino);
+                        if let Some(parent) = inodes.get_mut(&curr_parent) {
+                            parent.child_map.insert(part.to_string(), new_ino);
+                            parent.children.push(new_ino);
+                        }
                         curr_parent = new_ino;
                     }
                 }
@@ -447,6 +448,9 @@ impl Filesystem for GhostArchiveVfs {
 
 #[cfg(target_os = "linux")]
 fn make_attr(node: &InodeEntry) -> FileAttr {
+    // Use the real process uid/gid so mounted files show correct ownership
+    let uid = unsafe { libc::getuid() };
+    let gid = unsafe { libc::getgid() };
     FileAttr {
         ino: node.ino,
         size: node.size,
@@ -460,10 +464,10 @@ fn make_attr(node: &InodeEntry) -> FileAttr {
         } else {
             FileType::RegularFile
         },
-        perm: if node.is_dir { 0o555 } else { 0o444 }, // Read-only
+        perm: if node.is_dir { 0o555 } else { 0o444 }, // Read-only mount
         nlink: if node.is_dir { 2 } else { 1 },
-        uid: 1000,
-        gid: 1000,
+        uid,
+        gid,
         rdev: 0,
         flags: 0,
         blksize: 512,

@@ -4,8 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "uru-py"
-version = "0.1.0"
-authors = [{ name = "URU Project Contributors" }]
+version = "0.3.0"
+authors = [{ name = "Saleesh", email = "contact@saleesh.dev" }]
+maintainers = [{ name = "Saleesh", email = "contact@saleesh.dev" }]
 description = "Universal High-Throughput Archive & Hardware Telemetry Python Bindings"
 readme = "README.md"
 requires-python = ">=3.8"
@@ -17,4 +18,6 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/uru-project/uru"
+Homepage = "https://github.com/saleesh4u"
+Architect = "https://github.com/saleesh4u"
+Contact = "https://github.com/saleesh4u"

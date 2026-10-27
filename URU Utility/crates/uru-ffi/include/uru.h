@@ -1,3 +1,8 @@
+/*
+ * Project Architect: Saleesh (https://github.com/saleesh4u)
+ * Contact: https://github.com/saleesh4u
+ */
+
 /**
  * @file uru.h
  * @brief High-Throughput URU Compression & Archive Universal C-ABI Header
@@ -114,6 +119,102 @@ int32_t uru_entropy_analysis(
     double* out_entropy,
     uint32_t* out_buckets,
     size_t bucket_count,
+    char* err_buf,
+    size_t err_buf_len
+);
+
+/**
+ * @brief Lists entries in an archive and returns JSON array of entry metadata.
+ *
+ * @param archive_path Path to the archive file on disk.
+ * @param out_buf Pre-allocated buffer for JSON output. If NULL, required length is returned.
+ * @param out_buf_len Size in bytes of out_buf.
+ * @param err_buf Pre-allocated buffer for error message string on failure (nullable).
+ * @param err_buf_len Size of err_buf.
+ * @return URU_OK (0) or required byte length on query, negative error code on failure.
+ */
+int32_t uru_list_json(
+    const char* archive_path,
+    char* out_buf,
+    size_t out_buf_len,
+    char* err_buf,
+    size_t err_buf_len
+);
+
+/**
+ * @brief Identifies file format using the compiled PRONOM technical signature registry.
+ */
+int32_t uru_pronom_identify_file(
+    const char* file_path,
+    char* out_buf,
+    size_t out_buf_len,
+    char* err_buf,
+    size_t err_buf_len
+);
+
+/**
+ * @brief Audits archive preservation health score and regulatory compliance.
+ */
+int32_t uru_archive_intelligence_audit(
+    const char* archive_path,
+    char* out_buf,
+    size_t out_buf_len,
+    char* err_buf,
+    size_t err_buf_len
+);
+
+/**
+ * @brief Salvages recognized files from damaged or unindexed archives using PRONOM file carving.
+ */
+int32_t uru_archive_forensic_carve(
+    const char* damaged_archive_path,
+    const char* salvage_dest_dir,
+    char* out_buf,
+    size_t out_buf_len,
+    char* err_buf,
+    size_t err_buf_len
+);
+
+/**
+ * @brief Generates in-archive preview, decoded text, and base64 image thumbnail.
+ */
+int32_t uru_archive_get_entry_preview(
+    const char* archive_path,
+    const char* entry_name,
+    size_t max_bytes,
+    char* out_buf,
+    size_t out_buf_len,
+    char* err_buf,
+    size_t err_buf_len
+);
+
+/**
+ * @brief Compares two archives and generates semantic diff report with delta metrics.
+ */
+int32_t uru_archive_semantic_diff(
+    const char* archive_a,
+    const char* archive_b,
+    char* out_buf,
+    size_t out_buf_len,
+    char* err_buf,
+    size_t err_buf_len
+);
+
+/**
+ * @brief Mounts an archive as a virtual user-mode drive.
+ */
+int32_t uru_vfs_mount_archive(
+    const char* archive_path,
+    const char* mount_point,
+    char* err_buf,
+    size_t err_buf_len
+);
+
+/**
+ * @brief Unmounts a previously mounted virtual user-mode drive.
+ */
+int32_t uru_vfs_unmount_archive(
+    const char* mount_point,
     char* err_buf,
     size_t err_buf_len
 );

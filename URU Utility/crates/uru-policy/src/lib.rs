@@ -1,3 +1,6 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 use std::path::{Component, Path, PathBuf};
 use thiserror::Error;
 
@@ -26,6 +29,9 @@ pub enum PolicyError {
 
     #[error("Target path {0} escapes extraction destination")]
     DestinationEscape(String),
+
+    #[error("Cloaked executable attack detected: {0} masquerades as non-executable content")]
+    CloakedExecutable(String),
 }
 
 /// Tokenized canonical path representing an entry inside an archive.
@@ -154,6 +160,8 @@ pub struct ExtractionPolicy {
     pub allow_symlinks: bool,
     /// Whether to propagate Mark-of-the-Web (Zone.Identifier) (Default: true)
     pub propagate_motw: bool,
+    /// Whether to quarantine or reject cloaked executable files (Default: true)
+    pub quarantine_cloaked_files: bool,
 }
 
 impl Default for ExtractionPolicy {
@@ -164,6 +172,7 @@ impl Default for ExtractionPolicy {
             strip_privileges: true,
             allow_symlinks: false,
             propagate_motw: true,
+            quarantine_cloaked_files: true,
         }
     }
 }

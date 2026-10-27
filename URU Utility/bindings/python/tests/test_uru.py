@@ -1,3 +1,6 @@
+# Project Architect: Saleesh (https://github.com/saleesh4u)
+# Contact: https://github.com/saleesh4u
+
 import os
 import sys
 import tempfile
@@ -13,7 +16,7 @@ class TestUruPythonBindings(unittest.TestCase):
 
     def test_version(self):
         v = uru.version()
-        self.assertEqual(v, "0.1.0")
+        self.assertEqual(v, "0.3.0")
 
     def test_hardware_prober(self):
         topo = uru.probe_hardware()

@@ -1,0 +1,97 @@
+<Window x:Class="UruApp.Views.ForensicCarveWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="URU - Forensic Archive Salvage &amp; File Carving"
+        Height="580" Width="840"
+        MinHeight="460" MinWidth="680"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource BgWindowBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        Icon="/app.ico"
+        FontFamily="Segoe UI Variable Text, Segoe UI, sans-serif">
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /> <!-- Description Banner -->
+            <RowDefinition Height="Auto" /> <!-- Inputs -->
+            <RowDefinition Height="Auto" /> <!-- Progress Bar -->
+            <RowDefinition Height="*" />    <!-- Carved Files Grid -->
+            <RowDefinition Height="Auto" /> <!-- Actions -->
+        </Grid.RowDefinitions>
+
+        <!-- 1. BANNER -->
+        <Border Grid.Row="0" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,15">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                    <Border Background="{DynamicResource BgWindowBrush}" BorderBrush="{DynamicResource GoldBrush}" BorderThickness="1" CornerRadius="12" Padding="8,2" Margin="0,0,8,0">
+                        <TextBlock Text="PRONOM SIGNATURE CARVING ENGINE" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" />
+                    </Border>
+                    <TextBlock Text="FORENSIC RECOVERY" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource EmeraldBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Text="Salvage data from truncated, ransomware-damaged, or corrupt archives without index headers." FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4" />
+                <TextBlock Text="URU slices raw sectors, matches binary magic markers across 2,700+ formats, and reconstructs valid files organized by category." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+            </StackPanel>
+        </Border>
+
+        <!-- 2. FILE & DESTINATION INPUTS -->
+        <Border Grid.Row="1" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,0,0,15">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="130" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Damaged Archive Path -->
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Damaged File:" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBox Grid.Row="0" Grid.Column="1" x:Name="TxtArchivePath" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderBrush}" Padding="8,5" Margin="0,0,8,8" />
+                <Button Grid.Row="0" Grid.Column="2" Content="Browse..." Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="12,5" Margin="0,0,0,8" Click="BtnBrowseArchive_Click" />
+
+                <!-- Salvage Destination -->
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Salvage Folder:" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBox Grid.Row="1" Grid.Column="1" x:Name="TxtDestPath" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderBrush}" Padding="8,5" Margin="0,0,8,0" />
+                <Button Grid.Row="1" Grid.Column="2" Content="Browse..." Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="12,5" Click="BtnBrowseDest_Click" />
+            </Grid>
+        </Border>
+
+        <!-- 3. PROGRESS BAR -->
+        <Border Grid.Row="2" Margin="0,0,0,15">
+            <StackPanel>
+                <DockPanel LastChildFill="True" Margin="0,0,0,6">
+                    <TextBlock x:Name="TxtStatus" Text="Ready to scan damaged archive." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" DockPanel.Dock="Left" />
+                    <TextBlock x:Name="TxtSummary" Text="" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource GoldBrush}" DockPanel.Dock="Right" HorizontalAlignment="Right" />
+                </DockPanel>
+                <ProgressBar x:Name="ProgressScan" Height="6" Background="{DynamicResource BgCardBrush}" Foreground="{DynamicResource GoldBrush}" BorderThickness="0" Value="0" Maximum="100" />
+            </StackPanel>
+        </Border>
+
+        <!-- 4. CARVED FILES GRID -->
+        <Border Grid.Row="3" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,15">
+            <DataGrid x:Name="GridCarved"
+                      AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                      Background="Transparent" BorderThickness="0" RowHeight="26"
+                      HorizontalGridLinesBrush="{DynamicResource BorderBrush}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Filename" Binding="{Binding SuggestedFilename}" Width="*" FontWeight="SemiBold" />
+                    <DataGridTextColumn Header="Format Name" Binding="{Binding FormatName}" Width="200" />
+                    <DataGridTextColumn Header="PUID" Binding="{Binding Puid}" Width="85" />
+                    <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="110" />
+                    <DataGridTextColumn Header="Estimated Size" Binding="{Binding DisplaySize}" Width="100" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <!-- 5. ACTION FOOTER -->
+        <Border Grid.Row="4" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10">
+            <DockPanel LastChildFill="False">
+                <Button x:Name="BtnOpenDest" Content="Open Salvage Folder" Style="{DynamicResource SecondaryOutlineButtonStyle}" DockPanel.Dock="Left" Padding="14,6" IsEnabled="False" Click="BtnOpenDest_Click" />
+                <Button x:Name="BtnClose" Content="Close" Style="{DynamicResource SecondaryOutlineButtonStyle}" DockPanel.Dock="Right" Padding="18,6" Margin="8,0,0,0" Click="BtnClose_Click" />
+                <Button x:Name="BtnStartCarve" Content="Start Deep Carving" Style="{DynamicResource PrimaryGoldButtonStyle}" DockPanel.Dock="Right" Padding="20,6" Click="BtnStartCarve_Click" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

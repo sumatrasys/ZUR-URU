@@ -1,0 +1,15 @@
+{
+  "name": "uru-secret-scrub",
+  "version": "1.0.0",
+  "author": "Saleesh <https://github.com/saleesh4u>",
+  "license": "MIT OR Apache-2.0",
+  "homepage": "https://github.com/saleesh4u/URU",
+  "target_os": "any",
+  "target_arch": "any",
+  "capabilities": ["SECRET_SCRUBBER", "DEVSECOPS_REDACTION", "PII_PROTECTION"],
+  "supported_extensions": [".log", ".txt", ".json", ".env", ".yaml", ".yml", ".sql", ".dump", ".xml"],
+  "description": "In-place DevSecOps secret and credential sanitizer for logs, crash dumps, and database archives.",
+  "detailed_description": "DevSecOps and compliance data-hygiene plugin that prevents accidental leakage of API keys, private credentials, and production tokens when generating diagnostics, server logs, or database backup archives.\n\nWhen engineers archive system diagnostics, crash dumps, or staging databases, secret credentials often slip into backups.\n\nuru-secret-scrub scans chunks in-flight at multi-gigabyte/sec throughput:\n1. Pattern Matching: Scans for AWS Access Keys (AKIA...), GitHub Personal Access Tokens (ghp_...), Generic Bearer Tokens (Bearer eyJ...), and RSA/OpenSSH Private Key Blocks.\n2. In-Place Sanitization: Redacts credentials by replacing them with fixed-length masked strings containing a deterministic, non-reversible FNV-1a truncated hash (e.g. [REDACTED_AWS_KEY:a1b2c3d4]).\n3. Audit Preservation: Using truncated hashes preserves the uniqueness of identical keys across multiple log files, allowing DevOps engineers to trace token activity without exposing the actual underlying secret!\n\nEssential for SOC2, HIPAA, and GDPR compliance when distributing application logs or database dumps.",
+  "how_to_use": "Automatic Activation:\nWhen archiving text/log files (.log, .txt, .json, .env, .yaml, .dump) and compliance scanning is toggled, URU sanitizes secrets during streaming.\n\nGUI Usage:\n1. Open URU -> Options -> Plugins & Hardware Acceleration Packs.\n2. Toggle 'uru-secret-scrub' ON.\n3. Archive server logs or database dumps. All discovered secrets are redacted automatically before writing to disk.\n\nCLI Usage:\n- Verify package integrity:\n  uru plugin verify pdk/packages/uru_secret_scrub.npack\n- Explicit acceleration:\n  uru a audit_logs.zur /var/log/nginx/ --plugin uru-secret-scrub",
+  "payload_hash_blake3": ""
+}

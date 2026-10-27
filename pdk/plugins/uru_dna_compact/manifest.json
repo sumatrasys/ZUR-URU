@@ -1,0 +1,15 @@
+{
+  "name": "uru-dna-compact",
+  "version": "1.0.0",
+  "author": "Saleesh <https://github.com/saleesh4u>",
+  "license": "MIT OR Apache-2.0",
+  "homepage": "https://github.com/saleesh4u/URU",
+  "target_os": "any",
+  "target_arch": "any",
+  "capabilities": ["DNA_2BIT_PACKER", "GENOMIC_FASTA_FASTQ_ACCEL", "BIOINFORMATICS"],
+  "supported_extensions": [".fasta", ".fa", ".fna", ".fastq", ".fq", ".dna", ".seq"],
+  "description": "2-bit nucleotide packer and ambiguous base mask channel for genomic FASTA and FASTQ sequencing archives.",
+  "detailed_description": "Specialized lossless compressor for bioinformatics, DNA/RNA sequencing data, and genomic repositories (FASTA, FASTQ, and raw sequence reads).\n\nStandard genomic files store bases as 8-bit ASCII characters ('A', 'C', 'G', 'T', 'U', 'N'). Because DNA possesses a 4-letter alphabet, representing each base as an entire byte wastes 75% of storage space.\n\nuru-dna-compact packs bases into dense 2-bit representations:\n1. 2-Bit Packing: Packs four contiguous nucleotides into a single byte (A=00, C=01, G=10, T/U=11), immediately achieving an instant 4:1 (75%) size reduction.\n2. Escape & Ambiguity Stream: Unmatched characters, unknown 'N' bases, sequence headers (>...), and quality score markers are preserved bit-for-bit in an indexed sidecar escape stream.\n3. Bit-Exact Decoupling: Fully restores original letter casing and line breaks upon decompression.\n\nProvides massive throughput and storage savings for medical research institutions and genomic sequencing repositories.",
+  "how_to_use": "Automatic Activation:\nWhen compressing files with extensions .fasta, .fa, .fna, .fastq, .fq, or .dna, URU automatically routes reads through the 2-bit packer.\n\nGUI Usage:\n1. Open URU -> Options -> Plugins & Hardware Acceleration Packs.\n2. Verify 'uru-dna-compact' is enabled.\n3. Add multi-gigabyte genomic datasets to an archive.\n\nCLI Usage:\n- Verify package integrity:\n  uru plugin verify pdk/packages/uru_dna_compact.npack\n- Explicit acceleration:\n  uru a human_genome_ch1.zur hg38.fasta --plugin uru-dna-compact",
+  "payload_hash_blake3": ""
+}

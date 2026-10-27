@@ -1,3 +1,6 @@
+# Project Architect: Saleesh (https://github.com/saleesh4u)
+# Contact: https://github.com/saleesh4u
+
 [package]
 name = "zur-core"
 version.workspace = true

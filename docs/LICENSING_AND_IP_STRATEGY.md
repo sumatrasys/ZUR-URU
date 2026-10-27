@@ -5,6 +5,7 @@
 **Effective Date:** 2026-10-14  
 **Scope:** URU Utility (`URU Utility/`) & .zur Format (`ZUR Format/`)  
 **Status:** Canonical IP & Licensing Policy  
+**Project Architect & Contact:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
 
 ---
 

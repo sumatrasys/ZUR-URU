@@ -1,0 +1,56 @@
+Windows Registry Editor Version 5.00
+
+; ==============================================================================
+; URU Archiving Suite - Windows Shell Extension & Context Menu Registration
+; Project Architect: Saleesh (https://github.com/saleesh4u)
+; ==============================================================================
+
+; --- Clean up any legacy static subcommands that override dynamic extension ---
+[-HKEY_CURRENT_USER\Software\Classes\*\shell\URU\shell]
+[-HKEY_CURRENT_USER\Software\Classes\Directory\shell\URU\shell]
+[-HKEY_CURRENT_USER\Software\Classes\Folder\shell\URU\shell]
+[-HKEY_CURRENT_USER\Software\Classes\Drive\shell\URU\shell]
+
+; --- COM In-Process Server Registration ---
+[HKEY_CURRENT_USER\Software\Classes\CLSID\{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}]
+@="URU Context Menu Shell Extension"
+
+[HKEY_CURRENT_USER\Software\Classes\CLSID\{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}\InprocServer32]
+@="C:\\URU\\UruShellExt.dll"
+"ThreadingModel"="Apartment"
+
+; --- Classic Windows Context Menu Handlers (Win10 & Win11 "Show more options") ---
+[HKEY_CURRENT_USER\Software\Classes\*\shellex\ContextMenuHandlers\UruShellExt]
+@="{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}"
+
+[HKEY_CURRENT_USER\Software\Classes\Directory\shellex\ContextMenuHandlers\UruShellExt]
+@="{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}"
+
+[HKEY_CURRENT_USER\Software\Classes\Folder\shellex\ContextMenuHandlers\UruShellExt]
+@="{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}"
+
+[HKEY_CURRENT_USER\Software\Classes\Drive\shellex\ContextMenuHandlers\UruShellExt]
+@="{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}"
+
+; --- Modern Windows 11 Context Menu Handlers (ExplorerCommandHandler) ---
+[HKEY_CURRENT_USER\Software\Classes\*\shell\URU]
+"ExplorerCommandHandler"="{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}"
+
+[HKEY_CURRENT_USER\Software\Classes\Directory\shell\URU]
+"ExplorerCommandHandler"="{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}"
+
+[HKEY_CURRENT_USER\Software\Classes\Drive\shell\URU]
+"ExplorerCommandHandler"="{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}"
+
+; --- File Association for .zur Container ---
+[HKEY_CURRENT_USER\Software\Classes\.zur]
+@="URU.Archive.zur"
+
+[HKEY_CURRENT_USER\Software\Classes\URU.Archive.zur]
+@="URU Compressed Archive"
+
+[HKEY_CURRENT_USER\Software\Classes\URU.Archive.zur\DefaultIcon]
+@="C:\\URU\\zur.ico,0"
+
+[HKEY_CURRENT_USER\Software\Classes\URU.Archive.zur\shell\open\command]
+@="\"C:\\URU\\UruApp.exe\" \"%1\""

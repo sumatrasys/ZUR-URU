@@ -1,3 +1,6 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 use crate::CoreError;
 use serde::{Deserialize, Serialize};
 use std::fs::{File, OpenOptions};

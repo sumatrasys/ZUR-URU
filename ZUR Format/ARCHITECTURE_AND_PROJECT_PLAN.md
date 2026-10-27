@@ -6,6 +6,7 @@
 **Standard MIME Type:** `application/x-zur-archive`  
 **Repository Path:** `ZUR Format/`  
 **Status:** Working Specification & Architecture Plan  
+**Project Architect & Contact:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
 
 ---
 
@@ -232,8 +233,37 @@ The 32-byte BLAKE3 hash authenticates the combination of `(Inner Header || Paylo
 | **`0x06`** | **`PAGE_TABLE`** | Master directory pointing to offset, length, and hash of all `INDEX_PAGE` frames. |
 | **`0x07`** | **`SIGNATURE`** | Detached Ed25519 signature over the archive's `root_hash`. |
 | **`0x08`** | **`KEYSLOTS`** | Master recipient key distribution table (Argon2id, X25519, ML-KEM). |
+| **`0x09`** | **`APP_IDENTITY`** | Application brand identity, dynamic extension name, MIME type, schema hash, and metadata. |
 | **`0x7F`** | **`PAD`** | Zero-filled alignment padding to maintain 64-byte memory boundaries. |
 | **`0x80+`**| **`ANCILLARY`** | Extension frames (e.g., custom metadata, SBOMs, external sidecar refs). |
+
+### 4.5 Application Brand Identity (`APP_IDENTITY`, Frame Type `0x09`)
+To allow third-party tools, enterprise software, game engines, and scientific platforms to use `.zur` as their native package format without hardcoded enums or fork fragmentation:
+```rust
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppIdentityRecord {
+    /// Brand/application identifier (e.g. "zur.generic", "studio.gamepack", "cad.project")
+    pub brand: String,
+    /// Semantic version of the application/format profile (e.g. [1, 0, 0])
+    pub version: [u16; 3],
+    /// Preferred file extension without leading dot (e.g. "zur", "gpk", "3zp")
+    pub preferred_extension: String,
+    /// MIME type (e.g. "application/x-zur", "application/vnd.studio.gamepack+zur")
+    pub mime_type: String,
+    /// 32-byte BLAKE3 hash of external schema, configuration, or profile descriptor
+    pub schema_hash: [u8; 32],
+    /// Custom application metadata key-value pairs
+    pub metadata: Vec<(String, String)>,
+}
+```
+**Binary Wire Layout:**
+* `brand_len: u16` + `brand UTF-8 bytes`
+* `version_major: u16` + `version_minor: u16` + `version_patch: u16`
+* `ext_len: u16` + `preferred_extension UTF-8 bytes`
+* `mime_len: u16` + `mime_type UTF-8 bytes`
+* `schema_hash: [u8; 32]`
+* `meta_len: u16` + repeat(`key_len: u16` + `key_bytes` + `val_len: u32` + `val_bytes`)
+
 
 ---
 
@@ -369,6 +399,8 @@ pub struct EntryRecord {
     pub file_blake3: [u8; 32],
     /// Extents list mapping byte ranges to chunk descriptors or sparse holes
     pub extents: Vec<ExtentMapping>,
+    /// Extensible namespaced entry attributes (e.g., custom metadata, tags, extended attributes)
+    pub attributes: Vec<(String, Vec<u8>)>,
 }
 
 #[derive(Serialize, Deserialize)]

@@ -11,8 +11,15 @@ __pycache__/
 *.dll
 *.dylib
 bin/
+**/bin/
+obj/
+**/obj/
+.vs/
+*.user
 *:Zone.Identifier*
 .DS_Store
 *.egg-info/
 dist/
 build/
+dist_installer/
+release_windows/

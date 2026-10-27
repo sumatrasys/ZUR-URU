@@ -1,13 +1,18 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 use crate::error::ZurError;
 use std::io::{Read, Seek, SeekFrom, Write};
 use zur_spec::{codecs, frame_types, FrameInnerHeader, FrameOuterHeader};
 
-pub const DEFAULT_MAX_BLOCK_RAW: usize = 4 * 1024 * 1024; // 4 MiB
+pub const DEFAULT_MAX_BLOCK_RAW: usize = 32 * 1024 * 1024; // 32 MiB solid macro-block
+pub const DEFAULT_COMPRESSION_LEVEL: i32 = 16; // Balanced archival compression
 
 /// Macro-block accumulator that packs FastCDC chunks and emits compressed BLOCK frames
 pub struct BlockAccumulator {
     raw_buffer: Vec<u8>,
     max_raw_size: usize,
+    compression_level: i32,
 }
 
 impl Default for BlockAccumulator {
@@ -18,10 +23,23 @@ impl Default for BlockAccumulator {
 
 impl BlockAccumulator {
     pub fn new(max_raw_size: usize) -> Self {
+        Self::with_level(max_raw_size, DEFAULT_COMPRESSION_LEVEL)
+    }
+
+    pub fn with_level(max_raw_size: usize, compression_level: i32) -> Self {
         Self {
-            raw_buffer: Vec::with_capacity(max_raw_size),
+            raw_buffer: Vec::with_capacity(std::cmp::min(max_raw_size, 4 * 1024 * 1024)),
             max_raw_size,
+            compression_level,
         }
+    }
+
+    pub fn set_compression_level(&mut self, level: i32) {
+        self.compression_level = level;
+    }
+
+    pub fn set_max_raw_size(&mut self, size: usize) {
+        self.max_raw_size = size;
     }
 
     pub fn is_empty(&self) -> bool {
@@ -63,8 +81,8 @@ impl BlockAccumulator {
         let frame_offset = writer.stream_position()?;
         let raw_len = self.raw_buffer.len() as u32;
 
-        // Attempt Zstandard compression (level 3 standard)
-        let compressed = zstd::encode_all(&self.raw_buffer[..], 3)
+        // Attempt Zstandard compression with configured compression level
+        let compressed = zstd::encode_all(&self.raw_buffer[..], self.compression_level)
             .map_err(|e| ZurError::Codec(format!("Zstd compression failed: {}", e)))?;
 
         let (codec, mut payload) = if compressed.len() < self.raw_buffer.len() {

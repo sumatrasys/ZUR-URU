@@ -1,26 +1,32 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 use clap::{Parser, Subcommand};
 use std::io::Read;
 use std::path::PathBuf;
 use std::time::Instant;
 use uru_core::{ArchiveFormat, ExtractionPolicy, HardwareTopology, UruEngine, UruSealer, WorkloadProfile};
 
+use uru_core::cockpit::{self, calculate_shannon_entropy, render_entropy_blocks};
+
 #[derive(Parser, Debug)]
 #[command(
     name = "uru",
     author = "URU Project Contributors",
-    version = "0.1.0",
-    about = "Universal aRchiving Utility - Safe-by-default, Hardware-saturating archiver",
-    long_about = "URU is an ultra-modern systems archiver and compression utility built in Rust.\nFeatures hardware-saturating asynchronous I/O, SIMD multi-hashing, and zero-trust sandboxing."
+    version = "0.3.0",
+    about = "Universal aRchiving Utility",
+    long_about = "Universal aRchiving Utility (URU) is an ultra-modern systems utility built in Rust.\nFeatures hardware-saturating asynchronous I/O, SIMD multi-hashing, and zero-trust sandboxing.\n\nSupport Open-Source Development: https://github.com/sponsors/saleesh4u",
+    after_help = "SUPPORT & DONATIONS:\n  URU (Universal aRchiving Utility) is free and open-source software built for high-performance systems.\n  If URU saves you time, hardware bandwidth, or storage, please support ongoing development:\n  👉 https://github.com/sponsors/saleesh4u\n\n  Run 'uru donate' to open the donation page directly."
 )]
 struct Cli {
     #[command(subcommand)]
-    command: Commands,
+    command: Option<Commands>,
 }
 
 #[derive(Subcommand, Debug)]
 enum Commands {
     /// Extract files from an archive with safe-by-default path sanitization
-    #[command(name = "x")]
+    #[command(name = "x", alias = "extract")]
     Extract {
         /// Archive file to extract (.zip, .tar, .tar.gz, .tar.zst, .zur)
         archive: PathBuf,
@@ -55,7 +61,7 @@ enum Commands {
     },
 
     /// Create an archive from files or directories
-    #[command(name = "a")]
+    #[command(name = "a", alias = "create", alias = "add")]
     Create {
         /// Target archive file to create (.zip, .tar.gz, .tar.zst, .zur)
         archive: PathBuf,
@@ -98,10 +104,26 @@ enum Commands {
         /// Generate a Self-Extracting POSIX Executable (SFX) that runs on clean machines without URU
         #[arg(long = "sfx", default_value = "false")]
         sfx: bool,
+
+        /// Dynamic brand/application identifier for the container (e.g. "myco.assets")
+        #[arg(long = "brand")]
+        brand: Option<String>,
+
+        /// Preferred file extension for custom branded container (e.g. "gpk", "3zp")
+        #[arg(long = "ext")]
+        ext: Option<String>,
+
+        /// Custom MIME type for branded container
+        #[arg(long = "mime")]
+        mime: Option<String>,
+
+        /// Custom container metadata key-value pair (format: KEY=VALUE)
+        #[arg(long = "meta", value_parser = parse_key_val)]
+        meta: Vec<(String, String)>,
     },
 
     /// List entries contained in an archive
-    #[command(name = "l")]
+    #[command(name = "l", alias = "list")]
     List {
         /// Archive file to inspect
         archive: PathBuf,
@@ -112,7 +134,7 @@ enum Commands {
     },
 
     /// Test archive integrity and compute single-pass multi-hash digests
-    #[command(name = "t")]
+    #[command(name = "t", alias = "test")]
     Test {
         /// Archive file to test
         archive: PathBuf,
@@ -127,6 +149,10 @@ enum Commands {
     Bench {
         /// Archive to benchmark
         archive: PathBuf,
+
+        /// Custom directory for benchmark extraction (default: OS temp directory)
+        #[arg(long = "bench-dir")]
+        bench_dir: Option<PathBuf>,
     },
 
     /// Verify archive integrity, audit against Git tree, or verify cryptographic signatures
@@ -160,7 +186,7 @@ enum Commands {
         out: Option<PathBuf>,
     },
 
-    /// Instant zero-extraction virtual filesystem mount (Ghost-Mount VFS)
+    /// Instant zero-extraction virtual filesystem mount (Linux FUSE only)
     #[command(name = "mount")]
     Mount {
         /// Archive file to mount (.zip, .zur)
@@ -200,7 +226,15 @@ enum Commands {
     #[command(name = "cockpit")]
     Cockpit {
         /// Archive or file to inspect in telemetry cockpit
-        archive: PathBuf,
+        archive: Option<PathBuf>,
+
+        /// Launch browser-based interactive Cockpit GUI dashboard
+        #[arg(long = "gui", short = 'g', default_value = "false")]
+        gui: bool,
+
+        /// Port for the interactive Cockpit GUI server (default: 8080)
+        #[arg(long = "port", default_value = "8080")]
+        port: u16,
     },
 
     /// Zero-residue uninstaller: rollback binaries, dynamic packs, and shell integrations
@@ -214,6 +248,121 @@ enum Commands {
         #[arg(long)]
         manifest: Option<PathBuf>,
     },
+
+    /// Hardware accelerator & capability plugin management, packaging, and validation
+    #[command(name = "plugin")]
+    Plugin {
+        #[command(subcommand)]
+        subcommand: PluginCommands,
+    },
+
+    /// Support and sponsor the open-source developments of URU (https://github.com/sponsors/saleesh4u)
+    #[command(name = "donate", alias = "sponsor")]
+    Donate,
+
+    /// PRONOM technical registry format identification and anti-cloaking security analysis
+    #[command(name = "identify")]
+    Identify {
+        /// File to identify
+        file: PathBuf,
+
+        /// Output in JSON format
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Digital preservation health audit, format obsolescence scoring, and regulatory compliance scan
+    #[command(name = "audit")]
+    Audit {
+        /// Archive to audit
+        archive: PathBuf,
+
+        /// Output in JSON format
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Forensic carving: recover recognized files from corrupt archives using PRONOM signatures
+    #[command(name = "carve")]
+    Carve {
+        /// Damaged archive or raw image
+        archive: PathBuf,
+
+        /// Destination directory for salvaged files
+        #[arg(short = 'o', long = "out")]
+        out_dir: PathBuf,
+    },
+
+    /// Semantic diff and delta analysis between two archives
+    #[command(name = "diff")]
+    Diff {
+        /// Primary / baseline archive (Archive A)
+        archive_a: PathBuf,
+
+        /// Modified / newer archive (Archive B)
+        archive_b: PathBuf,
+
+        /// Output in JSON format
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+enum PluginCommands {
+    /// List installed plugins and display hardware availability status
+    #[command(name = "list")]
+    List {
+        /// Optional custom plugins directory (defaults to ./plugins)
+        #[arg(long)]
+        dir: Option<PathBuf>,
+    },
+
+    /// Scaffold a new plugin starter project from official templates
+    #[command(name = "new")]
+    New {
+        /// Name of the plugin (e.g. 'cuda-accelerator')
+        name: String,
+
+        /// Template type: 'c', 'cuda', or 'rust'
+        #[arg(short = 't', long = "template", default_value = "c")]
+        template: String,
+
+        /// Destination output directory
+        #[arg(short = 'o', long = "out")]
+        out: Option<PathBuf>,
+    },
+
+    /// Package a compiled dynamic library into a cryptographically signed .npack container
+    #[command(name = "package")]
+    Package {
+        /// Path to plugin manifest JSON file
+        #[arg(short = 'm', long = "manifest")]
+        manifest: PathBuf,
+
+        /// Path to raw compiled payload library (.dll, .so, .dylib)
+        #[arg(short = 'p', long = "payload")]
+        payload: PathBuf,
+
+        /// Path to Ed25519 32-byte private key file for signing
+        #[arg(short = 'k', long = "key")]
+        key: PathBuf,
+
+        /// Target output .npack file path
+        #[arg(short = 'o', long = "out")]
+        out: PathBuf,
+    },
+
+    /// Cryptographically verify and inspect an .npack capability pack
+    #[command(name = "verify")]
+    Verify {
+        /// Path to .npack file
+        npack: PathBuf,
+
+        /// Optional trusted 32-byte Ed25519 public key file or hex string
+        #[arg(short = 'k', long = "key")]
+        key: Option<String>,
+    },
 }
 
 fn main() -> anyhow::Result<()> {
@@ -226,7 +375,59 @@ fn main() -> anyhow::Result<()> {
 
     let cli = Cli::parse();
 
-    match cli.command {
+    let cmd = match cli.command {
+        Some(c) => c,
+        None => {
+            println!("{}", uru_core::get_uru_cli_banner());
+            println!("URU - Universal aRchiving Utility (v0.3.0)");
+            println!("Project Architect: Saleesh (https://github.com/saleesh4u)\n");
+            println!("Usage: uru <COMMAND> [OPTIONS]\n");
+            println!("Common Commands:");
+            println!("  create (a)     Create an archive from files or folders (.zur, .zip, .tar)");
+            println!("  x              Extract files safely with zero-trust path sanitization");
+            println!("  list (l)       List archive contents, metadata, and attributes");
+            println!("  test (t)       Verify archive integrity and checksums");
+            println!("  bench          Run hardware saturation and memory bandwidth benchmark");
+            println!("  probe          Probe CPU cores, vector SIMD, and RAM topology");
+            println!("  donate         Support open-source development of URU (GitHub Sponsors)\n");
+            println!("❤️  Support Open-Source Development: https://github.com/sponsors/saleesh4u\n");
+            println!("Run 'uru --help' for all available commands and flags.");
+            return Ok(());
+        }
+    };
+
+    match cmd {
+        Commands::Donate => {
+            println!("\x1b[1;33m═══════════════════════════════════════════════════════════════════\x1b[0m");
+            println!("\x1b[1;31m ❤️  Support Open-Source Research & Development of URU\x1b[0m");
+            println!("\x1b[1;33m═══════════════════════════════════════════════════════════════════\x1b[0m\n");
+            println!("URU is engineered as an independent, high-performance, safe-by-default");
+            println!("archiving and algorithmic compression system.\n");
+            println!("If URU saves you time, CPU/memory cycles, or storage space, please consider");
+            println!("supporting its continuous open-source development, algorithm research, and maintenance:\n");
+            println!("  👉 \x1b[1;32mhttps://github.com/sponsors/saleesh4u\x1b[0m\n");
+            println!("Thank you for powering independent open-source software! 🚀\n");
+
+            // Open payment page in system browser
+            #[cfg(target_os = "windows")]
+            {
+                let _ = std::process::Command::new("rundll32")
+                    .args(&["url.dll,FileProtocolHandler", "https://github.com/sponsors/saleesh4u"])
+                    .status();
+            }
+            #[cfg(target_os = "linux")]
+            {
+                let _ = std::process::Command::new("xdg-open")
+                    .arg("https://github.com/sponsors/saleesh4u")
+                    .status();
+            }
+            #[cfg(target_os = "macos")]
+            {
+                let _ = std::process::Command::new("open")
+                    .arg("https://github.com/sponsors/saleesh4u")
+                    .status();
+            }
+        }
         Commands::Keygen { out } => {
             use uru_core::Ed25519Keypair;
             let keypair = Ed25519Keypair::generate();
@@ -343,6 +544,10 @@ fn main() -> anyhow::Result<()> {
             profile,
             ultra_dense,
             sfx,
+            brand,
+            ext,
+            mime,
+            meta,
         } => {
             if sources.is_empty() {
                 eprintln!("Error: Please provide at least one source file or directory to archive.");
@@ -366,21 +571,46 @@ fn main() -> anyhow::Result<()> {
                 }
             };
 
-            let format = match archive.extension().and_then(|e| e.to_str()).unwrap_or("") {
-                "zip" => ArchiveFormat::Zip,
-                "gz" | "tgz" => ArchiveFormat::TarGz,
-                "zst" | "tzst" => ArchiveFormat::TarZst,
-                "zur" => ArchiveFormat::Zur,
-                _ => {
-                    let name = archive.to_string_lossy().to_lowercase();
-                    if name.ends_with(".tar.gz") {
-                        ArchiveFormat::TarGz
-                    } else if name.ends_with(".tar.zst") {
-                        ArchiveFormat::TarZst
-                    } else if name.ends_with(".zur") {
-                        ArchiveFormat::Zur
-                    } else {
-                        ArchiveFormat::Zip
+            let app_identity = if brand.is_some() || ext.is_some() || mime.is_some() || !meta.is_empty() {
+                let chosen_brand = brand.unwrap_or_else(|| "zur.generic".to_string());
+                let chosen_ext = ext.unwrap_or_else(|| {
+                    archive.extension()
+                        .and_then(|e| e.to_str())
+                        .unwrap_or("zur")
+                        .to_string()
+                });
+                let chosen_mime = mime.unwrap_or_else(|| format!("application/x-{}", chosen_ext));
+                Some(uru_core::AppIdentityRecord {
+                    brand: chosen_brand,
+                    version: [0, 1, 0],
+                    preferred_extension: chosen_ext,
+                    mime_type: chosen_mime,
+                    schema_hash: [0u8; 32],
+                    metadata: meta,
+                })
+            } else {
+                None
+            };
+
+            let format = if app_identity.is_some() {
+                ArchiveFormat::Zur
+            } else {
+                match archive.extension().and_then(|e| e.to_str()).unwrap_or("") {
+                    "zip" => ArchiveFormat::Zip,
+                    "gz" | "tgz" => ArchiveFormat::TarGz,
+                    "zst" | "tzst" => ArchiveFormat::TarZst,
+                    "zur" => ArchiveFormat::Zur,
+                    _ => {
+                        let name = archive.to_string_lossy().to_lowercase();
+                        if name.ends_with(".tar.gz") {
+                            ArchiveFormat::TarGz
+                        } else if name.ends_with(".tar.zst") {
+                            ArchiveFormat::TarZst
+                        } else if name.ends_with(".zur") {
+                            ArchiveFormat::Zur
+                        } else {
+                            ArchiveFormat::Zip
+                        }
                     }
                 }
             };
@@ -437,6 +667,10 @@ fn main() -> anyhow::Result<()> {
                 features.push("Ed25519 Cryptographically Signed".to_string());
             }
 
+            if let Some(ref id) = app_identity {
+                features.push(format!("Brand: '{}', Ext: '.{}'", id.brand, id.preferred_extension));
+            }
+
             let features_desc = if !features.is_empty() {
                 format!(", {}", features.join(", "))
             } else {
@@ -446,7 +680,7 @@ fn main() -> anyhow::Result<()> {
             println!("⚓ [URU] Creating archive '{}' (Format: {:?}, Profile: {:?}, Level: {}{})...",
                 archive.display(), format, workload_profile, effective_level, features_desc);
             let start = Instant::now();
-            let hash = UruEngine::create_with_options(
+            let hash = UruEngine::create_with_brand(
                 &archive,
                 &sources,
                 format,
@@ -456,6 +690,7 @@ fn main() -> anyhow::Result<()> {
                 governor.as_ref(),
                 io_config.as_ref(),
                 signing_key_bytes.as_ref(),
+                app_identity,
             )?;
             let elapsed = start.elapsed();
 
@@ -482,25 +717,84 @@ fn main() -> anyhow::Result<()> {
         }
         Commands::List { archive, json } => {
             let entries = UruEngine::list(&archive)?;
+            let app_identity = UruEngine::read_app_identity(&archive).unwrap_or(None);
+
             if json {
-                println!("{}", serde_json::to_string_pretty(&entries)?);
+                if let Some(id) = app_identity {
+                    let resp = serde_json::json!({
+                        "brand": id.brand,
+                        "version": id.version,
+                        "preferred_extension": id.preferred_extension,
+                        "mime_type": id.mime_type,
+                        "metadata": id.metadata,
+                        "entries": entries,
+                    });
+                    println!("{}", serde_json::to_string_pretty(&resp)?);
+                } else {
+                    println!("{}", serde_json::to_string_pretty(&entries)?);
+                }
             } else {
-                println!("{:<12} {:<10} {}", "Length", "Type", "Name");
-                println!("{:-<12} {:-<10} {:-<40}", "", "", "");
+                if let Some(id) = app_identity {
+                    println!("🏷 Brand Identity: {} v{}.{}.{} [Extension: .{}] (MIME: {})",
+                        id.brand, id.version[0], id.version[1], id.version[2], id.preferred_extension, id.mime_type
+                    );
+                    if !id.metadata.is_empty() {
+                        print!("  Metadata: ");
+                        for (i, (k, v)) in id.metadata.iter().enumerate() {
+                            if i > 0 { print!(", "); }
+                            print!("{}={}", k, v);
+                        }
+                        println!();
+                    }
+                    println!();
+                }
+                println!("{:<12} {:<10} {:<12} {}", "Length", "Type", "Attributes", "Name");
+                println!("{:-<12} {:-<10} {:-<12} {:-<40}", "", "", "", "");
                 for e in entries {
                     let kind = if e.is_dir { "DIR" } else { "FILE" };
-                    println!("{:<12} {:<10} {}", e.uncompressed_size, kind, e.name);
+                    let attr_summary = if e.attributes.is_empty() {
+                        "-".to_string()
+                    } else {
+                        format!("{} attrs", e.attributes.len())
+                    };
+                    println!("{:<12} {:<10} {:<12} {}", e.uncompressed_size, kind, attr_summary, e.name);
                 }
             }
         }
         Commands::Test { archive } => {
             println!("⚓ [URU] Testing archive integrity for '{}'...", archive.display());
-            let list = UruEngine::list(&archive)?;
-            println!("✔ Archive structure intact ({} entries verified)", list.len());
+            let temp_dest = std::env::temp_dir().join(format!("uru_test_{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&temp_dest);
+            let policy = ExtractionPolicy::default();
+            let start = Instant::now();
+            let report = UruEngine::extract(&archive, &temp_dest, &policy)
+                .map_err(|e| {
+                    let _ = std::fs::remove_dir_all(&temp_dest);
+                    e
+                })?;
+            let elapsed = start.elapsed();
+            let _ = std::fs::remove_dir_all(&temp_dest);
+
+            println!("✔ Archive integrity verified: {} entries, {:.2} MB decompressed in {:.3}s",
+                report.files_extracted,
+                report.bytes_extracted as f64 / (1024.0 * 1024.0),
+                elapsed.as_secs_f64()
+            );
+            println!("  ├─ BLAKE3:  {}", report.hashes.blake3);
+            println!("  ├─ SHA-256: {}", report.hashes.sha256);
+            println!("  └─ XXH64:   {}", report.hashes.xxh64);
+
+            if !report.skipped_hazards.is_empty() {
+                println!("\n⚠ {} hazardous entries neutralized during test:", report.skipped_hazards.len());
+                for h in &report.skipped_hazards {
+                    println!("  [BLOCKED] {}", h);
+                }
+            }
         }
         Commands::Probe => {
             let topo = HardwareTopology::probe();
-            println!("\n╔══════════════════════════════════════════════════════════════╗");
+            println!("{}", uru_core::get_uru_cli_banner());
+            println!("╔══════════════════════════════════════════════════════════════╗");
             println!("║              URU SILICON TOPOLOGY PROBER                     ║");
             println!("╚══════════════════════════════════════════════════════════════╝");
             println!("  OS:             {}", topo.os);
@@ -524,9 +818,9 @@ fn main() -> anyhow::Result<()> {
             }
             println!();
         }
-        Commands::Bench { archive } => {
+        Commands::Bench { archive, bench_dir } => {
             println!("⚓ [URU] Benchmarking '{}'...", archive.display());
-            let temp_dest = std::env::temp_dir().join("uru_bench_out");
+            let temp_dest = bench_dir.unwrap_or_else(|| std::env::temp_dir().join("uru_bench_out"));
             let _ = std::fs::remove_dir_all(&temp_dest);
 
             let policy = ExtractionPolicy::default();
@@ -538,6 +832,7 @@ fn main() -> anyhow::Result<()> {
             let throughput = mb / elapsed.as_secs_f64();
 
             println!("✔ Benchmark completed:");
+            println!("  ├─ Target Dir:    {}", temp_dest.display());
             println!("  ├─ Total Data:    {:.2} MB", mb);
             println!("  ├─ Elapsed Time:  {:.3}s", elapsed.as_secs_f64());
             println!("  └─ Throughput:    {:.2} MB/s", throughput);
@@ -656,7 +951,9 @@ fn main() -> anyhow::Result<()> {
             }
             #[cfg(not(target_os = "linux"))]
             {
-                eprintln!("Ghost-Mount VFS on this OS requires WinFsp/macFUSE.");
+                eprintln!("Notice: Ghost-Mount VFS is currently supported on Linux via kernel FUSE.");
+                eprintln!("On Windows, browse and open archives directly in the URU GUI or extract via 'uru x'.");
+                return Ok(());
             }
         }
         Commands::Seal {
@@ -703,15 +1000,21 @@ fn main() -> anyhow::Result<()> {
                 ("BLAKE3", &report.target_blake3),
             ]);
         }
-        Commands::Cockpit { archive } => {
+        Commands::Cockpit { archive, gui, port } => {
+            if gui || archive.is_none() {
+                cockpit::run_cockpit_server(port, archive)?;
+                return Ok(());
+            }
+
+            let archive_path = archive.unwrap();
             let topo = HardwareTopology::probe();
-            let file = std::fs::File::open(&archive)?;
+            let file = std::fs::File::open(&archive_path)?;
             let total_size = file.metadata()?.len();
 
             println!("\n╔═════════════════════════════════════════════════════════════════════════════╗");
             println!("║              URU TELEMETRY POWER COCKPIT & ENTROPY HEATMAP                  ║");
             println!("╚═════════════════════════════════════════════════════════════════════════════╝");
-            println!("[TARGET ARCHIVE]   {}", archive.display());
+            println!("[TARGET ARCHIVE]   {}", archive_path.display());
             println!("[TOTAL SIZE]       {:.2} MB ({} bytes)", total_size as f64 / (1024.0 * 1024.0), total_size);
             println!("───────────────────────────────────────────────────────────────────────────────");
             println!("[SILICON MATRIX]   {} Logical Cores [Active] | Vector: {}",
@@ -749,6 +1052,42 @@ fn main() -> anyhow::Result<()> {
             println!("───────────────────────────────────────────────────────────────────────────────\n");
         }
         Commands::Uninstall { purge, manifest } => {
+            #[cfg(target_os = "windows")]
+            {
+                let mut uninst_candidate = None;
+                if let Ok(exe) = std::env::current_exe() {
+                    if let Some(parent) = exe.parent() {
+                        let local_uninst = parent.join("unins000.exe");
+                        if local_uninst.exists() {
+                            uninst_candidate = Some(local_uninst);
+                        }
+                    }
+                }
+                if uninst_candidate.is_none() {
+                    let pf_uninst = PathBuf::from(r"C:\Program Files\URU\unins000.exe");
+                    if pf_uninst.exists() {
+                        uninst_candidate = Some(pf_uninst);
+                    }
+                }
+
+                if let Some(uninstaller) = uninst_candidate {
+                    println!("⚓ [URU] Initiating Windows uninstaller: {}", uninstaller.display());
+                    let mut cmd = std::process::Command::new(&uninstaller);
+                    if purge {
+                        cmd.arg("/SILENT");
+                    }
+                    match cmd.spawn() {
+                        Ok(_) => {
+                            println!("✔ Uninstaller process launched.");
+                            return Ok(());
+                        }
+                        Err(e) => {
+                            eprintln!("Failed to launch uninstaller: {}", e);
+                        }
+                    }
+                }
+            }
+
             let manifest_path = manifest.unwrap_or_else(|| {
                 PathBuf::from("/etc/uru").join(uru_manifest::DEFAULT_MANIFEST_FILENAME)
             });
@@ -774,6 +1113,353 @@ fn main() -> anyhow::Result<()> {
                 Err(e) => {
                     println!("Uninstallation status: {}", e);
                 }
+            }
+        }
+        Commands::Plugin { subcommand } => match subcommand {
+            PluginCommands::List { dir } => {
+                let plugin_dir = dir.unwrap_or_else(|| {
+                    let local = PathBuf::from("plugins");
+                    if local.exists() {
+                        local
+                    } else if PathBuf::from("release_windows/plugins").exists() {
+                        PathBuf::from("release_windows/plugins")
+                    } else {
+                        local
+                    }
+                });
+
+                println!("📦 URU Plugin Directory: {}", plugin_dir.display());
+                if !plugin_dir.exists() {
+                    println!("   (Directory does not exist yet. No plugins currently installed.)");
+                    return Ok(());
+                }
+
+                let mut count = 0;
+                println!("───────────────────────────────────────────────────────────────────────────────");
+                println!("{:<28} {:<16} {:<18} {}", "PLUGIN FILE", "TYPE", "ABI VERSION", "STATUS");
+                println!("───────────────────────────────────────────────────────────────────────────────");
+
+                for entry in std::fs::read_dir(&plugin_dir)? {
+                    let entry = entry?;
+                    let path = entry.path();
+                    let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("");
+                    let file_name = path.file_name().unwrap_or_default().to_string_lossy();
+
+                    if ext == "npack" {
+                        count += 1;
+                        if let Ok(bytes) = std::fs::read(&path) {
+                            if let Ok((manifest, _)) = uru_plugin_abi::NPackLoader::verify_and_unpack(&bytes, None) {
+                                println!("{:<28} {:<16} {:<18} ✔ Signed ({})",
+                                    file_name, "NPack Container", "v1 (Frozen C-ABI)", manifest.name);
+                                continue;
+                            }
+                        }
+                        println!("{:<28} {:<16} {:<18} ⚠ Unverified Pack", file_name, "NPack Container", "v1");
+                    } else if ext == "dll" || ext == "so" || ext == "dylib" {
+                        count += 1;
+                        println!("{:<28} {:<16} {:<18} ✔ Native C-ABI Dynamic Library",
+                            file_name, "Dynamic Lib", "v1 (Frozen C-ABI)");
+                    }
+                }
+
+                if count == 0 {
+                    println!("   No dynamic plugins (.dll, .so, .npack) found in this directory.");
+                }
+                println!("───────────────────────────────────────────────────────────────────────────────");
+                println!("Total installed plugins: {}\n", count);
+            }
+            PluginCommands::New { name, template, out } => {
+                let target_dir = out.unwrap_or_else(|| PathBuf::from(&name));
+                std::fs::create_dir_all(&target_dir)?;
+
+                let manifest = uru_plugin_abi::NPackManifest {
+                    name: name.clone(),
+                    version: "1.0.0".to_string(),
+                    author: "Developer Name <developer@example.com>".to_string(),
+                    license: "MIT OR Apache-2.0".to_string(),
+                    homepage: "https://example.com/my-plugin".to_string(),
+                    target_os: std::env::consts::OS.to_string(),
+                    target_arch: std::env::consts::ARCH.to_string(),
+                    capabilities: vec!["CHUNK_TRANSFORM".to_string(), format!("{}_ACCEL", template.to_uppercase())],
+                    description: format!("URU {} acceleration plugin for {}", template.to_uppercase(), name),
+                    detailed_description: format!("Detailed explanation of what {} does, its underlying transform algorithm, and compression/speed impact.", name),
+                    how_to_use: format!("Step-by-step instructions: 1. Place or install into plugins directory. 2. Use with supported extensions or CLI flag --plugin {}.", name),
+                    supported_extensions: vec![".dat".to_string(), ".bin".to_string()],
+                    payload_hash_blake3: String::new(),
+                };
+
+                let manifest_json = serde_json::to_string_pretty(&manifest)?;
+                std::fs::write(target_dir.join("manifest.json"), manifest_json)?;
+
+                match template.to_lowercase().as_str() {
+                    "cuda" => {
+                        let cu_src = include_str!("../../../../pdk/examples/cuda_starter/cuda_plugin.cu");
+                        let cmake_src = include_str!("../../../../pdk/examples/cuda_starter/CMakeLists.txt");
+                        std::fs::write(target_dir.join("cuda_plugin.cu"), cu_src)?;
+                        std::fs::write(target_dir.join("CMakeLists.txt"), cmake_src)?;
+                        println!("✔ Scaffolding CUDA starter plugin in '{}'", target_dir.display());
+                        println!("  - Created manifest.json, cuda_plugin.cu, CMakeLists.txt");
+                    }
+                    "rust" => {
+                        let cargo_toml = include_str!("../../../../pdk/examples/rust_starter/Cargo.toml")
+                            .replace("uru-sample-rust-plugin", &name);
+                        let lib_rs = include_str!("../../../../pdk/examples/rust_starter/src/lib.rs")
+                            .replace("uru-rust-starter-plugin", &name);
+                        let src_dir = target_dir.join("src");
+                        std::fs::create_dir_all(&src_dir)?;
+                        std::fs::write(target_dir.join("Cargo.toml"), cargo_toml)?;
+                        std::fs::write(src_dir.join("lib.rs"), lib_rs)?;
+                        println!("✔ Scaffolding Rust cdylib starter plugin in '{}'", target_dir.display());
+                        println!("  - Created Cargo.toml, src/lib.rs, manifest.json");
+                    }
+                    _ => {
+                        let c_src = include_str!("../../../../pdk/examples/c_starter/plugin_main.c")
+                            .replace("uru-c-starter-transform", &name);
+                        let cmake_src = include_str!("../../../../pdk/examples/c_starter/CMakeLists.txt")
+                            .replace("uru_sample_c_plugin", &name);
+                        std::fs::write(target_dir.join("plugin_main.c"), c_src)?;
+                        std::fs::write(target_dir.join("CMakeLists.txt"), cmake_src)?;
+                        println!("✔ Scaffolding C starter plugin in '{}'", target_dir.display());
+                        println!("  - Created manifest.json, plugin_main.c, CMakeLists.txt");
+                    }
+                }
+
+                println!("\nNext Steps:");
+                println!("  1. cd {}", target_dir.display());
+                println!("  2. Edit manifest.json to describe what your plugin does and how to use it");
+                println!("  3. Build dynamic library (.dll / .so)");
+                println!("  4. Run 'uru plugin package -m manifest.json -p <library> -k <key.pem> -o {}.npack'\n", name);
+            }
+            PluginCommands::Package { manifest, payload, key, out } => {
+                let manifest_content = std::fs::read_to_string(&manifest)?;
+                let mut manifest_obj: uru_plugin_abi::NPackManifest = serde_json::from_str(&manifest_content)?;
+
+                let payload_bytes = std::fs::read(&payload)?;
+                let hash_hex = blake3::hash(&payload_bytes).to_hex().to_string();
+                manifest_obj.payload_hash_blake3 = hash_hex.clone();
+
+                let key_bytes = std::fs::read(&key)?;
+                let key_slice: [u8; 32] = if key_bytes.len() == 32 {
+                    let mut b = [0u8; 32];
+                    b.copy_from_slice(&key_bytes);
+                    b
+                } else if key_bytes.len() >= 64 {
+                    let hex_str = String::from_utf8_lossy(&key_bytes);
+                    decode_hex_32(&hex_str)
+                        .ok_or_else(|| anyhow::anyhow!("Private key file must contain 32 raw bytes or 64 hex characters"))?
+                } else {
+                    anyhow::bail!("Invalid private key length: expected 32 bytes");
+                };
+
+                let signing_key = ed25519_dalek::SigningKey::from_bytes(&key_slice);
+                let npack_bytes = uru_plugin_abi::NPackBuilder::build(&manifest_obj, &payload_bytes, &signing_key)?;
+
+                if let Some(parent) = out.parent() {
+                    std::fs::create_dir_all(parent)?;
+                }
+                std::fs::write(&out, &npack_bytes)?;
+
+                let pubkey_hex = hex_encode(&signing_key.verifying_key().to_bytes());
+                println!("✔ Successfully packaged signed .npack capability container:");
+                println!("  ├─ Output: {}", out.display());
+                println!("  ├─ Name: {} (v{})", manifest_obj.name, manifest_obj.version);
+                println!("  ├─ Payload Blake3: {}", hash_hex);
+                println!("  ├─ Container Size: {} bytes (Raw: {} bytes)", npack_bytes.len(), payload_bytes.len());
+                println!("  └─ Signed With Public Key: {}\n", pubkey_hex);
+            }
+            PluginCommands::Verify { npack, key } => {
+                let npack_bytes = std::fs::read(&npack)?;
+                let pubkey_bytes = match key {
+                    Some(k_str) => {
+                        let k_path = PathBuf::from(&k_str);
+                        if k_path.exists() {
+                            let raw = std::fs::read(&k_path)?;
+                            if raw.len() == 32 {
+                                let mut arr = [0u8; 32];
+                                arr.copy_from_slice(&raw);
+                                Some(arr)
+                            } else {
+                                decode_hex_32(&String::from_utf8_lossy(&raw))
+                            }
+                        } else {
+                            decode_hex_32(&k_str)
+                        }
+                    }
+                    None => None,
+                };
+
+                let (manifest, payload) = uru_plugin_abi::NPackLoader::verify_and_unpack(
+                    &npack_bytes,
+                    pubkey_bytes.as_ref(),
+                )?;
+
+                println!("✔ Cryptographic signature & hash integrity VERIFIED for '{}':", npack.display());
+                println!("  ├─ Name: {}", manifest.name);
+                println!("  ├─ Version: {}", manifest.version);
+                if !manifest.author.is_empty() {
+                    println!("  ├─ Author: {}", manifest.author);
+                }
+                if !manifest.license.is_empty() {
+                    println!("  ├─ License: {}", manifest.license);
+                }
+                if !manifest.homepage.is_empty() {
+                    println!("  ├─ Homepage: {}", manifest.homepage);
+                }
+                println!("  ├─ Target OS / Arch: {} / {}", manifest.target_os, manifest.target_arch);
+                println!("  ├─ Capabilities: [{}]", manifest.capabilities.join(", "));
+                if !manifest.supported_extensions.is_empty() {
+                    println!("  ├─ Supported Extensions: [{}]", manifest.supported_extensions.join(", "));
+                }
+                println!("  ├─ Summary: {}", manifest.description);
+                if !manifest.detailed_description.is_empty() {
+                    println!("  ├─ What It Does:\n     {}", manifest.detailed_description.replace('\n', "\n     "));
+                }
+                if !manifest.how_to_use.is_empty() {
+                    println!("  ├─ How To Use:\n     {}", manifest.how_to_use.replace('\n', "\n     "));
+                }
+                println!("  ├─ Payload Blake3: {}", manifest.payload_hash_blake3);
+                println!("  └─ Unpacked Payload Size: {} bytes\n", payload.len());
+            }
+        },
+        Commands::Identify { file, json } => {
+            let res = uru_pronom::PronomMatcher::identify_file(&file)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&res)?);
+            } else {
+                println!("\x1b[1;36m═══════════════════════════════════════════════════════════════════\x1b[0m");
+                println!("\x1b[1;33m 🔍 URU PRONOM FORMAT IDENTIFICATION REPORT\x1b[0m");
+                println!("\x1b[1;36m═══════════════════════════════════════════════════════════════════\x1b[0m");
+                println!("Target File:     {}", file.display());
+                println!("PUID:            \x1b[1;32m{}\x1b[0m", res.puid);
+                println!("Format Name:     {}", res.format_name);
+                println!("MIME Type:       {}", res.mime_type);
+                println!("Taxonomy:        {:?}", res.category);
+                println!("Risk Level:      {:?}", res.risk_level);
+                println!("Confidence:      {:?}", res.confidence);
+                println!("Precompressed:   {}", res.is_precompressed);
+                println!("Codec Recom.:    {:?}", res.recommended_codec);
+                if res.extension_mismatch {
+                    println!("\x1b[1;31m⚠️  WARNING: Extension mismatch detected! (True format != declared extension)\x1b[0m");
+                }
+                if res.is_cloaked {
+                    println!("\x1b[1;41;37m 🚨 CRITICAL SECURITY ALERT: Cloaked executable disguised as document/media! 🚨 \x1b[0m");
+                }
+                if res.is_polyglot {
+                    println!("\x1b[1;33m⚠️  Polyglot detected! Multiple container formats match this bitstream.\x1b[0m");
+                }
+                if res.slack_space_detected {
+                    println!("\x1b[1;33m⚠️  Slack space detected! {} trailing bytes beyond logical EOF.\x1b[0m", res.slack_bytes_count);
+                }
+                if let Some(ref succ) = res.successor_name {
+                    println!("Recommended Migration Target: \x1b[1;36m{}\x1b[0m", succ);
+                }
+                println!();
+            }
+        }
+        Commands::Audit { archive, json } => {
+            let rep = UruEngine::audit_archive(&archive)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                println!("\x1b[1;36m═══════════════════════════════════════════════════════════════════\x1b[0m");
+                println!("\x1b[1;33m 🏛️  URU ARCHIVE INTELLIGENCE & PRESERVATION AUDIT\x1b[0m");
+                println!("\x1b[1;36m═══════════════════════════════════════════════════════════════════\x1b[0m");
+                println!("Archive:                 {}", rep.archive_path);
+                println!("Files Audited:           {}", rep.total_files);
+                println!("Uncompressed Payload:    {} bytes", rep.total_uncompressed_bytes);
+                let health_color = if rep.preservation.health_score >= 80 { "\x1b[1;32m" } else if rep.preservation.health_score >= 50 { "\x1b[1;33m" } else { "\x1b[1;31m" };
+                println!("Preservation Score:      {}{}/100\x1b[0m", health_color, rep.preservation.health_score);
+                println!("  ├─ Low Risk (Archival):  {}", rep.preservation.low_risk_count);
+                println!("  ├─ Medium Risk:          {}", rep.preservation.medium_risk_count);
+                println!("  ├─ High Risk (Obsolete): {}", rep.preservation.high_risk_count);
+                println!("  └─ Critical Hazards:     {}", rep.preservation.critical_risk_count);
+
+                if !rep.compliance.alerts.is_empty() {
+                    println!("\n\x1b[1;31mRegulatory Compliance Findings:\x1b[0m");
+                    for alert in &rep.compliance.alerts {
+                        println!("  🚨 [{}] {}: {}", alert.severity, alert.title, alert.description);
+                        for f in alert.affected_files.iter().take(3) {
+                            println!("     - {}", f);
+                        }
+                        if alert.affected_files.len() > 3 {
+                            println!("     - ... and {} more", alert.affected_files.len() - 3);
+                        }
+                    }
+                } else {
+                    println!("\n\x1b[1;32m✔ No regulatory compliance violations or cloaked threats found.\x1b[0m");
+                }
+
+                if !rep.preservation.migration_advisories.is_empty() {
+                    println!("\n\x1b[1;33mFormat Migration & Obsolescence Advisories:\x1b[0m");
+                    for adv in &rep.preservation.migration_advisories {
+                        println!("  • {} ({}) -> Recommend: \x1b[1;36m{}\x1b[0m", adv.file_name, adv.current_format, adv.recommended_successor);
+                    }
+                }
+                println!();
+            }
+        }
+        Commands::Carve { archive, out_dir } => {
+            println!("Scanning raw sectors for PRONOM signatures in '{}'...", archive.display());
+            let salvaged = UruEngine::salvage_corrupt_archive(&archive, &out_dir)?;
+            println!("\x1b[1;32m✔ Forensic file carving complete!\x1b[0m");
+            println!("  ├─ Total Files Salvaged: {}", salvaged.len());
+            println!("  └─ Output Directory:     {}\n", out_dir.display());
+            for file in salvaged.iter().take(10) {
+                println!("  • [{}] {} (offset 0x{:x}, ~{} bytes)", file.puid, file.suggested_filename, file.offset, file.length);
+            }
+            if salvaged.len() > 10 {
+                println!("  • ... and {} additional salvaged files.", salvaged.len() - 10);
+            }
+        }
+        Commands::Diff { archive_a, archive_b, json } => {
+            let diff = UruEngine::diff_archives(&archive_a, &archive_b)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&diff)?);
+            } else {
+                println!("\x1b[1;36m═══════════════════════════════════════════════════════════════════\x1b[0m");
+                println!("\x1b[1;33m 🔍 URU ARCHIVE SEMANTIC DIFF & DELTA REPORT\x1b[0m");
+                println!("\x1b[1;36m═══════════════════════════════════════════════════════════════════\x1b[0m");
+                println!("Baseline (A):       {}", diff.archive_a);
+                println!("Target   (B):       {}", diff.archive_b);
+                println!("Files:              {} in A -> {} in B", diff.total_files_a, diff.total_files_b);
+                println!("Payload Size:       {} bytes -> {} bytes (Net Delta: {:+} bytes)", diff.total_bytes_a, diff.total_bytes_b, diff.net_byte_delta);
+                println!("Content Similarity: \x1b[1;32m{:.1}%\x1b[0m", diff.content_similarity_percentage);
+                println!("Identical Unchanged: {}", diff.unchanged_entries_count);
+
+                if !diff.added_entries.is_empty() {
+                    println!("\n\x1b[1;32m+ ADDED ENTRIES ({}):\x1b[0m", diff.added_entries.len());
+                    for e in diff.added_entries.iter().take(8) {
+                        println!("  + {} ({} bytes, format: {})", e.name, e.uncompressed_size, e.format_name.as_deref().unwrap_or("?"));
+                    }
+                    if diff.added_entries.len() > 8 {
+                        println!("  + ... and {} more added entries", diff.added_entries.len() - 8);
+                    }
+                }
+
+                if !diff.removed_entries.is_empty() {
+                    println!("\n\x1b[1;31m- REMOVED ENTRIES ({}):\x1b[0m", diff.removed_entries.len());
+                    for e in diff.removed_entries.iter().take(8) {
+                        println!("  - {} ({} bytes)", e.name, e.uncompressed_size);
+                    }
+                    if diff.removed_entries.len() > 8 {
+                        println!("  - ... and {} more removed entries", diff.removed_entries.len() - 8);
+                    }
+                }
+
+                if !diff.modified_entries.is_empty() {
+                    println!("\n\x1b[1;33m~ MODIFIED & EVOLVED ENTRIES ({}):\x1b[0m", diff.modified_entries.len());
+                    for e in diff.modified_entries.iter().take(10) {
+                        if e.is_format_migration {
+                            println!("  ⚡ {} ({:+} bytes) -> \x1b[1;36m{}\x1b[0m", e.name, e.size_delta, e.migration_note.as_deref().unwrap_or("migrated"));
+                        } else {
+                            println!("  ~ {} ({} -> {} bytes, delta: {:+} bytes)", e.name, e.size_a, e.size_b, e.size_delta);
+                        }
+                    }
+                    if diff.modified_entries.len() > 10 {
+                        println!("  ~ ... and {} more modified entries", diff.modified_entries.len() - 10);
+                    }
+                }
+                println!();
             }
         }
     }
@@ -847,34 +1533,10 @@ fn hex_encode(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{:02x}", b)).collect()
 }
 
-fn calculate_shannon_entropy(data: &[u8]) -> f64 {
-    if data.is_empty() {
-        return 0.0;
-    }
-    let mut counts = [0usize; 256];
-    for &b in data {
-        counts[b as usize] += 1;
-    }
-    let len_f = data.len() as f64;
-    let mut entropy = 0.0;
-    for &c in &counts {
-        if c > 0 {
-            let p = c as f64 / len_f;
-            entropy -= p * p.log2();
-        }
-    }
-    entropy / 8.0
-}
 
-fn render_entropy_blocks(normalized_entropy: f64) -> String {
-    let filled_count = ((normalized_entropy * 20.0).round() as usize).min(20);
-    let mut s = String::new();
-    for _ in 0..filled_count {
-        s.push('■');
-    }
-    for _ in filled_count..20 {
-        s.push('□');
-    }
-    s
+fn parse_key_val(s: &str) -> Result<(String, String), String> {
+    s.split_once('=')
+        .map(|(k, v)| (k.trim().to_string(), v.trim().to_string()))
+        .ok_or_else(|| format!("Invalid metadata format: '{}'. Expected KEY=VALUE", s))
 }
 

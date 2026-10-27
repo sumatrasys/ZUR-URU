@@ -1,0 +1,357 @@
+# Windows Subsystem Architecture, Shell Extension & Installer Guide
+
+> **Document Version:** `1.0.0`  
+> **Project Version:** `0.3.0`  
+> **Target OS:** Windows 10 (1809+) & Windows 11 (21H2+) x64  
+> **Author & Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
+> **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`
+
+---
+
+## 📌 Executive Summary
+
+The Windows integration subsystem of the URU ecosystem is designed to provide a native, seamless, commercial-grade desktop experience. Unlike legacy utilities that rely on outdated Win32 dialogs or static registry hacks, URU implements:
+
+1. **An In-Process Dual COM Shell Extension (`UruShellExt.dll`):** Supports both the Windows 11 Modern Context Menu (`IExplorerCommand`) and the classic Windows 10 / Windows 11 "Show more options" menu (`IShellExtInit`, `IContextMenu3`) with dynamic file/folder classification, crisp 16x16 icon bitmaps, and zero-flicker background CLI execution.
+2. **A Modern WPF .NET 10 Desktop Application (`Uru.App`):** High-performance dual-pane file management interface with DynamicResource theming, Win32 DWM caption synchronization, and P/Invoke integration into the core Rust engine (`uru.dll`).
+3. **An Enterprise-Grade Inno Setup 7 Installer:** High-DPI resilient wizard with custom billboard showcase, interactive system scanning, clean uninstaller engine, and Authenticode SHA-256 + RFC 3161 digital code signing.
+
+---
+
+## 🏛️ Subsystem Topography
+
+```
+platforms/windows/
+├── Uru.App/                      # Modern WPF .NET 10 Desktop Application
+│   ├── App.xaml / App.xaml.cs    # Application entry point, CLI arguments dispatcher, theme initialization
+│   ├── MainWindow.xaml / .cs     # Main dual-pane archive manager & high-density Explorer view
+│   ├── Models/                   # AppSettings, LanguageManager, ThemeManager, FileModel
+│   ├── Native/UruNative.cs       # P/Invoke C-ABI bridge into uru.dll
+│   ├── Views/                    # AboutWindow, AddArchiveDialog, ExtractDialog, ProgressWindow, etc.
+│   ├── Languages/                # Localization JSON files (en-US, de-DE, es-ES, fr-FR, ja-JP, zh-CN)
+│   └── Uru.App.csproj            # MSBuild project file (targeting net10.0-windows, win-x64)
+│
+├── Uru.ShellExt/                 # Dual COM In-Process Shell Extension
+│   ├── UruShellExt.h             # COM class definition, interface declarations, GUIDs
+│   ├── UruShellExt.cpp           # IShellExtInit, IContextMenu3, IExplorerCommand, Win32 process launcher
+│   ├── UruShellExt.def           # Exported COM entry points (DllGetClassObject, DllRegisterServer, etc.)
+│   ├── resource.rc               # Win32 resource script (IDI_URU_ICON = 101)
+│   └── uru.ico                   # Multi-resolution icon asset (16x16 to 256x256 32-bpp RGBA)
+│
+└── installer/                    # Inno Setup 7 Single-File Packaging Suite
+    ├── uru_setup.iss             # Inno Setup Pascal script (Billboard showcase, sponsor card, scan engine)
+    ├── build_installer.sh        # WSL automation script to compile installer via ISCC.exe
+    ├── sign_installer.ps1        # PowerShell Authenticode SHA-256 & RFC 3161 timestamping pipeline
+    ├── register_shell.bat        # Standalone COM registration script
+    └── unregister_shell.bat      # Clean COM unregistration script
+```
+
+---
+
+## 🐚 Dual COM Windows Shell Extension (`UruShellExt.dll`)
+
+### 1. Architectural Motivation: Why Static Registry Verbs Failed
+
+During early iterations of URU, static registry verbs (`HKCR\*\shell\URU\shell\...`) were tested. This approach exhibited four critical architectural defects:
+
+1. **No Target File Discrimination:** Static registry keys cannot query file magic, extensions, or attributes prior to display. Normal files were shown "Extract Here" options, while archives were shown "Compress" options.
+2. **Missing Custom Icons:** Static submenu verbs on Windows 10/11 frequently drop icons or require complex, fragile `MUIVerb` and `Icon` subkey definitions that fail across localized Windows builds.
+3. **Heavy GUI Popup Stalls:** Executing operations through static verbs launched `UruApp.exe`, introducing WPF framework initialization latency (200–400ms) and rendering window chrome even when the user requested a silent extraction or compression.
+4. **Explorer Instability & Stale Subkeys:** If an uninstall or update occurred, orphaned subkeys lingered in the Windows registry, causing dead menu items and Explorer crashes.
+
+### 2. The Solution: In-Process Dual COM Architecture
+
+`UruShellExt.dll` is compiled as a native C++ Win32 DLL using `clang-cl` and targeting `x86_64-pc-windows-msvc`. It implements both classic and modern COM shell interfaces:
+
+```mermaid
+graph TD
+    Explorer[Windows Explorer Process] -->|Right Click| ShellExt[UruShellExt.dll InprocServer32]
+    ShellExt --> QueryInit[IShellExtInit::Initialize]
+    QueryInit --> ExtractHDROP[Query IDataObject for CF_HDROP]
+    ExtractHDROP --> Classify[Classify Files: Archive vs Non-Archive]
+    Classify -->|Win10 or Classic Menu| ContextMenu[IContextMenu3::QueryContextMenu]
+    Classify -->|Windows 11 Modern Menu| ExplorerCmd[IExplorerCommand::GetState / GetTitle]
+    ContextMenu --> BuildMenu[Generate Dynamic Menu + 16x16 DIB Bitmaps]
+    ExplorerCmd --> BuildModern[Expose Modern Subcommands]
+    BuildMenu --> UserClick[User Clicks Menu Action]
+    UserClick --> Invoke[IContextMenu3::InvokeCommand]
+    Invoke --> SilentSpawn[Spawn uru.exe CLI with CREATE_NO_WINDOW & SW_HIDE]
+```
+
+### 3. COM Class ID & Registration
+
+The shell extension is registered under a unique Class ID (CLSID):
+```cpp
+// {7F38A8D5-3E71-4B96-A69A-7355B8CF826E}
+static const CLSID CLSID_UruShellExt = 
+{ 0x7f38a8d5, 0x3e71, 0x4b96, { 0xa6, 0x9a, 0x73, 0x55, 0xb8, 0xcf, 0x82, 0x6e } };
+```
+
+Exported entry points defined in `UruShellExt.def`:
+* `DllGetClassObject`: Creates instances of `UruClassFactory`.
+* `DllCanUnloadNow`: Tracks internal COM reference count (`g_cRef`).
+* `DllRegisterServer`: Self-registration into `HKEY_CLASSES_ROOT`.
+* `DllUnregisterServer`: Self-removal and registry cleanup.
+
+### 4. Dynamic Target Classification & Menu Construction
+
+When the user right-clicks on one or more items:
+1. **`IShellExtInit::Initialize`** receives an `IDataObject` pointer. It retrieves the list of selected file and directory paths using `DragQueryFileW`:
+   ```cpp
+   FORMATETC fe = { CF_HDROP, NULL, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
+   STGMEDIUM medium;
+   if (SUCCEEDED(pDataObj->GetData(&fe, &medium))) {
+       HDROP hDrop = (HDROP)GlobalLock(medium.hGlobal);
+       UINT count = DragQueryFileW(hDrop, 0xFFFFFFFF, NULL, 0);
+       for (UINT i = 0; i < count; i++) {
+           wchar_t path[MAX_PATH];
+           DragQueryFileW(hDrop, i, path, MAX_PATH);
+           m_selectedFiles.push_back(path);
+       }
+       GlobalUnlock(medium.hGlobal);
+       ReleaseStgMedium(&medium);
+   }
+   ```
+2. **File Classification Engine:**
+   * It scans the file extension against known archive formats: `.zur`, `.zip`, `.tar`, `.gz`, `.zst`, `.bz2`, `.xz`, `.7z`, `.rar`, `.iso`, `.cab`, `.cpio`.
+   * **If the selection contains an archive:** The context menu dynamically builds:
+     * `Extract files...` (Launches `UruApp.exe --extract`)
+     * `Extract Here` (Silent background extraction via `uru.exe x`)
+     * `Extract to "<ArchiveName>\"` (Silent extraction to named folder)
+     * `Test archive integrity` (Silent verification via `uru.exe t`)
+   * **If the selection contains normal files or folders:** The context menu dynamically builds:
+     * `Add to archive...` (Launches `UruApp.exe --add`)
+     * `Add to "<TargetName>.zur"` (Silent high-throughput `.zur` compression via `uru.exe c`)
+     * `Add to "<TargetName>.zip"` (Silent zip compression via `uru.exe c`)
+
+### 5. High-DPI Dynamic Icon Bitmaps
+
+To guarantee crisp icons without relying on the Windows icon cache:
+1. `QueryContextMenu` loads the embedded `IDI_URU_ICON` (ID 101).
+2. It calls `CreateDIBSection` to allocate a 16x16 32-bpp premultiplied RGBA bitmap.
+3. The bitmap handle (`HBITMAP`) is assigned to the `hbmpItem` field of `MENUITEMINFOW` with flag `MIIM_BITMAP`:
+   ```cpp
+   MENUITEMINFOW mii = { sizeof(mii) };
+   mii.fMask = MIIM_STRING | MIIM_ID | MIIM_SUBMENU | MIIM_BITMAP;
+   mii.wID = idCmdFirst + id;
+   mii.hSubMenu = hSubMenu;
+   mii.dwTypeData = L"URU";
+   mii.hbmpItem = m_hBitmapIcon; // Dynamic 16x16 DIB
+   InsertMenuItemW(hMenu, indexMenu, TRUE, &mii);
+   ```
+
+### 6. Silent Background Execution
+
+When the user selects an immediate action (such as "Add to '<name>.zur'" or "Extract Here"), `UruShellExt.dll` must never display an intrusive terminal window or load the heavy WPF UI. 
+
+It invokes the lightweight Rust binary (`uru.exe`) using Win32 `CreateProcessW`:
+```cpp
+STARTUPINFOW si = { sizeof(si) };
+PROCESS_INFORMATION pi = { 0 };
+si.dwFlags = STARTF_USESHOWWINDOW;
+si.wShowWindow = SW_HIDE; // Never show console window
+
+DWORD dwFlags = CREATE_NO_WINDOW; // Suppress console subsystem allocation
+
+BOOL success = CreateProcessW(
+    exePath,        // %ProgramFiles%\URU\uru.exe
+    cmdLine,        // uru c "archive.zur" "file1" "file2"
+    NULL, NULL, FALSE,
+    dwFlags,
+    NULL,
+    workingDir,
+    &si,
+    &pi
+);
+
+if (success) {
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+}
+```
+
+---
+
+## 🗃️ Windows Registry Specification
+
+The installer and `DllRegisterServer` establish the following registry layout:
+
+### 1. COM In-Process Server Registration
+```ini
+[HKEY_CLASSES_ROOT\CLSID\{7F38A8D5-3E71-4B96-A69A-7355B8CF826E}]
+@="URU Shell Extension"
+"AppID"="{7F38A8D5-3E71-4B96-A69A-7355B8CF826E}"
+
+[HKEY_CLASSES_ROOT\CLSID\{7F38A8D5-3E71-4B96-A69A-7355B8CF826E}\InprocServer32]
+@="C:\\Program Files\\URU\\UruShellExt.dll"
+"ThreadingModel"="Apartment"
+```
+
+### 2. Context Menu Handlers (Classic & Windows 11)
+```ini
+; All Files
+[HKEY_CLASSES_ROOT\*\shellex\ContextMenuHandlers\URU]
+@="{7F38A8D5-3E71-4B96-A69A-7355B8CF826E}"
+
+; Directories / Folders
+[HKEY_CLASSES_ROOT\Directory\shellex\ContextMenuHandlers\URU]
+@="{7F38A8D5-3E71-4B96-A69A-7355B8CF826E}"
+
+; Drives
+[HKEY_CLASSES_ROOT\Drive\shellex\ContextMenuHandlers\URU]
+@="{7F38A8D5-3E71-4B96-A69A-7355B8CF826E}"
+
+; Directory Background (Right-clicking blank space inside Explorer)
+[HKEY_CLASSES_ROOT\Directory\Background\shellex\ContextMenuHandlers\URU]
+@="{7F38A8D5-3E71-4B96-A69A-7355B8CF826E}"
+```
+
+### 3. Windows Shell Approved Extension Whitelist
+```ini
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved]
+"{7F38A8D5-3E71-4B96-A69A-7355B8CF826E}"="URU Shell Extension"
+```
+
+### 4. File Associations (ProgID `URU.Archive`)
+```ini
+[HKEY_CLASSES_ROOT\.zur]
+@="URU.Archive"
+
+[HKEY_CLASSES_ROOT\URU.Archive]
+@="ZUR Archival Container"
+"FriendlyTypeName"="ZUR Archival Container"
+
+[HKEY_CLASSES_ROOT\URU.Archive\DefaultIcon]
+@="C:\\Program Files\\URU\\uru.ico,0"
+
+[HKEY_CLASSES_ROOT\URU.Archive\shell\open\command]
+@="\"C:\\Program Files\\URU\\UruApp.exe\" \"%1\""
+```
+
+> **Important:** Whenever file associations are modified, the application executes `SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL)` to force Windows Explorer to flush its icon and association cache immediately.
+
+---
+
+## 🖥️ Modern WPF .NET 10 Desktop Application (`Uru.App`)
+
+### 1. Application Architecture
+
+`Uru.App` is written in modern C# targeting `.NET 10.0-windows` and compiled with Ahead-of-Time / Single-File self-contained optimizations.
+
+* **Non-Blocking Architecture:** All file scanning, decompression, and archiving tasks run on thread pool background workers. The UI thread communicates via thread-safe progress reporters (`IProgress<ProgressReport>`).
+* **P/Invoke C-ABI Bridge (`Native/UruNative.cs`):** Directly invokes native functions from `uru.dll` (`uru_init`, `uru_archive_create`, `uru_archive_extract`, `uru_archive_list`, `uru_archive_test`) without intermediate process spawning when running inside the GUI.
+* **DynamicResource Theming Engine (`ThemeManager.cs`):** All XAML brushes are bound using `{DynamicResource}` tokens. Theme changes instantly alter the visual tree without reloading windows.
+* **Win32 DWM Caption Synchronization:** When switching themes, `ThemeManager` calls the Desktop Window Manager API:
+  ```csharp
+  [DllImport("dwmapi.dll")]
+  private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+  // DWMWA_USE_IMMERSIVE_DARK_MODE = 20
+  int darkMode = isDark ? 1 : 0;
+  DwmSetWindowAttribute(hwnd, 20, ref darkMode, sizeof(int));
+
+  // DWMWA_CAPTION_COLOR = 35
+  int captionColor = isDark ? 0x0012111A : 0x00F8FAFC;
+  DwmSetWindowAttribute(hwnd, 35, ref captionColor, sizeof(int));
+  ```
+
+### 2. Available Desktop Themes
+1. **Obsidian Dark (Default):** Deep space grey (`#12111A`) with violet accents (`#8B5CF6`).
+2. **Midnight OLED:** Pure pitch black (`#000000`) with high-contrast amber highlights (`#F59E0B`).
+3. **Slate Dark:** Professional steel blue-grey (`#0F172A`) with sky blue accents (`#38BDF8`).
+4. **Nordic Light:** Clean, low-glare daylight palette (`#F8FAFC`) with deep slate typography (`#0F172A`).
+5. **System Default:** Automatically queries `AppsUseLightTheme` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` and adapts dynamically.
+
+---
+
+## 📦 Commercial-Grade Inno Setup 7 Installer Suite
+
+### 1. Script Architecture & Features (`platforms/windows/installer/uru_setup.iss`)
+
+The installer is engineered using Inno Setup 7, delivering a single-file executable (`UruSetup-v0.3.0-win64.exe`):
+
+1. **Modern Wizard Style:** `WizardStyle=modern`, `WizardResizable=no`, custom 32-bpp sidebar graphics and wizard icons.
+2. **DPI Scaling Resiliency:** Dynamic coordinate scaling using `ScaleX()` and `ScaleY()`.
+3. **Billboard Showcase:** An interactive rotating feature showcase during installation highlighting hardware acceleration, self-healing erasure coding, and zero-trust security.
+4. **Clean Upgrade Scanner:** Automatically queries `HKLM` and `HKCU` for older installations, cleanly unregisters the COM shell extension, terminates running instances of `UruApp.exe` and `uru.exe`, and removes obsolete registry keys before writing new binaries.
+5. **Zero-Residue Uninstaller:** Unregisters COM classes, removes file associations, deletes installed binaries, and prompts the user whether to preserve or remove user configuration in `%APPDATA%\URU`.
+
+### 2. High-DPI Scaling Geometry Fix
+
+To avoid font clipping across 100%, 125%, 150%, and 200% Windows display scaling settings:
+```pascal
+procedure InitializeWizard;
+begin
+  // First Wizard Page (Welcome Screen)
+  WizardForm.WelcomeLabel2.Top := ScaleY(86);
+  WizardForm.WelcomeLabel2.Height := ScaleY(44);
+  
+  // Custom Feature Showcase Panel
+  BillboardPanel.Top := ScaleY(138);
+  BillboardPanel.Height := ScaleY(160);
+  
+  // Final Wizard Page (Finished Screen)
+  WizardForm.FinishedLabel.Top := ScaleY(86);
+  WizardForm.FinishedLabel.Height := ScaleY(44);
+  
+  // Sponsor Badge (Emerald Green styling)
+  SponsorPanel.Top := ScaleY(138);
+  SponsorPanel.Height := ScaleY(64);
+end;
+```
+
+### 4. Zero-Residue Uninstallation Engine & Multi-Hive Cleanup
+
+When Windows uninstalls an application, it runs elevated under UAC. This creates a known Windows architectural trap: `HKEY_CURRENT_USER` in the elevated uninstaller process points to the Administrator's hive, leaving the standard logged-in user's context menus (`*\shell\URU`, `Directory\shell\URU`, `shellex\ContextMenuHandlers`) intact.
+
+To guarantee zero residues and eliminate ghost right-click menus permanently:
+1. **Multi-Hive Registry Purge (`PurgeUruFromHive`):** Inno Setup wipes keys from both `HKEY_CURRENT_USER` and `HKEY_LOCAL_MACHINE`.
+2. **Multi-User SID Enumeration:** Uninstaller invokes a PowerShell command that enumerates all user profiles in `HKEY_USERS` and deletes URU shell verbs, shellex handlers, and CLSIDs from every user hive.
+3. **Approved Whitelist Cleanup:** Automatically removes CLSIDs from `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved`.
+4. **Filesystem Purge:** Automatically removes `%APPDATA%\URU` (custom configurations, favorites, themes) and `%LOCALAPPDATA%\Temp\URU`.
+5. **Standalone Nuclear Cleanup Script (`clean_uru_residues.bat`):** Shipped alongside the application for immediate, one-click manual system remediation if needed.
+
+---
+
+## 🚀 Building & Packaging from Source
+
+To compile the entire Windows subsystem and package the installer:
+
+```bash
+# 1. Compile Native Rust Binaries & DLLs (uru.exe, uru.dll)
+cd "/home/saleeshwsl2/VirtualSSD/Projects/PC/URU/URU Utility"
+cargo build --release --target x86_64-pc-windows-msvc --bin uru -p uru-cli
+cargo build --release --target x86_64-pc-windows-msvc --lib -p uru-ffi
+cp target/x86_64-pc-windows-msvc/release/uru.exe ../release_windows/
+cp target/x86_64-pc-windows-msvc/release/uru.dll ../release_windows/
+
+# 2. Compile Native COM Shell Extension (UruShellExt.dll)
+cd "/home/saleeshwsl2/VirtualSSD/Projects/PC/URU/platforms/windows/Uru.ShellExt"
+/home/saleeshwsl2/.local/bin/clang-cl /O2 /LD /std:c++17 \
+  -imsvc ~/.cache/cargo-xwin/xwin/crt/include \
+  -imsvc ~/.cache/cargo-xwin/xwin/sdk/include/ucrt \
+  -imsvc ~/.cache/cargo-xwin/xwin/sdk/include/um \
+  -imsvc ~/.cache/cargo-xwin/xwin/sdk/include/shared \
+  UruShellExt.cpp /Fe:UruShellExt.dll /link \
+  /LIBPATH:~/.cache/cargo-xwin/xwin/crt/lib/x86_64 \
+  /LIBPATH:~/.cache/cargo-xwin/xwin/sdk/lib/um/x86_64 \
+  /LIBPATH:~/.cache/cargo-xwin/xwin/sdk/lib/ucrt/x86_64 \
+  /DEF:UruShellExt.def shell32.lib ole32.lib user32.lib gdi32.lib advapi32.lib shlwapi.lib
+cp UruShellExt.dll ../../../release_windows/
+
+# 3. Publish WPF .NET 10 Desktop Application (UruApp.exe)
+cd "/home/saleeshwsl2/VirtualSSD/Projects/PC/URU/platforms/windows/Uru.App"
+# Copy to local temporary path to avoid WSL SMB file locks
+rm -rf /mnt/c/URU/build_tmp
+mkdir -p /mnt/c/URU/build_tmp
+cp -r . /mnt/c/URU/build_tmp/
+"/mnt/c/Program Files/dotnet/dotnet.exe" publish "C:\\URU\\build_tmp\\Uru.App.csproj" \
+  -c Release -r win-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+  -o "C:\\URU\\build_tmp\\out"
+cp /mnt/c/URU/build_tmp/out/Uru.App.exe ../../../release_windows/UruApp.exe
+
+# 4. Compile Inno Setup 7 Package
+cd "/home/saleeshwsl2/VirtualSSD/Projects/PC/URU/platforms/windows/installer"
+bash build_installer.sh
+```

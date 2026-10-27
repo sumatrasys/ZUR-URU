@@ -9,16 +9,18 @@ members = [
     "crates/uru-vfs",
     "crates/uru-plugin-abi",
     "crates/uru-manifest",
+    "crates/uru-pronom",
     "crates/uru-ffi",
     "crates/uru-cli",
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.3.0"
 edition = "2021"
-authors = ["URU Project Contributors"]
+# Project Architect & Contact: https://github.com/saleesh4u
+authors = ["Saleesh <https://github.com/saleesh4u>"]
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/uru-project/uru"
+repository = "https://github.com/saleesh4u"
 keywords = ["archive", "compression", "zip", "tar", "zur"]
 categories = ["command-line-utilities", "compression"]
 
@@ -67,4 +69,5 @@ uru-core = { path = "crates/uru-core" }
 uru-vfs = { path = "crates/uru-vfs" }
 uru-plugin-abi = { path = "crates/uru-plugin-abi" }
 uru-manifest = { path = "crates/uru-manifest" }
+uru-pronom = { path = "crates/uru-pronom" }
 zur-core = { path = "../ZUR Format/crates/zur-core" }

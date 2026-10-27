@@ -1,0 +1,12 @@
+[package]
+name = "uru-fin-tick"
+version = "1.0.0"
+edition = "2021"
+authors = ["Saleesh <https://github.com/saleesh4u>"]
+license = "MIT OR Apache-2.0"
+description = "Financial HFT tick stream columnar decomposition and delta-of-delta decorrelator plugin for URU"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]

@@ -1,3 +1,6 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 use byteorder::{LittleEndian, ReadBytesExt, WriteBytesExt};
 use crc32fast::Hasher as Crc32;
 use std::io::{Read, Write};
@@ -385,7 +388,126 @@ pub mod frame_types {
     pub const PAGE_TABLE: u8 = 0x06;
     pub const SIGNATURE: u8 = 0x07;
     pub const KEYSLOTS: u8 = 0x08;
+    /// Application / Brand identity frame (declares brand ID, custom extension, MIME, metadata)
+    pub const APP_IDENTITY: u8 = 0x09;
     pub const PAD: u8 = 0x7F;
+}
+
+/// Dynamic Brand / Application Identity Record
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AppIdentityRecord {
+    /// Brand/application identifier (e.g. "zur.generic", "studio.gamepack", "cad.project")
+    pub brand: String,
+    /// Semantic version of the application/format profile (e.g. [1, 0, 0])
+    pub version: [u16; 3],
+    /// Preferred file extension without leading dot (e.g. "zur", "gpk", "3zp")
+    pub preferred_extension: String,
+    /// MIME type (e.g. "application/x-zur", "application/vnd.studio.gamepack+zur")
+    pub mime_type: String,
+    /// 32-byte BLAKE3 hash of external schema, configuration, or profile descriptor
+    pub schema_hash: [u8; 32],
+    /// Custom application metadata key-value pairs
+    pub metadata: Vec<(String, String)>,
+}
+
+impl Default for AppIdentityRecord {
+    fn default() -> Self {
+        Self {
+            brand: "zur.generic".to_string(),
+            version: [0, 1, 0],
+            preferred_extension: "zur".to_string(),
+            mime_type: "application/x-zur".to_string(),
+            schema_hash: [0u8; 32],
+            metadata: Vec::new(),
+        }
+    }
+}
+
+impl AppIdentityRecord {
+    pub fn write_to<W: Write>(&self, w: &mut W) -> Result<(), SpecError> {
+        let brand_bytes = self.brand.as_bytes();
+        w.write_u16::<LittleEndian>(brand_bytes.len() as u16)?;
+        w.write_all(brand_bytes)?;
+
+        w.write_u16::<LittleEndian>(self.version[0])?;
+        w.write_u16::<LittleEndian>(self.version[1])?;
+        w.write_u16::<LittleEndian>(self.version[2])?;
+
+        let ext_bytes = self.preferred_extension.as_bytes();
+        w.write_u16::<LittleEndian>(ext_bytes.len() as u16)?;
+        w.write_all(ext_bytes)?;
+
+        let mime_bytes = self.mime_type.as_bytes();
+        w.write_u16::<LittleEndian>(mime_bytes.len() as u16)?;
+        w.write_all(mime_bytes)?;
+
+        w.write_all(&self.schema_hash)?;
+
+        w.write_u16::<LittleEndian>(self.metadata.len() as u16)?;
+        for (k, v) in &self.metadata {
+            let k_bytes = k.as_bytes();
+            w.write_u16::<LittleEndian>(k_bytes.len() as u16)?;
+            w.write_all(k_bytes)?;
+
+            let v_bytes = v.as_bytes();
+            w.write_u32::<LittleEndian>(v_bytes.len() as u32)?;
+            w.write_all(v_bytes)?;
+        }
+        Ok(())
+    }
+
+    pub fn read_from<R: Read>(r: &mut R) -> Result<Self, SpecError> {
+        let brand_len = r.read_u16::<LittleEndian>()? as usize;
+        let mut brand_buf = vec![0u8; brand_len];
+        r.read_exact(&mut brand_buf)?;
+        let brand = String::from_utf8(brand_buf)
+            .map_err(|e| SpecError::Io(format!("Invalid UTF-8 in brand: {}", e)))?;
+
+        let v0 = r.read_u16::<LittleEndian>()?;
+        let v1 = r.read_u16::<LittleEndian>()?;
+        let v2 = r.read_u16::<LittleEndian>()?;
+
+        let ext_len = r.read_u16::<LittleEndian>()? as usize;
+        let mut ext_buf = vec![0u8; ext_len];
+        r.read_exact(&mut ext_buf)?;
+        let preferred_extension = String::from_utf8(ext_buf)
+            .map_err(|e| SpecError::Io(format!("Invalid UTF-8 in preferred_extension: {}", e)))?;
+
+        let mime_len = r.read_u16::<LittleEndian>()? as usize;
+        let mut mime_buf = vec![0u8; mime_len];
+        r.read_exact(&mut mime_buf)?;
+        let mime_type = String::from_utf8(mime_buf)
+            .map_err(|e| SpecError::Io(format!("Invalid UTF-8 in mime_type: {}", e)))?;
+
+        let mut schema_hash = [0u8; 32];
+        r.read_exact(&mut schema_hash)?;
+
+        let meta_len = r.read_u16::<LittleEndian>()? as usize;
+        let mut metadata = Vec::with_capacity(meta_len);
+        for _ in 0..meta_len {
+            let k_len = r.read_u16::<LittleEndian>()? as usize;
+            let mut k_buf = vec![0u8; k_len];
+            r.read_exact(&mut k_buf)?;
+            let k = String::from_utf8(k_buf)
+                .map_err(|e| SpecError::Io(format!("Invalid UTF-8 in metadata key: {}", e)))?;
+
+            let v_len = r.read_u32::<LittleEndian>()? as usize;
+            let mut v_buf = vec![0u8; v_len];
+            r.read_exact(&mut v_buf)?;
+            let v = String::from_utf8(v_buf)
+                .map_err(|e| SpecError::Io(format!("Invalid UTF-8 in metadata val: {}", e)))?;
+            metadata.push((k, v));
+        }
+
+        Ok(Self {
+            brand,
+            version: [v0, v1, v2],
+            preferred_extension,
+            mime_type,
+            schema_hash,
+            metadata,
+        })
+    }
 }
 
 pub mod sig_algs {
@@ -526,6 +648,8 @@ pub struct EntryRecord {
     pub file_size: u64,
     pub file_blake3: [u8; 32],
     pub extents: Vec<ExtentMapping>,
+    /// Extensible namespaced key-value attributes (e.g. "com.app.layer", "org.sbom.spdx")
+    pub attributes: Vec<(String, Vec<u8>)>,
 }
 
 impl EntryRecord {
@@ -545,6 +669,15 @@ impl EntryRecord {
         w.write_u32::<LittleEndian>(self.extents.len() as u32)?;
         for ext in &self.extents {
             ext.write_to(w)?;
+        }
+
+        w.write_u16::<LittleEndian>(self.attributes.len() as u16)?;
+        for (k, v) in &self.attributes {
+            let k_bytes = k.as_bytes();
+            w.write_u16::<LittleEndian>(k_bytes.len() as u16)?;
+            w.write_all(k_bytes)?;
+            w.write_u32::<LittleEndian>(v.len() as u32)?;
+            w.write_all(v)?;
         }
         Ok(())
     }
@@ -571,6 +704,25 @@ impl EntryRecord {
             extents.push(ExtentMapping::read_from(r)?);
         }
 
+        let attributes = if let Ok(attr_len) = r.read_u16::<LittleEndian>() {
+            let mut attrs = Vec::with_capacity(attr_len as usize);
+            for _ in 0..attr_len {
+                let k_len = r.read_u16::<LittleEndian>()? as usize;
+                let mut k_buf = vec![0u8; k_len];
+                r.read_exact(&mut k_buf)?;
+                let k = String::from_utf8(k_buf)
+                    .map_err(|e| SpecError::Io(format!("Invalid UTF-8 in attribute key: {}", e)))?;
+
+                let v_len = r.read_u32::<LittleEndian>()? as usize;
+                let mut v_buf = vec![0u8; v_len];
+                r.read_exact(&mut v_buf)?;
+                attrs.push((k, v_buf));
+            }
+            attrs
+        } else {
+            Vec::new()
+        };
+
         Ok(Self {
             entry_id,
             parent_id,
@@ -581,6 +733,7 @@ impl EntryRecord {
             file_size,
             file_blake3,
             extents,
+            attributes,
         })
     }
 }
@@ -753,6 +906,10 @@ mod tests {
                     chunk_len: 4096,
                 }),
             ],
+            attributes: vec![
+                ("com.app.layer".to_string(), vec![1, 2, 3]),
+                ("org.format.brand".to_string(), b"custom_game".to_vec()),
+            ],
         };
 
         let mut bytes = Vec::new();
@@ -760,6 +917,27 @@ mod tests {
 
         let parsed = EntryRecord::read_from(&mut &bytes[..]).unwrap();
         assert_eq!(entry, parsed);
+    }
+
+    #[test]
+    fn test_app_identity_record_serialization() {
+        let app_id = AppIdentityRecord {
+            brand: "studio.gamepack".to_string(),
+            version: [2, 1, 0],
+            preferred_extension: "gpk".to_string(),
+            mime_type: "application/vnd.studio.gamepack+zur".to_string(),
+            schema_hash: [0xAA; 32],
+            metadata: vec![
+                ("engine.target".to_string(), "vulkan".to_string()),
+                ("engine.version".to_string(), "5.4.1".to_string()),
+            ],
+        };
+
+        let mut bytes = Vec::new();
+        app_id.write_to(&mut bytes).unwrap();
+
+        let parsed = AppIdentityRecord::read_from(&mut &bytes[..]).unwrap();
+        assert_eq!(app_id, parsed);
     }
 
     #[test]

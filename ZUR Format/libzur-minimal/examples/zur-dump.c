@@ -1,3 +1,8 @@
+/*
+ * Project Architect: Saleesh (https://github.com/saleesh4u)
+ * Contact: https://github.com/saleesh4u
+ */
+
 #include "../include/libzur.h"
 #include <stdio.h>
 #include <inttypes.h>

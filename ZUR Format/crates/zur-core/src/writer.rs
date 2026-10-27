@@ -1,3 +1,6 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 use crate::block::BlockAccumulator;
 use crate::error::ZurError;
 use crate::fastcdc::FastCdc;
@@ -7,11 +10,29 @@ use std::fs::File;
 use std::io::{Read, Seek, Write};
 use std::path::Path;
 use zur_spec::{
-    entry_types, frame_types, ChunkDescriptor, EntryRecord, ExtentMapping, FrameInnerHeader,
+    entry_types, frame_types, AppIdentityRecord, ChunkDescriptor, EntryRecord, ExtentMapping, FrameInnerHeader,
     FrameOuterHeader, ZurFooter, ZurHeader, FOOTER_MAGIC,
 };
 
 use crate::erasure::CauchyReedSolomon;
+
+enum PendingExtent {
+    Resolved(ChunkDescriptor),
+    PendingChunk([u8; 32]),
+}
+
+struct PendingEntry {
+    entry_id: u64,
+    parent_id: u64,
+    entry_type: u8,
+    name: String,
+    mode: u32,
+    mtime_nanos: i64,
+    file_size: u64,
+    file_blake3: [u8; 32],
+    extents: Vec<PendingExtent>,
+    attributes: Vec<(String, Vec<u8>)>,
+}
 
 pub struct ZurWriter<W: Write + Seek> {
     writer: W,
@@ -19,6 +40,7 @@ pub struct ZurWriter<W: Write + Seek> {
     index: ArchiveIndex,
     accumulator: BlockAccumulator,
     pending_chunks: HashMap<[u8; 32], (u32, u32)>, // chunk_id -> (offset_in_raw, len)
+    pending_entries: Vec<PendingEntry>,
     total_raw_bytes: u64,
     generation: u64,
     parity_percent: u8,
@@ -30,18 +52,31 @@ pub struct ZurWriter<W: Write + Seek> {
 
 impl<W: Write + Seek> ZurWriter<W> {
     pub fn new(writer: W) -> Result<Self, ZurError> {
-        Self::with_options(writer, 0, None)
+        Self::with_full_options(writer, 0, None, None)
     }
 
     pub fn with_parity(writer: W, parity_percent: u8) -> Result<Self, ZurError> {
-        Self::with_options(writer, parity_percent, None)
+        Self::with_full_options(writer, parity_percent, None, None)
     }
 
     pub fn with_password(writer: W, password: &str) -> Result<Self, ZurError> {
-        Self::with_options(writer, 0, Some(password))
+        Self::with_full_options(writer, 0, Some(password), None)
     }
 
-    pub fn with_options(mut writer: W, parity_percent: u8, password: Option<&str>) -> Result<Self, ZurError> {
+    pub fn with_app_identity(writer: W, app_identity: AppIdentityRecord) -> Result<Self, ZurError> {
+        Self::with_full_options(writer, 0, None, Some(app_identity))
+    }
+
+    pub fn with_options(writer: W, parity_percent: u8, password: Option<&str>) -> Result<Self, ZurError> {
+        Self::with_full_options(writer, parity_percent, password, None)
+    }
+
+    pub fn with_full_options(
+        mut writer: W,
+        parity_percent: u8,
+        password: Option<&str>,
+        app_identity: Option<AppIdentityRecord>,
+    ) -> Result<Self, ZurError> {
         let mut header = ZurHeader::default();
         if parity_percent > 0 {
             header.critical_features |= 0x02; // PARITY_PRESENT
@@ -96,12 +131,43 @@ impl<W: Write + Seek> ZurWriter<W> {
             writer.write_all(&blake3_hash)?;
         }
 
+        if let Some(app_id) = &app_identity {
+            let mut payload = Vec::new();
+            app_id.write_to(&mut payload)?;
+
+            let inner = FrameInnerHeader {
+                frame_type: frame_types::APP_IDENTITY,
+                flags: 0,
+                codec: zur_spec::codecs::STORE,
+                raw_len: payload.len() as u32,
+                aux: 0,
+                reserved: 0,
+            };
+            let mut inner_bytes = Vec::with_capacity(16);
+            inner.write_to(&mut inner_bytes)?;
+
+            let mut hasher = blake3::Hasher::new();
+            hasher.update(&inner_bytes);
+            hasher.update(&payload);
+            let blake3_hash = *hasher.finalize().as_bytes();
+
+            let stored_len = (inner_bytes.len() + payload.len() + blake3_hash.len()) as u32;
+            let outer = FrameOuterHeader::new(stored_len, seq);
+            seq += 1;
+
+            outer.write_to(&mut writer)?;
+            writer.write_all(&inner_bytes)?;
+            writer.write_all(&payload)?;
+            writer.write_all(&blake3_hash)?;
+        }
+
         Ok(Self {
             writer,
             seq,
             index: ArchiveIndex::new(),
             accumulator: BlockAccumulator::default(),
             pending_chunks: HashMap::new(),
+            pending_entries: Vec::new(),
             total_raw_bytes: 0,
             generation: 1,
             parity_percent,
@@ -110,6 +176,14 @@ impl<W: Write + Seek> ZurWriter<W> {
             master_key,
             signing_key: None,
         })
+    }
+
+    pub fn set_compression_level(&mut self, level: i32) {
+        self.accumulator.set_compression_level(level);
+    }
+
+    pub fn set_solid_block_size(&mut self, size: usize) {
+        self.accumulator.set_max_raw_size(size);
     }
 
     pub fn with_signing_key(mut self, key: ed25519_dalek::SigningKey) -> Self {
@@ -140,6 +214,7 @@ impl<W: Write + Seek> ZurWriter<W> {
             file_size: 0,
             file_blake3: [0u8; 32],
             extents: Vec::new(),
+            attributes: Vec::new(),
         };
 
         // Write ENTRY journal frame
@@ -157,6 +232,19 @@ impl<W: Write + Seek> ZurWriter<W> {
         mtime_nanos: i64,
         reader: &mut R,
     ) -> Result<u64, ZurError> {
+        self.add_file_with_attributes(parent_id, name, mode, mtime_nanos, reader, Vec::new())
+    }
+
+    /// Adds a file entry with custom namespaced attributes
+    pub fn add_file_with_attributes<R: Read>(
+        &mut self,
+        parent_id: u64,
+        name: &str,
+        mode: u32,
+        mtime_nanos: i64,
+        reader: &mut R,
+        attributes: Vec<(String, Vec<u8>)>,
+    ) -> Result<u64, ZurError> {
         let mut content = Vec::new();
         reader.read_to_end(&mut content)?;
 
@@ -171,53 +259,32 @@ impl<W: Write + Seek> ZurWriter<W> {
                 let chunk_data = &content[c.offset..c.offset + c.length];
                 let chunk_id = *blake3::hash(chunk_data).as_bytes();
 
-                // Check global dedup cache
+                // 1. Check global dedup cache
                 if let Some(desc) = self.index.get_chunk(&chunk_id) {
-                    extents.push(ExtentMapping::Chunk(desc.clone()));
+                    extents.push(PendingExtent::Resolved(desc.clone()));
                     continue;
                 }
 
-                // Append to block accumulator
+                // 2. Check pending chunks in active block
+                if self.pending_chunks.contains_key(&chunk_id) {
+                    extents.push(PendingExtent::PendingChunk(chunk_id));
+                    continue;
+                }
+
+                // 3. Append to block accumulator
                 let (raw_offset, is_full) = self.accumulator.append_chunk(chunk_data);
                 self.pending_chunks
                     .insert(chunk_id, (raw_offset, c.length as u32));
+                extents.push(PendingExtent::PendingChunk(chunk_id));
 
                 if is_full {
                     self.flush_current_block()?;
-                    // Now descriptor is in global chunk cache
-                    let desc = self
-                        .index
-                        .get_chunk(&chunk_id)
-                        .expect("Just flushed chunk must exist in cache")
-                        .clone();
-                    extents.push(ExtentMapping::Chunk(desc));
-                }
-            }
-
-            // Flush remaining chunks so this file's extents are fully resolved in its journal frame
-            if !self.pending_chunks.is_empty() {
-                self.flush_current_block()?;
-            }
-
-            // If any chunks were appended, resolve any extents not yet resolved
-            if extents.len() < FastCdc::new(&content).count() {
-                for c in FastCdc::new(&content) {
-                    let chunk_data = &content[c.offset..c.offset + c.length];
-                    let chunk_id = *blake3::hash(chunk_data).as_bytes();
-                    if let Some(desc) = self.index.get_chunk(&chunk_id) {
-                        if !extents.iter().any(|e| match e {
-                            ExtentMapping::Chunk(d) => d.chunk_id == chunk_id,
-                            _ => false,
-                        }) {
-                            extents.push(ExtentMapping::Chunk(desc.clone()));
-                        }
-                    }
                 }
             }
         }
 
         let entry_id = self.index.allocate_id();
-        let entry = EntryRecord {
+        self.pending_entries.push(PendingEntry {
             entry_id,
             parent_id,
             entry_type: entry_types::FILE,
@@ -227,11 +294,8 @@ impl<W: Write + Seek> ZurWriter<W> {
             file_size,
             file_blake3,
             extents,
-        };
-
-        // Write ENTRY journal frame
-        self.write_entry_frame(&entry)?;
-        self.index.insert_entry(entry);
+            attributes,
+        });
         self.total_raw_bytes += file_size;
 
         Ok(entry_id)
@@ -309,6 +373,40 @@ impl<W: Write + Seek> ZurWriter<W> {
                 }
             }
         }
+
+        // Now resolve and commit all pending entries whose chunks are now in the chunk cache
+        let pending = std::mem::take(&mut self.pending_entries);
+        for pe in pending {
+            let mut resolved_extents = Vec::with_capacity(pe.extents.len());
+            for ext in pe.extents {
+                match ext {
+                    PendingExtent::Resolved(d) => resolved_extents.push(ExtentMapping::Chunk(d)),
+                    PendingExtent::PendingChunk(cid) => {
+                        let desc = self.index.get_chunk(&cid)
+                            .expect("Flushed chunk descriptor must exist in cache")
+                            .clone();
+                        resolved_extents.push(ExtentMapping::Chunk(desc));
+                    }
+                }
+            }
+
+            let entry = EntryRecord {
+                entry_id: pe.entry_id,
+                parent_id: pe.parent_id,
+                entry_type: pe.entry_type,
+                name: pe.name,
+                mode: pe.mode,
+                mtime_nanos: pe.mtime_nanos,
+                file_size: pe.file_size,
+                file_blake3: pe.file_blake3,
+                extents: resolved_extents,
+                attributes: pe.attributes,
+            };
+
+            self.write_entry_frame(&entry)?;
+            self.index.insert_entry(entry);
+        }
+
         Ok(())
     }
 

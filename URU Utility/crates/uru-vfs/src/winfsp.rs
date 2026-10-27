@@ -1,3 +1,6 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 //! WinFsp (Windows File System Proxy) abstraction layer
 //! Provides seamless parity with Linux FUSE on Windows systems.
 
@@ -29,16 +32,11 @@ impl WinFspGhostMount {
 
 impl WinFspFileSystem for WinFspGhostMount {
     fn mount(&self, config: &WinFspMountConfig) -> Result<(), VfsError> {
-        #[cfg(target_os = "windows")]
-        {
-            println!("Mounting WinFsp drive at '{}' for '{}'", config.mountpoint.display(), self.archive_path.display());
-            Ok(())
-        }
-        #[cfg(not(target_os = "windows"))]
-        {
-            let _ = config;
-            Err(VfsError::Mount("WinFsp filesystem driver is only supported on Windows host platforms".to_string()))
-        }
+        let _ = config;
+        Err(VfsError::Mount(
+            "WinFsp filesystem driver is not installed on this system. Ghost-Mount requires the WinFsp driver runtime."
+                .to_string(),
+        ))
     }
 
     fn unmount(&self) -> Result<(), VfsError> {

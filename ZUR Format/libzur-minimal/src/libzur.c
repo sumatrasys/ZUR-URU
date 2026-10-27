@@ -1,3 +1,8 @@
+/*
+ * Project Architect: Saleesh (https://github.com/saleesh4u)
+ * Contact: https://github.com/saleesh4u
+ */
+
 #include "../include/libzur.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,6 +41,8 @@ uint32_t zur_crc32c(const uint8_t* data, size_t len) {
 struct zur_archive {
     zur_header_t header;
     zur_footer_t footer;
+    char brand[64];
+    char preferred_extension[16];
     const uint8_t* mem_buffer;
     size_t mem_len;
     FILE* file_handle;
@@ -107,8 +114,44 @@ static int parse_entry_record(const uint8_t* buf, size_t len, size_t* bytes_cons
         }
     }
 
+    /* Gracefully skip trailing namespaced attributes if present */
+    if ((size_t)(p - buf) + 2 <= len) {
+        uint16_t attr_count = read_u16_le(p); p += 2;
+        for (uint16_t a = 0; a < attr_count; ++a) {
+            if ((size_t)(p - buf) + 2 > len) break;
+            uint16_t k_len = read_u16_le(p); p += 2;
+            p += k_len;
+            if ((size_t)(p - buf) + 4 > len) break;
+            uint32_t v_len = read_u32_le(p); p += 4;
+            p += v_len;
+        }
+    }
+
     *bytes_consumed = (size_t)(p - buf);
     return ZUR_OK;
+}
+
+static void parse_app_id_payload(const uint8_t* payload, size_t payload_len, char* out_brand, size_t brand_max, char* out_ext, size_t ext_max) {
+    if (payload_len < 2) return;
+    const uint8_t* p = payload;
+    uint16_t brand_len = read_u16_le(p); p += 2;
+    if ((size_t)(2 + brand_len) <= payload_len) {
+        size_t c_len = brand_len < (brand_max - 1) ? brand_len : (brand_max - 1);
+        memcpy(out_brand, p, c_len);
+        out_brand[c_len] = '\0';
+        p += brand_len;
+        size_t rem = payload_len - (2 + brand_len);
+        if (rem >= 6 + 2) {
+            p += 6; // skip version [3 x u16]
+            uint16_t ext_len = read_u16_le(p); p += 2;
+            rem -= 8;
+            if (rem >= ext_len) {
+                size_t c_ext = ext_len < (ext_max - 1) ? ext_len : (ext_max - 1);
+                memcpy(out_ext, p, c_ext);
+                out_ext[c_ext] = '\0';
+            }
+        }
+    }
 }
 
 static void rebuild_full_paths(zur_archive_t* arc) {
@@ -212,6 +255,8 @@ zur_archive_t* zur_open_memory(const uint8_t* buffer, size_t len, int* err) {
                             }
                             arc->entries[arc->entries_count++] = entry;
                         }
+                    } else if (inner.frame_type == ZUR_FRAME_APP_ID) {
+                        parse_app_id_payload(body + 16, outer.stored_len - 16 - 32, arc->brand, sizeof(arc->brand), arc->preferred_extension, sizeof(arc->preferred_extension));
                     }
                 }
                 offset += 24 + outer.stored_len;
@@ -330,23 +375,34 @@ zur_archive_t* zur_open_file(const char* path, int* err) {
 
         if (outer.stored_len >= 16 + 32) {
             zur_frame_inner_t inner;
-            if (fread(&inner, 1, 16, f) == 16 && inner.frame_type == ZUR_FRAME_ENTRY) {
-                size_t payload_len = outer.stored_len - 16 - 32;
-                uint8_t* payload = (uint8_t*)malloc(payload_len);
-                if (payload) {
-                    if (fread(payload, 1, payload_len, f) == payload_len) {
-                        zur_entry_t entry;
-                        memset(&entry, 0, sizeof(entry));
-                        size_t consumed = 0;
-                        if (parse_entry_record(payload, payload_len, &consumed, &entry) == ZUR_OK) {
-                            if (arc->entries_count >= capacity) {
-                                capacity *= 2;
-                                arc->entries = (zur_entry_t*)realloc(arc->entries, capacity * sizeof(zur_entry_t));
+            if (fread(&inner, 1, 16, f) == 16) {
+                if (inner.frame_type == ZUR_FRAME_ENTRY) {
+                    size_t payload_len = outer.stored_len - 16 - 32;
+                    uint8_t* payload = (uint8_t*)malloc(payload_len);
+                    if (payload) {
+                        if (fread(payload, 1, payload_len, f) == payload_len) {
+                            zur_entry_t entry;
+                            memset(&entry, 0, sizeof(entry));
+                            size_t consumed = 0;
+                            if (parse_entry_record(payload, payload_len, &consumed, &entry) == ZUR_OK) {
+                                if (arc->entries_count >= capacity) {
+                                    capacity *= 2;
+                                    arc->entries = (zur_entry_t*)realloc(arc->entries, capacity * sizeof(zur_entry_t));
+                                }
+                                arc->entries[arc->entries_count++] = entry;
                             }
-                            arc->entries[arc->entries_count++] = entry;
                         }
+                        free(payload);
                     }
-                    free(payload);
+                } else if (inner.frame_type == ZUR_FRAME_APP_ID) {
+                    size_t payload_len = outer.stored_len - 16 - 32;
+                    uint8_t* payload = (uint8_t*)malloc(payload_len);
+                    if (payload) {
+                        if (fread(payload, 1, payload_len, f) == payload_len) {
+                            parse_app_id_payload(payload, payload_len, arc->brand, sizeof(arc->brand), arc->preferred_extension, sizeof(arc->preferred_extension));
+                        }
+                        free(payload);
+                    }
                 }
             }
         }
@@ -432,13 +488,23 @@ void zur_close(zur_archive_t* arc) {
     if (arc->entries) {
         free(arc->entries);
     }
+    /* file_handle and mem_buffer are mutually exclusive:
+     * - zur_open_file  sets file_handle, leaves mem_buffer NULL
+     * - zur_open_memory sets mem_buffer (caller-owned), leaves file_handle NULL
+     * Close or release each independently. */
     if (arc->file_handle) {
-        if (arc->mem_buffer) {
-            free((void*)arc->mem_buffer);
-        }
         fclose(arc->file_handle);
     }
+    /* mem_buffer is caller-supplied to zur_open_memory; do NOT free it here. */
     free(arc);
+}
+
+const char* zur_get_brand(const zur_archive_t* arc) {
+    return arc ? arc->brand : "";
+}
+
+const char* zur_get_preferred_extension(const zur_archive_t* arc) {
+    return arc ? arc->preferred_extension : "";
 }
 
 size_t zur_entry_count(const zur_archive_t* arc) {

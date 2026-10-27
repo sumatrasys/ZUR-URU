@@ -1,3 +1,6 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 use blake3::Hasher as Blake3Hasher;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};

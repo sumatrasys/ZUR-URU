@@ -1,3 +1,6 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 pub mod block;
 pub mod crypto;
 pub mod error;
@@ -11,10 +14,12 @@ pub mod writer;
 pub use block::{BlockAccumulator, DEFAULT_MAX_BLOCK_RAW};
 pub use crypto::{derive_frame_nonce, derive_kek_argon2id, Ed25519Keypair, KeyslotsFrame, verify_signature_record};
 pub use error::ZurError;
-pub use fastcdc::FastCdc;
+pub use erasure::{CauchyReedSolomon, CauchyReedSolomon16, GaloisField, GaloisField16};
+pub use fastcdc::{FastCdc, UltraCdc};
 pub use index::ArchiveIndex;
 pub use reader::ZurReader;
 pub use writer::ZurWriter;
+pub use zur_spec::AppIdentityRecord;
 
 #[cfg(test)]
 mod tests {
@@ -291,4 +296,64 @@ mod tests {
         let mut tampered_reader = ZurReader::open(Cursor::new(&tampered)).unwrap();
         assert!(!tampered_reader.verify_signatures().unwrap_or(false));
     }
+
+    #[test]
+    fn test_zur_app_identity_and_entry_attributes_roundtrip() {
+        let mut buffer = Cursor::new(Vec::new());
+
+        let app_id = AppIdentityRecord {
+            brand: "studio.gamepack".to_string(),
+            version: [3, 0, 0],
+            preferred_extension: "gpk".to_string(),
+            mime_type: "application/vnd.studio.gamepack+zur".to_string(),
+            schema_hash: [0x42; 32],
+            metadata: vec![
+                ("target_platform".to_string(), "vulkan_linux".to_string()),
+                ("load_priority".to_string(), "high".to_string()),
+            ],
+        };
+
+        // Create archive with custom brand application identity
+        let mut writer = ZurWriter::with_app_identity(&mut buffer, app_id.clone()).unwrap();
+
+        let asset_content = b"Binary 3D Mesh Vertex Buffer Data with Custom Attributes";
+        let custom_attrs = vec![
+            ("mesh.lod".to_string(), vec![0]),
+            ("mesh.vertex_format".to_string(), b"pos3_norm3_uv2".to_vec()),
+        ];
+
+        writer
+            .add_file_with_attributes(
+                0,
+                "character.mesh",
+                0o644,
+                0,
+                &mut Cursor::new(asset_content),
+                custom_attrs.clone(),
+            )
+            .unwrap();
+
+        writer.finalize().unwrap();
+
+        // Read archive and verify container brand identity + attributes
+        let raw = buffer.into_inner();
+        let reader = ZurReader::open(Cursor::new(&raw)).unwrap();
+
+        let detected_brand = reader.app_identity().expect("AppIdentity must be present");
+        assert_eq!(detected_brand.brand, "studio.gamepack");
+        assert_eq!(detected_brand.version, [3, 0, 0]);
+        assert_eq!(detected_brand.preferred_extension, "gpk");
+        assert_eq!(detected_brand.mime_type, "application/vnd.studio.gamepack+zur");
+        assert_eq!(detected_brand.schema_hash, [0x42; 32]);
+        assert_eq!(detected_brand.metadata.len(), 2);
+
+        // Verify entry attributes
+        let entry = reader.find_by_path("character.mesh").expect("Entry must exist");
+        assert_eq!(entry.attributes.len(), 2);
+        assert_eq!(entry.attributes[0].0, "mesh.lod");
+        assert_eq!(entry.attributes[0].1, vec![0]);
+        assert_eq!(entry.attributes[1].0, "mesh.vertex_format");
+        assert_eq!(entry.attributes[1].1, b"pos3_norm3_uv2".to_vec());
+    }
 }
+

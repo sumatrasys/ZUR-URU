@@ -1,0 +1,150 @@
+<Window x:Class="UruApp.Views.BenchmarkWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Hardware Benchmark &amp; Telemetry Cockpit - URU - Universal aRchiving Utility"
+        Height="580" Width="740"
+        MinHeight="520" MinWidth="680"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BgWindowBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI, sans-serif">
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,16">
+            <StackPanel DockPanel.Dock="Left">
+                <TextBlock Text="HARDWARE TOPOLOGY &amp; THROUGHPUT BENCHMARK" FontSize="16" FontWeight="Bold" Foreground="{StaticResource GoldBrush}" />
+                <TextBlock Text="Continuous multi-threaded SIMD compression and memory bandwidth stress test" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
+            </StackPanel>
+            <Border Background="#242b38" CornerRadius="6" Padding="10,4" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TextBlock x:Name="TxtSimdBadge" Text="AVX-512 ACTIVE" FontWeight="Bold" FontSize="11" Foreground="{StaticResource GoldBrush}" />
+            </Border>
+        </DockPanel>
+
+        <!-- Hardware Specs Card -->
+        <Border Grid.Row="1" Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                    <TextBlock Text="PROCESSOR ARCHITECTURE &amp; CORES" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                    <TextBlock x:Name="TxtCpuModel" Text="Probing processor..." FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock x:Name="TxtCores" Text="Logical Cores: -" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                    <TextBlock Text="SYSTEM MEMORY &amp; ACCELERATION" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                    <TextBlock x:Name="TxtMemory" Text="Probing RAM..." FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock x:Name="TxtSimdFeatures" Text="Extensions: -" FontSize="12" Foreground="{StaticResource SkyBrush}" Margin="0,2,0,0" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Center: Settings & Continuous Meters -->
+        <Grid Grid.Row="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Benchmark Settings Bar -->
+            <Border Grid.Row="0" Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                        <TextBlock Text="Threads:" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,0,0,4" />
+                        <ComboBox x:Name="CmbThreads" SelectedIndex="0" Padding="8,4">
+                            <ComboBoxItem Content="Auto (All Logical Cores)" />
+                            <ComboBoxItem Content="1 Thread" />
+                            <ComboBoxItem Content="2 Threads" />
+                            <ComboBoxItem Content="4 Threads" />
+                            <ComboBoxItem Content="8 Threads" />
+                            <ComboBoxItem Content="16 Threads" />
+                        </ComboBox>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Margin="8,0,8,0">
+                        <TextBlock Text="Dictionary / Buffer Size:" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,0,0,4" />
+                        <ComboBox x:Name="CmbDictSize" SelectedIndex="1" Padding="8,4">
+                            <ComboBoxItem Content="32 MB Buffer" />
+                            <ComboBoxItem Content="64 MB Buffer" />
+                            <ComboBoxItem Content="128 MB Buffer" />
+                            <ComboBoxItem Content="256 MB Buffer" />
+                        </ComboBox>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
+                        <Button x:Name="BtnToggleBenchmark" Content="Pause Benchmark" Style="{StaticResource SecondaryOutlineButtonStyle}" Click="BtnToggleBenchmark_Click" Padding="14,6" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Continuous Live Meters (Runs whether mouse moves or is completely still!) -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- 1. Compression Speed -->
+                <Border Grid.Column="0" Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,6,0">
+                    <DockPanel LastChildFill="True">
+                        <TextBlock Text="COMPRESSION THROUGHPUT" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" DockPanel.Dock="Top" HorizontalAlignment="Center" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtCompSpeed" Text="0.0 MB/s" FontSize="26" FontWeight="Bold" Foreground="{StaticResource GoldBrush}" HorizontalAlignment="Center" Margin="0,10" />
+                            <ProgressBar x:Name="GaugeComp" Height="6" Minimum="0" Maximum="3000" Value="850" Foreground="{StaticResource GoldBrush}" Background="{StaticResource BgInputBrush}" BorderThickness="0" Margin="10,0" />
+                            <TextBlock x:Name="TxtCompStats" Text="Processed: 1.2 GB" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- 2. Decompression Speed -->
+                <Border Grid.Column="1" Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="3,0,3,0">
+                    <DockPanel LastChildFill="True">
+                        <TextBlock Text="DECOMPRESSION THROUGHPUT" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" DockPanel.Dock="Top" HorizontalAlignment="Center" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtDecompSpeed" Text="0.0 MB/s" FontSize="26" FontWeight="Bold" Foreground="{StaticResource SkyBrush}" HorizontalAlignment="Center" Margin="0,10" />
+                            <ProgressBar x:Name="GaugeDecomp" Height="6" Minimum="0" Maximum="6000" Value="2400" Foreground="{StaticResource SkyBrush}" Background="{StaticResource BgInputBrush}" BorderThickness="0" Margin="10,0" />
+                            <TextBlock x:Name="TxtDecompStats" Text="Processed: 3.5 GB" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- 3. Overall Rating -->
+                <Border Grid.Column="2" Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="6,0,0,0">
+                    <DockPanel LastChildFill="True">
+                        <TextBlock Text="OVERALL RATING" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" DockPanel.Dock="Top" HorizontalAlignment="Center" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtRating" Text="0 MIPS" FontSize="26" FontWeight="Bold" Foreground="{StaticResource EmeraldBrush}" HorizontalAlignment="Center" Margin="0,10" />
+                            <ProgressBar x:Name="GaugeRating" Height="6" Minimum="0" Maximum="60000" Value="32000" Foreground="{StaticResource EmeraldBrush}" Background="{StaticResource BgInputBrush}" BorderThickness="0" Margin="10,0" />
+                            <TextBlock x:Name="TxtCpuUsage" Text="CPU Usage: 94%" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- Bottom Controls -->
+        <Border Grid.Row="3" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,16,0,0" Margin="0,14,0,0">
+            <DockPanel LastChildFill="False">
+                <Button Content="Restart Test" Style="{StaticResource SecondaryOutlineButtonStyle}" DockPanel.Dock="Left" Click="BtnRestart_Click" Width="120" />
+                <Button Content="Close" Style="{StaticResource PrimaryGoldButtonStyle}" DockPanel.Dock="Right" Click="BtnClose_Click" Width="100" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

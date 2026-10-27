@@ -1,3 +1,6 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 use crate::block::{decompress_block_body_with_key, read_block_at_with_key};
 use crate::error::ZurError;
 use crate::erasure::CauchyReedSolomon;
@@ -7,7 +10,7 @@ use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use zur_spec::{
-    entry_types, frame_types, EntryRecord, ExtentMapping, FrameInnerHeader, FrameOuterHeader,
+    entry_types, frame_types, AppIdentityRecord, EntryRecord, ExtentMapping, FrameInnerHeader, FrameOuterHeader,
     ZurFooter, ZurHeader,
 };
 
@@ -20,6 +23,7 @@ pub struct ZurReader<R: Read + Seek> {
     path_to_id: HashMap<String, u64>,
     block_cache: HashMap<u64, Vec<u8>>,
     master_key: Option<[u8; 32]>,
+    app_identity: Option<AppIdentityRecord>,
 }
 
 impl<R: Read + Seek> ZurReader<R> {
@@ -70,6 +74,41 @@ impl<R: Read + Seek> ZurReader<R> {
             path_to_id.insert(p.clone(), *id);
         }
 
+        // Check for APP_IDENTITY frame immediately following 64-byte header
+        let mut app_identity = None;
+        let mut cur_offset = 64u64;
+        while cur_offset + 24 <= footer.index_offset && cur_offset < 64 + 8192 {
+            if reader.seek(SeekFrom::Start(cur_offset)).is_err() {
+                break;
+            }
+            let outer = match FrameOuterHeader::read_from(&mut reader) {
+                Ok(o) => o,
+                Err(_) => break,
+            };
+            let frame_len = 24 + outer.stored_len as u64;
+            if cur_offset + frame_len > total_size {
+                break;
+            }
+            if outer.stored_len >= 16 + 32 {
+                let mut inner_bytes = [0u8; 16];
+                if reader.read_exact(&mut inner_bytes).is_ok() {
+                    let mut cur = &inner_bytes[..];
+                    if let Ok(inner) = FrameInnerHeader::read_from(&mut cur) {
+                        if inner.frame_type == frame_types::APP_IDENTITY {
+                            let payload_len = outer.stored_len as usize - 16 - 32;
+                            let mut payload = vec![0u8; payload_len];
+                            if reader.read_exact(&mut payload).is_ok() {
+                                if let Ok(app_id) = AppIdentityRecord::read_from(&mut &payload[..]) {
+                                    app_identity = Some(app_id);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            cur_offset += frame_len;
+        }
+
         Ok(Self {
             reader,
             header,
@@ -79,7 +118,12 @@ impl<R: Read + Seek> ZurReader<R> {
             path_to_id,
             block_cache: HashMap::new(),
             master_key,
+            app_identity,
         })
+    }
+
+    pub fn app_identity(&self) -> Option<&AppIdentityRecord> {
+        self.app_identity.as_ref()
     }
 
     pub fn unlock_with_password(&mut self, password: &str) -> Result<(), ZurError> {
@@ -577,6 +621,7 @@ impl<R: Read + Seek> ZurReader<R> {
             path_to_id,
             block_cache: HashMap::new(),
             master_key: None,
+            app_identity: None,
         })
     }
 

@@ -1,3 +1,6 @@
+# Project Architect: Saleesh (https://github.com/saleesh4u)
+# Contact: https://github.com/saleesh4u
+
 [package]
 name = "uru-vfs"
 version.workspace = true
@@ -13,6 +16,7 @@ zur-core.workspace = true
 zip.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+serde.workspace = true
 libc = "0.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]

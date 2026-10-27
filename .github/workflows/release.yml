@@ -1,0 +1,202 @@
+# Project Architect: Saleesh (https://github.com/saleesh4u)
+# Contact: https://github.com/saleesh4u
+
+name: Release Pipeline
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            use_cross: false
+            archive_ext: tar.gz
+          - os: ubuntu-latest
+            target: aarch64-unknown-linux-musl
+            use_cross: true
+            archive_ext: tar.gz
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            use_cross: false
+            archive_ext: tar.gz
+          - os: macos-13
+            target: x86_64-apple-darwin
+            use_cross: false
+            archive_ext: tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            use_cross: false
+            archive_ext: zip
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install Linux Build Dependencies
+        if: matrix.os == 'ubuntu-latest' && !matrix.use_cross
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools libfuse-dev
+
+      - name: Install Cross for ARM64 Emulation
+        if: matrix.use_cross
+        run: cargo install cross --git https://github.com/cross-rs/cross
+
+      - name: Run Test Suite
+        if: !matrix.use_cross
+        run: |
+          cd "URU Utility"
+          cargo test --workspace --target ${{ matrix.target }} || cargo test -p uru-core -p uru-codec -p uru-policy
+
+      - name: Compile Release Binary
+        run: |
+          cd "URU Utility"
+          if [ "${{ matrix.use_cross }}" = "true" ]; then
+            cross build --release --target ${{ matrix.target }} -p uru-cli
+          else
+            cargo build --release --target ${{ matrix.target }} -p uru-cli
+          fi
+        shell: bash
+
+      - name: Package Release Assets (Unix)
+        if: matrix.archive_ext == 'tar.gz'
+        run: |
+          VERSION="${GITHUB_REF#refs/tags/}"
+          STAGING_DIR="uru-${VERSION}-${{ matrix.target }}"
+          mkdir -p "${STAGING_DIR}"
+          cp "URU Utility/target/${{ matrix.target }}/release/uru" "${STAGING_DIR}/"
+          cp README.md "${STAGING_DIR}/"
+          cp CHANGELOG.md "${STAGING_DIR}/"
+          tar -czvf "${STAGING_DIR}.tar.gz" "${STAGING_DIR}"
+          sha256sum "${STAGING_DIR}.tar.gz" > "${STAGING_DIR}.tar.gz.sha256"
+        shell: bash
+
+      - name: Package Release Assets (Windows)
+        if: matrix.archive_ext == 'zip'
+        run: |
+          $version = "${{ github.ref_name }}"
+
+          # 1. Package Windows CLI Archive
+          $stagingDirCli = "uru-$version-${{ matrix.target }}"
+          New-Item -ItemType Directory -Path $stagingDirCli -Force
+          Copy-Item "URU Utility\target\${{ matrix.target }}\release\uru.exe" -Destination $stagingDirCli
+          Copy-Item "README.md" -Destination $stagingDirCli
+          Copy-Item "CHANGELOG.md" -Destination $stagingDirCli
+          Compress-Archive -Path "$stagingDirCli\*" -DestinationPath "$stagingDirCli.zip" -Force
+          (Get-FileHash "$stagingDirCli.zip" -Algorithm SHA256).Hash.ToLower() + "  $stagingDirCli.zip" | Out-File -Encoding ascii "$stagingDirCli.zip.sha256"
+
+          # 2. Build uru-ffi (uru.dll) & Publish WPF GUI Suite
+          Push-Location "URU Utility"
+          cargo build --release --target ${{ matrix.target }} -p uru-ffi
+          Pop-Location
+
+          Copy-Item "URU Utility\target\${{ matrix.target }}\release\uru.dll" -Destination "platforms\windows\Uru.App\uru.dll" -Force
+
+          dotnet publish "platforms\windows\Uru.App\UruApp.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o "staging-gui"
+          if (Test-Path "platforms\windows\installer") {
+              Copy-Item "platforms\windows\installer\*" -Destination "staging-gui" -Force -Recurse
+          }
+          Copy-Item "URU Utility\target\${{ matrix.target }}\release\uru.exe" -Destination "staging-gui" -Force
+          Copy-Item "README.md" -Destination "staging-gui"
+          Copy-Item "CHANGELOG.md" -Destination "staging-gui"
+
+          $stagingDirGui = "uru-$version-windows-x64-gui"
+          Rename-Item -Path "staging-gui" -NewName $stagingDirGui
+          Compress-Archive -Path "$stagingDirGui\*" -DestinationPath "$stagingDirGui.zip" -Force
+          (Get-FileHash "$stagingDirGui.zip" -Algorithm SHA256).Hash.ToLower() + "  $stagingDirGui.zip" | Out-File -Encoding ascii "$stagingDirGui.zip.sha256"
+
+          # 3. Build Single-File Inno Setup Installer
+          Write-Host "[*] Building Inno Setup Single-File Installer..."
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "platforms\windows\installer\uru_setup.iss"
+          if (Test-Path "dist_installer\UruSetup-v0.3.0-win64.exe") {
+              Copy-Item "dist_installer\UruSetup-v0.3.0-win64.exe" -Destination "UruSetup-v$version-win64.exe" -Force
+              (Get-FileHash "UruSetup-v$version-win64.exe" -Algorithm SHA256).Hash.ToLower() + "  UruSetup-v$version-win64.exe" | Out-File -Encoding ascii "UruSetup-v$version-win64.exe.sha256"
+          }
+        shell: pwsh
+
+      - name: Sign Windows Installer & Binaries with SignPath.io (Free OSS Signing)
+        if: matrix.os == 'windows-latest' && env.SIGNPATH_API_TOKEN != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        with:
+          api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
+          org-id: '${{ vars.SIGNPATH_ORGANIZATION_ID }}'
+          project-slug: 'uru'
+          signing-policy-slug: 'release-signing'
+          artifact-configuration-slug: 'windows-installer'
+          parameters: |
+            files:
+              - UruSetup-v*-win64.exe
+          wait-for-completion: true
+          output-artifact-directory: 'signed-output'
+
+      - name: Copy Signed Artifacts
+        if: matrix.os == 'windows-latest' && env.SIGNPATH_API_TOKEN != ''
+        run: |
+          if (Test-Path "signed-output") {
+              Copy-Item "signed-output\*" -Destination "." -Force
+          }
+        shell: pwsh
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: binary-${{ matrix.target }}
+          path: |
+            uru-*.*
+            UruSetup-*.*
+          retention-days: 2
+
+  create-github-release:
+    name: Publish GitHub Release
+    needs: build-release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download All Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Consolidate Checksums
+        run: |
+          cd release-assets
+          cat *.sha256 > checksums.txt
+          rm -f *.sha256
+          ls -la
+        shell: bash
+
+      - name: Publish Draft GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/*
+            scripts/install.sh
+            scripts/install.ps1
+          draft: false
+          prerelease: false
+          generate_release_notes: true

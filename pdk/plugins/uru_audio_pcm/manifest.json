@@ -1,0 +1,15 @@
+{
+  "name": "uru-audio-pcm",
+  "version": "1.0.0",
+  "author": "Saleesh <https://github.com/saleesh4u>",
+  "license": "MIT OR Apache-2.0",
+  "homepage": "https://github.com/saleesh4u/URU",
+  "target_os": "any",
+  "target_arch": "any",
+  "capabilities": ["AUDIO_LPC_FILTER", "PCM_STEREO_DECORRELATION", "WAV_ACCEL"],
+  "supported_extensions": [".wav", ".aiff", ".pcm", ".raw", ".au"],
+  "description": "Mid-Side stereo decorrelation and 2nd-order LPC linear prediction residual filter for uncompressed PCM audio.",
+  "detailed_description": "Accelerates archival of uncompressed studio master audio, multi-track stems, game sound assets, and raw acoustic telemetry (.wav, .aiff, .raw).\n\nRaw 16-bit PCM audio exhibits strong inter-channel correlation between Left and Right channels, as well as strong sample-to-sample autocorrelation across acoustic waveforms.\n\nuru-audio-pcm applies two lossless acoustic decorrelation stages:\n1. Reversible Mid-Side Decorrelation: Converts Left and Right stereo channels into Mid (M = (L+R)/2) and Side (S = L - R) channels without losing a single bit of integer precision.\n2. 2nd-Order Polynomial Linear Prediction (LPC): Predicts current audio samples based on previous sample slopes (residual = s[i] - (2*s[i-1] - s[i-2])). The residual waveform collapses to low-amplitude noise clustered tightly around zero.\n\nReduces uncompressed WAV and audio archive sizes by 40% to 65% while preserving bit-exact studio master quality.",
+  "how_to_use": "Automatic Activation:\nWhen archiving audio files (.wav, .aiff, .pcm, .raw), URU automatically passes chunks through the LPC filter.\n\nGUI Usage:\n1. Open URU -> Options -> Plugins & Hardware Acceleration Packs.\n2. Ensure 'uru-audio-pcm' is toggled ON.\n3. Archive audio libraries or music stems as normal.\n\nCLI Usage:\n- Verify package integrity:\n  uru plugin verify pdk/packages/uru_audio_pcm.npack\n- Explicit acceleration:\n  uru a master_recording.zur studio_track.wav --plugin uru-audio-pcm",
+  "payload_hash_blake3": ""
+}

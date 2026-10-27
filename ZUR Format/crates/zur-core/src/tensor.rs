@@ -1,3 +1,6 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 use crate::error::ZurError;
 
 pub const FLOAT_WIDTH_16: u8 = 2; // BF16 or FP16

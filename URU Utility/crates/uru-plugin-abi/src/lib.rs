@@ -1,3 +1,6 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::ffi::CStr;
@@ -67,6 +70,19 @@ pub struct NPackManifest {
     pub capabilities: Vec<String>,
     pub description: String,
     pub payload_hash_blake3: String,
+
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub license: String,
+    #[serde(default)]
+    pub homepage: String,
+    #[serde(default)]
+    pub detailed_description: String,
+    #[serde(default)]
+    pub how_to_use: String,
+    #[serde(default)]
+    pub supported_extensions: Vec<String>,
 }
 
 /// Helper for packaging dynamic capability packs (.npack)
@@ -203,17 +219,16 @@ impl NPackLoader {
     }
 }
 
-// Stubs for hardware acceleration plugins
-pub mod stubs {
+#[cfg(test)]
+mod tests {
     use super::*;
+    use rand::rngs::OsRng;
 
-    static CUDA_NAME: &[u8] = b"pack-accel-cuda\0";
-    static QAT_NAME: &[u8] = b"pack-accel-qat\0";
+    static TEST_PLUGIN_NAME: &[u8] = b"test-plugin-abi\0";
 
-    extern "C" fn mock_init() -> i32 { 0 }
-    extern "C" fn mock_shutdown() -> i32 { 0 }
-
-    extern "C" fn cuda_process_chunk(
+    extern "C" fn test_init() -> i32 { 0 }
+    extern "C" fn test_shutdown() -> i32 { 0 }
+    extern "C" fn test_process_chunk(
         input: *const u8,
         input_len: usize,
         output: *mut u8,
@@ -233,48 +248,36 @@ pub mod stubs {
         0
     }
 
-    /// Construct a CUDA acceleration plugin interface instance.
-    pub fn create_cuda_plugin() -> UruPluginInterface {
+    fn create_test_plugin() -> UruPluginInterface {
         UruPluginInterface {
             abi_version: URU_PLUGIN_ABI_VERSION,
-            plugin_name: CUDA_NAME.as_ptr() as *const std::ffi::c_char,
-            init: mock_init,
-            shutdown: mock_shutdown,
-            process_chunk: cuda_process_chunk,
+            plugin_name: TEST_PLUGIN_NAME.as_ptr() as *const std::ffi::c_char,
+            init: test_init,
+            shutdown: test_shutdown,
+            process_chunk: test_process_chunk,
         }
     }
-
-    /// Construct an Intel QAT acceleration plugin interface instance.
-    pub fn create_qat_plugin() -> UruPluginInterface {
-        UruPluginInterface {
-            abi_version: URU_PLUGIN_ABI_VERSION,
-            plugin_name: QAT_NAME.as_ptr() as *const std::ffi::c_char,
-            init: mock_init,
-            shutdown: mock_shutdown,
-            process_chunk: cuda_process_chunk,
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use rand::rngs::OsRng;
 
     #[test]
     fn test_npack_build_verify_and_unpack_roundtrip() {
         let signing_key = SigningKey::generate(&mut OsRng);
         let pubkey = signing_key.verifying_key().to_bytes();
 
-        let raw_so_bytes = b"ELF\x02\x01\x01\x00MockSharedLibraryBinaryContentForCUDAPlugin";
+        let raw_so_bytes = b"ELF\x02\x01\x01\x00SharedLibraryBinaryContentForTestPlugin";
         let manifest = NPackManifest {
-            name: "pack-accel-cuda".to_string(),
+            name: "test-plugin-abi".to_string(),
             version: "1.0.0".to_string(),
             target_os: "linux".to_string(),
             target_arch: "x86_64".to_string(),
-            capabilities: vec!["ACCEL_CUDA".to_string(), "GPU_DEDUP".to_string()],
-            description: "NVIDIA CUDA GPU chunk acceleration pack".to_string(),
+            capabilities: vec!["TEST_TRANSFORM".to_string()],
+            description: "Test plugin package for ABI contract verification".to_string(),
             payload_hash_blake3: blake3::hash(raw_so_bytes).to_hex().to_string(),
+            author: "URU Team".to_string(),
+            license: "Apache-2.0".to_string(),
+            homepage: "https://github.com/saleesh4u/uru".to_string(),
+            detailed_description: "Detailed test plugin description".to_string(),
+            how_to_use: "Test usage instructions".to_string(),
+            supported_extensions: vec![".test".to_string()],
         };
 
         // 1. Build signed .npack container
@@ -297,11 +300,11 @@ mod tests {
 
     #[test]
     fn test_c_abi_plugin_interface() {
-        let plugin = stubs::create_cuda_plugin();
-        assert_eq!(plugin.name(), "pack-accel-cuda");
+        let plugin = create_test_plugin();
+        assert_eq!(plugin.name(), "test-plugin-abi");
         assert_eq!((plugin.init)(), 0);
 
-        let input = b"Parallel GPU chunk stream";
+        let input = b"Parallel chunk stream";
         let mut output = [0u8; 64];
         let mut written = 0usize;
 

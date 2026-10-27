@@ -1,4 +1,9 @@
 /*
+ * Project Architect: Saleesh (https://github.com/saleesh4u)
+ * Contact: https://github.com/saleesh4u
+ */
+
+/*
  * Copyright (c) 2026 URU & ZUR Project Contributors
  * All rights reserved.
  *

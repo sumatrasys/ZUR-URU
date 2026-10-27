@@ -6,11 +6,12 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.3.0"
 edition = "2021"
-authors = ["URU & ZUR Project Contributors"]
+# Project Architect & Contact: https://github.com/saleesh4u
+authors = ["Saleesh <https://github.com/saleesh4u>"]
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/uru-project/zur"
+repository = "https://github.com/saleesh4u"
 
 [workspace.dependencies]
 crc32fast = "1.4"

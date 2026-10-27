@@ -1,3 +1,8 @@
+/*
+ * Project Architect: Saleesh (https://github.com/saleesh4u)
+ * Contact: https://github.com/saleesh4u
+ */
+
 #ifndef LIBZUR_H
 #define LIBZUR_H
 
@@ -26,6 +31,9 @@ extern "C" {
 #define ZUR_FRAME_PARITY      0x04
 #define ZUR_FRAME_INDEX_PAGE  0x05
 #define ZUR_FRAME_PAGE_TABLE  0x06
+#define ZUR_FRAME_SIGNATURE   0x07
+#define ZUR_FRAME_KEYSLOTS    0x08
+#define ZUR_FRAME_APP_ID      0x09
 
 #define ZUR_CODEC_STORE       0x00
 #define ZUR_CODEC_ZSTD        0x01
@@ -134,6 +142,8 @@ const zur_entry_t* zur_entry_by_index(const zur_archive_t* arc, size_t index);
 const zur_entry_t* zur_entry_by_path(const zur_archive_t* arc, const char* path);
 const zur_header_t* zur_get_header(const zur_archive_t* arc);
 const zur_footer_t* zur_get_footer(const zur_archive_t* arc);
+const char*         zur_get_brand(const zur_archive_t* arc);
+const char*         zur_get_preferred_extension(const zur_archive_t* arc);
 
 /* Integrity Verification */
 int zur_verify_archive_integrity(const zur_archive_t* arc);

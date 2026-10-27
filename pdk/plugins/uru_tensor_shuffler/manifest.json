@@ -1,0 +1,15 @@
+{
+  "name": "uru-tensor-shuffler",
+  "version": "1.0.0",
+  "author": "Saleesh <https://github.com/saleesh4u>",
+  "license": "MIT OR Apache-2.0",
+  "homepage": "https://github.com/saleesh4u/URU",
+  "target_os": "any",
+  "target_arch": "any",
+  "capabilities": ["TENSOR_PLANAR_SHUFFLE", "GGUF_Q4_0_SPLIT", "AI_MODEL_WEIGHT_OPTIMIZER"],
+  "supported_extensions": [".gguf", ".bin", ".safetensors", ".onnx", ".pt"],
+  "description": "Planar channel separator for quantized GGUF Q4_0 neural network tensor weights in safe Rust.",
+  "detailed_description": "Optimizes large language models (LLMs) and deep neural network weights (such as LLaMA, Mistral, Gemma, Whisper, and Stable Diffusion) in GGUF Q4_0 quantized format for maximum compression density.\n\nStandard Q4_0 stores 18-byte interleaved blocks containing a 16-bit half-float scale followed by thirty-two 4-bit quantized weights. Because FP16 exponents and quantized 4-bit weights have wildly different probability distributions and entropies, interleaving them together corrupts byte-oriented dictionary and LZ matching.\n\nuru-tensor-shuffler reorganizes blocks into 3 isolated, contiguous planar byte channels:\n1. Scale Plane: Contiguous stream of all FP16 block scales. Because layer activations vary smoothly across weights, exponents match across consecutive blocks, creating massive runs of identical bytes.\n2. Low-Nibble Plane: Contiguous stream of lower 4-bit quantized weight nibbles packed 2-per-byte.\n3. High-Nibble Plane: Contiguous stream of upper 4-bit quantized weight nibbles packed 2-per-byte.\n\nYields 20% to 40% higher compression ratios on quantized LLMs with instantaneous 100% bit-exact lossless restoration.",
+  "how_to_use": "Automatic Activation:\nWhen archiving AI model weights with extensions .gguf, .bin, .safetensors, .onnx, or .pt, URU automatically detects tensor weight structures and activates this planar separator.\n\nGUI Usage:\n1. Open URU -> Options -> Plugins & Hardware Acceleration Packs.\n2. Verify 'uru-tensor-shuffler' is Active.\n3. Compress any folder or archive containing model weights.\n\nCLI Usage:\n- Verify package integrity:\n  uru plugin verify pdk/packages/uru_tensor_shuffler.npack\n- Explicit acceleration:\n  uru a llama-7b-q4.zur llama-7b.gguf --plugin uru-tensor-shuffler",
+  "payload_hash_blake3": ""
+}

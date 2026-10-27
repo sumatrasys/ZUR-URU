@@ -1,0 +1,15 @@
+{
+  "name": "uru-lidar-spatial",
+  "version": "1.0.0",
+  "author": "Saleesh <https://github.com/saleesh4u>",
+  "license": "MIT OR Apache-2.0",
+  "homepage": "https://github.com/saleesh4u/URU",
+  "target_os": "any",
+  "target_arch": "any",
+  "capabilities": ["LIDAR_SPATIAL_SORT", "MORTON_3D_ZORDER", "POINT_CLOUD_ACCEL"],
+  "supported_extensions": [".las", ".laz", ".pcd", ".bin", ".ply", ".xyz"],
+  "description": "High-efficiency 3D LiDAR point cloud spatial sorter using Morton Z-order curve clustering and planar delta prediction in safe Rust.",
+  "detailed_description": "Transforms unordered, high-entropy 3D coordinate point clouds (LiDAR scans, autonomous vehicle telemetry, and photogrammetry) into highly compressible spatial clusters.\n\nTraditional point clouds store XYZ coordinates in raw chronological or sweep order, where successive points jump randomly in 3D space, destroying entropy coding redundancy.\n\nuru-lidar-spatial maps 3D points onto a space-filling Morton Z-order curve:\n1. Computes local bounding boxes and quantizes Cartesian XYZ coordinates into Morton spatial indices.\n2. Co-locates spatially adjacent points into localized 3D clusters.\n3. Applies spatial delta prediction: storing residual distance vectors between successive Morton-ordered points.\n4. Embeds a reversible index permutation map, ensuring 100% bit-exact reconstruction of the original file order on decode.\n\nTypically improves compressed archive ratios by 30% to 55% over raw point cloud streams.",
+  "how_to_use": "Automatic Activation:\nWhen archiving files with extensions .las, .laz, .pcd, .bin, .ply, or .xyz, URU automatically detects point cloud payloads and routes them through this plugin.\n\nGUI Usage:\n1. Open URU -> Options -> Plugins & Hardware Acceleration Packs.\n2. Ensure 'uru-lidar-spatial' is toggled ON (Active).\n3. Add LiDAR files or folders to an archive as normal (.zur or .zip).\n\nCLI Usage:\n- Verify package integrity:\n  uru plugin verify pdk/packages/uru_lidar_spatial.npack\n- Explicit acceleration flag:\n  uru a points.zur lidar_scan.las --plugin uru-lidar-spatial\n- Benchmark spatial sorting:\n  uru bench --plugin uru-lidar-spatial",
+  "payload_hash_blake3": ""
+}

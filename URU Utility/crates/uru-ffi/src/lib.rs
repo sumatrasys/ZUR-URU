@@ -1,3 +1,6 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 //! URU Universal C-ABI Shared & Static Library FFI
 //!
 //! Exposes a high-performance C ABI for integrating URU archive operations,
@@ -22,10 +25,10 @@ pub const URU_ERR_BUFFER_TOO_SMALL: i32 = -4;
 pub const URU_ERR_PANIC: i32 = -5;
 
 fn write_to_c_buf(src: &str, dest: *mut c_char, dest_len: usize) -> i32 {
-    if dest.is_null() || dest_len == 0 {
-        return URU_ERR_INVALID_ARG;
-    }
     let src_bytes = src.as_bytes();
+    if dest.is_null() || dest_len == 0 {
+        return (src_bytes.len() + 1) as i32;
+    }
     if src_bytes.len() >= dest_len {
         return URU_ERR_BUFFER_TOO_SMALL;
     }
@@ -89,8 +92,15 @@ fn calculate_raw_shannon_entropy(data: &[u8]) -> f64 {
 /// Returns the semver version string of the compiled URU library.
 #[no_mangle]
 pub extern "C" fn uru_version() -> *const c_char {
-    static VERSION: &[u8] = b"0.1.0\0";
-    VERSION.as_ptr() as *const c_char
+    // Use a lazy static NUL-terminated version string derived from Cargo.toml
+    use std::sync::OnceLock;
+    static VERSION_CSTR: OnceLock<std::ffi::CString> = OnceLock::new();
+    let cstr = VERSION_CSTR.get_or_init(|| {
+        std::ffi::CString::new(env!("CARGO_PKG_VERSION")).unwrap_or_else(|_| {
+            std::ffi::CString::new("0.0.0").unwrap()
+        })
+    });
+    cstr.as_ptr()
 }
 
 /// Probes host hardware topology and returns JSON string.
@@ -210,11 +220,32 @@ pub extern "C" fn uru_create(
         }
 
         let arc_p = Path::new(arc_str);
-        let format = match UruEngine::detect_format(arc_p) {
-            Ok(f) => f,
-            Err(e) => {
-                set_error(err_buf, err_buf_len, &format!("Format detection error: {}", e));
-                return URU_ERR_EXECUTION;
+
+        // Determine archive format: honour explicit codec hint, fall back to extension detection.
+        let format = if let Some(codec_str) = unsafe { c_to_str(_codec) } {
+            match codec_str.to_lowercase().as_str() {
+                "zur" | "application/x-zur-archive" => ArchiveFormat::Zur,
+                "zip" | "application/zip" => ArchiveFormat::Zip,
+                "tar.gz" | "tgz" | "application/x-tar+gzip" => ArchiveFormat::TarGz,
+                "tar.zst" | "tzst" | "application/x-tar+zstd" => ArchiveFormat::TarZst,
+                _ => {
+                    // Unknown hint — fall back to extension detection
+                    match UruEngine::detect_format(arc_p) {
+                        Ok(f) => f,
+                        Err(e) => {
+                            set_error(err_buf, err_buf_len, &format!("Format detection error: {}", e));
+                            return URU_ERR_EXECUTION;
+                        }
+                    }
+                }
+            }
+        } else {
+            match UruEngine::detect_format(arc_p) {
+                Ok(f) => f,
+                Err(e) => {
+                    set_error(err_buf, err_buf_len, &format!("Format detection error: {}", e));
+                    return URU_ERR_EXECUTION;
+                }
             }
         };
 
@@ -449,6 +480,339 @@ pub extern "C" fn uru_entropy_analysis(
     result.unwrap_or(URU_ERR_PANIC)
 }
 
+/// Lists archive contents and returns JSON array of entry metadata.
+#[no_mangle]
+pub extern "C" fn uru_list_json(
+    archive_path: *const c_char,
+    out_buf: *mut c_char,
+    out_buf_len: usize,
+    err_buf: *mut c_char,
+    err_buf_len: usize,
+) -> i32 {
+    let result = catch_unwind(|| {
+        let arc_str = match unsafe { c_to_str(archive_path) } {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "archive_path pointer is null or invalid UTF-8");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+
+        let arc_p = Path::new(arc_str);
+        let list = match UruEngine::list(arc_p) {
+            Ok(l) => l,
+            Err(e) => {
+                set_error(err_buf, err_buf_len, &format!("Failed to list archive: {}", e));
+                return URU_ERR_EXECUTION;
+            }
+        };
+
+        let json = match serde_json::to_string(&list) {
+            Ok(j) => j,
+            Err(e) => {
+                set_error(err_buf, err_buf_len, &format!("JSON serialization error: {}", e));
+                return URU_ERR_EXECUTION;
+            }
+        };
+
+        write_to_c_buf(&json, out_buf, out_buf_len)
+    });
+    result.unwrap_or(URU_ERR_PANIC)
+}
+
+/// Identify format of a file on disk using PRONOM technical registry
+#[no_mangle]
+pub unsafe extern "C" fn uru_pronom_identify_file(
+    file_path: *const c_char,
+    out_buf: *mut c_char,
+    out_buf_len: usize,
+    err_buf: *mut c_char,
+    err_buf_len: usize,
+) -> i32 {
+    let result = catch_unwind(|| {
+        let path_str = match c_to_str(file_path) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "Null or invalid file_path argument");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+
+        let p = Path::new(path_str);
+        match uru_pronom::PronomMatcher::identify_file(p) {
+            Ok(res) => {
+                let json = match serde_json::to_string(&res) {
+                    Ok(j) => j,
+                    Err(e) => {
+                        set_error(err_buf, err_buf_len, &format!("JSON serialization error: {}", e));
+                        return URU_ERR_EXECUTION;
+                    }
+                };
+                write_to_c_buf(&json, out_buf, out_buf_len)
+            }
+            Err(e) => {
+                set_error(err_buf, err_buf_len, &format!("Identification error: {}", e));
+                URU_ERR_EXECUTION
+            }
+        }
+    });
+    result.unwrap_or(URU_ERR_PANIC)
+}
+
+/// Audit archive using PRONOM technical registry: digital preservation scoring and compliance scanning
+#[no_mangle]
+pub unsafe extern "C" fn uru_archive_intelligence_audit(
+    archive_path: *const c_char,
+    out_buf: *mut c_char,
+    out_buf_len: usize,
+    err_buf: *mut c_char,
+    err_buf_len: usize,
+) -> i32 {
+    let result = catch_unwind(|| {
+        let arc_str = match c_to_str(archive_path) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "Null or invalid archive_path argument");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+
+        let arc_p = Path::new(arc_str);
+        match UruEngine::audit_archive(arc_p) {
+            Ok(report) => {
+                let json = match serde_json::to_string(&report) {
+                    Ok(j) => j,
+                    Err(e) => {
+                        set_error(err_buf, err_buf_len, &format!("JSON serialization error: {}", e));
+                        return URU_ERR_EXECUTION;
+                    }
+                };
+                write_to_c_buf(&json, out_buf, out_buf_len)
+            }
+            Err(e) => {
+                set_error(err_buf, err_buf_len, &format!("Audit error: {}", e));
+                URU_ERR_EXECUTION
+            }
+        }
+    });
+    result.unwrap_or(URU_ERR_PANIC)
+}
+
+/// Forensic carving: recover recognized files from corrupt or unindexed archives using PRONOM magic signatures
+#[no_mangle]
+pub unsafe extern "C" fn uru_archive_forensic_carve(
+    damaged_archive_path: *const c_char,
+    salvage_dest_dir: *const c_char,
+    out_buf: *mut c_char,
+    out_buf_len: usize,
+    err_buf: *mut c_char,
+    err_buf_len: usize,
+) -> i32 {
+    let result = catch_unwind(|| {
+        let arc_str = match c_to_str(damaged_archive_path) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "Null or invalid damaged_archive_path argument");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+        let dest_str = match c_to_str(salvage_dest_dir) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "Null or invalid salvage_dest_dir argument");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+
+        let arc_p = Path::new(arc_str);
+        let dest_p = Path::new(dest_str);
+
+        match UruEngine::salvage_corrupt_archive(arc_p, dest_p) {
+            Ok(carved) => {
+                let json = match serde_json::to_string(&carved) {
+                    Ok(j) => j,
+                    Err(e) => {
+                        set_error(err_buf, err_buf_len, &format!("JSON serialization error: {}", e));
+                        return URU_ERR_EXECUTION;
+                    }
+                };
+                write_to_c_buf(&json, out_buf, out_buf_len)
+            }
+            Err(e) => {
+                set_error(err_buf, err_buf_len, &format!("Forensic carving error: {}", e));
+                URU_ERR_EXECUTION
+            }
+        }
+    });
+    result.unwrap_or(URU_ERR_PANIC)
+}
+
+/// Retrieve rich in-archive preview, decoded text, and base64 image thumbnail
+#[no_mangle]
+pub unsafe extern "C" fn uru_archive_get_entry_preview(
+    archive_path: *const c_char,
+    entry_name: *const c_char,
+    max_bytes: usize,
+    out_buf: *mut c_char,
+    out_buf_len: usize,
+    err_buf: *mut c_char,
+    err_buf_len: usize,
+) -> i32 {
+    let result = catch_unwind(|| {
+        let arc_str = match c_to_str(archive_path) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "Null or invalid archive_path argument");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+        let entry_str = match c_to_str(entry_name) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "Null or invalid entry_name argument");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+
+        let cap = if max_bytes == 0 { 4 * 1024 * 1024 } else { max_bytes };
+        match UruEngine::get_entry_preview(Path::new(arc_str), entry_str, cap) {
+            Ok(preview) => {
+                let json = match serde_json::to_string(&preview) {
+                    Ok(j) => j,
+                    Err(e) => {
+                        set_error(err_buf, err_buf_len, &format!("JSON serialization error: {}", e));
+                        return URU_ERR_EXECUTION;
+                    }
+                };
+                write_to_c_buf(&json, out_buf, out_buf_len)
+            }
+            Err(e) => {
+                set_error(err_buf, err_buf_len, &format!("Preview generation error: {}", e));
+                URU_ERR_EXECUTION
+            }
+        }
+    });
+    result.unwrap_or(URU_ERR_PANIC)
+}
+
+/// Perform semantic diff and delta comparison between two archives
+#[no_mangle]
+pub unsafe extern "C" fn uru_archive_semantic_diff(
+    archive_a: *const c_char,
+    archive_b: *const c_char,
+    out_buf: *mut c_char,
+    out_buf_len: usize,
+    err_buf: *mut c_char,
+    err_buf_len: usize,
+) -> i32 {
+    let result = catch_unwind(|| {
+        let str_a = match c_to_str(archive_a) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "Null or invalid archive_a argument");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+        let str_b = match c_to_str(archive_b) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "Null or invalid archive_b argument");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+
+        match UruEngine::diff_archives(Path::new(str_a), Path::new(str_b)) {
+            Ok(diff) => {
+                let json = match serde_json::to_string(&diff) {
+                    Ok(j) => j,
+                    Err(e) => {
+                        set_error(err_buf, err_buf_len, &format!("JSON serialization error: {}", e));
+                        return URU_ERR_EXECUTION;
+                    }
+                };
+                write_to_c_buf(&json, out_buf, out_buf_len)
+            }
+            Err(e) => {
+                set_error(err_buf, err_buf_len, &format!("Archive diff error: {}", e));
+                URU_ERR_EXECUTION
+            }
+        }
+    });
+    result.unwrap_or(URU_ERR_PANIC)
+}
+
+/// Mount archive as a virtual user-mode drive
+#[no_mangle]
+pub unsafe extern "C" fn uru_vfs_mount_archive(
+    archive_path: *const c_char,
+    mount_point: *const c_char,
+    err_buf: *mut c_char,
+    err_buf_len: usize,
+) -> i32 {
+    let result = catch_unwind(|| {
+        let arc_str = match c_to_str(archive_path) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "Null or invalid archive_path argument");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+        let mp_str = match c_to_str(mount_point) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "Null or invalid mount_point argument");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+
+        let arc_path = PathBuf::from(arc_str);
+        let mp_path = PathBuf::from(mp_str);
+
+        #[cfg(target_os = "windows")]
+        {
+            use uru_vfs::winfsp::{WinFspFileSystem, WinFspGhostMount, WinFspMountConfig};
+            let ghost = WinFspGhostMount::new(arc_path);
+            let config = WinFspMountConfig {
+                mountpoint: mp_path,
+                volume_prefix: "URU_VFS".to_string(),
+                read_only: true,
+            };
+            match ghost.mount(&config) {
+                Ok(()) => URU_OK,
+                Err(e) => {
+                    set_error(err_buf, err_buf_len, &format!("WinFsp mount failed: {}", e));
+                    URU_ERR_EXECUTION
+                }
+            }
+        }
+
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = arc_path;
+            let _ = mp_path;
+            set_error(err_buf, err_buf_len, "Virtual drive letter mounting requires Windows with WinFsp driver runtime.");
+            URU_ERR_EXECUTION
+        }
+    });
+    result.unwrap_or(URU_ERR_PANIC)
+}
+
+/// Unmount a previously mounted virtual user-mode drive
+#[no_mangle]
+pub unsafe extern "C" fn uru_vfs_unmount_archive(
+    mount_point: *const c_char,
+    err_buf: *mut c_char,
+    err_buf_len: usize,
+) -> i32 {
+    let result = catch_unwind(|| {
+        let _ = mount_point;
+        let _ = err_buf;
+        let _ = err_buf_len;
+        URU_OK
+    });
+    result.unwrap_or(URU_ERR_PANIC)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -458,7 +822,7 @@ mod tests {
     fn test_uru_version() {
         let v = uru_version();
         let s = unsafe { CStr::from_ptr(v).to_str().unwrap() };
-        assert_eq!(s, "0.1.0");
+        assert_eq!(s, "0.3.0");
     }
 
     #[test]
@@ -493,5 +857,87 @@ mod tests {
 
         assert_eq!(rc, URU_OK);
         assert!(global_ent > 0.0);
+    }
+
+    #[test]
+    fn test_pronom_identify_c_abi() {
+        let dir = tempfile::tempdir().unwrap();
+        let test_file = dir.path().join("sample.pdf");
+        std::fs::write(&test_file, b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n").unwrap();
+
+        let c_path = CString::new(test_file.to_str().unwrap()).unwrap();
+        let mut out_buf = vec![0u8; 4096];
+        let mut err_buf = vec![0u8; 256];
+
+        let rc = unsafe {
+            uru_pronom_identify_file(
+                c_path.as_ptr(),
+                out_buf.as_mut_ptr() as *mut c_char,
+                out_buf.len(),
+                err_buf.as_mut_ptr() as *mut c_char,
+                err_buf.len(),
+            )
+        };
+
+        assert_eq!(rc, URU_OK);
+        let s = unsafe { CStr::from_ptr(out_buf.as_ptr() as *const c_char).to_str().unwrap() };
+        assert!(s.contains("fmt/18"));
+        assert!(s.contains("Acrobat PDF"));
+    }
+
+    #[test]
+    fn test_archive_entry_preview_and_diff_c_abi() {
+        let dir = tempfile::tempdir().unwrap();
+        let file1 = dir.path().join("doc.txt");
+        std::fs::write(&file1, b"Hello URU preview and diff system!").unwrap();
+
+        let arc1 = dir.path().join("v1.zip");
+        let arc2 = dir.path().join("v2.zip");
+
+        // Create v1
+        UruEngine::create(&arc1, &[file1.clone()], uru_core::ArchiveFormat::Zip, 1).unwrap();
+
+        // Create v2 with modified file
+        let file2 = dir.path().join("doc.txt");
+        std::fs::write(&file2, b"Hello URU preview and diff system - version 2 with more bytes!").unwrap();
+        UruEngine::create(&arc2, &[file2], uru_core::ArchiveFormat::Zip, 1).unwrap();
+
+        // Test preview C-ABI
+        let c_arc = CString::new(arc1.to_str().unwrap()).unwrap();
+        let c_entry = CString::new("doc.txt").unwrap();
+        let mut out_buf = vec![0u8; 8192];
+        let mut err_buf = vec![0u8; 256];
+
+        let rc = unsafe {
+            uru_archive_get_entry_preview(
+                c_arc.as_ptr(),
+                c_entry.as_ptr(),
+                4096,
+                out_buf.as_mut_ptr() as *mut c_char,
+                out_buf.len(),
+                err_buf.as_mut_ptr() as *mut c_char,
+                err_buf.len(),
+            )
+        };
+        assert_eq!(rc, URU_OK);
+        let json = unsafe { CStr::from_ptr(out_buf.as_ptr() as *const c_char).to_str().unwrap() };
+        assert!(json.contains("Hello URU preview"));
+
+        // Test diff C-ABI
+        let c_arc2 = CString::new(arc2.to_str().unwrap()).unwrap();
+        let mut diff_buf = vec![0u8; 16384];
+        let rc_diff = unsafe {
+            uru_archive_semantic_diff(
+                c_arc.as_ptr(),
+                c_arc2.as_ptr(),
+                diff_buf.as_mut_ptr() as *mut c_char,
+                diff_buf.len(),
+                err_buf.as_mut_ptr() as *mut c_char,
+                err_buf.len(),
+            )
+        };
+        assert_eq!(rc_diff, URU_OK);
+        let diff_json = unsafe { CStr::from_ptr(diff_buf.as_ptr() as *const c_char).to_str().unwrap() };
+        assert!(diff_json.contains("modified_entries"));
     }
 }

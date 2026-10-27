@@ -1,3 +1,6 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+
 use serde::{Deserialize, Serialize};
 
 pub mod memory;
@@ -61,8 +64,8 @@ impl HardwareTopology {
             }
         }
 
-        // Check for discrete GPU (NVIDIA CUDA or Vulkan)
-        let gpu_detected = Self::detect_nvidia_gpu();
+        // Check for GPU (NVIDIA CUDA, AMD ROCm, Intel OneAPI, Apple Metal)
+        let gpu_detected = Self::detect_gpu();
 
         let mut recommended_packs = Vec::new();
 
@@ -94,30 +97,103 @@ impl HardwareTopology {
         }
     }
 
-    fn detect_nvidia_gpu() -> Option<String> {
-        // Quick check on Linux for nvidia character devices
+    fn detect_gpu() -> Option<String> {
+        // --- NVIDIA ---
         #[cfg(target_os = "linux")]
         {
             if std::path::Path::new("/dev/nvidia0").exists()
                 || std::path::Path::new("/dev/nvhost-ctrl").exists()
             {
-                return Some("NVIDIA GPU detected (/dev/nvidia)".to_string());
+                return Some("NVIDIA GPU (/dev/nvidia0)".to_string());
             }
         }
-
-        // Check if nvidia-smi exists on PATH
-        if let Ok(output) = std::process::Command::new("which")
-            .arg("nvidia-smi")
-            .output()
-        {
+        if let Ok(output) = std::process::Command::new("nvidia-smi").arg("--query-gpu=name").arg("--format=csv,noheader").output() {
             if output.status.success() {
-                return Some("NVIDIA GPU detected (nvidia-smi available)".to_string());
+                let name = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                if !name.is_empty() {
+                    return Some(format!("NVIDIA GPU: {}", name));
+                }
             }
         }
 
+        // --- AMD ROCm ---
+        #[cfg(target_os = "linux")]
+        {
+            // /dev/kfd is the AMD ROCm Kernel Fusion Driver device
+            if std::path::Path::new("/dev/kfd").exists() {
+                // Try to find a render node to get the GPU name
+                if let Ok(rd) = std::fs::read_dir("/dev/dri") {
+                    for entry in rd.flatten() {
+                        let name = entry.file_name();
+                        if name.to_string_lossy().starts_with("renderD") {
+                            return Some(format!("AMD GPU (ROCm) — {}", name.to_string_lossy()));
+                        }
+                    }
+                }
+                return Some("AMD GPU (ROCm, /dev/kfd)".to_string());
+            }
+        }
+        if let Ok(output) = std::process::Command::new("rocm-smi").arg("--showproductname").output() {
+            if output.status.success() {
+                let name = String::from_utf8_lossy(&output.stdout).trim().lines().next().unwrap_or("").to_string();
+                if !name.is_empty() {
+                    return Some(format!("AMD GPU (ROCm): {}", name));
+                }
+            }
+        }
+
+        // --- Intel oneAPI / GPU compute ---
+        #[cfg(target_os = "linux")]
+        {
+            if let Ok(rd) = std::fs::read_dir("/dev/dri") {
+                for entry in rd.flatten() {
+                    let fname = entry.file_name();
+                    if fname.to_string_lossy().starts_with("renderD") {
+                        // Could be Intel integrated GPU — check driver via sysfs
+                        if std::path::Path::new("/sys/module/i915").exists() {
+                            return Some("Intel GPU (i915 / OneAPI)".to_string());
+                        }
+                        if std::path::Path::new("/sys/module/xe").exists() {
+                            return Some("Intel GPU (Xe / OneAPI)".to_string());
+                        }
+                    }
+                }
+            }
+        }
+        if let Ok(output) = std::process::Command::new("sycl-ls").output() {
+            if output.status.success() {
+                let out = String::from_utf8_lossy(&output.stdout);
+                if out.contains("Intel") {
+                    return Some("Intel GPU (SYCL/oneAPI)".to_string());
+                }
+            }
+        }
+
+        // --- Apple Metal ---
+        #[cfg(target_os = "macos")]
+        {
+            // On macOS every Apple Silicon and AMD/NVIDIA Mac exposes Metal.
+            // system_profiler SPDisplaysDataType provides GPU name.
+            if let Ok(output) = std::process::Command::new("system_profiler")
+                .arg("SPDisplaysDataType")
+                .output()
+            {
+                let s = String::from_utf8_lossy(&output.stdout);
+                for line in s.lines() {
+                    let trimmed = line.trim();
+                    if trimmed.starts_with("Chipset Model:") {
+                        let gpu_name = trimmed.trim_start_matches("Chipset Model:").trim();
+                        return Some(format!("Apple Metal GPU: {}", gpu_name));
+                    }
+                }
+            }
+            return Some("Apple Metal GPU (macOS)".to_string());
+        }
+
+        #[allow(unreachable_code)]
         None
     }
-}
+} // end impl HardwareTopology
 
 #[cfg(test)]
 mod tests {
