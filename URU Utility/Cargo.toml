@@ -12,6 +12,7 @@ members = [
     "crates/uru-pronom",
     "crates/uru-ffi",
     "crates/uru-cli",
+    "crates/uru-sfx",
 ]
 
 [workspace.package]

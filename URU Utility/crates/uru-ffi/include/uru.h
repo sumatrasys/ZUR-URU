@@ -201,10 +201,30 @@ int32_t uru_archive_semantic_diff(
 );
 
 /**
+ * @brief Converts an existing archive into a standalone self-extracting executable (.exe).
+ */
+int32_t uru_archive_create_sfx(
+    const char* archive_path,
+    const char* sfx_output_path,
+    char* err_buf,
+    size_t err_buf_len
+);
+
+/**
  * @brief Mounts an archive as a virtual user-mode drive.
  */
 int32_t uru_vfs_mount_archive(
     const char* archive_path,
+    const char* mount_point,
+    char* err_buf,
+    size_t err_buf_len
+);
+
+/**
+ * @brief Mounts a remote cloud archive (HTTP/HTTPS/S3 Range Request) as a virtual user-mode drive.
+ */
+int32_t uru_vfs_mount_cloud_url(
+    const char* url,
     const char* mount_point,
     char* err_buf,
     size_t err_buf_len

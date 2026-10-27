@@ -24,6 +24,7 @@ namespace UruApp.Views
         public string? SignKeyPath => string.IsNullOrWhiteSpace(TxtSignKeyPath.Text) ? null : TxtSignKeyPath.Text.Trim();
         public bool DeleteAfterArchiving => ChkDeleteAfter.IsChecked == true;
         public bool TestArchivedFiles => ChkTestArchived.IsChecked == true;
+        public bool CreateSfx => ChkCreateSfx.IsChecked == true;
 
         public ObservableCollection<string> FinalInputPaths { get; } = new();
 

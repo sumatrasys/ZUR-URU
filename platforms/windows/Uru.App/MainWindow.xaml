@@ -7,6 +7,11 @@
         WindowStartupLocation="Manual"
         Loaded="MainWindow_Loaded"
         PreviewKeyDown="Window_PreviewKeyDown"
+        AllowDrop="True"
+        DragEnter="Window_DragEnter"
+        DragOver="Window_DragOver"
+        DragLeave="Window_DragLeave"
+        Drop="Window_Drop"
         Background="{DynamicResource BgWindowBrush}"
         Foreground="{DynamicResource TextPrimaryBrush}"
         Icon="app.ico"
@@ -109,6 +114,7 @@
                         <MenuItem x:Name="MenuTools" Header="_Tools">
                             <MenuItem x:Name="MenuPlugins" Header="_Plugins &amp; Hardware Acceleration Packs..." Click="MenuPlugins_Click" InputGestureText="Ctrl+Shift+P" />
                             <Separator />
+                            <MenuItem x:Name="MenuCreateSfx" Header="_Create Self-Extracting Archive (SFX)..." Click="MenuCreateSfx_Click" InputGestureText="Ctrl+Shift+X" />
                             <MenuItem x:Name="MenuIntelligenceAudit" Header="_Archive Intelligence &amp; Preservation Audit..." Click="MenuIntelligenceAudit_Click" InputGestureText="Ctrl+Shift+A" />
                             <MenuItem x:Name="MenuArchiveDiff" Header="_Archive Semantic Diff &amp; Delta..." Click="MenuArchiveDiff_Click" InputGestureText="Ctrl+Shift+D" />
                             <MenuItem x:Name="MenuForensicCarve" Header="_Forensic Archive Salvage &amp; Carve..." Click="MenuForensicCarve_Click" />
@@ -668,6 +674,16 @@
                 <TextBlock x:Name="TxtContainerBadge" Text="Ready" DockPanel.Dock="Right" Foreground="{DynamicResource GoldBrush}" FontWeight="SemiBold" FontSize="12" Margin="14,0,0,0" />
                 <TextBlock x:Name="TxtTotalStatus" Text="Ready" HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" />
             </DockPanel>
+        </Border>
+        <!-- 6. DRAG & DROP OVERLAY DROPZONE -->
+        <Border x:Name="BorderDropOverlay" Grid.Row="0" Grid.RowSpan="5" Background="#D90D1117" Visibility="Collapsed" IsHitTestVisible="False">
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource GoldBrush}" BorderThickness="2" CornerRadius="12" Padding="36,26">
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="📥" FontSize="44" HorizontalAlignment="Center" Margin="0,0,0,10" />
+                    <TextBlock Text="Drop Files to Archive or Open" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" HorizontalAlignment="Center" Margin="0,0,0,4" />
+                    <TextBlock x:Name="TxtDropHint" Text="Drop an archive to explore, or drop files to compress into .ZUR / .ZIP" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Border>
         </Border>
     </Grid>
 </Window>

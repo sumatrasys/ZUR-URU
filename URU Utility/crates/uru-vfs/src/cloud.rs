@@ -27,6 +27,46 @@ impl HttpRangeReader {
         }
     }
 
+    /// Auto-connects to a remote URL by probing Content-Length
+    pub fn connect(url: &str) -> Result<Self, std::io::Error> {
+        let total_size = Self::probe_content_length(url)?;
+        Ok(Self::new(url.to_string(), total_size))
+    }
+
+    /// Probe remote file size via HTTP HEAD Content-Length
+    pub fn probe_content_length(url: &str) -> Result<u64, std::io::Error> {
+        let output = std::process::Command::new("curl")
+            .arg("-s")
+            .arg("-I")
+            .arg("-L")
+            .arg(url)
+            .output()?;
+
+        if !output.status.success() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("Failed to probe remote URL '{}': {}", url, String::from_utf8_lossy(&output.stderr)),
+            ));
+        }
+
+        let headers = String::from_utf8_lossy(&output.stdout);
+        for line in headers.lines().rev() {
+            let lower = line.to_lowercase();
+            if lower.starts_with("content-length:") {
+                if let Some(val_str) = lower.split(':').nth(1) {
+                    if let Ok(size) = val_str.trim().parse::<u64>() {
+                        return Ok(size);
+                    }
+                }
+            }
+        }
+
+        Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("Remote endpoint '{}' did not report Content-Length", url),
+        ))
+    }
+
     /// Creates a mock HTTP Range reader with simulated remote storage (for testing and offline demo)
     pub fn new_mock(url: String, data: Vec<u8>) -> Self {
         let total_size = data.len() as u64;
@@ -40,7 +80,7 @@ impl HttpRangeReader {
         }
     }
 
-    /// Fetches a byte range [start..start + len]
+    /// Fetches a byte range [start..start + len] with block caching
     pub fn fetch_range(&mut self, start: u64, len: usize) -> Result<Vec<u8>, std::io::Error> {
         if start >= self.total_size {
             return Ok(Vec::new());
@@ -54,9 +94,53 @@ impl HttpRangeReader {
             return Ok(data[s..e].to_vec());
         }
 
+        let block_sz = self.block_size as u64;
+        let start_block = start / block_sz;
+        let end_block = (start + actual_len as u64 - 1) / block_sz;
+
+        if start_block == end_block {
+            let block_offset = start_block * block_sz;
+            if !self.cache.contains_key(&start_block) {
+                let fetch_sz = std::cmp::min(block_sz, self.total_size - block_offset) as usize;
+                let fetched = self.fetch_raw_range(block_offset, fetch_sz)?;
+                if self.cache.len() > 256 {
+                    self.cache.clear();
+                }
+                self.cache.insert(start_block, fetched);
+            }
+
+            if let Some(block) = self.cache.get(&start_block) {
+                let rel_offset = (start - block_offset) as usize;
+                let rel_end = std::cmp::min(rel_offset + actual_len, block.len());
+                if rel_offset < block.len() {
+                    return Ok(block[rel_offset..rel_end].to_vec());
+                }
+            }
+        }
+
+        self.fetch_raw_range(start, actual_len)
+    }
+
+    fn fetch_raw_range(&self, start: u64, len: usize) -> Result<Vec<u8>, std::io::Error> {
+        let end = start + len as u64 - 1;
+        let range_arg = format!("{}-{}", start, end);
+
+        let output = std::process::Command::new("curl")
+            .arg("-s")
+            .arg("-L")
+            .arg("--fail")
+            .arg("-r")
+            .arg(&range_arg)
+            .arg(&self.url)
+            .output()?;
+
+        if output.status.success() {
+            return Ok(output.stdout);
+        }
+
         Err(std::io::Error::new(
             std::io::ErrorKind::ConnectionRefused,
-            format!("Cloud endpoint '{}' unreachable", self.url),
+            format!("Cloud range request failed for '{}' ({}-{}): {}", self.url, start, end, String::from_utf8_lossy(&output.stderr)),
         ))
     }
 }

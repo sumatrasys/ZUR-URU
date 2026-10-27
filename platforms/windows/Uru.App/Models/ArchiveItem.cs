@@ -18,6 +18,7 @@ namespace UruApp.Models
         public bool IsDirectory { get; set; }
         public ulong Size { get; set; }
         public ulong? CompressedSize { get; set; }
+        public ulong? PackedSize { get => CompressedSize; set => CompressedSize = value; }
         public DateTime? Modified { get; set; }
         public string Attributes { get; set; } = "";
         public string Crc { get; set; } = "";

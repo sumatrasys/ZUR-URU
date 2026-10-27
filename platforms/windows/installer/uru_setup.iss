@@ -77,6 +77,7 @@ Name: "monthlyupdates"; Description: "Check online for updates once a month [Rec
 Source: "{#SourceDir}\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\{#CliExeName}"; DestDir: "{app}"; Flags: ignoreversion; Components: cli
 Source: "{#SourceDir}\uru.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\uru-sfx.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\UruShellExt.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
 Source: "{#SourceDir}\uru.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\zur.ico"; DestDir: "{app}"; Flags: ignoreversion

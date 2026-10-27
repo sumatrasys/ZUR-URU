@@ -12,6 +12,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using UruApp.Models;
 
 namespace UruApp.Native
 {
@@ -19,6 +20,8 @@ namespace UruApp.Native
     {
         [JsonPropertyName("name")]
         public string Name { get; set; } = "";
+
+        public string Method { get; set; } = "FastCDC+Zstd";
 
         [JsonPropertyName("uncompressed_size")]
         public ulong UncompressedSize { get; set; }
@@ -245,8 +248,14 @@ namespace UruApp.Native
         [JsonPropertyName("name")]
         public string Name { get; set; } = "";
 
+        [JsonIgnore]
+        public string EntryName { get => Name; set => Name = value; }
+
         [JsonPropertyName("size")]
         public ulong Size { get; set; }
+
+        [JsonIgnore]
+        public ulong SizeBytes { get => Size; set => Size = value; }
 
         [JsonPropertyName("puid")]
         public string? Puid { get; set; }
@@ -260,6 +269,20 @@ namespace UruApp.Native
         [JsonPropertyName("risk_level")]
         public string? RiskLevel { get; set; }
 
+        [JsonIgnore]
+        public bool SecurityRisk
+        {
+            get => (!string.IsNullOrEmpty(RiskLevel) && RiskLevel.ToLowerInvariant() != "low" && RiskLevel.ToLowerInvariant() != "clean") || IsCloaked;
+            set {}
+        }
+
+        [JsonIgnore]
+        public string SecurityNotes
+        {
+            get => !string.IsNullOrEmpty(RiskLevel) ? RiskLevel : (IsCloaked ? "Cloaked executable" : "Clean");
+            set {}
+        }
+
         [JsonPropertyName("is_cloaked")]
         public bool IsCloaked { get; set; }
 
@@ -272,8 +295,14 @@ namespace UruApp.Native
         [JsonPropertyName("is_truncated")]
         public bool IsTruncated { get; set; }
 
+        [JsonIgnore]
+        public bool Truncated { get => IsTruncated; set => IsTruncated = value; }
+
         [JsonPropertyName("data_base64")]
         public string DataBase64 { get; set; } = "";
+
+        [JsonIgnore]
+        public string? Base64Data { get => DataBase64; set => DataBase64 = value ?? ""; }
 
         [JsonPropertyName("text_content")]
         public string? TextContent { get; set; }
@@ -507,8 +536,24 @@ namespace UruApp.Native
         );
 
         [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        private static extern int uru_archive_create_sfx(
+            string archive_path,
+            string sfx_output_path,
+            byte[] err_buf,
+            UIntPtr err_buf_len
+        );
+
+        [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         private static extern int uru_vfs_mount_archive(
             string archive_path,
+            string mount_point,
+            byte[] err_buf,
+            UIntPtr err_buf_len
+        );
+
+        [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        private static extern int uru_vfs_mount_cloud_url(
+            string url,
             string mount_point,
             byte[] err_buf,
             UIntPtr err_buf_len
@@ -765,6 +810,28 @@ namespace UruApp.Native
             {
                 string errMsg = Encoding.UTF8.GetString(errBuf).TrimEnd('\0');
                 throw new Exception(string.IsNullOrWhiteSpace(errMsg) ? $"VFS unmount failed ({rc})" : errMsg);
+            }
+        }
+
+        public static void CreateSfx(string archivePath, string sfxOutputPath)
+        {
+            byte[] errBuf = new byte[4096];
+            int rc = uru_archive_create_sfx(archivePath, sfxOutputPath, errBuf, (UIntPtr)errBuf.Length);
+            if (rc != URU_OK)
+            {
+                string errMsg = Encoding.UTF8.GetString(errBuf).TrimEnd('\0');
+                throw new Exception(string.IsNullOrWhiteSpace(errMsg) ? $"SFX creation failed ({rc})" : errMsg);
+            }
+        }
+
+        public static void MountCloudUrl(string url, string mountPoint)
+        {
+            byte[] errBuf = new byte[4096];
+            int rc = uru_vfs_mount_cloud_url(url, mountPoint, errBuf, (UIntPtr)errBuf.Length);
+            if (rc != URU_OK)
+            {
+                string errMsg = Encoding.UTF8.GetString(errBuf).TrimEnd('\0');
+                throw new Exception(string.IsNullOrWhiteSpace(errMsg) ? $"Cloud VFS mount failed ({rc})" : errMsg);
             }
         }
     }

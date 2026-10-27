@@ -46,10 +46,25 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Archive Path -->
-                <TextBlock Grid.Row="0" Grid.Column="0" Text="Archive File:" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10" />
-                <TextBox Grid.Row="0" Grid.Column="1" x:Name="TxtArchivePath" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderBrush}" Padding="8,5" Margin="0,0,8,10" />
-                <Button Grid.Row="0" Grid.Column="2" Content="Browse..." Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="12,5" Margin="0,0,0,10" Click="BtnBrowseArchive_Click" />
+                <!-- Archive Path / Cloud URL -->
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Archive / Cloud URL:" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10" />
+                <Grid Grid.Row="0" Grid.Column="1" Margin="0,0,8,10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBox Grid.Row="0" x:Name="TxtArchivePath" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderBrush}" Padding="8,5" TextChanged="TxtArchivePath_TextChanged" />
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4,0,0">
+                        <Border x:Name="BadgeCloudStreaming" Background="#16382B" BorderBrush="{DynamicResource EmeraldBrush}" BorderThickness="1" CornerRadius="8" Padding="6,1" Margin="0,0,6,0" Visibility="Collapsed">
+                            <TextBlock Text="⚡ CLOUD HTTP/S3 RANGE STREAMING" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource EmeraldBrush}" />
+                        </Border>
+                        <TextBlock Text="Local .zur/.zip archive file or remote URL (http://, https://, s3://)" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+                <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" Margin="0,0,0,10" VerticalAlignment="Top">
+                    <Button Content="Browse..." Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="10,5" Margin="0,0,6,0" Click="BtnBrowseArchive_Click" />
+                    <Button Content="Cloud URL..." Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="10,5" Click="BtnCloudUrl_Click" ToolTip="Mount directly from S3, Cloudflare R2, or HTTP Range URL" />
+                </StackPanel>
 
                 <!-- Drive Letter & Options -->
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Drive Letter:" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10" />

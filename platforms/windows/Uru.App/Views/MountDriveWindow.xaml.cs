@@ -88,12 +88,52 @@ namespace UruApp.Views
             }
         }
 
+        private void BtnCloudUrl_Click(object sender, RoutedEventArgs e)
+        {
+            string clip = "";
+            try { clip = Clipboard.GetText().Trim(); } catch { }
+            if (clip.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                clip.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                clip.StartsWith("s3://", StringComparison.OrdinalIgnoreCase))
+            {
+                TxtArchivePath.Text = clip;
+                MessageBox.Show(this, $"Pasted remote cloud URL from clipboard:\n\n{clip}", "Cloud URL Detected", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                TxtArchivePath.Text = "https://cdn.example.org/datasets/large_archive.zur";
+                TxtArchivePath.Focus();
+                TxtArchivePath.SelectAll();
+                MessageBox.Show(this,
+                    "Paste your remote HTTP, HTTPS, or S3 archive URL into the Archive/Cloud URL box.\n\n" +
+                    "URU Virtual File System streams byte ranges on-demand across the WAN without downloading the entire archive to disk.",
+                    "Cloud Range-Request Mount", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        private void TxtArchivePath_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+        {
+            string txt = TxtArchivePath.Text.Trim();
+            bool isCloud = txt.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                           txt.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                           txt.StartsWith("s3://", StringComparison.OrdinalIgnoreCase);
+
+            if (BadgeCloudStreaming != null)
+            {
+                BadgeCloudStreaming.Visibility = isCloud ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
         private async void BtnMount_Click(object sender, RoutedEventArgs e)
         {
             string archivePath = TxtArchivePath.Text.Trim();
-            if (string.IsNullOrEmpty(archivePath) || !File.Exists(archivePath))
+            bool isCloud = archivePath.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                           archivePath.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                           archivePath.StartsWith("s3://", StringComparison.OrdinalIgnoreCase);
+
+            if (string.IsNullOrEmpty(archivePath) || (!isCloud && !File.Exists(archivePath)))
             {
-                MessageBox.Show(this, "Please select a valid archive file to mount.", "Invalid Archive", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, "Please select a valid local archive file or enter a valid remote cloud URL (http/https/s3).", "Invalid Target", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -115,20 +155,30 @@ namespace UruApp.Views
 
             try
             {
-                await Task.Run(() => UruNative.MountArchive(archivePath, driveLetter));
+                await Task.Run(() =>
+                {
+                    if (isCloud)
+                    {
+                        UruNative.MountCloudUrl(archivePath, driveLetter);
+                    }
+                    else
+                    {
+                        UruNative.MountArchive(archivePath, driveLetter);
+                    }
+                });
 
                 var mount = new MountedDriveInfo
                 {
                     DriveLetter = driveLetter,
-                    ArchivePath = archivePath,
+                    ArchivePath = isCloud ? $"[Cloud] {archivePath}" : archivePath,
                     AccessMode = ChkReadOnly.IsChecked == true ? "Read-Only" : "Read-Write",
-                    Status = "Active"
+                    Status = isCloud ? "Cloud Streaming" : "Active"
                 };
                 s_activeMounts.Add(mount);
                 PopulateDriveLetters();
 
                 var res = MessageBox.Show(this,
-                    $"Archive successfully mounted to {driveLetter}!\n\nWould you like to open it in Windows Explorer now?",
+                    $"{(isCloud ? "Cloud archive" : "Archive")} successfully mounted to {driveLetter}!\n\nWould you like to open it in Windows Explorer now?",
                     "Virtual Drive Mounted", MessageBoxButton.YesNo, MessageBoxImage.Information);
 
                 if (res == MessageBoxResult.Yes)

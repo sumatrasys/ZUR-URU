@@ -306,6 +306,17 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+
+    /// Convert an existing archive (.zur or .zip) into a standalone self-extracting executable (SFX)
+    #[command(name = "sfx")]
+    Sfx {
+        /// Archive to convert (.zur or .zip)
+        archive: PathBuf,
+
+        /// Output SFX executable path (defaults to <archive>.exe)
+        #[arg(short = 'o', long = "out")]
+        out: Option<PathBuf>,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -704,9 +715,12 @@ fn main() -> anyhow::Result<()> {
             println!("  └─ XXH64:   {}", hash.xxh64);
 
             if sfx {
-                let sfx_path = archive.with_extension("sfx");
-                UruEngine::create_sfx(&archive, &sfx_path)?;
-                println!("✔ Created Self-Extracting POSIX Executable (SFX): '{}'", sfx_path.display());
+                let sfx_path = archive.with_extension("exe");
+                let sfx_size = UruEngine::convert_to_sfx(&archive, &sfx_path)?;
+                println!("✔ Created Self-Extracting Executable (SFX): '{}' ({:.2} MB)",
+                    sfx_path.display(),
+                    sfx_size as f64 / (1024.0 * 1024.0)
+                );
             }
 
             sniff_clipboard_match(&[
@@ -1461,6 +1475,15 @@ fn main() -> anyhow::Result<()> {
                 }
                 println!();
             }
+        }
+        Commands::Sfx { archive, out } => {
+            let sfx_path = out.clone().unwrap_or_else(|| archive.with_extension("exe"));
+            println!("⚙ [URU] Converting '{}' into standalone SFX executable...", archive.display());
+            let total_size = UruEngine::convert_to_sfx(&archive, &sfx_path)?;
+            println!("✔ Successfully created Self-Extracting Executable (SFX): '{}' ({:.2} MB)",
+                sfx_path.display(),
+                total_size as f64 / (1024.0 * 1024.0)
+            );
         }
     }
 

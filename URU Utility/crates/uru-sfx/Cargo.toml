@@ -1,0 +1,14 @@
+[package]
+name = "uru-sfx"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "uru-sfx"
+path = "src/main.rs"
+
+[dependencies]
+zip.workspace = true
+zur-core.workspace = true

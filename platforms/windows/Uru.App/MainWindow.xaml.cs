@@ -268,6 +268,98 @@ namespace UruApp
             }
         }
 
+        private void Window_DragEnter(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                e.Effects = DragDropEffects.Copy;
+                if (BorderDropOverlay != null)
+                {
+                    BorderDropOverlay.Visibility = Visibility.Visible;
+                }
+            }
+            else
+            {
+                e.Effects = DragDropEffects.None;
+            }
+            e.Handled = true;
+        }
+
+        private void Window_DragOver(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                e.Effects = DragDropEffects.Copy;
+            }
+            else
+            {
+                e.Effects = DragDropEffects.None;
+            }
+            e.Handled = true;
+        }
+
+        private void Window_DragLeave(object sender, DragEventArgs e)
+        {
+            if (BorderDropOverlay != null)
+            {
+                BorderDropOverlay.Visibility = Visibility.Collapsed;
+            }
+            e.Handled = true;
+        }
+
+        private void Window_Drop(object sender, DragEventArgs e)
+        {
+            if (BorderDropOverlay != null)
+            {
+                BorderDropOverlay.Visibility = Visibility.Collapsed;
+            }
+
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+
+            string[]? dropped = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (dropped == null || dropped.Length == 0) return;
+
+            // Scenario 1: Exactly 1 archive file dropped -> Open the archive directly!
+            if (dropped.Length == 1 && File.Exists(dropped[0]) && IsArchiveExtension(dropped[0]))
+            {
+                OpenArchive(dropped[0]);
+                return;
+            }
+
+            // Scenario 2: User dropped files/folders while inside an open archive
+            if (m_isInsideArchive)
+            {
+                var res = MessageBox.Show(this,
+                    $"Add {dropped.Length} dropped item(s) to the open archive '{Path.GetFileName(m_currentArchivePath)}'?",
+                    "Add to Archive",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (res == MessageBoxResult.Yes)
+                {
+                    OpenAddArchiveDialog(dropped.ToList());
+                }
+                return;
+            }
+
+            // Scenario 3: User dropped files/folders in normal explorer mode -> open Add to Archive dialog pre-filled!
+            OpenAddArchiveDialog(dropped.ToList());
+        }
+
+        private static bool IsArchiveExtension(string path)
+        {
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            if (ext == ".zur" || ext == ".zip" || ext == ".tar" || ext == ".gz" || ext == ".zst" || ext == ".tgz" || ext == ".tzst" || ext == ".7z" || ext == ".rar" || ext == ".iso")
+            {
+                return true;
+            }
+            if (path.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+            return false;
+        }
+
         private static string GetLastDirFilePath()
         {
             try
@@ -1464,6 +1556,7 @@ namespace UruApp
                 var finalItems = dlg.FinalInputPaths;
                 bool deleteAfter = dlg.DeleteAfterArchiving;
                 bool testAfter = dlg.TestArchivedFiles;
+                bool createSfx = dlg.CreateSfx;
 
                 if (finalItems.Count == 0)
                 {
@@ -1479,6 +1572,14 @@ namespace UruApp
                     try
                     {
                         UruNative.CreateArchive(target, finalItems.ToArray(), format, level, signKey);
+
+                        string outputDisplayPath = target;
+                        if (createSfx)
+                        {
+                            string sfxPath = Path.ChangeExtension(target, ".exe");
+                            UruNative.CreateSfx(target, sfxPath);
+                            outputDisplayPath = sfxPath;
+                        }
 
                         if (testAfter)
                         {
@@ -1508,7 +1609,10 @@ namespace UruApp
                         Dispatcher.Invoke(() =>
                         {
                             progress.Close();
-                            MessageBox.Show(this, $"Archive created successfully!\n\nTarget: {target}", "Compression Complete", MessageBoxButton.OK, MessageBoxImage.Information);
+                            string msg = createSfx
+                                ? $"Self-Extracting Executable (SFX) created successfully!\n\nTarget: {outputDisplayPath}"
+                                : $"Archive created successfully!\n\nTarget: {outputDisplayPath}";
+                            MessageBox.Show(this, msg, "Compression Complete", MessageBoxButton.OK, MessageBoxImage.Information);
                             if (!m_isInsideArchive)
                             {
                                 NavigateTo(m_currentPath);
@@ -1727,6 +1831,80 @@ namespace UruApp
 
             var win = new EntropyWindow(target) { Owner = this };
             win.ShowDialog();
+        }
+
+        private void MenuCreateSfx_Click(object sender, RoutedEventArgs e)
+        {
+            string target = m_isInsideArchive ? m_currentArchivePath : "";
+            if (string.IsNullOrEmpty(target))
+            {
+                var sel = DataGridFiles.SelectedItems.Cast<ArchiveItem>().FirstOrDefault(x => !x.IsDirectory);
+                if (sel != null && (sel.FullPath.EndsWith(".zur", StringComparison.OrdinalIgnoreCase) || sel.FullPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
+                {
+                    target = sel.FullPath;
+                }
+            }
+
+            if (string.IsNullOrEmpty(target))
+            {
+                var dlg = new OpenFileDialog
+                {
+                    Title = "Select Archive to Convert to Standalone SFX (.exe)",
+                    Filter = "Compatible Archives (*.zur;*.zip)|*.zur;*.zip|All Files (*.*)|*.*"
+                };
+                if (dlg.ShowDialog(this) == true)
+                {
+                    target = dlg.FileName;
+                }
+            }
+
+            if (string.IsNullOrEmpty(target) || !File.Exists(target)) return;
+
+            var saveDlg = new SaveFileDialog
+            {
+                Title = "Save Self-Extracting Executable As",
+                Filter = "Self-Extracting Executable (*.exe)|*.exe",
+                FileName = Path.ChangeExtension(Path.GetFileName(target), ".exe"),
+                InitialDirectory = Path.GetDirectoryName(target)
+            };
+
+            if (saveDlg.ShowDialog(this) != true) return;
+            string sfxPath = saveDlg.FileName;
+
+            var progress = new ProgressWindow("Building Self-Extracting Executable", $"Embedding '{Path.GetFileName(target)}' into standalone SFX PE stub...") { Owner = this };
+            progress.Show();
+
+            Task.Run(() =>
+            {
+                try
+                {
+                    UruNative.CreateSfx(target, sfxPath);
+                    long size = new FileInfo(sfxPath).Length;
+                    Dispatcher.Invoke(() =>
+                    {
+                        progress.Close();
+                        MessageBox.Show(this,
+                            $"Self-Extracting Executable (SFX) created successfully!\n\n" +
+                            $"Output File: {sfxPath}\n" +
+                            $"Size: {size / (1024.0 * 1024.0):F2} MB\n\n" +
+                            "This standalone executable runs on any clean 64-bit Windows machine without requiring URU installed.",
+                            "SFX Build Complete", MessageBoxButton.OK, MessageBoxImage.Information);
+
+                        if (!m_isInsideArchive)
+                        {
+                            NavigateTo(m_currentPath);
+                        }
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        progress.Close();
+                        MessageBox.Show(this, $"Failed to generate SFX executable:\n\n{ex.Message}", "SFX Creation Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    });
+                }
+            });
         }
 
         private void MenuIntelligenceAudit_Click(object sender, RoutedEventArgs e)

@@ -4,7 +4,7 @@
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use thiserror::Error;
@@ -203,6 +203,38 @@ pub struct ArchiveDiffReport {
     pub content_similarity_percentage: f64,
 }
 
+fn get_pe_overlay_offset(data: &[u8]) -> Option<usize> {
+    if data.len() < 0x40 || &data[0..2] != b"MZ" {
+        return None;
+    }
+    let e_lfanew = u32::from_le_bytes(data[0x3c..0x40].try_into().ok()?) as usize;
+    if data.len() < e_lfanew + 24 || &data[e_lfanew..e_lfanew + 4] != b"PE\0\0" {
+        return None;
+    }
+    let num_sections = u16::from_le_bytes(data[e_lfanew + 6..e_lfanew + 8].try_into().ok()?) as usize;
+    let opt_hdr_size = u16::from_le_bytes(data[e_lfanew + 20..e_lfanew + 22].try_into().ok()?) as usize;
+    let sec_offset = e_lfanew + 24 + opt_hdr_size;
+
+    let mut max_end = 0usize;
+    for i in 0..num_sections {
+        let sec = sec_offset + i * 40;
+        if data.len() < sec + 24 {
+            return None;
+        }
+        let raw_size = u32::from_le_bytes(data[sec + 16..sec + 20].try_into().ok()?) as usize;
+        let raw_ptr = u32::from_le_bytes(data[sec + 20..sec + 24].try_into().ok()?) as usize;
+        let sec_end = raw_ptr.saturating_add(raw_size);
+        if sec_end > max_end {
+            max_end = sec_end;
+        }
+    }
+    if max_end > 0 && max_end < data.len() {
+        Some(max_end)
+    } else {
+        None
+    }
+}
+
 pub struct UruEngine;
 
 impl UruEngine {
@@ -227,6 +259,29 @@ impl UruEngine {
         }
         if name.ends_with(".zur") {
             return Ok(ArchiveFormat::Zur);
+        }
+        if name.ends_with(".exe") {
+            if let Ok(mut f) = File::open(path) {
+                let mut data = Vec::new();
+                if f.read_to_end(&mut data).is_ok() {
+                    let overlay_start = get_pe_overlay_offset(&data).unwrap_or(0);
+                    let overlay = &data[overlay_start..];
+                    let zur_marker = b"\x89ZUR\r\n\x1a\n";
+                    let zip_marker = b"PK\x03\x04";
+                    if overlay.starts_with(zur_marker) {
+                        return Ok(ArchiveFormat::Zur);
+                    }
+                    if overlay.starts_with(zip_marker) {
+                        return Ok(ArchiveFormat::Zip);
+                    }
+                    if overlay.windows(zur_marker.len()).any(|w| w == zur_marker) {
+                        return Ok(ArchiveFormat::Zur);
+                    }
+                    if overlay.windows(zip_marker.len()).any(|w| w == zip_marker) {
+                        return Ok(ArchiveFormat::Zip);
+                    }
+                }
+            }
         }
 
         // Header magic fallback
@@ -932,6 +987,61 @@ impl UruEngine {
             .map_err(|e| CoreError::Corruption(format!("Signature verification error: {}", e)))
     }
 
+    /// Convert an existing archive (.zur or .zip) into a standalone self-extracting executable (.exe)
+    pub fn convert_to_sfx(archive_path: &Path, sfx_output_path: &Path) -> Result<u64, CoreError> {
+        if !archive_path.exists() {
+            return Err(CoreError::NotFound(archive_path.display().to_string()));
+        }
+
+        const SFX_STUB: &[u8] = include_bytes!("../assets/uru-sfx.exe");
+
+        let mut archive_file = File::open(archive_path)?;
+        let mut archive_data = Vec::new();
+        archive_file.read_to_end(&mut archive_data)?;
+
+        if let Some(parent) = sfx_output_path.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent)?;
+            }
+        }
+
+        let mut sfx_file = File::create(sfx_output_path)?;
+        sfx_file.write_all(SFX_STUB)?;
+        sfx_file.write_all(&archive_data)?;
+        sfx_file.flush()?;
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if let Ok(metadata) = fs::metadata(sfx_output_path) {
+                let mut perms = metadata.permissions();
+                perms.set_mode(0o755);
+                let _ = fs::set_permissions(sfx_output_path, perms);
+            }
+        }
+
+        let total_size = SFX_STUB.len() as u64 + archive_data.len() as u64;
+        Ok(total_size)
+    }
+
+    /// Create an archive from sources and directly pack it as a self-extracting executable (.exe)
+    pub fn create_sfx(
+        sfx_output_path: &Path,
+        sources: &[PathBuf],
+        format: ArchiveFormat,
+        level: u32,
+    ) -> Result<HashBundle, CoreError> {
+        let temp_archive = sfx_output_path.with_extension(match format {
+            ArchiveFormat::Zur => "zur.tmp",
+            _ => "zip.tmp",
+        });
+
+        let hash_bundle = Self::create(&temp_archive, sources, format, level)?;
+        Self::convert_to_sfx(&temp_archive, sfx_output_path)?;
+        let _ = fs::remove_file(&temp_archive);
+        Ok(hash_bundle)
+    }
+
     /// Verify an archive against a Git tree/commit (Supply chain verification)
     /// Discovers untracked or injected files (e.g., CVE-2024-3094 xz backdoor detection)
     pub fn verify_against_git(
@@ -1024,7 +1134,7 @@ impl UruEngine {
     }
 
     /// Package an archive into a self-extracting POSIX executable (SFX)
-    pub fn create_sfx(archive_path: &Path, sfx_out_path: &Path) -> Result<(), CoreError> {
+    pub fn create_posix_sfx(archive_path: &Path, sfx_out_path: &Path) -> Result<(), CoreError> {
         let mut archive_bytes = Vec::new();
         let mut f = File::open(archive_path)?;
         f.read_to_end(&mut archive_bytes)?;
@@ -1480,4 +1590,57 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
+
+    #[test]
+    fn test_sfx_convert_and_detect_roundtrip() {
+        let temp_dir = std::env::temp_dir().join("uru_test_sfx_roundtrip");
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        std::fs::create_dir_all(&temp_dir).unwrap();
+
+        let src_file = temp_dir.join("readme.md");
+        std::fs::write(&src_file, b"# Standalone SFX payload test").unwrap();
+
+        let archive_path = temp_dir.join("archive.zip");
+        UruEngine::create(
+            &archive_path,
+            &[src_file.clone()],
+            ArchiveFormat::Zip,
+            6,
+        ).unwrap();
+
+        let sfx_path = temp_dir.join("installer.exe");
+        let total_size = UruEngine::convert_to_sfx(&archive_path, &sfx_path).unwrap();
+        assert!(total_size > 0);
+        assert!(sfx_path.exists());
+
+        // Verify that the file starts with the PE DOS stub magic "MZ"
+        let mut sfx_bytes = vec![0u8; 2];
+        let mut f = File::open(&sfx_path).unwrap();
+        f.read_exact(&mut sfx_bytes).unwrap();
+        assert_eq!(&sfx_bytes, b"MZ");
+
+        // Verify format detection recognizes embedded ZIP payload
+        let detected = UruEngine::detect_format(&sfx_path).unwrap();
+        assert_eq!(detected, ArchiveFormat::Zip);
+
+        // Also verify ZUR format conversion and detection
+        let zur_archive_path = temp_dir.join("archive.zur");
+        UruEngine::create(
+            &zur_archive_path,
+            &[src_file],
+            ArchiveFormat::Zur,
+            3,
+        ).unwrap();
+
+        let zur_sfx_path = temp_dir.join("installer_zur.exe");
+        let zur_total_size = UruEngine::convert_to_sfx(&zur_archive_path, &zur_sfx_path).unwrap();
+        assert!(zur_total_size > 0);
+        assert!(zur_sfx_path.exists());
+
+        let detected_zur = UruEngine::detect_format(&zur_sfx_path).unwrap();
+        assert_eq!(detected_zur, ArchiveFormat::Zur);
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
 }
+

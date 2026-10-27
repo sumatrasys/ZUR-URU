@@ -741,6 +741,41 @@ pub unsafe extern "C" fn uru_archive_semantic_diff(
     result.unwrap_or(URU_ERR_PANIC)
 }
 
+/// Convert an archive into a standalone self-extracting executable (.exe)
+#[no_mangle]
+pub unsafe extern "C" fn uru_archive_create_sfx(
+    archive_path: *const c_char,
+    sfx_output_path: *const c_char,
+    err_buf: *mut c_char,
+    err_buf_len: usize,
+) -> i32 {
+    let result = catch_unwind(|| {
+        let str_archive = match c_to_str(archive_path) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "Null or invalid archive_path argument");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+        let str_sfx = match c_to_str(sfx_output_path) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "Null or invalid sfx_output_path argument");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+
+        match UruEngine::convert_to_sfx(Path::new(str_archive), Path::new(str_sfx)) {
+            Ok(_) => URU_OK,
+            Err(e) => {
+                set_error(err_buf, err_buf_len, &format!("SFX creation error: {}", e));
+                URU_ERR_EXECUTION
+            }
+        }
+    });
+    result.unwrap_or(URU_ERR_PANIC)
+}
+
 /// Mount archive as a virtual user-mode drive
 #[no_mangle]
 pub unsafe extern "C" fn uru_vfs_mount_archive(
@@ -765,16 +800,22 @@ pub unsafe extern "C" fn uru_vfs_mount_archive(
             }
         };
 
-        let arc_path = PathBuf::from(arc_str);
         let mp_path = PathBuf::from(mp_str);
+        let is_cloud = arc_str.starts_with("http://")
+            || arc_str.starts_with("https://")
+            || arc_str.starts_with("s3://");
 
         #[cfg(target_os = "windows")]
         {
             use uru_vfs::winfsp::{WinFspFileSystem, WinFspGhostMount, WinFspMountConfig};
-            let ghost = WinFspGhostMount::new(arc_path);
+            let ghost = if is_cloud {
+                WinFspGhostMount::new_cloud(arc_str.to_string())
+            } else {
+                WinFspGhostMount::new(PathBuf::from(arc_str))
+            };
             let config = WinFspMountConfig {
                 mountpoint: mp_path,
-                volume_prefix: "URU_VFS".to_string(),
+                volume_prefix: if is_cloud { "URU_CLOUD".to_string() } else { "URU_VFS".to_string() },
                 read_only: true,
             };
             match ghost.mount(&config) {
@@ -788,13 +829,25 @@ pub unsafe extern "C" fn uru_vfs_mount_archive(
 
         #[cfg(not(target_os = "windows"))]
         {
-            let _ = arc_path;
+            let _ = arc_str;
             let _ = mp_path;
+            let _ = is_cloud;
             set_error(err_buf, err_buf_len, "Virtual drive letter mounting requires Windows with WinFsp driver runtime.");
             URU_ERR_EXECUTION
         }
     });
     result.unwrap_or(URU_ERR_PANIC)
+}
+
+/// Mount a remote cloud archive (HTTP/HTTPS/S3 Range Request) as a virtual user-mode drive
+#[no_mangle]
+pub unsafe extern "C" fn uru_vfs_mount_cloud_url(
+    url: *const c_char,
+    mount_point: *const c_char,
+    err_buf: *mut c_char,
+    err_buf_len: usize,
+) -> i32 {
+    uru_vfs_mount_archive(url, mount_point, err_buf, err_buf_len)
 }
 
 /// Unmount a previously mounted virtual user-mode drive

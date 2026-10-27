@@ -149,28 +149,33 @@ IFACEMETHODIMP_(ULONG) CUruShellExt::Release() {
     return count;
 }
 
+static bool EndsWith(const std::wstring& str, const std::wstring& suffix) {
+    if (str.length() < suffix.length()) return false;
+    return str.compare(str.length() - suffix.length(), suffix.length(), suffix) == 0;
+}
+
 bool CUruShellExt::IsArchiveFile(const std::wstring& path) {
     DWORD attr = GetFileAttributesW(path.c_str());
     if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) {
         return false;
     }
     std::wstring lower = ToLower(path);
-    return (lower.ends_with(L".zur") ||
-            lower.ends_with(L".zip") ||
-            lower.ends_with(L".tar") ||
-            lower.ends_with(L".tar.gz") ||
-            lower.ends_with(L".tgz") ||
-            lower.ends_with(L".tar.zst") ||
-            lower.ends_with(L".tzst") ||
-            lower.ends_with(L".7z") ||
-            lower.ends_with(L".rar") ||
-            lower.ends_with(L".zst") ||
-            lower.ends_with(L".gz") ||
-            lower.ends_with(L".xz") ||
-            lower.ends_with(L".bz2") ||
-            lower.ends_with(L".iso") ||
-            lower.ends_with(L".cab") ||
-            lower.ends_with(L".wim"));
+    return (EndsWith(lower, L".zur") ||
+            EndsWith(lower, L".zip") ||
+            EndsWith(lower, L".tar") ||
+            EndsWith(lower, L".tar.gz") ||
+            EndsWith(lower, L".tgz") ||
+            EndsWith(lower, L".tar.zst") ||
+            EndsWith(lower, L".tzst") ||
+            EndsWith(lower, L".7z") ||
+            EndsWith(lower, L".rar") ||
+            EndsWith(lower, L".zst") ||
+            EndsWith(lower, L".gz") ||
+            EndsWith(lower, L".xz") ||
+            EndsWith(lower, L".bz2") ||
+            EndsWith(lower, L".iso") ||
+            EndsWith(lower, L".cab") ||
+            EndsWith(lower, L".wim"));
 }
 
 std::wstring CUruShellExt::GetArchiveBaseName(const std::wstring& path) {
@@ -314,6 +319,108 @@ enum NonArchiveCmdId {
     CMD_NON_ARCHIVE_COUNT = 3
 };
 
+enum class UruStringId {
+    OpenWithUru,
+    ExtractFiles,
+    ExtractHere,
+    ExtractFolderPrefix,
+    TestIntegrity,
+    AddArchive,
+    AddZurPrefix,
+    AddZipPrefix,
+    ToolTip
+};
+
+static std::wstring GetLocalizedString(UruStringId id, const std::wstring& param = L"") {
+    LANGID langId = PRIMARYLANGID(GetUserDefaultUILanguage());
+    switch (langId) {
+        case LANG_GERMAN: // 0x07
+            switch (id) {
+                case UruStringId::OpenWithUru: return L"Mit URU \u00f6ffnen";
+                case UruStringId::ExtractFiles: return L"Dateien entpacken...";
+                case UruStringId::ExtractHere: return L"Hier entpacken";
+                case UruStringId::ExtractFolderPrefix: return L"Entpacken nach \"" + param + L"\\\"";
+                case UruStringId::TestIntegrity: return L"Archivintegrit\u00e4t testen";
+                case UruStringId::AddArchive: return L"Zu Archiv hinzuf\u00fcgen...";
+                case UruStringId::AddZurPrefix: return L"Zu \"" + param + L".zur\" hinzuf\u00fcgen";
+                case UruStringId::AddZipPrefix: return L"Zu \"" + param + L".zip\" hinzuf\u00fcgen";
+                case UruStringId::ToolTip: return L"Universal aRchiving Utility";
+            }
+            break;
+
+        case LANG_SPANISH: // 0x0a
+            switch (id) {
+                case UruStringId::OpenWithUru: return L"Abrir con URU";
+                case UruStringId::ExtractFiles: return L"Extraer archivos...";
+                case UruStringId::ExtractHere: return L"Extraer aqu\u00ed";
+                case UruStringId::ExtractFolderPrefix: return L"Extraer en \"" + param + L"\\\"";
+                case UruStringId::TestIntegrity: return L"Comprobar integridad del archivo";
+                case UruStringId::AddArchive: return L"A\u00f1adir al archivo...";
+                case UruStringId::AddZurPrefix: return L"A\u00f1adir a \"" + param + L".zur\"";
+                case UruStringId::AddZipPrefix: return L"A\u00f1adir a \"" + param + L".zip\"";
+                case UruStringId::ToolTip: return L"Universal aRchiving Utility";
+            }
+            break;
+
+        case LANG_FRENCH: // 0x0c
+            switch (id) {
+                case UruStringId::OpenWithUru: return L"Ouvrir avec URU";
+                case UruStringId::ExtractFiles: return L"Extraire les fichiers...";
+                case UruStringId::ExtractHere: return L"Extraire ici";
+                case UruStringId::ExtractFolderPrefix: return L"Extraire vers \"" + param + L"\\\"";
+                case UruStringId::TestIntegrity: return L"Tester l'int\u00e9grit\u00e9 de l'archive";
+                case UruStringId::AddArchive: return L"Ajouter \u00e0 l'archive...";
+                case UruStringId::AddZurPrefix: return L"Ajouter \u00e0 \"" + param + L".zur\"";
+                case UruStringId::AddZipPrefix: return L"Ajouter \u00e0 \"" + param + L".zip\"";
+                case UruStringId::ToolTip: return L"Universal aRchiving Utility";
+            }
+            break;
+
+        case LANG_JAPANESE: // 0x11
+            switch (id) {
+                case UruStringId::OpenWithUru: return L"URU \u3067\u958b\u304f";
+                case UruStringId::ExtractFiles: return L"\u30d5\u30a1\u30a4\u30eb\u3092\u5c55\u958b...";
+                case UruStringId::ExtractHere: return L"\u3053\u3053\u306b\u5c55\u958b";
+                case UruStringId::ExtractFolderPrefix: return L"\"" + param + L"\\\" \u306b\u5c55\u958b";
+                case UruStringId::TestIntegrity: return L"\u30a2\u30fc\u30ab\u30a4\u30d6\u306e\u6574\u5408\u6027\u3092\u30c6\u30b9\u30c8";
+                case UruStringId::AddArchive: return L"\u30a2\u30fc\u30ab\u30a4\u30d6\u306b\u8ffd\u52a0...";
+                case UruStringId::AddZurPrefix: return L"\"" + param + L".zur\" \u306b\u8ffd\u52a0";
+                case UruStringId::AddZipPrefix: return L"\"" + param + L".zip\" \u306b\u8ffd\u52a0";
+                case UruStringId::ToolTip: return L"Universal aRchiving Utility";
+            }
+            break;
+
+        case LANG_CHINESE: // 0x04
+            switch (id) {
+                case UruStringId::OpenWithUru: return L"\u7528 URU \u6253\u5f00";
+                case UruStringId::ExtractFiles: return L"\u89e3\u538b\u6587\u4ef6...";
+                case UruStringId::ExtractHere: return L"\u89e3\u538b\u5230\u5f53\u524d\u6587\u4ef6\u5939";
+                case UruStringId::ExtractFolderPrefix: return L"\u89e3\u538b\u5230 \"" + param + L"\\\"";
+                case UruStringId::TestIntegrity: return L"\u6d4b\u8bd5\u538b\u7f29\u5305\u5b8c\u6574\u6027";
+                case UruStringId::AddArchive: return L"\u6dfb\u52a0\u5230\u538b\u7f29\u5305...";
+                case UruStringId::AddZurPrefix: return L"\u6dfb\u52a0\u5230 \"" + param + L".zur\"";
+                case UruStringId::AddZipPrefix: return L"\u6dfb\u52a0\u5230 \"" + param + L".zip\"";
+                case UruStringId::ToolTip: return L"Universal aRchiving Utility";
+            }
+            break;
+
+        default: // English and others
+            switch (id) {
+                case UruStringId::OpenWithUru: return L"Open with URU";
+                case UruStringId::ExtractFiles: return L"Extract files...";
+                case UruStringId::ExtractHere: return L"Extract Here";
+                case UruStringId::ExtractFolderPrefix: return L"Extract to \"" + param + L"\\\"";
+                case UruStringId::TestIntegrity: return L"Test archive integrity";
+                case UruStringId::AddArchive: return L"Add to archive...";
+                case UruStringId::AddZurPrefix: return L"Add to \"" + param + L".zur\"";
+                case UruStringId::AddZipPrefix: return L"Add to \"" + param + L".zip\"";
+                case UruStringId::ToolTip: return L"Universal aRchiving Utility";
+            }
+            break;
+    }
+    return L"";
+}
+
 static void AddContextMenuItem(HMENU hMenu, UINT pos, UINT idCmd, const std::wstring& text, HBITMAP hBmp) {
     MENUITEMINFOW mii = { sizeof(mii) };
     mii.fMask = MIIM_STRING | MIIM_ID;
@@ -344,17 +451,17 @@ IFACEMETHODIMP CUruShellExt::QueryContextMenu(HMENU hmenu, UINT indexMenu, UINT 
 
     if (m_isArchive) {
         // 1. ARCHIVE FILES: ONLY EXTRACTION & INTEGRITY ACTIONS
-        AddContextMenuItem(hSubMenu, 0, idCmdFirst + CMD_OPEN, L"Open with URU", m_hMenuBmp);
-        AddContextMenuItem(hSubMenu, 1, idCmdFirst + CMD_EXTRACT_DIALOG, L"Extract files...", m_hMenuBmp);
-        AddContextMenuItem(hSubMenu, 2, idCmdFirst + CMD_EXTRACT_HERE, L"Extract Here", m_hMenuBmp);
-        AddContextMenuItem(hSubMenu, 3, idCmdFirst + CMD_EXTRACT_FOLDER, L"Extract to \"" + baseName + L"\\\"", m_hMenuBmp);
-        AddContextMenuItem(hSubMenu, 4, idCmdFirst + CMD_TEST, L"Test archive integrity", m_hMenuBmp);
+        AddContextMenuItem(hSubMenu, 0, idCmdFirst + CMD_OPEN, GetLocalizedString(UruStringId::OpenWithUru), m_hMenuBmp);
+        AddContextMenuItem(hSubMenu, 1, idCmdFirst + CMD_EXTRACT_DIALOG, GetLocalizedString(UruStringId::ExtractFiles), m_hMenuBmp);
+        AddContextMenuItem(hSubMenu, 2, idCmdFirst + CMD_EXTRACT_HERE, GetLocalizedString(UruStringId::ExtractHere), m_hMenuBmp);
+        AddContextMenuItem(hSubMenu, 3, idCmdFirst + CMD_EXTRACT_FOLDER, GetLocalizedString(UruStringId::ExtractFolderPrefix, baseName), m_hMenuBmp);
+        AddContextMenuItem(hSubMenu, 4, idCmdFirst + CMD_TEST, GetLocalizedString(UruStringId::TestIntegrity), m_hMenuBmp);
         numCommands = CMD_ARCHIVE_COUNT;
     } else {
         // 2. FOLDERS & REGULAR FILES: ONLY COMPRESSION ACTIONS
-        AddContextMenuItem(hSubMenu, 0, idCmdFirst + CMD_ADD_DIALOG, L"Add to archive...", m_hMenuBmp);
-        AddContextMenuItem(hSubMenu, 1, idCmdFirst + CMD_ADD_ZUR, L"Add to \"" + baseName + L".zur\"", m_hMenuBmp);
-        AddContextMenuItem(hSubMenu, 2, idCmdFirst + CMD_ADD_ZIP, L"Add to \"" + baseName + L".zip\"", m_hMenuBmp);
+        AddContextMenuItem(hSubMenu, 0, idCmdFirst + CMD_ADD_DIALOG, GetLocalizedString(UruStringId::AddArchive), m_hMenuBmp);
+        AddContextMenuItem(hSubMenu, 1, idCmdFirst + CMD_ADD_ZUR, GetLocalizedString(UruStringId::AddZurPrefix, baseName), m_hMenuBmp);
+        AddContextMenuItem(hSubMenu, 2, idCmdFirst + CMD_ADD_ZIP, GetLocalizedString(UruStringId::AddZipPrefix, baseName), m_hMenuBmp);
         numCommands = CMD_NON_ARCHIVE_COUNT;
     }
 
@@ -508,28 +615,28 @@ IFACEMETHODIMP CUruShellExt::GetTitle(IShellItemArray* psiItemArray, LPWSTR* pps
             title = L"URU";
             break;
         case UruCommandType::AddDialog:
-            title = L"Add to archive...";
+            title = GetLocalizedString(UruStringId::AddArchive);
             break;
         case UruCommandType::AddZur:
-            title = L"Add to \"" + baseName + L".zur\"";
+            title = GetLocalizedString(UruStringId::AddZurPrefix, baseName);
             break;
         case UruCommandType::AddZip:
-            title = L"Add to \"" + baseName + L".zip\"";
+            title = GetLocalizedString(UruStringId::AddZipPrefix, baseName);
             break;
         case UruCommandType::OpenArchive:
-            title = L"Open with URU";
+            title = GetLocalizedString(UruStringId::OpenWithUru);
             break;
         case UruCommandType::ExtractDialog:
-            title = L"Extract files...";
+            title = GetLocalizedString(UruStringId::ExtractFiles);
             break;
         case UruCommandType::ExtractHere:
-            title = L"Extract Here";
+            title = GetLocalizedString(UruStringId::ExtractHere);
             break;
         case UruCommandType::ExtractSubfolder:
-            title = L"Extract to \"" + baseName + L"\\\"";
+            title = GetLocalizedString(UruStringId::ExtractFolderPrefix, baseName);
             break;
         case UruCommandType::TestArchive:
-            title = L"Test archive integrity";
+            title = GetLocalizedString(UruStringId::TestIntegrity);
             break;
     }
 
@@ -553,7 +660,7 @@ IFACEMETHODIMP CUruShellExt::GetIcon(IShellItemArray* psiItemArray, LPWSTR* ppsz
 IFACEMETHODIMP CUruShellExt::GetToolTip(IShellItemArray* psiItemArray, LPWSTR* ppszToolTip) {
     if (!ppszToolTip) return E_POINTER;
     *ppszToolTip = nullptr;
-    return SHStrDupW(L"Universal aRchiving Utility", ppszToolTip);
+    return SHStrDupW(GetLocalizedString(UruStringId::ToolTip).c_str(), ppszToolTip);
 }
 
 IFACEMETHODIMP CUruShellExt::GetCanonicalName(GUID* pguidCommandName) {
