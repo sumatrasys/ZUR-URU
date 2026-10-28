@@ -1,10 +1,16 @@
 // Project Architect: Saleesh (https://github.com/saleesh4u)
 // Contact: https://github.com/saleesh4u
 
-use std::fs::{File, OpenOptions};
+use std::fs::File;
+#[cfg(target_os = "linux")]
+use std::fs::OpenOptions;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
 use tracing::debug;
+
+pub mod reflink;
+pub use reflink::{reflink, reflink_or_copy, ReflinkResult};
 
 /// Alignment requirement for Direct I/O (typically standard 4096-byte sector/page size)
 pub const DIRECT_IO_ALIGNMENT: usize = 4096;
@@ -63,6 +69,7 @@ impl AlignedBuffer {
 
 /// High-throughput batched filesystem writer.
 pub struct BatchIoWriter {
+    #[allow(dead_code)]
     config: IoEngineConfig,
 }
 

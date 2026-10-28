@@ -18,6 +18,9 @@ namespace UruApp
     {
         public static string[] StartupArgs { get; private set; } = Array.Empty<string>();
 
+        private static DateTime s_lastExceptionTime = DateTime.MinValue;
+        private static int s_consecutiveExceptionCount = 0;
+
         private void Application_Startup(object sender, StartupEventArgs e)
         {
             DispatcherUnhandledException += (s, args) =>
@@ -28,8 +31,23 @@ namespace UruApp
                         $"[DispatcherUnhandledException] {DateTime.Now}: {args.Exception}\n");
                 }
                 catch { }
-                MessageBox.Show($"An unexpected error occurred in URU - Universal aRchiving Utility:\n\n{args.Exception.Message}\n\nType: {args.Exception.GetType().Name}",
-                    "URU - Universal aRchiving Utility", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+                var now = DateTime.Now;
+                if ((now - s_lastExceptionTime).TotalSeconds < 1.5)
+                {
+                    s_consecutiveExceptionCount++;
+                }
+                else
+                {
+                    s_consecutiveExceptionCount = 1;
+                }
+                s_lastExceptionTime = now;
+
+                if (s_consecutiveExceptionCount <= 2)
+                {
+                    MessageBox.Show($"An unexpected error occurred in URU - Universal aRchiving Utility:\n\n{args.Exception.Message}\n\nType: {args.Exception.GetType().Name}",
+                        "URU - Universal aRchiving Utility", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
                 args.Handled = true;
             };
 

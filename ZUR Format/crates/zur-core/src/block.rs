@@ -13,6 +13,7 @@ pub struct BlockAccumulator {
     raw_buffer: Vec<u8>,
     max_raw_size: usize,
     compression_level: i32,
+    tensor_hint: Option<usize>,
 }
 
 impl Default for BlockAccumulator {
@@ -31,6 +32,7 @@ impl BlockAccumulator {
             raw_buffer: Vec::with_capacity(std::cmp::min(max_raw_size, 4 * 1024 * 1024)),
             max_raw_size,
             compression_level,
+            tensor_hint: None,
         }
     }
 
@@ -40,6 +42,10 @@ impl BlockAccumulator {
 
     pub fn set_max_raw_size(&mut self, size: usize) {
         self.max_raw_size = size;
+    }
+
+    pub fn set_tensor_hint(&mut self, elem_size: Option<usize>) {
+        self.tensor_hint = elem_size;
     }
 
     pub fn is_empty(&self) -> bool {
@@ -82,11 +88,26 @@ impl BlockAccumulator {
         let raw_len = self.raw_buffer.len() as u32;
 
         // Attempt Zstandard compression with configured compression level
-        let compressed = zstd::encode_all(&self.raw_buffer[..], self.compression_level)
+        let mut best_compressed = zstd::encode_all(&self.raw_buffer[..], self.compression_level)
             .map_err(|e| ZurError::Codec(format!("Zstd compression failed: {}", e)))?;
+        let mut best_codec = codecs::ZSTD;
 
-        let (codec, mut payload) = if compressed.len() < self.raw_buffer.len() {
-            (codecs::ZSTD, compressed)
+        // If tensor hint is provided, test SIMD Bitshuffle + Zstd
+        if let Some(elem_size) = self.tensor_hint {
+            if let Ok(shuffled_compressed) = crate::tensor::compress_bitshuffle_zstd(
+                &self.raw_buffer,
+                elem_size,
+                self.compression_level,
+            ) {
+                if shuffled_compressed.len() < best_compressed.len() {
+                    best_compressed = shuffled_compressed;
+                    best_codec = codecs::BITSHUFFLE_ZSTD;
+                }
+            }
+        }
+
+        let (codec, mut payload) = if best_compressed.len() < self.raw_buffer.len() {
+            (best_codec, best_compressed)
         } else {
             (codecs::STORE, std::mem::take(&mut self.raw_buffer))
         };
@@ -200,6 +221,7 @@ pub fn decompress_block_body_with_key(
         codecs::ZSTD => zstd::decode_all(payload)
             .map_err(|e| ZurError::Codec(format!("Zstd decompression failed: {}", e)))?,
         codecs::FLOAT_SPLIT => crate::tensor::decompress_floats_split_zstd(payload, inner.raw_len as usize)?,
+        codecs::BITSHUFFLE_ZSTD => crate::tensor::decompress_bitshuffle_zstd(payload, inner.raw_len as usize)?,
         other => {
             return Err(ZurError::Codec(format!("Unsupported codec ID: {}", other)));
         }

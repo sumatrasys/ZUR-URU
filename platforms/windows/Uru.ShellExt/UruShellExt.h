@@ -34,7 +34,8 @@ enum class UruCommandType {
     ExtractDialog,
     ExtractHere,
     ExtractSubfolder,
-    TestArchive
+    TestArchive,
+    OpenFolder
 };
 
 class CUruShellExt : public IShellExtInit, public IContextMenu3, public IExplorerCommand {

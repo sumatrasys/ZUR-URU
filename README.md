@@ -79,10 +79,15 @@ To ensure complete continuity of development, the repository includes exhaustive
 | **Integrity & Hashing** | Post-extraction CRC32 or separate hashing | **Single-Pass SIMD Tee:** BLAKE3 + SHA-256 + XXH64 computed in CPU cache |
 | **Bit-Rot Self-Healing** | None (corruption is fatal) | **Cauchy Reed-Solomon:** Configurable parity self-heals damaged frames |
 | **Instant Mounting** | Full disk extraction required | **Ghost-Mount VFS:** Instant read-only virtual filesystem mount via FUSE/WinFsp |
-| **Deduplication** | Coarse solid blocks | **FastCDC:** Content-Defined Chunking deduplicates identical blocks |
+| **Deduplication** | Coarse solid blocks | **FastCDC & LSH:** 256-bit SimHash near-duplicate clustering & chunk deduplication |
+| **Delta Patching** | Full file replacements | **FastCDC Binary Delta Patching:** `.urpatch` bit-exact delta reconstruction |
+| **Data Loss Prevention** | None (archives secrets silently) | **Pre-Flight DLP Interception:** Scans and redacts cloud API keys, private keys, and high-entropy secrets |
+| **Document Security** | Unchecked macros / script exploits | **Content Disarm & Reconstruction (CDR):** Neutralizes VBA macros, ActiveX, and PDF JS in-place |
 | **Memory Governance** | Vulnerable to OOM / zip-bombs | **Dynamic Memory Governor:** Enforces ratio limits and RSS ceiling |
 | **Native Windows GUI** | Cluttered legacy dialogs | **Modern Windows 11 UI:** Fluent theme engine, dual-pane view, DWM caption sync |
+| **Terminal QuickLook** | Plain text or external viewers | **24-bit Truecolor ANSI Rasterizer:** Previews PNG, BMP, PPM images & syntax-highlighted code |
 | **Hardware Plugins** | Static monolithic builds | **C-ABI Capability Packs:** NVIDIA CUDA, Intel QAT, Neural and PQ-Crypto plugins |
+| **Storage Triage** | Separate disk visualizers (WizTree/ncdu) | **Storage Sweep & Eviction:** Compresses bloated folders to `.zur` with instant restoration stubs |
 | **Supply Chain Audit** | Manual diffs | **Git Auditor:** Directly compares archive contents against Git commits |
 | **Distributed Mesh** | Monolithic file copies | **Distributed CAS:** Demand-paged tiered caching across cluster nodes |
 
@@ -112,35 +117,54 @@ cargo install --locked uru-cli
 ### Building from Source
 ```bash
 cd "URU Utility"
-cargo build --release --bin uru
+CARGO_INCREMENTAL=0 cargo build --release --bin uru
 ./target/release/uru --help
+
+# Automated Windows Full Master Release Build:
+# (Builds Rust MSVC binaries, C++ Shell Extension, Self-Contained .NET 10 GUI, and Inno Setup Installer)
+bash platforms/windows/installer/build_all_release.sh
 ```
 
-### 2. Run Workspace Tests
+### 2. Run Workspace Tests (114 Tests Passing)
 ```bash
-# Test URU Utility (all 10 crates)
-cd "URU Utility" && cargo test --workspace
+# Test URU Utility (68 unit & integration tests)
+cd "URU Utility" && CARGO_INCREMENTAL=0 cargo test --workspace
 
-# Test ZUR Format (spec and core engine)
-cd "../ZUR Format" && cargo test --workspace
+# Test ZUR Format (44 container spec and core engine tests)
+cd "../ZUR Format" && CARGO_INCREMENTAL=0 cargo test --workspace
 
 # Build and test minimal C99 library
 cd "libzur-minimal" && make clean && make
 ```
 
-### 3. Basic Commands
+### 3. Essential Commands
 ```bash
-# Safe extraction with path traversal defense
-uru x archive.tar.zst -o ./output
+# Safe extraction with path traversal defense & document CDR sanitization
+uru x archive.tar.zst -o ./output --sanitize
 
-# Create high-performance archive
-uru a backup.tar.zst ./data --profile ultra-dense
+# Create high-performance archive with DLP secret interception
+uru a backup.zur ./data --check-secrets --profile ultra-dense
 
-# Test archive integrity via decompression
-uru t archive.tar.zst
+# Storage Triage: Find space hogs and compress & evict to .zur with restoration stubs
+uru sweep ./projects --evict
+uru sweep --restore ./projects/old_build.uru-evicted.json
 
-# Instant virtual filesystem mount
-uru mount archive.zur /mnt/vfs
+# Near-duplicate clustering analysis (LSH SimHash Charikar metric)
+uru near-dupes ./codebase --threshold 75
+
+# FastCDC Binary Delta Patching (.urpatch container)
+uru diff release_v1.zur release_v2.zur --emit-patch update.urpatch
+uru patch release_v1.zur update.urpatch -o release_v2_rebuilt.zur
+
+# Content Disarm & Reconstruction (CDR) of weaponized documents
+uru cdr ./downloads --in-place
+
+# Universal In-Terminal QuickLook (24-bit half-block RGB ANSI image rendering & syntax code)
+uru view backup.zur assets/banner.png
+uru view src/main.rs -n 50
+
+# Instant driverless virtual filesystem mount (ProjFS on Windows, FUSE on Linux)
+uru vfs mount archive.zur /mnt/vfs
 
 # Hardware vector & GPU topology prober
 uru probe

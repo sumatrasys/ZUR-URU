@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap10 desktop desktop4 desktop5 rescap">
+
+  <Identity
+    Name="URU.Archiving.Suite"
+    Publisher="CN=Saleesh, O=URU Project, C=US"
+    Version="0.3.0.0"
+    ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>URU - Universal aRchiving Utility</DisplayName>
+    <PublisherDisplayName>Saleesh (URU Project)</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>Modern, high-performance universal archiving utility with FastCDC deduplication and driverless ProjFS virtual filesystem.</Description>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.22621.0" />
+  </Dependencies>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+
+  <Applications>
+    <Application Id="UruArchivingApp" Executable="UruApp.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="URU"
+        Description="Universal aRchiving Utility"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- Windows 11 Modern Top-Level Explorer Context Menu -->
+        <desktop4:FileExplorerContextMenu>
+          <desktop4:ItemHandler Type="*" Clsid="C57E88F0-24B6-4E87-9B3B-094DE70C15F6" />
+          <desktop4:ItemHandler Type="Directory" Clsid="C57E88F0-24B6-4E87-9B3B-094DE70C15F6" />
+          <desktop4:ItemHandler Type="Directory\Background" Clsid="C57E88F0-24B6-4E87-9B3B-094DE70C15F6" />
+          <desktop4:ItemHandler Type="Drive" Clsid="C57E88F0-24B6-4E87-9B3B-094DE70C15F6" />
+        </desktop4:FileExplorerContextMenu>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>

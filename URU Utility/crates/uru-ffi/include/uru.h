@@ -233,8 +233,27 @@ int32_t uru_vfs_mount_cloud_url(
 /**
  * @brief Unmounts a previously mounted virtual user-mode drive.
  */
-int32_t uru_vfs_unmount_archive(
-    const char* mount_point,
+/**
+ * @brief Checks if Windows Projected File System (ProjFS) is supported and available on this OS.
+ * @return 1 if supported, 0 otherwise.
+ */
+int32_t uru_vfs_is_projfs_supported(void);
+
+/**
+ * @brief Mounts an archive directly into a target folder using Windows Projected File System (ProjFS) without kernel drivers.
+ */
+int32_t uru_vfs_mount_projfs(
+    const char* archive_path,
+    const char* mount_dir,
+    char* err_buf,
+    size_t err_buf_len
+);
+
+/**
+ * @brief Unmounts a ProjFS virtual projected directory.
+ */
+int32_t uru_vfs_unmount_projfs(
+    const char* mount_dir,
     char* err_buf,
     size_t err_buf_len
 );

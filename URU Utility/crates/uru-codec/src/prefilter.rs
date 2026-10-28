@@ -38,6 +38,56 @@ pub fn prefilter_decode(arch: PrefilterArch, data: &mut [u8]) {
     }
 }
 
+/// Automatically detects executable binary architecture from PE, ELF, or Mach-O magic headers.
+pub fn detect_executable_arch(data: &[u8]) -> Option<PrefilterArch> {
+    if data.len() < 64 {
+        return None;
+    }
+
+    // 1. Windows PE/COFF Executables: Starts with 'MZ' (0x4D, 0x5A)
+    if data[0] == 0x4D && data[1] == 0x5A {
+        if data.len() >= 0x40 {
+            let pe_offset = u32::from_le_bytes([data[0x3C], data[0x3D], data[0x3E], data[0x3F]]) as usize;
+            if pe_offset + 6 <= data.len() && &data[pe_offset..pe_offset + 4] == b"PE\0\0" {
+                let machine = u16::from_le_bytes([data[pe_offset + 4], data[pe_offset + 5]]);
+                if machine == 0x8664 || machine == 0x014C {
+                    return Some(PrefilterArch::X86_64);
+                } else if machine == 0xAA64 {
+                    return Some(PrefilterArch::Arm64);
+                }
+            }
+        }
+        return Some(PrefilterArch::X86_64);
+    }
+
+    // 2. Linux ELF Executables: Starts with 0x7F 'E' 'L' 'F'
+    if data.starts_with(b"\x7fELF") && data.len() >= 20 {
+        let e_machine = u16::from_le_bytes([data[18], data[19]]);
+        if e_machine == 62 || e_machine == 3 {
+            return Some(PrefilterArch::X86_64);
+        } else if e_machine == 183 {
+            return Some(PrefilterArch::Arm64);
+        } else if e_machine == 243 {
+            return Some(PrefilterArch::RiscV);
+        }
+    }
+
+    // 3. Apple Mach-O: 0xFEEDFACF (64-bit MH_MAGIC_64) or 0xFEEDFACE (32-bit MH_MAGIC)
+    if data.len() >= 8 {
+        let magic = u32::from_be_bytes([data[0], data[1], data[2], data[3]]);
+        let cputype = u32::from_le_bytes([data[4], data[5], data[6], data[7]]);
+        if magic == 0xFEEDFACF || magic == 0xFEEDFACE {
+            if cputype == 0x0100000C {
+                return Some(PrefilterArch::Arm64);
+            } else if cputype == 0x01000007 {
+                return Some(PrefilterArch::X86_64);
+            }
+        }
+    }
+
+    None
+}
+
 // ============================================================================
 // x86 / x86_64 BCJ Filter Implementation
 // ============================================================================
@@ -314,5 +364,22 @@ mod tests {
 
         prefilter_decode(PrefilterArch::RiscV, &mut sample);
         assert_eq!(sample, original);
+    }
+
+    #[test]
+    fn test_detect_executable_arch() {
+        // ELF x86-64 header
+        let mut elf_hdr = [0u8; 64];
+        elf_hdr[..4].copy_from_slice(b"\x7fELF");
+        elf_hdr[18] = 62; // AMD x86-64
+        assert_eq!(detect_executable_arch(&elf_hdr), Some(PrefilterArch::X86_64));
+
+        // PE x86-64 header
+        let mut pe_hdr = [0u8; 128];
+        pe_hdr[0] = 0x4D; pe_hdr[1] = 0x5A; // MZ
+        pe_hdr[0x3C] = 0x40; // e_lfanew -> offset 64
+        pe_hdr[64..68].copy_from_slice(b"PE\0\0");
+        pe_hdr[68] = 0x64; pe_hdr[69] = 0x86; // Machine = 0x8664
+        assert_eq!(detect_executable_arch(&pe_hdr), Some(PrefilterArch::X86_64));
     }
 }

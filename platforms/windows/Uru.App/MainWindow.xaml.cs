@@ -10,11 +10,13 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
@@ -55,6 +57,26 @@ namespace UruApp
                 TxtEngineVersion.Text = "URU Engine Native";
             }
 
+            try
+            {
+                if (System.Runtime.Intrinsics.X86.X86Base.IsSupported)
+                {
+                    if (System.Runtime.Intrinsics.X86.Avx512F.IsSupported)
+                        TxtMainSimdBadge.Text = "AVX-512 SIMD • FASTCDC";
+                    else if (System.Runtime.Intrinsics.X86.Avx2.IsSupported)
+                        TxtMainSimdBadge.Text = "AVX2 SIMD • FASTCDC";
+                    else if (System.Runtime.Intrinsics.X86.Sse42.IsSupported)
+                        TxtMainSimdBadge.Text = "SSE4.2 SIMD • FASTCDC";
+                    else
+                        TxtMainSimdBadge.Text = "HARDWARE SIMD • FASTCDC";
+                }
+                else if (System.Runtime.Intrinsics.Arm.ArmBase.IsSupported)
+                {
+                    TxtMainSimdBadge.Text = "ARM NEON • FASTCDC";
+                }
+            }
+            catch { }
+
             BuildSidebarTree();
 
             try
@@ -64,9 +86,40 @@ namespace UruApp
             }
             catch { }
 
+            ApplyVisualSettings();
+
             // Default start folder: User Downloads / Documents (Never C:\URU runtime folder)
             string startDir = GetInitialDirectory();
             NavigateTo(startDir);
+        }
+
+        public void ApplyVisualSettings()
+        {
+            try
+            {
+                var s = AppSettings.Current;
+                if (DataGridFiles != null)
+                {
+                    DataGridFiles.GridLinesVisibility = s.ShowGridLines ? DataGridGridLinesVisibility.All : DataGridGridLinesVisibility.None;
+                    DataGridFiles.SelectionUnit = s.FullRowSelect ? DataGridSelectionUnit.FullRow : DataGridSelectionUnit.CellOrRowHeader;
+
+                    if (ColFormat != null) ColFormat.Visibility = s.ShowColFormat ? Visibility.Visible : Visibility.Collapsed;
+                    if (ColStatus != null) ColStatus.Visibility = s.ShowColStatus ? Visibility.Visible : Visibility.Collapsed;
+                    if (ColPackedSize != null) ColPackedSize.Visibility = s.ShowColPackedSize ? Visibility.Visible : Visibility.Collapsed;
+                    if (ColUnpackedSize != null) ColUnpackedSize.Visibility = s.ShowColUnpackedSize ? Visibility.Visible : Visibility.Collapsed;
+                    if (ColRatio != null) ColRatio.Visibility = s.ShowColRatio ? Visibility.Visible : Visibility.Collapsed;
+                    if (ColModified != null) ColModified.Visibility = s.ShowColModified ? Visibility.Visible : Visibility.Collapsed;
+                    if (ColMethod != null) ColMethod.Visibility = s.ShowColMethod ? Visibility.Visible : Visibility.Collapsed;
+                    if (ColCrc != null) ColCrc.Visibility = s.ShowColCrc ? Visibility.Visible : Visibility.Collapsed;
+
+                    if (DataGridFiles.Resources["ColumnHeaderContextMenu"] is ContextMenu cm)
+                    {
+                        cm.Opened -= MenuColumnCustomizer_Opened;
+                        cm.Opened += MenuColumnCustomizer_Opened;
+                    }
+                }
+            }
+            catch { }
         }
 
         public void ApplyLocalization()
@@ -123,12 +176,11 @@ namespace UruApp
 
                 // Columns
                 if (ColName != null) ColName.Header = lm.T("Header_Name", "Name");
-                if (ColSize != null) ColSize.Header = lm.T("Header_Size", "Size");
                 if (ColPackedSize != null) ColPackedSize.Header = lm.T("Header_PackedSize", "Packed Size");
+                if (ColUnpackedSize != null) ColUnpackedSize.Header = lm.T("Header_UnpackedSize", "Unpacked Size");
                 if (ColRatio != null) ColRatio.Header = lm.T("Header_Ratio", "Ratio");
                 if (ColModified != null) ColModified.Header = lm.T("Header_Modified", "Modified");
                 if (ColMethod != null) ColMethod.Header = lm.T("Header_Method", "Method");
-                if (ColAttributes != null) ColAttributes.Header = lm.T("Header_Attributes", "Attributes");
                 if (ColCrc != null) ColCrc.Header = lm.T("Header_CrcHash", "CRC / Hash");
 
                 // Sidebar header
@@ -165,6 +217,9 @@ namespace UruApp
             var savedTheme = ThemeManager.LoadSavedTheme();
             ThemeManager.ApplyTheme(savedTheme, this);
             UpdateThemeMenuCheckmarks(savedTheme);
+
+            // Clean up any dangling phantom drives from previous sessions
+            UruNative.CleanupDanglingVirtualDrives();
 
             // Periodically check online for updates once a month (if enabled)
             CheckMonthlyUpdatesSilently();
@@ -220,7 +275,23 @@ namespace UruApp
 
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.F2 && Keyboard.Modifiers == ModifierKeys.None)
+            if (e.Key == Key.F && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                e.Handled = true;
+                TxtSearch?.Focus();
+                TxtSearch?.SelectAll();
+            }
+            else if (e.Key == Key.N && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                e.Handled = true;
+                MenuNewFolder_Click(sender, e);
+            }
+            else if (e.Key == Key.C && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                e.Handled = true;
+                MenuCopyPath_Click(sender, e);
+            }
+            else if (e.Key == Key.F2 && Keyboard.Modifiers == ModifierKeys.None)
             {
                 e.Handled = true;
                 MenuRename_Click(sender, e);
@@ -245,11 +316,6 @@ namespace UruApp
             {
                 e.Handled = true;
                 BtnTogglePreview_Click(sender, e);
-            }
-            else if (e.Key == Key.M && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
-            {
-                e.Handled = true;
-                BtnMount_Click(sender, e);
             }
             else if (e.Key == Key.D && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
             {
@@ -329,6 +395,22 @@ namespace UruApp
             // Scenario 2: User dropped files/folders while inside an open archive
             if (m_isInsideArchive)
             {
+                if (m_currentArchivePath.EndsWith(".rar", StringComparison.OrdinalIgnoreCase))
+                {
+                    var prompt = MessageBox.Show(this,
+                        $"RAR archives are read-only due to proprietary format licensing and cannot be modified directly.\n\n" +
+                        $"Would you like to package these {dropped.Length} item(s) into a new .zur or .7z archive instead?",
+                        "RAR Read-Only Container",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Information);
+
+                    if (prompt == MessageBoxResult.Yes)
+                    {
+                        OpenAddArchiveDialog(dropped.ToList());
+                    }
+                    return;
+                }
+
                 var res = MessageBox.Show(this,
                     $"Add {dropped.Length} dropped item(s) to the open archive '{Path.GetFileName(m_currentArchivePath)}'?",
                     "Add to Archive",
@@ -732,27 +814,116 @@ namespace UruApp
                 foreach (var file in dirInfo.GetFiles())
                 {
                     if ((file.Attributes & FileAttributes.Hidden) != 0 && (file.Attributes & FileAttributes.System) != 0) continue;
-                    m_items.Add(new ArchiveItem
+
+                    string ext = file.Extension.ToLowerInvariant();
+                    bool isArchive = ext is ".zur" or ".zip" or ".7z" or ".rar" or ".tar" or ".gz" or ".zst" or ".tgz" or ".tzst" or ".bz2";
+
+                    var item = new ArchiveItem
                     {
                         Name = file.Name,
                         FullPath = file.FullName,
                         IsDirectory = false,
-                        Size = (ulong)file.Length,
                         Modified = file.LastWriteTime,
                         Attributes = file.Extension.ToUpperInvariant().TrimStart('.') + " File",
-                        Method = file.Extension.Equals(".zur", StringComparison.OrdinalIgnoreCase) ? "ZUR Merkle" : "Standard"
-                    });
-                    totalBytes += (ulong)file.Length;
+                        IsArchiveContainer = isArchive
+                    };
+
+                    if (isArchive)
+                    {
+                        // For Archive containers:
+                        // "Packed Size" is their actual container file size on disk
+                        item.CompressedSize = (ulong)file.Length;
+
+                        // "Unpacked Size" is probed from internal central directory/index
+                        ulong unpacked = QuickProbeArchiveUnpackedSize(file.FullName, ext, (ulong)file.Length);
+                        item.Size = unpacked;
+                        item.Method = ext.Equals(".zur", StringComparison.OrdinalIgnoreCase) ? "ZUR Merkle" :
+                                      ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) ? "Deflate/Zip" :
+                                      ext.Equals(".7z", StringComparison.OrdinalIgnoreCase) ? "LZMA2 Solid" :
+                                      ext.Equals(".rar", StringComparison.OrdinalIgnoreCase) ? "RAR" : "Standard";
+                    }
+                    else
+                    {
+                        // For non-archived files:
+                        // "Unpacked Size" is their actual uncompressed size on disk
+                        item.Size = (ulong)file.Length;
+
+                        // Quick preflight analysis: Estimate target compressed size & ratio for ZUR format
+                        (ulong estPacked, double estRatio) = QuickPreflightEstimate(ext, (ulong)file.Length);
+                        item.CompressedSize = estPacked;
+                        item.IsEstimatedTarget = true;
+                        item.Method = "Standard";
+                    }
+
+                    m_items.Add(item);
+                    totalBytes += item.Size;
                     fileCount++;
                 }
 
-                TxtTotalStatus.Text = $"{dirCount} folders, {fileCount} files ({ArchiveItem.FormatBytes(totalBytes)})";
+                TxtTotalStatus.Text = $"{dirCount} folders, {fileCount} files ({ArchiveItem.FormatBytes(totalBytes)} unpacked)";
                 TxtSelectionStatus.Text = "0 items selected";
             }
             catch (Exception ex)
             {
                 MessageBox.Show(this, $"Access error: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
+        }
+
+        private static ulong QuickProbeArchiveUnpackedSize(string path, string ext, ulong fallbackSize)
+        {
+            try
+            {
+                if (ext.Equals(".zip", StringComparison.OrdinalIgnoreCase))
+                {
+                    using var zf = System.IO.Compression.ZipFile.OpenRead(path);
+                    ulong sum = 0;
+                    foreach (var entry in zf.Entries)
+                    {
+                        sum += (ulong)Math.Max(0, entry.Length);
+                    }
+                    if (sum > 0) return sum;
+                }
+                else
+                {
+                    var entries = UruNative.ListArchive(path);
+                    if (entries != null && entries.Count > 0)
+                    {
+                        ulong sum = 0;
+                        foreach (var e in entries)
+                        {
+                            sum += e.UncompressedSize;
+                        }
+                        if (sum > 0) return sum;
+                    }
+                }
+            }
+            catch { }
+            return fallbackSize;
+        }
+
+        private static (ulong estPacked, double estRatio) QuickPreflightEstimate(string ext, ulong fileSize)
+        {
+            if (fileSize == 0) return (0, 0.0);
+
+            double factor = ext switch
+            {
+                // High compressibility (source code, text, json, xml, logs, svg) ~25% ratio
+                ".txt" or ".cs" or ".rs" or ".cpp" or ".c" or ".h" or ".hpp" or ".py" or ".js" or ".ts" or ".html" or
+                ".xml" or ".json" or ".svg" or ".md" or ".log" or ".csv" or ".sql" or ".yaml" or ".yml" or ".ini" => 0.25,
+
+                // Medium compressibility (office docs, pdf, binaries, dll, exe) ~45% ratio
+                ".doc" or ".docx" or ".xls" or ".xlsx" or ".ppt" or ".pptx" or ".pdf" or ".exe" or ".dll" or
+                ".iso" or ".bin" or ".wasm" or ".so" or ".dylib" => 0.45,
+
+                // Low compressibility / already compressed media & archives ~98% ratio
+                ".jpg" or ".jpeg" or ".png" or ".webp" or ".gif" or ".mp3" or ".mp4" or ".mkv" or ".avi" or
+                ".flac" or ".aac" or ".zip" or ".zur" or ".7z" or ".rar" or ".gz" or ".zst" or ".xz" => 0.98,
+
+                _ => 0.45
+            };
+
+            ulong est = (ulong)(fileSize * factor);
+            return (est, factor * 100.0);
         }
 
         private void OpenArchive(string archivePath)
@@ -779,7 +950,20 @@ namespace UruApp
             string vdir = m_currentArchiveVirtualDir.Trim('/');
             TxtAddress.Text = string.IsNullOrEmpty(vdir) ? m_currentArchivePath : $"{m_currentArchivePath}\\{vdir.Replace('/', '\\')}";
             Title = $"{LanguageManager.Current.T("App_Title", "URU - Universal aRchiving Utility")} - [{Path.GetFileName(m_currentArchivePath)}]";
-            TxtContainerBadge.Text = m_currentArchivePath.EndsWith(".zur", StringComparison.OrdinalIgnoreCase) ? ".ZUR (Merkle Indexed)" : "Archive Container";
+            if (m_currentArchivePath.EndsWith(".zur", StringComparison.OrdinalIgnoreCase))
+                TxtContainerBadge.Text = ".ZUR (Merkle Indexed)";
+            else if (m_currentArchivePath.EndsWith(".7z", StringComparison.OrdinalIgnoreCase))
+                TxtContainerBadge.Text = ".7Z (LZMA2 Solid)";
+            else if (m_currentArchivePath.EndsWith(".rar", StringComparison.OrdinalIgnoreCase))
+                TxtContainerBadge.Text = ".RAR (Read-Only Container)";
+            else if (m_currentArchivePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                TxtContainerBadge.Text = ".ZIP (Universal)";
+            else if (m_currentArchivePath.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase) || m_currentArchivePath.EndsWith(".tzst", StringComparison.OrdinalIgnoreCase))
+                TxtContainerBadge.Text = ".TAR.ZST (Zstd Stream)";
+            else if (m_currentArchivePath.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase) || m_currentArchivePath.EndsWith(".tgz", StringComparison.OrdinalIgnoreCase))
+                TxtContainerBadge.Text = ".TAR.GZ (Gzip Stream)";
+            else
+                TxtContainerBadge.Text = "Archive Container";
 
             m_items.Clear();
             ulong totalUncompressed = 0;
@@ -905,6 +1089,10 @@ namespace UruApp
                 {
                     m_currentArchiveVirtualDir = selected.FullPath;
                     RenderArchiveVirtualView();
+                }
+                else
+                {
+                    PreviewSingleArchiveItem(selected);
                 }
                 return;
             }
@@ -1535,6 +1723,21 @@ namespace UruApp
 
         private void OpenAddArchiveDialog(List<string> inputPaths)
         {
+            if (m_isInsideArchive && m_currentArchivePath.EndsWith(".rar", StringComparison.OrdinalIgnoreCase))
+            {
+                var prompt = MessageBox.Show(this,
+                    "RAR archives cannot be modified due to proprietary format licensing.\n\n" +
+                    "Would you like to package these items into a new .zur or .7z archive instead?",
+                    "RAR Read-Only Container",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Information);
+
+                if (prompt != MessageBoxResult.Yes)
+                {
+                    return;
+                }
+            }
+
             string defaultName = "Archive.zur";
             string destFolder = m_isInsideArchive ? (Path.GetDirectoryName(m_currentArchivePath) ?? @"C:\") : m_currentPath;
 
@@ -1543,7 +1746,11 @@ namespace UruApp
                 string first = inputPaths[0];
                 string baseDir = Directory.Exists(first) ? Path.GetDirectoryName(first.TrimEnd('\\', '/')) ?? destFolder : Path.GetDirectoryName(first) ?? destFolder;
                 destFolder = baseDir;
-                defaultName = Path.GetFileNameWithoutExtension(first.TrimEnd('\\', '/')) + ".zur";
+                string baseExt = m_isInsideArchive && !m_currentArchivePath.EndsWith(".rar", StringComparison.OrdinalIgnoreCase)
+                    ? Path.GetExtension(m_currentArchivePath).TrimStart('.')
+                    : "zur";
+                if (string.IsNullOrEmpty(baseExt)) baseExt = "zur";
+                defaultName = Path.GetFileNameWithoutExtension(first.TrimEnd('\\', '/')) + "." + baseExt;
             }
 
             var dlg = new AddArchiveDialog(defaultName, destFolder, inputPaths) { Owner = this };
@@ -1557,6 +1764,8 @@ namespace UruApp
                 bool deleteAfter = dlg.DeleteAfterArchiving;
                 bool testAfter = dlg.TestArchivedFiles;
                 bool createSfx = dlg.CreateSfx;
+                string? password = dlg.Password;
+                bool postQuantum = dlg.PostQuantum;
 
                 if (finalItems.Count == 0)
                 {
@@ -1571,7 +1780,7 @@ namespace UruApp
                 {
                     try
                     {
-                        UruNative.CreateArchive(target, finalItems.ToArray(), format, level, signKey);
+                        UruNative.CreateArchive(target, finalItems.ToArray(), format, level, 0, password, postQuantum, signKey);
 
                         string outputDisplayPath = target;
                         if (createSfx)
@@ -1971,6 +2180,7 @@ namespace UruApp
             {
                 var win = new SettingsWindow { Owner = this };
                 win.ShowDialog();
+                ApplyVisualSettings();
             }
             catch (Exception ex)
             {
@@ -2009,23 +2219,38 @@ namespace UruApp
 
         private void BtnInfo_Click(object sender, RoutedEventArgs e)
         {
-            var sel = DataGridFiles.SelectedItems.Cast<ArchiveItem>().FirstOrDefault(x => x.Name != ".." && !x.Name.StartsWith(".. ["));
-            if (sel != null)
+            var selectedItems = DataGridFiles.SelectedItems
+                .Cast<ArchiveItem>()
+                .Where(x => x.Name != ".." && !x.Name.StartsWith(".. ["))
+                .ToList();
+
+            if (selectedItems.Count == 1)
             {
-                MessageBox.Show(this,
-                    $"Item Name: {sel.Name}\n" +
-                    $"Full Path: {sel.FullPath}\n" +
-                    $"Original Size: {sel.DisplaySize}\n" +
-                    $"Packed Size: {sel.DisplayPacked}\n" +
-                    $"Compression Ratio: {sel.DisplayRatio}\n" +
-                    $"Modified Timestamp: {sel.DisplayModified}\n" +
-                    $"Algorithm: {sel.Method}\n" +
-                    $"Attributes: {sel.Attributes}",
-                    "Item Properties", MessageBoxButton.OK, MessageBoxImage.Information);
+                new ItemPropertiesWindow(selectedItems[0]) { Owner = this }.ShowDialog();
+            }
+            else if (selectedItems.Count > 1)
+            {
+                new ItemPropertiesWindow(selectedItems, m_currentPath) { Owner = this }.ShowDialog();
+            }
+            else if (m_isInsideArchive && !string.IsNullOrEmpty(m_currentArchivePath))
+            {
+                new ItemPropertiesWindow(m_currentArchivePath, m_items.ToList()) { Owner = this }.ShowDialog();
+            }
+            else if (!string.IsNullOrEmpty(m_currentPath) && Directory.Exists(m_currentPath))
+            {
+                var dirItem = new ArchiveItem
+                {
+                    Name = Path.GetFileName(m_currentPath) ?? m_currentPath,
+                    FullPath = m_currentPath,
+                    IsDirectory = true,
+                    Modified = Directory.GetLastWriteTime(m_currentPath),
+                    Attributes = "Directory"
+                };
+                new ItemPropertiesWindow(dirItem) { Owner = this }.ShowDialog();
             }
             else
             {
-                MenuAbout_Click(sender, e);
+                MessageBox.Show(this, "Please select one or more files or open an archive to view its properties.", "Properties", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
 
@@ -2386,23 +2611,8 @@ namespace UruApp
 
         private void MenuHelpContents_Click(object sender, RoutedEventArgs e)
         {
-            MessageBox.Show(this,
-                "URU - Universal aRchiving Utility v0.3.0\n\n" +
-                "High-performance SIMD-accelerated archiving utility with FastCDC deduplication, " +
-                "Reed-Solomon self-healing (.ZUR), and Merkle integrity verification.\n\n" +
-                "Key Navigation & Shortcuts:\n" +
-                "• Ctrl+N: New Archive (ZUR / ZIP / TAR)\n" +
-                "• Ctrl+O: Open Archive / Virtual Container\n" +
-                "• Enter / Double-Click: Open Folder or Inspect File\n" +
-                "• F2: Rename Selected File or Directory\n" +
-                "• F5: Refresh Folder View\n" +
-                "• F9: Toggle Dual-Pane Explorer Mode\n" +
-                "• Alt+Left / Alt+Right: Navigate Back / Forward\n" +
-                "• Alt+Up: Navigate to Parent Folder\n" +
-                "• Delete: Delete Selected Items\n" +
-                "• F1: URU Help & Documentation\n\n" +
-                "Project Architect: Saleesh (https://github.com/saleesh4u)",
-                "URU Help & Manual", MessageBoxButton.OK, MessageBoxImage.Information);
+            var win = new HelpManualWindow { Owner = this };
+            win.ShowDialog();
         }
 
         private void MenuAbout_Click(object sender, RoutedEventArgs e)
@@ -2412,18 +2622,10 @@ namespace UruApp
 
         private void BtnMount_Click(object sender, RoutedEventArgs e)
         {
-            string target = m_isInsideArchive ? m_currentArchivePath : "";
-            if (string.IsNullOrEmpty(target))
-            {
-                var sel = DataGridFiles.SelectedItems.Cast<ArchiveItem>().FirstOrDefault(x => !x.IsDirectory);
-                if (sel != null && (sel.FullPath.EndsWith(".zur", StringComparison.OrdinalIgnoreCase) || sel.FullPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || sel.FullPath.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase) || sel.FullPath.EndsWith(".tar", StringComparison.OrdinalIgnoreCase)))
-                {
-                    target = sel.FullPath;
-                }
-            }
-
-            var win = new MountDriveWindow(target) { Owner = this };
-            win.ShowDialog();
+            MessageBox.Show(this,
+                "Virtual Drive filesystem mounting has been designated as an optional, experimental plugin package.\n\n" +
+                "To install or configure extensions, navigate to Tools -> Plugins & Hardware Acceleration Packs.",
+                "Plugin Extension", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void MenuArchiveDiff_Click(object sender, RoutedEventArgs e)
@@ -2458,6 +2660,434 @@ namespace UruApp
                     $"Support the open-source developments of URU:\nhttps://github.com/sponsors/saleesh4u\n\nCould not open browser: {ex.Message}",
                     "Support URU", MessageBoxButton.OK, MessageBoxImage.Information);
             }
+        }
+
+        // =========================================================================
+        // Modern File Explorer: Real-Time Live Search (Ctrl+F)
+        // =========================================================================
+        private string m_searchFilter = "";
+
+        private void TxtSearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            m_searchFilter = TxtSearch?.Text?.Trim() ?? "";
+            if (TxtSearchWatermark != null)
+                TxtSearchWatermark.Visibility = string.IsNullOrEmpty(TxtSearch?.Text) ? Visibility.Visible : Visibility.Collapsed;
+            if (BtnClearSearch != null)
+                BtnClearSearch.Visibility = string.IsNullOrEmpty(TxtSearch?.Text) ? Visibility.Collapsed : Visibility.Visible;
+            ApplySearchFilter();
+        }
+
+        private void TxtSearch_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                BtnClearSearch_Click(sender, e);
+            }
+            else if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                DataGridFiles?.Focus();
+            }
+        }
+
+        private void BtnClearSearch_Click(object sender, RoutedEventArgs e)
+        {
+            if (TxtSearch != null) TxtSearch.Text = "";
+            m_searchFilter = "";
+            ApplySearchFilter();
+            DataGridFiles?.Focus();
+        }
+
+        private void ApplySearchFilter()
+        {
+            try
+            {
+                if (DataGridFiles?.ItemsSource == null) return;
+                var view = CollectionViewSource.GetDefaultView(DataGridFiles.ItemsSource);
+                if (view == null) return;
+
+                if (string.IsNullOrWhiteSpace(m_searchFilter))
+                {
+                    view.Filter = null;
+                }
+                else
+                {
+                    view.Filter = obj =>
+                    {
+                        if (obj is not ArchiveItem item) return false;
+                        if (item.Name == ".." || item.Name.StartsWith(".. [") || item.FullPath == "__VIRTUAL_UP__")
+                            return true;
+
+                        return item.Name.Contains(m_searchFilter, StringComparison.OrdinalIgnoreCase)
+                            || (!string.IsNullOrEmpty(item.DisplayFormat) && item.DisplayFormat.Contains(m_searchFilter, StringComparison.OrdinalIgnoreCase))
+                            || (!string.IsNullOrEmpty(item.Attributes) && item.Attributes.Contains(m_searchFilter, StringComparison.OrdinalIgnoreCase));
+                    };
+                }
+            }
+            catch { }
+        }
+
+        // =========================================================================
+        // Customizable Explorer Columns (Right-Click Header Context Menu)
+        // =========================================================================
+        private void MenuColumnCustomizer_Opened(object sender, RoutedEventArgs e)
+        {
+            if (sender is not ContextMenu cm) return;
+            SetHeaderCheck(cm, "MenuColFormat", ColFormat?.Visibility == Visibility.Visible);
+            SetHeaderCheck(cm, "MenuColStatus", ColStatus?.Visibility == Visibility.Visible);
+            SetHeaderCheck(cm, "MenuColPackedSize", ColPackedSize?.Visibility == Visibility.Visible);
+            SetHeaderCheck(cm, "MenuColUnpackedSize", ColUnpackedSize?.Visibility == Visibility.Visible);
+            SetHeaderCheck(cm, "MenuColRatio", ColRatio?.Visibility == Visibility.Visible);
+            SetHeaderCheck(cm, "MenuColModified", ColModified?.Visibility == Visibility.Visible);
+            SetHeaderCheck(cm, "MenuColMethod", ColMethod?.Visibility == Visibility.Visible);
+            SetHeaderCheck(cm, "MenuColCrc", ColCrc?.Visibility == Visibility.Visible);
+        }
+
+        private static void SetHeaderCheck(ContextMenu cm, string name, bool isChecked)
+        {
+            var item = cm.Items.OfType<MenuItem>().FirstOrDefault(x => x.Name == name);
+            if (item != null) item.IsChecked = isChecked;
+        }
+
+        private void MenuToggleColFormat_Click(object sender, RoutedEventArgs e)
+        {
+            if (ColFormat == null) return;
+            ColFormat.Visibility = ColFormat.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            AppSettings.Current.ShowColFormat = ColFormat.Visibility == Visibility.Visible;
+            AppSettings.Current.Save();
+        }
+
+        private void MenuToggleColStatus_Click(object sender, RoutedEventArgs e)
+        {
+            if (ColStatus == null) return;
+            ColStatus.Visibility = ColStatus.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            AppSettings.Current.ShowColStatus = ColStatus.Visibility == Visibility.Visible;
+            AppSettings.Current.Save();
+        }
+
+        private void MenuToggleColPackedSize_Click(object sender, RoutedEventArgs e)
+        {
+            if (ColPackedSize == null) return;
+            ColPackedSize.Visibility = ColPackedSize.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            AppSettings.Current.ShowColPackedSize = ColPackedSize.Visibility == Visibility.Visible;
+            AppSettings.Current.Save();
+        }
+
+        private void MenuToggleColUnpackedSize_Click(object sender, RoutedEventArgs e)
+        {
+            if (ColUnpackedSize == null) return;
+            ColUnpackedSize.Visibility = ColUnpackedSize.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            AppSettings.Current.ShowColUnpackedSize = ColUnpackedSize.Visibility == Visibility.Visible;
+            AppSettings.Current.Save();
+        }
+
+        private void MenuToggleColRatio_Click(object sender, RoutedEventArgs e)
+        {
+            if (ColRatio == null) return;
+            ColRatio.Visibility = ColRatio.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            AppSettings.Current.ShowColRatio = ColRatio.Visibility == Visibility.Visible;
+            AppSettings.Current.Save();
+        }
+
+        private void MenuToggleColModified_Click(object sender, RoutedEventArgs e)
+        {
+            if (ColModified == null) return;
+            ColModified.Visibility = ColModified.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            AppSettings.Current.ShowColModified = ColModified.Visibility == Visibility.Visible;
+            AppSettings.Current.Save();
+        }
+
+        private void MenuToggleColMethod_Click(object sender, RoutedEventArgs e)
+        {
+            if (ColMethod == null) return;
+            ColMethod.Visibility = ColMethod.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            AppSettings.Current.ShowColMethod = ColMethod.Visibility == Visibility.Visible;
+            AppSettings.Current.Save();
+        }
+
+        private void MenuToggleColCrc_Click(object sender, RoutedEventArgs e)
+        {
+            if (ColCrc == null) return;
+            ColCrc.Visibility = ColCrc.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            AppSettings.Current.ShowColCrc = ColCrc.Visibility == Visibility.Visible;
+            AppSettings.Current.Save();
+        }
+
+        private void MenuResetColumns_Click(object sender, RoutedEventArgs e)
+        {
+            var s = AppSettings.Current;
+            s.ShowColFormat = s.ShowColStatus = s.ShowColPackedSize = s.ShowColUnpackedSize =
+            s.ShowColRatio = s.ShowColModified = s.ShowColMethod = s.ShowColCrc = true;
+            s.Save();
+            ApplyVisualSettings();
+        }
+
+        // =========================================================================
+        // File Actions: New Folder (Ctrl+Shift+N) & Copy Path (Ctrl+Shift+C)
+        // =========================================================================
+        private void MenuNewFolder_Click(object sender, RoutedEventArgs e)
+        {
+            if (m_isInsideArchive)
+            {
+                MessageBox.Show(this, "Creating folders directly inside an existing archive is not supported in read-only mode.", "New Folder", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var dlg = new RenameDialog("New Folder") { Owner = this, Title = "Create New Folder" };
+            if (dlg.ShowDialog() == true)
+            {
+                string folderName = dlg.NewName.Trim();
+                if (string.IsNullOrWhiteSpace(folderName)) return;
+
+                string targetDir = Path.Combine(m_currentPath, folderName);
+                try
+                {
+                    if (Directory.Exists(targetDir))
+                    {
+                        MessageBox.Show(this, $"A folder named '{folderName}' already exists.", "New Folder", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+                    Directory.CreateDirectory(targetDir);
+                    NavigateTo(m_currentPath);
+                    var item = DataGridFiles.Items.Cast<ArchiveItem>().FirstOrDefault(x => x.Name.Equals(folderName, StringComparison.OrdinalIgnoreCase));
+                    if (item != null)
+                    {
+                        DataGridFiles.SelectedItem = item;
+                        DataGridFiles.ScrollIntoView(item);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, $"Failed to create folder: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        private void MenuCopyPath_Click(object sender, RoutedEventArgs e)
+        {
+            var sel = DataGridFiles.SelectedItems.Cast<ArchiveItem>()
+                .Where(x => x.Name != ".." && !x.Name.StartsWith(".. [") && x.FullPath != "__VIRTUAL_UP__")
+                .ToList();
+            if (sel.Count == 0) return;
+
+            string paths = string.Join(Environment.NewLine, sel.Select(x => x.FullPath));
+            try
+            {
+                Clipboard.SetText(paths);
+            }
+            catch { }
+        }
+
+        // =========================================================================
+        // Selective Extraction & In-Archive File Preview
+        // =========================================================================
+        private void MenuExtractSelected_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedItems = DataGridFiles.SelectedItems.Cast<ArchiveItem>()
+                .Where(x => x.Name != ".." && !x.Name.StartsWith(".. [") && x.FullPath != "__VIRTUAL_UP__")
+                .ToList();
+
+            if (selectedItems.Count == 0)
+            {
+                MessageBox.Show(this, "Please select one or more files to extract.", "Extract Selected", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (!m_isInsideArchive)
+            {
+                var archiveItem = selectedItems.FirstOrDefault(x => IsArchiveFile(x.FullPath));
+                if (archiveItem != null)
+                {
+                    OpenExtractDialog(archiveItem.FullPath);
+                }
+                else
+                {
+                    MessageBox.Show(this, "Selected files are regular disk files. Open or select an archive to extract.", "Extract", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                return;
+            }
+
+            var dlg = new OpenFolderDialog
+            {
+                Title = $"Extract {selectedItems.Count} selected item(s) to folder...",
+                Multiselect = false
+            };
+
+            if (dlg.ShowDialog(this) == true)
+            {
+                string targetDir = dlg.FolderName;
+                ExtractSelectedItemsFromArchive(m_currentArchivePath, selectedItems, targetDir);
+            }
+        }
+
+        private void ExtractSelectedItemsFromArchive(string archivePath, List<ArchiveItem> items, string destDir)
+        {
+            var progress = new ProgressWindow($"Extracting {items.Count} Selected Item(s)", $"Extracting from {Path.GetFileName(archivePath)}...") { Owner = this };
+            progress.Show();
+
+            Task.Run(() =>
+            {
+                try
+                {
+                    Directory.CreateDirectory(destDir);
+                    if (archivePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                    {
+                        using var za = System.IO.Compression.ZipFile.OpenRead(archivePath);
+                        foreach (var item in items)
+                        {
+                            string targetKey = item.FullPath.TrimStart('/');
+                            var entry = za.Entries.FirstOrDefault(e => e.FullName.Replace('\\', '/').TrimStart('/') == targetKey);
+                            if (entry != null)
+                            {
+                                string outPath = Path.Combine(destDir, Path.GetFileName(entry.FullName));
+                                entry.ExtractToFile(outPath, true);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        string tempDir = Path.Combine(Path.GetTempPath(), "URU", "SelExtract_" + Guid.NewGuid().ToString("N"));
+                        UruNative.ExtractArchive(archivePath, tempDir, null);
+                        foreach (var it in items)
+                        {
+                            string rel = it.FullPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
+                            string src = Path.Combine(tempDir, rel);
+                            string dst = Path.Combine(destDir, Path.GetFileName(rel));
+                            if (File.Exists(src))
+                            {
+                                File.Copy(src, dst, true);
+                            }
+                            else if (Directory.Exists(src))
+                            {
+                                CopyDirectoryRecursive(src, dst);
+                            }
+                        }
+                        try { Directory.Delete(tempDir, true); } catch { }
+                    }
+
+                    Dispatcher.Invoke(() =>
+                    {
+                        progress.Close();
+                        MessageBox.Show(this, $"Successfully extracted {items.Count} item(s) to:\n{destDir}", "Selective Extraction Complete", MessageBoxButton.OK, MessageBoxImage.Information);
+                        try
+                        {
+                            Process.Start(new ProcessStartInfo(destDir) { UseShellExecute = true });
+                        }
+                        catch { }
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        progress.Close();
+                        MessageBox.Show(this, $"Selective extraction failed:\n\n{ex.Message}", "Extraction Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    });
+                }
+            });
+        }
+
+        private void PreviewSingleArchiveItem(ArchiveItem item)
+        {
+            if (string.IsNullOrEmpty(m_currentArchivePath) || !File.Exists(m_currentArchivePath)) return;
+            string previewDir = Path.Combine(Path.GetTempPath(), "URU", "Preview");
+            Directory.CreateDirectory(previewDir);
+            string safeName = Path.GetFileName(item.FullPath);
+            if (string.IsNullOrWhiteSpace(safeName)) safeName = item.Name;
+            string targetFile = Path.Combine(previewDir, safeName);
+
+            try
+            {
+                if (m_currentArchivePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                {
+                    using var za = System.IO.Compression.ZipFile.OpenRead(m_currentArchivePath);
+                    string targetKey = item.FullPath.TrimStart('/');
+                    var entry = za.Entries.FirstOrDefault(e => e.FullName.Replace('\\', '/').TrimStart('/') == targetKey);
+                    if (entry != null)
+                    {
+                        entry.ExtractToFile(targetFile, true);
+                    }
+                }
+                else
+                {
+                    string extractTemp = Path.Combine(previewDir, "Extracted_" + Guid.NewGuid().ToString("N"));
+                    UruNative.ExtractArchive(m_currentArchivePath, extractTemp, null);
+                    string candidate = Path.Combine(extractTemp, item.FullPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+                    if (File.Exists(candidate))
+                    {
+                        File.Copy(candidate, targetFile, true);
+                        try { Directory.Delete(extractTemp, true); } catch { }
+                    }
+                }
+
+                if (File.Exists(targetFile))
+                {
+                    Process.Start(new ProcessStartInfo(targetFile) { UseShellExecute = true });
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Failed to preview '{safeName}': {ex.Message}", "Preview Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private static void CopyDirectoryRecursive(string sourceDir, string targetDir)
+        {
+            Directory.CreateDirectory(targetDir);
+            foreach (var file in Directory.GetFiles(sourceDir))
+            {
+                File.Copy(file, Path.Combine(targetDir, Path.GetFileName(file)), true);
+            }
+            foreach (var dir in Directory.GetDirectories(sourceDir))
+            {
+                CopyDirectoryRecursive(dir, Path.Combine(targetDir, Path.GetFileName(dir)));
+            }
+        }
+
+        private void MenuSpaceLens_Click(object sender, RoutedEventArgs e)
+        {
+            string target = m_isInsideArchive ? m_currentArchivePath : "";
+            if (string.IsNullOrEmpty(target))
+            {
+                var sel = DataGridFiles.SelectedItems.Cast<ArchiveItem>().FirstOrDefault(x => IsArchiveFile(x.FullPath));
+                if (sel != null) target = sel.FullPath;
+            }
+
+            if (string.IsNullOrEmpty(target))
+            {
+                var dlg = new OpenFileDialog
+                {
+                    Title = "Select Archive for SpaceLens & TreeSize Analysis",
+                    Filter = "All Archives (*.zur;*.zip;*.7z;*.tar.gz)|*.zur;*.zip;*.7z;*.tar.gz;*.tar|All Files (*.*)|*.*"
+                };
+                if (dlg.ShowDialog(this) == true)
+                {
+                    target = dlg.FileName;
+                }
+                else
+                {
+                    return;
+                }
+            }
+
+            new SpaceLensWindow(target, m_isInsideArchive ? m_archiveEntries : null) { Owner = this }.ShowDialog();
+        }
+
+        private void MenuFileUnlocker_Click(object sender, RoutedEventArgs e)
+        {
+            string targetPath = "";
+            var sel = DataGridFiles.SelectedItems.Cast<ArchiveItem>().FirstOrDefault(x => x.Name != ".." && !x.Name.StartsWith(".. [") && x.FullPath != "__VIRTUAL_UP__");
+            if (sel != null && !m_isInsideArchive)
+            {
+                targetPath = sel.FullPath;
+            }
+            else if (!m_isInsideArchive && Directory.Exists(m_currentPath))
+            {
+                targetPath = m_currentPath;
+            }
+
+            new FileUnlockerWindow(targetPath) { Owner = this }.ShowDialog();
         }
     }
 }

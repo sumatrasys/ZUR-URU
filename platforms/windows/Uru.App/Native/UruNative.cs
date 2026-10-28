@@ -404,6 +404,34 @@ namespace UruApp.Native
     public static class UruNative
     {
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool DefineDosDevice(uint dwFlags, string lpDeviceName, string? lpTargetPath);
+
+        [DllImport("mpr.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern int WNetCancelConnection2(string lpName, uint dwFlags, bool fForce);
+
+        public static void CleanupDanglingVirtualDrives()
+        {
+            try
+            {
+                // Purge any orphan/stale virtual drive letters left by terminated WinFsp/ProjFS sessions
+                foreach (char letter in "ZYXWVUTSR")
+                {
+                    string driveName = $"{letter}:";
+                    try
+                    {
+                        var di = new DriveInfo(driveName);
+                        if (!di.IsReady && (di.DriveType == DriveType.Network || di.DriveType == DriveType.Unknown))
+                        {
+                            WNetCancelConnection2(driveName, 0, true);
+                            DefineDosDevice(0x00000002 /* DDD_REMOVE_DEFINITION */, driveName, null);
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+        }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool SetDllDirectory(string lpPathName);
 
         static UruNative()
@@ -456,6 +484,24 @@ namespace UruApp.Native
             byte[] err_buf,
             UIntPtr err_buf_len
         );
+
+        [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        private static extern int uru_create_ex(
+            string archive_path,
+            string[] input_paths,
+            UIntPtr input_count,
+            string? codec,
+            int level,
+            byte parity,
+            string? password,
+            bool post_quantum,
+            string? sign_key_path,
+            byte[] err_buf,
+            UIntPtr err_buf_len
+        );
+
+        [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        private static extern int uru_archive_is_post_quantum(string archive_path);
 
         [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         private static extern int uru_verify(
@@ -566,6 +612,24 @@ namespace UruApp.Native
             UIntPtr err_buf_len
         );
 
+        [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        private static extern int uru_vfs_is_projfs_supported();
+
+        [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        private static extern int uru_vfs_mount_projfs(
+            string archive_path,
+            string mount_dir,
+            byte[] err_buf,
+            UIntPtr err_buf_len
+        );
+
+        [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        private static extern int uru_vfs_unmount_projfs(
+            string mount_dir,
+            byte[] err_buf,
+            UIntPtr err_buf_len
+        );
+
         public static string GetVersion()
         {
             try
@@ -614,15 +678,31 @@ namespace UruApp.Native
             return JsonSerializer.Deserialize<List<ArchiveEntryDto>>(json) ?? new List<ArchiveEntryDto>();
         }
 
-        public static void CreateArchive(string targetArchive, string[] inputPaths, string? codec, int level, string? signKey = null)
+        public static void CreateArchive(string targetArchive, string[] inputPaths, string? codec, int level, string? signKey)
+        {
+            CreateArchive(targetArchive, inputPaths, codec, level, 0, null, false, signKey);
+        }
+
+        public static void CreateArchive(
+            string targetArchive,
+            string[] inputPaths,
+            string? codec,
+            int level,
+            byte parity = 0,
+            string? password = null,
+            bool postQuantum = false,
+            string? signKey = null)
         {
             byte[] errBuf = new byte[4096];
-            int rc = uru_create(
+            int rc = uru_create_ex(
                 targetArchive,
                 inputPaths,
                 (UIntPtr)inputPaths.Length,
                 codec,
                 level,
+                parity,
+                password,
+                postQuantum,
                 signKey,
                 errBuf,
                 (UIntPtr)errBuf.Length
@@ -632,6 +712,18 @@ namespace UruApp.Native
             {
                 string errMsg = Encoding.UTF8.GetString(errBuf).TrimEnd('\0');
                 throw new Exception(string.IsNullOrWhiteSpace(errMsg) ? $"Creation failed with code {rc}" : errMsg);
+            }
+        }
+
+        public static bool IsArchivePostQuantum(string archivePath)
+        {
+            try
+            {
+                return uru_archive_is_post_quantum(archivePath) == 1;
+            }
+            catch
+            {
+                return false;
             }
         }
 
@@ -832,6 +924,40 @@ namespace UruApp.Native
             {
                 string errMsg = Encoding.UTF8.GetString(errBuf).TrimEnd('\0');
                 throw new Exception(string.IsNullOrWhiteSpace(errMsg) ? $"Cloud VFS mount failed ({rc})" : errMsg);
+            }
+        }
+
+        public static bool IsProjFsSupported()
+        {
+            try
+            {
+                return uru_vfs_is_projfs_supported() != 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static void MountProjFs(string archivePath, string mountDir)
+        {
+            byte[] errBuf = new byte[4096];
+            int rc = uru_vfs_mount_projfs(archivePath, mountDir, errBuf, (UIntPtr)errBuf.Length);
+            if (rc != URU_OK)
+            {
+                string errMsg = Encoding.UTF8.GetString(errBuf).TrimEnd('\0');
+                throw new Exception(string.IsNullOrWhiteSpace(errMsg) ? $"ProjFS mount failed ({rc})" : errMsg);
+            }
+        }
+
+        public static void UnmountProjFs(string mountDir)
+        {
+            byte[] errBuf = new byte[4096];
+            int rc = uru_vfs_unmount_projfs(mountDir, errBuf, (UIntPtr)errBuf.Length);
+            if (rc != URU_OK)
+            {
+                string errMsg = Encoding.UTF8.GetString(errBuf).TrimEnd('\0');
+                throw new Exception(string.IsNullOrWhiteSpace(errMsg) ? $"ProjFS unmount failed ({rc})" : errMsg);
             }
         }
     }

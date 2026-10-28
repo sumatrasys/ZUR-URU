@@ -142,6 +142,45 @@ namespace UruApp.Views
 
                 if (ChkMonthlyUpdates != null) ChkMonthlyUpdates.IsChecked = s.CheckForUpdatesMonthly;
                 UpdateUpdateStatusUi();
+
+                // 7. Experimental Lab & Dual-Track Algorithms
+                if (RbCdcVector != null && RbCdcFast != null)
+                {
+                    if (s.CdcEngineMode == 1) RbCdcVector.IsChecked = true;
+                    else RbCdcFast.IsChecked = true;
+                }
+
+                if (RbResemblanceOdess != null && RbResemblanceExact != null)
+                {
+                    if (s.ResemblanceMode == 1) RbResemblanceOdess.IsChecked = true;
+                    else RbResemblanceExact.IsChecked = true;
+                }
+
+                if (RbColumnarVortex != null && RbColumnarStream != null)
+                {
+                    if (s.ColumnarMode == 1) RbColumnarVortex.IsChecked = true;
+                    else RbColumnarStream.IsChecked = true;
+                }
+
+                if (RbBinaryCourgette != null && RbBinaryRaw != null)
+                {
+                    if (s.BinaryOptimizerMode == 1) RbBinaryCourgette.IsChecked = true;
+                    else RbBinaryRaw.IsChecked = true;
+                }
+
+                if (RbSigSlh != null && RbSigHybrid != null)
+                {
+                    if (s.SignatureScheme == 1) RbSigSlh.IsChecked = true;
+                    else RbSigHybrid.IsChecked = true;
+                }
+
+                if (RbSearchSse != null && RbSearchEnvelope != null)
+                {
+                    if (s.SearchableIndexMode == 1) RbSearchSse.IsChecked = true;
+                    else RbSearchEnvelope.IsChecked = true;
+                }
+
+                if (ChkThermalThrottle != null) ChkThermalThrottle.IsChecked = s.EnableThermalThrottle;
             }
             catch (Exception ex)
             {
@@ -210,6 +249,15 @@ namespace UruApp.Views
                 s.EnableAesNi = ChkEnableAes?.IsChecked == true;
                 s.EnableRamGovernor = ChkEnableRamGovernor?.IsChecked == true;
                 s.CheckForUpdatesMonthly = ChkMonthlyUpdates?.IsChecked == true;
+
+                // 7. Experimental Lab & Dual-Track Algorithms
+                s.CdcEngineMode = (RbCdcVector?.IsChecked == true) ? 1 : 0;
+                s.ResemblanceMode = (RbResemblanceOdess?.IsChecked == true) ? 1 : 0;
+                s.ColumnarMode = (RbColumnarVortex?.IsChecked == true) ? 1 : 0;
+                s.BinaryOptimizerMode = (RbBinaryCourgette?.IsChecked == true) ? 1 : 0;
+                s.SignatureScheme = (RbSigSlh?.IsChecked == true) ? 1 : 0;
+                s.SearchableIndexMode = (RbSearchSse?.IsChecked == true) ? 1 : 0;
+                s.EnableThermalThrottle = ChkThermalThrottle?.IsChecked == true;
 
                 // 6. Language
                 if (CmbLanguage?.SelectedItem is LanguageInfo selLang)
@@ -463,6 +511,59 @@ namespace UruApp.Views
                     TxtPathStatus.Text = "○ Not in User PATH";
                     TxtPathStatus.Foreground = (System.Windows.Media.Brush)FindResource("TextSecondaryBrush");
                     if (BtnAddToPathNow != null) BtnAddToPathNow.Content = "⚡ Add to PATH Now";
+                }
+            }
+        }
+
+        private void BtnExportConfig_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new SaveFileDialog
+            {
+                Title = "Export URU Complete Configuration",
+                Filter = "URU Configuration (*.uruconfig)|*.uruconfig|JSON Files (*.json)|*.json|All Files (*.*)|*.*",
+                FileName = $"uru_settings_{DateTime.Now:yyyyMMdd}.uruconfig",
+                DefaultExt = ".uruconfig"
+            };
+
+            if (dlg.ShowDialog(this) == true)
+            {
+                try
+                {
+                    SaveUiToSettings();
+                    AppSettings.Current.ExportConfiguration(dlg.FileName);
+                    MessageBox.Show(this,
+                        $"URU configuration successfully exported to:\n\n{dlg.FileName}\n\nYou can import this file anytime or across reinstallations to restore your exact preferences.",
+                        "Configuration Exported", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, $"Failed to export configuration: {ex.Message}", "Export Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        private void BtnImportConfig_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFileDialog
+            {
+                Title = "Import URU Configuration",
+                Filter = "URU Configuration (*.uruconfig;*.json)|*.uruconfig;*.json|All Files (*.*)|*.*",
+                Multiselect = false
+            };
+
+            if (dlg.ShowDialog(this) == true)
+            {
+                try
+                {
+                    AppSettings.ImportConfiguration(dlg.FileName);
+                    LoadSettingsToUi();
+                    MessageBox.Show(this,
+                        $"URU configuration successfully restored from:\n\n{dlg.FileName}\n\nAll settings, file associations, and custom preferences have been reloaded.",
+                        "Configuration Restored", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, $"Failed to import configuration: {ex.Message}", "Import Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }

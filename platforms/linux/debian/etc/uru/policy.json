@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "dlp": {
+    "enabled_by_default": true,
+    "block_on_detected_secret": true,
+    "scanned_secret_types": [
+      "AWS_ACCESS_KEY",
+      "GITHUB_TOKEN",
+      "RSA_PRIVATE_KEY",
+      "OPENSSH_PRIVATE_KEY",
+      "PGP_PRIVATE_KEY",
+      "STRIPE_API_KEY",
+      "SLACK_BOT_TOKEN",
+      "HIGH_ENTROPY_ENV_PASSWORD"
+    ]
+  },
+  "cdr": {
+    "strip_ooxml_vba_macros": true,
+    "strip_ooxml_activex": true,
+    "neutralize_pdf_javascript": true,
+    "neutralize_pdf_launch_actions": true,
+    "strip_svg_scripts": true
+  },
+  "storage": {
+    "default_reflink_cloning": true,
+    "sparse_files_enabled": true
+  }
+}

@@ -15,6 +15,42 @@
 #define CliExeName "uru.exe"
 #define SourceDir "..\..\..\release_windows"
 
+; ------------------------------------------------------------------------------
+; Strict Zero-Tolerance Preprocessor Assertions:
+; Compilation FAILS IMMEDIATELY if any binary is missing or is an incomplete stub.
+; ------------------------------------------------------------------------------
+#if FileExists(SourceDir + "\" + AppExeName) == 0
+  #error "Source file UruApp.exe does not exist in release_windows! Build aborted."
+#endif
+
+#if FileSize(SourceDir + "\" + AppExeName) < 50000000
+  #error "Source file UruApp.exe is less than 50MB! It appears to be an uncompiled stub binary. Self-contained single-file publish is required."
+#endif
+
+#if FileExists(SourceDir + "\" + CliExeName) == 0
+  #error "Source file uru.exe does not exist in release_windows! Build aborted."
+#endif
+
+#if FileSize(SourceDir + "\" + CliExeName) < 4000000
+  #error "Source file uru.exe is less than 4MB! Run cargo xwin build --release first."
+#endif
+
+#if FileExists(SourceDir + "\uru.dll") == 0
+  #error "Source file uru.dll does not exist in release_windows! Run cargo xwin build --release first."
+#endif
+
+#if FileExists(SourceDir + "\uru-sfx.exe") == 0
+  #error "Source file uru-sfx.exe does not exist in release_windows! Run cargo xwin build --release first."
+#endif
+
+#if FileExists(SourceDir + "\UruShellExt.dll") == 0
+  #error "Source file UruShellExt.dll does not exist in release_windows! Compile UruShellExt first."
+#endif
+
+#if FileExists(SourceDir + "\uru_sfx.ico") == 0
+  #error "Source file uru_sfx.ico does not exist in release_windows!"
+#endif
+
 [Setup]
 AppId={{8B5C9E1A-9321-4F44-B52A-3D90DF812C44}
 AppName={#AppName}
@@ -37,10 +73,13 @@ ArchitecturesAllowed=x64compatible
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 WizardStyle=modern
-WizardResizable=no
+WizardImageFile=wizard_large.bmp,wizard_large_150.bmp,wizard_large_200.bmp,wizard_large_250.bmp,wizard_large_300.bmp
+WizardSmallImageFile=wizard_small.bmp,wizard_small_150.bmp,wizard_small_200.bmp,wizard_small_250.bmp,wizard_small_300.bmp
 DisableWelcomePage=no
-CloseApplications=yes
+CloseApplications=no
 RestartApplications=no
+AlwaysRestart=no
+RestartIfNeededByRun=no
 VersionInfoVersion={#AppVersion}.0
 VersionInfoCompany={#AppPublisher}
 VersionInfoDescription={#AppName} Setup
@@ -81,11 +120,15 @@ Source: "{#SourceDir}\uru-sfx.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\UruShellExt.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
 Source: "{#SourceDir}\uru.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\zur.ico"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\D3DCompiler_47_cor3.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\PenImc_cor3.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\PresentationNative_cor3.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\vcruntime140_cor3.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\wpfgfx_cor3.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\uru_sfx.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\UruApp.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\UruApp.runtimeconfig.json"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\UruApp.deps.json"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\D3DCompiler_47_cor3.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\PenImc_cor3.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\PresentationNative_cor3.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\vcruntime140_cor3.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\wpfgfx_cor3.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 ; Language Localization Packs
 Source: "{#SourceDir}\Languages\*"; DestDir: "{app}\languages"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -99,12 +142,16 @@ Source: "{#SourceDir}\pdk\*"; DestDir: "{app}\pdk"; Flags: ignoreversion recurse
 ; Optional Plugins / Capability Packs
 Source: "{#SourceDir}\plugins\*"; DestDir: "{app}\plugins"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist; Components: plugins
 
-; Shell scripts and associations reference
+; Shell scripts, Windows 11 Sparse Package & associations reference
 Source: "{#SourceDir}\install.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\register_shell.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\register_shell.reg"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\unregister_shell.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\clean_uru_residues.bat"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\AppxManifest.xml"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\Assets\*"; DestDir: "{app}\Assets"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+Source: "{#SourceDir}\register_sparse_package.ps1"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\unregister_sparse_package.ps1"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [UninstallDelete]
 Type: files; Name: "{app}\UruShellExt.dll"
@@ -149,11 +196,70 @@ external 'SHChangeNotify@shell32.dll stdcall';
 function GetTickCount: DWORD;
 external 'GetTickCount@kernel32.dll stdcall';
 
+function DwmSetWindowAttribute(hWnd: HWND; dwAttribute: DWORD; var pvAttribute: Integer; cbAttribute: DWORD): Integer;
+external 'DwmSetWindowAttribute@dwmapi.dll stdcall';
+
 const
   WM_SETTINGCHANGE = $001A;
   SMTO_ABORTIFHUNG = $0002;
   SHCNE_ASSOCCHANGED = $08000000;
   SHCNF_IDLIST = $0000;
+  DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+  DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 = 19;
+
+  // Modern UI Palette (BGR TColor format: $00BBGGRR)
+  DARK_PAGE_BG         = $2A170F; // RGB(15, 23, 42) -> Slate 900
+  DARK_HEADER_BG       = $20110B; // RGB(11, 17, 32) -> Deep Slate 950
+  DARK_CARD_BG         = $3B291E; // RGB(30, 41, 59) -> Slate 800
+  DARK_INPUT_BG        = $3B291E; // RGB(30, 41, 59) -> Slate 800
+  DARK_TEXT_PRIMARY    = $FCFAF8; // RGB(248, 250, 252) -> Slate 50 (Pure crisp white)
+  DARK_TEXT_SECONDARY  = $CBD5E1; // RGB(225, 231, 239) -> Slate 300 (Light grey)
+  DARK_ACCENT_BLUE     = $F8BD38; // RGB(56, 189, 248) -> Sky 400
+  DARK_SPONSOR_BG      = $3B4E06; // Emerald dark
+  DARK_SPONSOR_TITLE   = $99D334; // Emerald bright
+  DARK_SPONSOR_TEXT    = $F0FDF4; // Emerald light
+
+  LIGHT_PAGE_BG        = $FCFAF8; // RGB(248, 250, 252) -> Slate 50
+  LIGHT_HEADER_BG      = $FFFFFF; // Pure White
+  LIGHT_CARD_BG        = $F1F5F9; // RGB(241, 245, 249) -> Slate 100
+  LIGHT_INPUT_BG       = $FFFFFF; // Pure White
+  LIGHT_TEXT_PRIMARY   = $0F172A; // RGB(15, 23, 42) -> Deep Slate 900
+  LIGHT_TEXT_SECONDARY = $475569; // RGB(71, 85, 105) -> Slate 600
+  LIGHT_ACCENT_BLUE    = $0284C7; // Sky 600
+  LIGHT_SPONSOR_BG     = $F0FDF4; // Emerald light
+  LIGHT_SPONSOR_TITLE  = $166534; // Emerald dark
+  LIGHT_SPONSOR_TEXT   = $14532D; // Emerald dark text
+
+// Dynamic Runtime Theme Configuration (Dark / Light Switcher)
+var
+  CurrentThemeIsDark: Boolean;
+  ThemeInitialized: Boolean;
+  PnlThemeSelector: TPanel;
+  LblThemeHeader: TLabel;
+  RbThemeDark: TNewRadioButton;
+  RbThemeLight: TNewRadioButton;
+  LblRbThemeDark: TLabel;
+  LblRbThemeLight: TLabel;
+
+function IsDarkInstallMode: Boolean;
+var
+  AppsUseLightTheme: Cardinal;
+begin
+  if ThemeInitialized then
+  begin
+    Result := CurrentThemeIsDark;
+    Exit;
+  end;
+
+  if RegQueryDWordValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 'AppsUseLightTheme', AppsUseLightTheme) then
+  begin
+    Result := (AppsUseLightTheme = 0);
+  end
+  else
+  begin
+    Result := True;
+  end;
+end;
 
 var
   // Existing Installation Scan Variables
@@ -166,37 +272,51 @@ var
   ExistingInstallPage: TWizardPage;
   RbUpgrade: TNewRadioButton;
   RbCleanInstall: TNewRadioButton;
+  LblRbUpgrade: TLabel;
+  LblRbCleanInstall: TLabel;
   PnlExistingInfo: TPanel;
   LblExistingInfo: TLabel;
-  LblUpgradeDesc: TNewStaticText;
-  LblCleanDesc: TNewStaticText;
+  LblUpgradeDesc: TLabel;
+  LblCleanDesc: TLabel;
 
   // Setup Mode Choice Page (Defaults vs Advanced)
   ModePage: TWizardPage;
   RbDefaults: TNewRadioButton;
   RbAdvanced: TNewRadioButton;
-  LblDefaultsDesc: TNewStaticText;
-  LblAdvancedDesc: TNewStaticText;
+  LblRbDefaults: TLabel;
+  LblRbAdvanced: TLabel;
+  LblDefaultsDesc: TLabel;
+  LblAdvancedDesc: TLabel;
 
   // Advanced Type Choice Page (Standard System vs Portable)
   AdvTypePage: TWizardPage;
   RbAdvStandard: TNewRadioButton;
   RbAdvPortable: TNewRadioButton;
-  LblAdvStandardDesc: TNewStaticText;
-  LblAdvPortableDesc: TNewStaticText;
+  LblRbAdvStandard: TLabel;
+  LblRbAdvPortable: TLabel;
+  LblAdvStandardDesc: TLabel;
+  LblAdvPortableDesc: TLabel;
 
   // Interactive Feature Showcase on Welcome Page
   BbPanel: TPanel;
   BbTitleLabel: TLabel;
-  BbDescLabel: TNewStaticText;
+  BbDescLabel: TLabel;
   BbCounterLabel: TLabel;
   BbPrevBtn: TNewButton;
   BbNextBtn: TNewButton;
   CurrentSlideIndex: Integer;
   LastSlideTick: DWORD;
 
+  // Custom Welcome & Finished Screen Labels (TLabel canvas painting guarantees high contrast)
+  CustomWelcomeTitle: TLabel;
+  CustomWelcomeDesc: TLabel;
+  CustomFinishedTitle: TLabel;
+  CustomFinishedDesc: TLabel;
+
   // Finished Sponsor Box
   FinishedSponsorPanel: TPanel;
+  SponsorTitle: TLabel;
+  SponsorLabel: TLabel;
   BtnSponsorDonate: TNewButton;
 
 function IsPortableMode: Boolean;
@@ -328,12 +448,12 @@ begin
       end;
     3:
       begin
-        BbTitleLabel.Caption := '💿  Native Windows Virtual Drive Mount (WinFsp)';
-        BbDescLabel.Caption := 'Mount any .ZUR, .ZIP, or .TAR archive as a user-mode Windows drive letter (Z:) with zero disk footprint.';
+        BbTitleLabel.Caption := '🔐  MasterKey Handle Unlocker and Live Search';
+        BbDescLabel.Caption := 'Diagnose and release locked file handles on Windows, with instant real-time keyword filtering across archives.';
       end;
     4:
       begin
-        BbTitleLabel.Caption := '📊  Semantic Archive Diff & Delta Chains';
+        BbTitleLabel.Caption := '📊  Semantic Archive Diff and Delta Chains';
         BbDescLabel.Caption := 'Content-aware archive comparison showing similarity percentages, net byte deltas, and file format migration tracking.';
       end;
     5:
@@ -343,7 +463,7 @@ begin
       end;
     6:
       begin
-        BbTitleLabel.Caption := '🛡️  Zero-Trust Security & Quarantine';
+        BbTitleLabel.Caption := '🛡️  Zero-Trust Security and Quarantine';
         BbDescLabel.Caption := 'Built-in path sanitization prevents zip-slip exploits and cloaked executable masquerade attacks.';
       end;
     7:
@@ -357,9 +477,6 @@ begin
         BbDescLabel.Caption := 'Run ''uru'' from Terminal, Command Prompt, or PowerShell for batch automation, diff comparisons, and forensic audits.';
       end;
   end;
-
-  if BbDescLabel <> nil then
-    BbDescLabel.AdjustHeight;
 end;
 
 procedure OnPrevSlideClick(Sender: TObject);
@@ -375,6 +492,65 @@ begin
 end;
 
 // ==============================================================================
+// RADIO BUTTON LABEL CLICK HANDLERS (SEAMLESS UX CLICK TARGETS)
+// ==============================================================================
+procedure OnUpgradeClick(Sender: TObject);
+begin
+  if RbUpgrade <> nil then RbUpgrade.Checked := True;
+end;
+
+procedure OnCleanInstallClick(Sender: TObject);
+begin
+  if RbCleanInstall <> nil then RbCleanInstall.Checked := True;
+end;
+
+procedure OnDefaultsClick(Sender: TObject);
+begin
+  if RbDefaults <> nil then RbDefaults.Checked := True;
+end;
+
+procedure OnAdvancedClick(Sender: TObject);
+begin
+  if RbAdvanced <> nil then RbAdvanced.Checked := True;
+end;
+
+procedure OnAdvStandardClick(Sender: TObject);
+begin
+  if RbAdvStandard <> nil then RbAdvStandard.Checked := True;
+end;
+
+procedure OnAdvPortableClick(Sender: TObject);
+begin
+  if RbAdvPortable <> nil then RbAdvPortable.Checked := True;
+end;
+
+// ==============================================================================
+// THEME SWITCHER HANDLERS (DYNAMIC LIGHT / DARK MODE TOGGLE)
+// ==============================================================================
+procedure ApplyModernTheme; forward;
+
+procedure OnThemeRadioClick(Sender: TObject);
+begin
+  if RbThemeDark <> nil then
+    CurrentThemeIsDark := RbThemeDark.Checked;
+  ApplyModernTheme;
+end;
+
+procedure OnThemeDarkLblClick(Sender: TObject);
+begin
+  if RbThemeDark <> nil then RbThemeDark.Checked := True;
+  CurrentThemeIsDark := True;
+  ApplyModernTheme;
+end;
+
+procedure OnThemeLightLblClick(Sender: TObject);
+begin
+  if RbThemeLight <> nil then RbThemeLight.Checked := True;
+  CurrentThemeIsDark := False;
+  ApplyModernTheme;
+end;
+
+// ==============================================================================
 // DONATION / SPONSOR BUTTON HANDLER
 // ==============================================================================
 procedure OnSponsorButtonClick(Sender: TObject);
@@ -385,15 +561,442 @@ begin
 end;
 
 // ==============================================================================
+// RECURSIVE THEME APPLIER (TRAVERSES ALL NESTED WIZARD CONTROLS)
+// ==============================================================================
+procedure ApplyThemeToControl(AControl: TControl; IsDark: Boolean; PrimaryText, SecondaryText, CardBg, InputBg, PageBg: TColor);
+var
+  i: Integer;
+  WinControl: TWinControl;
+begin
+  if AControl = nil then Exit;
+
+  if AControl is TLabel then
+  begin
+    TLabel(AControl).StyleElements := TLabel(AControl).StyleElements - [seFont];
+    if (AControl = CustomWelcomeDesc) or (AControl = CustomFinishedDesc) or
+       (AControl = LblUpgradeDesc) or (AControl = LblCleanDesc) or
+       (AControl = LblDefaultsDesc) or (AControl = LblAdvancedDesc) or
+       (AControl = LblAdvStandardDesc) or (AControl = LblAdvPortableDesc) or
+       (AControl = WizardForm.PageDescriptionLabel) or (AControl = WizardForm.WelcomeLabel2) or
+       (AControl = WizardForm.FinishedLabel) or (AControl = WizardForm.SelectDirBrowseLabel) or
+       (AControl = WizardForm.DiskSpaceLabel) or (AControl = WizardForm.ComponentsDiskSpaceLabel) or
+       (AControl = WizardForm.FileNameLabel) then
+      TLabel(AControl).Font.Color := SecondaryText
+    else
+      TLabel(AControl).Font.Color := PrimaryText;
+  end
+  else if AControl is TNewStaticText then
+  begin
+    TNewStaticText(AControl).StyleElements := TNewStaticText(AControl).StyleElements - [seFont];
+    if (AControl = WizardForm.PageDescriptionLabel) or (AControl = WizardForm.WelcomeLabel2) or
+       (AControl = WizardForm.FinishedLabel) or (AControl = WizardForm.SelectDirBrowseLabel) or
+       (AControl = WizardForm.DiskSpaceLabel) or (AControl = WizardForm.ComponentsDiskSpaceLabel) or
+       (AControl = WizardForm.FileNameLabel) then
+      TNewStaticText(AControl).Font.Color := SecondaryText
+    else
+      TNewStaticText(AControl).Font.Color := PrimaryText;
+  end
+  else if AControl is TNewRadioButton then
+  begin
+    TNewRadioButton(AControl).StyleElements := TNewRadioButton(AControl).StyleElements - [seFont, seClient];
+    TNewRadioButton(AControl).ParentBackground := False;
+    TNewRadioButton(AControl).Color := PageBg;
+    TNewRadioButton(AControl).Font.Color := PrimaryText;
+  end
+  else if AControl is TRadioButton then
+  begin
+    TRadioButton(AControl).StyleElements := TRadioButton(AControl).StyleElements - [seFont, seClient];
+    TRadioButton(AControl).ParentBackground := False;
+    TRadioButton(AControl).Color := PageBg;
+    TRadioButton(AControl).Font.Color := PrimaryText;
+  end
+  else if AControl is TNewCheckBox then
+  begin
+    TNewCheckBox(AControl).StyleElements := TNewCheckBox(AControl).StyleElements - [seFont, seClient];
+    TNewCheckBox(AControl).ParentBackground := False;
+    TNewCheckBox(AControl).Color := PageBg;
+    TNewCheckBox(AControl).Font.Color := PrimaryText;
+  end
+  else if AControl is TCheckBox then
+  begin
+    TCheckBox(AControl).StyleElements := TCheckBox(AControl).StyleElements - [seFont, seClient];
+    TCheckBox(AControl).ParentBackground := False;
+    TCheckBox(AControl).Color := PageBg;
+    TCheckBox(AControl).Font.Color := PrimaryText;
+  end
+  else if AControl is TNewListBox then
+  begin
+    TNewListBox(AControl).StyleElements := TNewListBox(AControl).StyleElements - [seFont, seClient];
+    TNewListBox(AControl).Color := InputBg;
+    TNewListBox(AControl).Font.Color := PrimaryText;
+  end
+  else if AControl is TListBox then
+  begin
+    TListBox(AControl).StyleElements := TListBox(AControl).StyleElements - [seFont, seClient];
+    TListBox(AControl).Color := InputBg;
+    TListBox(AControl).Font.Color := PrimaryText;
+  end
+  else if AControl is TNewCheckListBox then
+  begin
+    TNewCheckListBox(AControl).StyleElements := TNewCheckListBox(AControl).StyleElements - [seFont, seClient];
+    TNewCheckListBox(AControl).Color := InputBg;
+    TNewCheckListBox(AControl).Font.Color := PrimaryText;
+  end
+  else if AControl is TNewMemo then
+  begin
+    TNewMemo(AControl).StyleElements := TNewMemo(AControl).StyleElements - [seFont, seClient];
+    TNewMemo(AControl).Color := InputBg;
+    TNewMemo(AControl).Font.Color := PrimaryText;
+  end
+  else if AControl is TNewEdit then
+  begin
+    TNewEdit(AControl).StyleElements := TNewEdit(AControl).StyleElements - [seFont, seClient];
+    TNewEdit(AControl).Color := InputBg;
+    TNewEdit(AControl).Font.Color := PrimaryText;
+  end;
+
+  if AControl is TWinControl then
+  begin
+    WinControl := TWinControl(AControl);
+    for i := 0 to WinControl.ControlCount - 1 do
+    begin
+      ApplyThemeToControl(WinControl.Controls[i], IsDark, PrimaryText, SecondaryText, CardBg, InputBg, PageBg);
+    end;
+  end;
+end;
+
+// ==============================================================================
+// COMPREHENSIVE THEME ENGINE (DARK / LIGHT MODE ADAPTIVE CONTRAST)
+// ==============================================================================
+procedure ApplyModernTheme;
+var
+  IsDark: Boolean;
+  DarkAttr: Integer;
+  HeaderBgColor: TColor;
+  HeaderTitleColor: TColor;
+  HeaderSubtitleColor: TColor;
+  PageBgColor: TColor;
+  PrimaryTextColor: TColor;
+  SecondaryTextColor: TColor;
+  CardBgColor: TColor;
+  InputBgColor: TColor;
+begin
+  IsDark := IsDarkInstallMode;
+
+  // 1. Dynamic Window Title Bar Dark Mode
+  DarkAttr := 0;
+  if IsDark then DarkAttr := 1;
+  if WizardForm <> nil then
+  begin
+    if DwmSetWindowAttribute(WizardForm.Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, DarkAttr, SizeOf(DarkAttr)) <> 0 then
+      DwmSetWindowAttribute(WizardForm.Handle, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, DarkAttr, SizeOf(DarkAttr));
+  end;
+
+  if IsDark then
+  begin
+    HeaderBgColor := DARK_HEADER_BG;
+    HeaderTitleColor := DARK_TEXT_PRIMARY;
+    HeaderSubtitleColor := DARK_TEXT_SECONDARY;
+    PageBgColor := DARK_PAGE_BG;
+    PrimaryTextColor := DARK_TEXT_PRIMARY;
+    SecondaryTextColor := DARK_TEXT_SECONDARY;
+    CardBgColor := DARK_CARD_BG;
+    InputBgColor := DARK_INPUT_BG;
+  end
+  else
+  begin
+    HeaderBgColor := LIGHT_HEADER_BG;
+    HeaderTitleColor := LIGHT_TEXT_PRIMARY;
+    HeaderSubtitleColor := LIGHT_TEXT_SECONDARY;
+    PageBgColor := LIGHT_PAGE_BG;
+    PrimaryTextColor := LIGHT_TEXT_PRIMARY;
+    SecondaryTextColor := LIGHT_TEXT_SECONDARY;
+    CardBgColor := LIGHT_CARD_BG;
+    InputBgColor := LIGHT_INPUT_BG;
+  end;
+
+  // 2. Wizard Window and Form Surfaces
+  WizardForm.Color := PageBgColor;
+  WizardForm.InnerPage.Color := PageBgColor;
+  if WizardForm.WelcomePage <> nil then
+    WizardForm.WelcomePage.Color := PageBgColor;
+  if WizardForm.FinishedPage <> nil then
+    WizardForm.FinishedPage.Color := PageBgColor;
+
+  // 3. Header Panel
+  if WizardForm.MainPanel <> nil then
+    WizardForm.MainPanel.Color := HeaderBgColor;
+
+  if WizardForm.PageNameLabel <> nil then
+  begin
+    WizardForm.PageNameLabel.StyleElements := WizardForm.PageNameLabel.StyleElements - [seFont];
+    WizardForm.PageNameLabel.Font.Color := HeaderTitleColor;
+    WizardForm.PageNameLabel.Font.Style := [fsBold];
+  end;
+
+  if WizardForm.PageDescriptionLabel <> nil then
+  begin
+    WizardForm.PageDescriptionLabel.StyleElements := WizardForm.PageDescriptionLabel.StyleElements - [seFont];
+    WizardForm.PageDescriptionLabel.Font.Color := HeaderSubtitleColor;
+  end;
+
+  // 4. Remove Harsh 3D Dividing Bevels
+  if WizardForm.Bevel <> nil then WizardForm.Bevel.Visible := False;
+  if WizardForm.Bevel1 <> nil then WizardForm.Bevel1.Visible := False;
+
+  // 5. Left Bitmap Background
+  if WizardForm.WizardBitmapImage <> nil then
+    WizardForm.WizardBitmapImage.BackColor := PageBgColor;
+
+  // 6. Recursively Traverse and Theme Every Control on WizardForm
+  ApplyThemeToControl(WizardForm, IsDark, PrimaryTextColor, SecondaryTextColor, CardBgColor, InputBgColor, PageBgColor);
+
+  // 7. Explicit Styling for Custom Container Cards
+  if PnlExistingInfo <> nil then
+    PnlExistingInfo.Color := CardBgColor;
+
+  if PnlThemeSelector <> nil then
+    PnlThemeSelector.Color := CardBgColor;
+  if LblThemeHeader <> nil then
+    LblThemeHeader.Font.Color := PrimaryTextColor;
+  if LblRbThemeDark <> nil then
+  begin
+    if IsDark then
+      LblRbThemeDark.Font.Color := PrimaryTextColor
+    else
+      LblRbThemeDark.Font.Color := SecondaryTextColor;
+  end;
+  if LblRbThemeLight <> nil then
+  begin
+    if IsDark then
+      LblRbThemeLight.Font.Color := SecondaryTextColor
+    else
+      LblRbThemeLight.Font.Color := PrimaryTextColor;
+  end;
+  if RbThemeDark <> nil then
+    RbThemeDark.Color := CardBgColor;
+  if RbThemeLight <> nil then
+    RbThemeLight.Color := CardBgColor;
+
+  if BbPanel <> nil then
+    BbPanel.Color := CardBgColor;
+
+  if IsDark then
+  begin
+    if BbTitleLabel <> nil then BbTitleLabel.Font.Color := DARK_TEXT_PRIMARY;
+    if BbDescLabel <> nil then BbDescLabel.Font.Color := DARK_TEXT_SECONDARY;
+    if BbCounterLabel <> nil then BbCounterLabel.Font.Color := DARK_ACCENT_BLUE;
+    if FinishedSponsorPanel <> nil then FinishedSponsorPanel.Color := DARK_SPONSOR_BG;
+    if SponsorTitle <> nil then SponsorTitle.Font.Color := DARK_SPONSOR_TITLE;
+    if SponsorLabel <> nil then SponsorLabel.Font.Color := DARK_SPONSOR_TEXT;
+  end
+  else
+  begin
+    if BbTitleLabel <> nil then BbTitleLabel.Font.Color := LIGHT_TEXT_PRIMARY;
+    if BbDescLabel <> nil then BbDescLabel.Font.Color := LIGHT_TEXT_SECONDARY;
+    if BbCounterLabel <> nil then BbCounterLabel.Font.Color := LIGHT_ACCENT_BLUE;
+    if FinishedSponsorPanel <> nil then FinishedSponsorPanel.Color := LIGHT_SPONSOR_BG;
+    if SponsorTitle <> nil then SponsorTitle.Font.Color := LIGHT_SPONSOR_TITLE;
+    if SponsorLabel <> nil then SponsorLabel.Font.Color := LIGHT_SPONSOR_TEXT;
+  end;
+
+  // Explicit styling for Custom Headings
+  if CustomWelcomeTitle <> nil then CustomWelcomeTitle.Font.Color := PrimaryTextColor;
+  if CustomWelcomeDesc <> nil then CustomWelcomeDesc.Font.Color := SecondaryTextColor;
+  if CustomFinishedTitle <> nil then CustomFinishedTitle.Font.Color := PrimaryTextColor;
+  if CustomFinishedDesc <> nil then CustomFinishedDesc.Font.Color := SecondaryTextColor;
+
+  // Explicit styling for Existing Installation Detected Page
+  if LblExistingInfo <> nil then LblExistingInfo.Font.Color := PrimaryTextColor;
+  if LblRbUpgrade <> nil then LblRbUpgrade.Font.Color := PrimaryTextColor;
+  if LblUpgradeDesc <> nil then LblUpgradeDesc.Font.Color := SecondaryTextColor;
+  if LblRbCleanInstall <> nil then LblRbCleanInstall.Font.Color := PrimaryTextColor;
+  if LblCleanDesc <> nil then LblCleanDesc.Font.Color := SecondaryTextColor;
+
+  // Explicit styling for Installation Mode Selection Page
+  if LblRbDefaults <> nil then LblRbDefaults.Font.Color := PrimaryTextColor;
+  if LblDefaultsDesc <> nil then LblDefaultsDesc.Font.Color := SecondaryTextColor;
+  if LblRbAdvanced <> nil then LblRbAdvanced.Font.Color := PrimaryTextColor;
+  if LblAdvancedDesc <> nil then LblAdvancedDesc.Font.Color := SecondaryTextColor;
+
+  // Explicit styling for Advanced Type Page
+  if LblRbAdvStandard <> nil then LblRbAdvStandard.Font.Color := PrimaryTextColor;
+  if LblAdvStandardDesc <> nil then LblAdvStandardDesc.Font.Color := SecondaryTextColor;
+  if LblRbAdvPortable <> nil then LblRbAdvPortable.Font.Color := PrimaryTextColor;
+  if LblAdvPortableDesc <> nil then LblAdvPortableDesc.Font.Color := SecondaryTextColor;
+
+  // Surfaces of custom pages
+  if (ExistingInstallPage <> nil) and (ExistingInstallPage.Surface <> nil) then
+  begin
+    ExistingInstallPage.Surface.Color := PageBgColor;
+    ApplyThemeToControl(ExistingInstallPage.Surface, IsDark, PrimaryTextColor, SecondaryTextColor, CardBgColor, InputBgColor, PageBgColor);
+  end;
+  if (ModePage <> nil) and (ModePage.Surface <> nil) then
+  begin
+    ModePage.Surface.Color := PageBgColor;
+    ApplyThemeToControl(ModePage.Surface, IsDark, PrimaryTextColor, SecondaryTextColor, CardBgColor, InputBgColor, PageBgColor);
+  end;
+  if (AdvTypePage <> nil) and (AdvTypePage.Surface <> nil) then
+  begin
+    AdvTypePage.Surface.Color := PageBgColor;
+    ApplyThemeToControl(AdvTypePage.Surface, IsDark, PrimaryTextColor, SecondaryTextColor, CardBgColor, InputBgColor, PageBgColor);
+  end;
+
+  UpdateBillboardSlide(CurrentSlideIndex);
+end;
+
+procedure ResizeWelcomeElements;
+var
+  TargetLeft: Integer;
+  AvailWidth: Integer;
+begin
+  if (CustomWelcomeTitle = nil) or (BbPanel = nil) then Exit;
+  TargetLeft := WizardForm.WelcomeLabel1.Left;
+  if TargetLeft < ScaleX(176) then TargetLeft := ScaleX(176);
+  AvailWidth := WizardForm.WelcomePage.Width - TargetLeft - ScaleX(16);
+  if AvailWidth < ScaleX(320) then AvailWidth := ScaleX(330);
+
+  CustomWelcomeTitle.Left := TargetLeft;
+  CustomWelcomeTitle.Top := ScaleY(12);
+  CustomWelcomeTitle.Width := AvailWidth;
+  CustomWelcomeTitle.Height := ScaleY(46);
+
+  CustomWelcomeDesc.Left := TargetLeft;
+  CustomWelcomeDesc.Top := ScaleY(62);
+  CustomWelcomeDesc.Width := AvailWidth;
+  CustomWelcomeDesc.Height := ScaleY(36);
+
+  if PnlThemeSelector <> nil then
+  begin
+    PnlThemeSelector.Left := TargetLeft;
+    PnlThemeSelector.Top := ScaleY(102);
+    PnlThemeSelector.Width := AvailWidth;
+    PnlThemeSelector.Height := ScaleY(28);
+  end;
+
+  BbPanel.Left := TargetLeft;
+  BbPanel.Top := ScaleY(134);
+  BbPanel.Width := AvailWidth;
+  BbPanel.Height := ScaleY(156);
+
+  if BbTitleLabel <> nil then
+  begin
+    BbTitleLabel.Left := ScaleX(12);
+    BbTitleLabel.Top := ScaleY(8);
+    BbTitleLabel.Width := BbPanel.Width - ScaleX(115);
+    BbTitleLabel.Height := ScaleY(20);
+    BbTitleLabel.ShowAccelChar := False;
+  end;
+
+  if BbCounterLabel <> nil then
+  begin
+    BbCounterLabel.Left := BbPanel.Width - ScaleX(95);
+    BbCounterLabel.Top := ScaleY(8);
+    BbCounterLabel.Width := ScaleX(85);
+    BbCounterLabel.Height := ScaleY(18);
+    BbCounterLabel.Alignment := taRightJustify;
+    BbCounterLabel.ShowAccelChar := False;
+  end;
+
+  if BbDescLabel <> nil then
+  begin
+    BbDescLabel.Left := ScaleX(12);
+    BbDescLabel.Top := ScaleY(32);
+    BbDescLabel.Width := BbPanel.Width - ScaleX(24);
+    BbDescLabel.Height := ScaleY(74);
+    BbDescLabel.WordWrap := True;
+    BbDescLabel.ShowAccelChar := False;
+  end;
+
+  if BbPrevBtn <> nil then
+  begin
+    BbPrevBtn.Left := ScaleX(12);
+    BbPrevBtn.Top := ScaleY(116);
+    BbPrevBtn.Width := ScaleX(76);
+    BbPrevBtn.Height := ScaleY(28);
+  end;
+
+  if BbNextBtn <> nil then
+  begin
+    BbNextBtn.Left := ScaleX(96);
+    BbNextBtn.Top := ScaleY(116);
+    BbNextBtn.Width := ScaleX(76);
+    BbNextBtn.Height := ScaleY(28);
+  end;
+end;
+
+procedure ResizeFinishedElements;
+var
+  TargetLeft: Integer;
+  AvailWidth: Integer;
+begin
+  if (CustomFinishedTitle = nil) or (FinishedSponsorPanel = nil) then Exit;
+  TargetLeft := WizardForm.FinishedHeadingLabel.Left;
+  if TargetLeft < ScaleX(176) then TargetLeft := ScaleX(176);
+  AvailWidth := WizardForm.FinishedPage.Width - TargetLeft - ScaleX(16);
+  if AvailWidth < ScaleX(320) then AvailWidth := ScaleX(330);
+
+  CustomFinishedTitle.Left := TargetLeft;
+  CustomFinishedTitle.Top := ScaleY(12);
+  CustomFinishedTitle.Width := AvailWidth;
+  CustomFinishedTitle.Height := ScaleY(46);
+
+  CustomFinishedDesc.Left := TargetLeft;
+  CustomFinishedDesc.Top := ScaleY(62);
+  CustomFinishedDesc.Width := AvailWidth;
+  CustomFinishedDesc.Height := ScaleY(36);
+
+  FinishedSponsorPanel.Left := TargetLeft;
+  FinishedSponsorPanel.Top := ScaleY(104);
+  FinishedSponsorPanel.Width := AvailWidth;
+  FinishedSponsorPanel.Height := ScaleY(150);
+
+  if SponsorTitle <> nil then
+  begin
+    SponsorTitle.Left := ScaleX(12);
+    SponsorTitle.Top := ScaleY(10);
+    SponsorTitle.Width := FinishedSponsorPanel.Width - ScaleX(24);
+    SponsorTitle.Height := ScaleY(18);
+    SponsorTitle.ShowAccelChar := False;
+  end;
+
+  if SponsorLabel <> nil then
+  begin
+    SponsorLabel.Left := ScaleX(12);
+    SponsorLabel.Top := ScaleY(30);
+    SponsorLabel.Width := FinishedSponsorPanel.Width - ScaleX(24);
+    SponsorLabel.Height := ScaleY(56);
+    SponsorLabel.ShowAccelChar := False;
+  end;
+
+  if BtnSponsorDonate <> nil then
+  begin
+    BtnSponsorDonate.Left := ScaleX(12);
+    BtnSponsorDonate.Top := ScaleY(96);
+    BtnSponsorDonate.Width := FinishedSponsorPanel.Width - ScaleX(24);
+    BtnSponsorDonate.Height := ScaleY(32);
+    BtnSponsorDonate.Caption := '💚  Sponsor & Support Development (GitHub)';
+  end;
+
+  if WizardForm.RunList <> nil then
+  begin
+    WizardForm.RunList.Left := FinishedSponsorPanel.Left;
+    WizardForm.RunList.Top := FinishedSponsorPanel.Top + FinishedSponsorPanel.Height + ScaleY(8);
+    WizardForm.RunList.Width := FinishedSponsorPanel.Width;
+    WizardForm.RunList.Height := ScaleY(36);
+  end;
+end;
+
+// ==============================================================================
 // WIZARD INITIALIZATION
 // ==============================================================================
 procedure InitializeWizard;
 var
-  SponsorLabel: TNewStaticText;
-  SponsorTitle: TLabel;
   PageWidth: Integer;
 begin
-  PageWidth := ScaleX(430);
+  PageWidth := ScaleX(405);
+  CurrentThemeIsDark := IsDarkInstallMode;
+  ThemeInitialized := True;
 
   // A. SCAN SYSTEM FOR EXISTING INSTALLATIONS
   ScanForExistingInstallation;
@@ -405,7 +1008,7 @@ begin
   PnlExistingInfo.Parent := ExistingInstallPage.Surface;
   PnlExistingInfo.Left := ScaleX(8);
   PnlExistingInfo.Top := ScaleY(4);
-  PnlExistingInfo.Width := PageWidth + ScaleX(10);
+  PnlExistingInfo.Width := ScaleX(405);
   PnlExistingInfo.Height := ScaleY(54);
   PnlExistingInfo.BevelKind := bkFlat;
   PnlExistingInfo.BevelOuter := bvNone;
@@ -413,70 +1016,87 @@ begin
 
   LblExistingInfo := TLabel.Create(PnlExistingInfo);
   LblExistingInfo.Parent := PnlExistingInfo;
+  LblExistingInfo.AutoSize := False;
+  LblExistingInfo.ShowAccelChar := False;
   LblExistingInfo.Left := ScaleX(12);
-  LblExistingInfo.Top := ScaleY(8);
-  LblExistingInfo.Width := PageWidth - ScaleX(14);
-  LblExistingInfo.Height := ScaleY(40);
-  LblExistingInfo.StyleElements := LblExistingInfo.StyleElements - [seFont];
-
-  if IsDarkInstallMode then
-  begin
-    PnlExistingInfo.Color := StrToColor('#1E293B');
-    LblExistingInfo.Font.Color := StrToColor('#F1F5F9');
-  end
-  else
-  begin
-    PnlExistingInfo.Color := StrToColor('#F1F5F9');
-    LblExistingInfo.Font.Color := StrToColor('#0F172A');
-  end;
-
+  LblExistingInfo.Top := ScaleY(6);
+  LblExistingInfo.Width := ScaleX(380);
+  LblExistingInfo.Height := ScaleY(42);
   LblExistingInfo.Caption :=
     'Previous URU installation detected:' + #13#10 +
     '📁 Path: ' + ExistingInstallPath + #13#10 +
     '🏷️ Version: ' + ExistingVersion;
 
+  // 1. Upgrade / In-Place Radio Button + Separate TLabel for guaranteed high contrast
   RbUpgrade := TNewRadioButton.Create(ExistingInstallPage);
   RbUpgrade.Parent := ExistingInstallPage.Surface;
   RbUpgrade.Left := ScaleX(8);
   RbUpgrade.Top := ScaleY(68);
-  RbUpgrade.Width := ScaleX(420);
-  RbUpgrade.Height := ScaleY(22);
-  RbUpgrade.Font.Style := [fsBold];
-  RbUpgrade.Font.Size := 9;
-  RbUpgrade.Caption := '🔄 Upgrade / In-Place Update (Recommended)';
+  RbUpgrade.Width := ScaleX(20);
+  RbUpgrade.Height := ScaleY(20);
+  RbUpgrade.Caption := '';
   RbUpgrade.Checked := True;
 
-  LblUpgradeDesc := TNewStaticText.Create(ExistingInstallPage);
+  LblRbUpgrade := TLabel.Create(ExistingInstallPage);
+  LblRbUpgrade.Parent := ExistingInstallPage.Surface;
+  LblRbUpgrade.AutoSize := False;
+  LblRbUpgrade.ShowAccelChar := False;
+  LblRbUpgrade.Left := ScaleX(32);
+  LblRbUpgrade.Top := ScaleY(70);
+  LblRbUpgrade.Width := ScaleX(380);
+  LblRbUpgrade.Height := ScaleY(18);
+  LblRbUpgrade.Font.Style := [fsBold];
+  LblRbUpgrade.Font.Size := 9;
+  LblRbUpgrade.Caption := '🔄 Upgrade / In-Place Update (Recommended)';
+  LblRbUpgrade.Cursor := crHandPoint;
+  LblRbUpgrade.OnClick := @OnUpgradeClick;
+
+  LblUpgradeDesc := TLabel.Create(ExistingInstallPage);
+  LblUpgradeDesc.Parent := ExistingInstallPage.Surface;
   LblUpgradeDesc.AutoSize := False;
-  LblUpgradeDesc.Left := ScaleX(28);
-  LblUpgradeDesc.Top := ScaleY(92);
-  LblUpgradeDesc.Width := ScaleX(395);
   LblUpgradeDesc.WordWrap := True;
+  LblUpgradeDesc.ShowAccelChar := False;
+  LblUpgradeDesc.Left := ScaleX(32);
+  LblUpgradeDesc.Top := ScaleY(92);
+  LblUpgradeDesc.Width := ScaleX(380);
+  LblUpgradeDesc.Height := ScaleY(38);
   LblUpgradeDesc.Caption :=
     'Updates all core executables and libraries to v{#AppVersion}. Your personal configuration and settings are preserved.';
-  LblUpgradeDesc.Parent := ExistingInstallPage.Surface;
-  LblUpgradeDesc.AdjustHeight;
 
+  // 2. Clean Install Radio Button + Separate TLabel
   RbCleanInstall := TNewRadioButton.Create(ExistingInstallPage);
   RbCleanInstall.Parent := ExistingInstallPage.Surface;
   RbCleanInstall.Left := ScaleX(8);
-  RbCleanInstall.Top := ScaleY(134);
-  RbCleanInstall.Width := ScaleX(420);
-  RbCleanInstall.Height := ScaleY(22);
-  RbCleanInstall.Font.Style := [fsBold];
-  RbCleanInstall.Font.Size := 9;
-  RbCleanInstall.Caption := '🧹 Clean Installation';
+  RbCleanInstall.Top := ScaleY(138);
+  RbCleanInstall.Width := ScaleX(20);
+  RbCleanInstall.Height := ScaleY(20);
+  RbCleanInstall.Caption := '';
 
-  LblCleanDesc := TNewStaticText.Create(ExistingInstallPage);
+  LblRbCleanInstall := TLabel.Create(ExistingInstallPage);
+  LblRbCleanInstall.Parent := ExistingInstallPage.Surface;
+  LblRbCleanInstall.AutoSize := False;
+  LblRbCleanInstall.ShowAccelChar := False;
+  LblRbCleanInstall.Left := ScaleX(32);
+  LblRbCleanInstall.Top := ScaleY(140);
+  LblRbCleanInstall.Width := ScaleX(380);
+  LblRbCleanInstall.Height := ScaleY(18);
+  LblRbCleanInstall.Font.Style := [fsBold];
+  LblRbCleanInstall.Font.Size := 9;
+  LblRbCleanInstall.Caption := '🧹 Clean Installation';
+  LblRbCleanInstall.Cursor := crHandPoint;
+  LblRbCleanInstall.OnClick := @OnCleanInstallClick;
+
+  LblCleanDesc := TLabel.Create(ExistingInstallPage);
+  LblCleanDesc.Parent := ExistingInstallPage.Surface;
   LblCleanDesc.AutoSize := False;
-  LblCleanDesc.Left := ScaleX(28);
-  LblCleanDesc.Top := ScaleY(158);
-  LblCleanDesc.Width := ScaleX(395);
   LblCleanDesc.WordWrap := True;
+  LblCleanDesc.ShowAccelChar := False;
+  LblCleanDesc.Left := ScaleX(32);
+  LblCleanDesc.Top := ScaleY(162);
+  LblCleanDesc.Width := ScaleX(380);
+  LblCleanDesc.Height := ScaleY(38);
   LblCleanDesc.Caption :=
     'Completely unregisters and cleans out the previous installation before installing a fresh, pristine copy of URU.';
-  LblCleanDesc.Parent := ExistingInstallPage.Surface;
-  LblCleanDesc.AdjustHeight;
 
   // C. CREATE MODE SELECTION PAGE (Defaults vs Advanced)
   ModePage := CreateCustomPage(ExistingInstallPage.ID, 'Installation Mode', 'Choose how you would like to install URU - Universal aRchiving Utility');
@@ -485,44 +1105,70 @@ begin
   RbDefaults.Parent := ModePage.Surface;
   RbDefaults.Left := ScaleX(8);
   RbDefaults.Top := ScaleY(14);
-  RbDefaults.Width := ScaleX(420);
-  RbDefaults.Height := ScaleY(22);
-  RbDefaults.Font.Style := [fsBold];
-  RbDefaults.Font.Size := 10;
-  RbDefaults.Caption := 'Default Settings (Recommended)';
+  RbDefaults.Width := ScaleX(20);
+  RbDefaults.Height := ScaleY(20);
+  RbDefaults.Caption := '';
   RbDefaults.Checked := True;
 
-  LblDefaultsDesc := TNewStaticText.Create(ModePage);
+  LblRbDefaults := TLabel.Create(ModePage);
+  LblRbDefaults.Parent := ModePage.Surface;
+  LblRbDefaults.AutoSize := False;
+  LblRbDefaults.ShowAccelChar := False;
+  LblRbDefaults.Left := ScaleX(32);
+  LblRbDefaults.Top := ScaleY(16);
+  LblRbDefaults.Width := ScaleX(380);
+  LblRbDefaults.Height := ScaleY(18);
+  LblRbDefaults.Font.Style := [fsBold];
+  LblRbDefaults.Font.Size := 10;
+  LblRbDefaults.Caption := 'Default Settings (Recommended)';
+  LblRbDefaults.Cursor := crHandPoint;
+  LblRbDefaults.OnClick := @OnDefaultsClick;
+
+  LblDefaultsDesc := TLabel.Create(ModePage);
+  LblDefaultsDesc.Parent := ModePage.Surface;
   LblDefaultsDesc.AutoSize := False;
-  LblDefaultsDesc.Left := ScaleX(28);
-  LblDefaultsDesc.Top := ScaleY(40);
-  LblDefaultsDesc.Width := ScaleX(395);
   LblDefaultsDesc.WordWrap := True;
+  LblDefaultsDesc.ShowAccelChar := False;
+  LblDefaultsDesc.Left := ScaleX(32);
+  LblDefaultsDesc.Top := ScaleY(38);
+  LblDefaultsDesc.Width := ScaleX(380);
+  LblDefaultsDesc.Height := ScaleY(48);
   LblDefaultsDesc.Caption :=
     'Fast, recommended setup with complete Windows integration. Installs Desktop GUI, CLI in PATH, Explorer context menus, and archive file associations (.zur, .zip, .tar).';
-  LblDefaultsDesc.Parent := ModePage.Surface;
-  LblDefaultsDesc.AdjustHeight;
 
   RbAdvanced := TNewRadioButton.Create(ModePage);
   RbAdvanced.Parent := ModePage.Surface;
   RbAdvanced.Left := ScaleX(8);
   RbAdvanced.Top := ScaleY(96);
-  RbAdvanced.Width := ScaleX(420);
-  RbAdvanced.Height := ScaleY(22);
-  RbAdvanced.Font.Style := [fsBold];
-  RbAdvanced.Font.Size := 10;
-  RbAdvanced.Caption := 'Advanced Installation';
+  RbAdvanced.Width := ScaleX(20);
+  RbAdvanced.Height := ScaleY(20);
+  RbAdvanced.Caption := '';
 
-  LblAdvancedDesc := TNewStaticText.Create(ModePage);
+  LblRbAdvanced := TLabel.Create(ModePage);
+  LblRbAdvanced.Parent := ModePage.Surface;
+  LblRbAdvanced.AutoSize := False;
+  LblRbAdvanced.ShowAccelChar := False;
+  LblRbAdvanced.Left := ScaleX(32);
+  LblRbAdvanced.Top := ScaleY(98);
+  LblRbAdvanced.Width := ScaleX(380);
+  LblRbAdvanced.Height := ScaleY(18);
+  LblRbAdvanced.Font.Style := [fsBold];
+  LblRbAdvanced.Font.Size := 10;
+  LblRbAdvanced.Caption := 'Advanced Installation';
+  LblRbAdvanced.Cursor := crHandPoint;
+  LblRbAdvanced.OnClick := @OnAdvancedClick;
+
+  LblAdvancedDesc := TLabel.Create(ModePage);
+  LblAdvancedDesc.Parent := ModePage.Surface;
   LblAdvancedDesc.AutoSize := False;
-  LblAdvancedDesc.Left := ScaleX(28);
-  LblAdvancedDesc.Top := ScaleY(122);
-  LblAdvancedDesc.Width := ScaleX(395);
   LblAdvancedDesc.WordWrap := True;
+  LblAdvancedDesc.ShowAccelChar := False;
+  LblAdvancedDesc.Left := ScaleX(32);
+  LblAdvancedDesc.Top := ScaleY(120);
+  LblAdvancedDesc.Width := ScaleX(380);
+  LblAdvancedDesc.Height := ScaleY(48);
   LblAdvancedDesc.Caption :=
     'Full granular control: Choose between System Installation and Portable Installation, select target folder, shortcuts, and integrations.';
-  LblAdvancedDesc.Parent := ModePage.Surface;
-  LblAdvancedDesc.AdjustHeight;
 
   // D. CREATE ADVANCED TYPE PAGE (System vs Portable)
   AdvTypePage := CreateCustomPage(ModePage.ID, 'Advanced Setup Type', 'Select the target deployment architecture');
@@ -531,140 +1177,264 @@ begin
   RbAdvStandard.Parent := AdvTypePage.Surface;
   RbAdvStandard.Left := ScaleX(8);
   RbAdvStandard.Top := ScaleY(14);
-  RbAdvStandard.Width := ScaleX(420);
-  RbAdvStandard.Height := ScaleY(22);
-  RbAdvStandard.Font.Style := [fsBold];
-  RbAdvStandard.Font.Size := 10;
-  RbAdvStandard.Caption := 'System Installation';
+  RbAdvStandard.Width := ScaleX(20);
+  RbAdvStandard.Height := ScaleY(20);
+  RbAdvStandard.Caption := '';
   RbAdvStandard.Checked := True;
 
-  LblAdvStandardDesc := TNewStaticText.Create(AdvTypePage);
+  LblRbAdvStandard := TLabel.Create(AdvTypePage);
+  LblRbAdvStandard.Parent := AdvTypePage.Surface;
+  LblRbAdvStandard.AutoSize := False;
+  LblRbAdvStandard.ShowAccelChar := False;
+  LblRbAdvStandard.Left := ScaleX(32);
+  LblRbAdvStandard.Top := ScaleY(16);
+  LblRbAdvStandard.Width := ScaleX(380);
+  LblRbAdvStandard.Height := ScaleY(18);
+  LblRbAdvStandard.Font.Style := [fsBold];
+  LblRbAdvStandard.Font.Size := 10;
+  LblRbAdvStandard.Caption := 'System Installation';
+  LblRbAdvStandard.Cursor := crHandPoint;
+  LblRbAdvStandard.OnClick := @OnAdvStandardClick;
+
+  LblAdvStandardDesc := TLabel.Create(AdvTypePage);
+  LblAdvStandardDesc.Parent := AdvTypePage.Surface;
   LblAdvStandardDesc.AutoSize := False;
-  LblAdvStandardDesc.Left := ScaleX(28);
-  LblAdvStandardDesc.Top := ScaleY(40);
-  LblAdvStandardDesc.Width := ScaleX(395);
   LblAdvStandardDesc.WordWrap := True;
+  LblAdvStandardDesc.ShowAccelChar := False;
+  LblAdvStandardDesc.Left := ScaleX(32);
+  LblAdvStandardDesc.Top := ScaleY(38);
+  LblAdvStandardDesc.Width := ScaleX(380);
+  LblAdvStandardDesc.Height := ScaleY(48);
   LblAdvStandardDesc.Caption :=
     'Installs into your system directory, registers an uninstaller in Windows Apps & Features, and enables Explorer right-click integration and shortcuts.';
-  LblAdvStandardDesc.Parent := AdvTypePage.Surface;
-  LblAdvStandardDesc.AdjustHeight;
 
   RbAdvPortable := TNewRadioButton.Create(AdvTypePage);
   RbAdvPortable.Parent := AdvTypePage.Surface;
   RbAdvPortable.Left := ScaleX(8);
   RbAdvPortable.Top := ScaleY(96);
-  RbAdvPortable.Width := ScaleX(420);
-  RbAdvPortable.Height := ScaleY(22);
-  RbAdvPortable.Font.Style := [fsBold];
-  RbAdvPortable.Font.Size := 10;
-  RbAdvPortable.Caption := 'Portable Installation';
+  RbAdvPortable.Width := ScaleX(20);
+  RbAdvPortable.Height := ScaleY(20);
+  RbAdvPortable.Caption := '';
 
-  LblAdvPortableDesc := TNewStaticText.Create(AdvTypePage);
+  LblRbAdvPortable := TLabel.Create(AdvTypePage);
+  LblRbAdvPortable.Parent := AdvTypePage.Surface;
+  LblRbAdvPortable.AutoSize := False;
+  LblRbAdvPortable.ShowAccelChar := False;
+  LblRbAdvPortable.Left := ScaleX(32);
+  LblRbAdvPortable.Top := ScaleY(98);
+  LblRbAdvPortable.Width := ScaleX(380);
+  LblRbAdvPortable.Height := ScaleY(18);
+  LblRbAdvPortable.Font.Style := [fsBold];
+  LblRbAdvPortable.Font.Size := 10;
+  LblRbAdvPortable.Caption := 'Portable Installation';
+  LblRbAdvPortable.Cursor := crHandPoint;
+  LblRbAdvPortable.OnClick := @OnAdvPortableClick;
+
+  LblAdvPortableDesc := TLabel.Create(AdvTypePage);
+  LblAdvPortableDesc.Parent := AdvTypePage.Surface;
   LblAdvPortableDesc.AutoSize := False;
-  LblAdvPortableDesc.Left := ScaleX(28);
-  LblAdvPortableDesc.Top := ScaleY(122);
-  LblAdvPortableDesc.Width := ScaleX(395);
   LblAdvPortableDesc.WordWrap := True;
+  LblAdvPortableDesc.ShowAccelChar := False;
+  LblAdvPortableDesc.Left := ScaleX(32);
+  LblAdvPortableDesc.Top := ScaleY(120);
+  LblAdvPortableDesc.Width := ScaleX(380);
+  LblAdvPortableDesc.Height := ScaleY(48);
   LblAdvPortableDesc.Caption :=
     'Extracts a clean, self-contained portable folder (ideal for USB flash drives or external SSDs). Skips all registry modifications, shortcuts, and shell extensions.';
-  LblAdvPortableDesc.Parent := AdvTypePage.Surface;
-  LblAdvPortableDesc.AdjustHeight;
 
-  // E. CREATE INTERACTIVE FEATURE SHOWCASE (On Initial Welcome Screen)
-  WizardForm.WelcomeLabel2.AutoSize := False;
-  WizardForm.WelcomeLabel2.WordWrap := True;
-  WizardForm.WelcomeLabel2.Left := WizardForm.WelcomeLabel1.Left;
-  WizardForm.WelcomeLabel2.Width := WizardForm.WelcomePage.Width - WizardForm.WelcomeLabel2.Left - ScaleX(16);
-  WizardForm.WelcomeLabel2.Top := ScaleY(86);
-  WizardForm.WelcomeLabel2.Height := ScaleY(44);
-  WizardForm.WelcomeLabel2.Caption :=
+  // E. CREATE CUSTOM WELCOME HEADINGS, THEME TOGGLE & FEATURE SHOWCASE
+  WizardForm.WelcomeLabel1.Visible := False;
+  WizardForm.WelcomeLabel2.Visible := False;
+
+  CustomWelcomeTitle := TLabel.Create(WizardForm.WelcomePage);
+  CustomWelcomeTitle.Parent := WizardForm.WelcomePage;
+  CustomWelcomeTitle.AutoSize := False;
+  CustomWelcomeTitle.WordWrap := True;
+  CustomWelcomeTitle.ShowAccelChar := False;
+  CustomWelcomeTitle.Left := ScaleX(176);
+  CustomWelcomeTitle.Top := ScaleY(12);
+  CustomWelcomeTitle.Width := ScaleX(300);
+  CustomWelcomeTitle.Height := ScaleY(46);
+  CustomWelcomeTitle.Font.Size := 12;
+  CustomWelcomeTitle.Font.Style := [fsBold];
+  CustomWelcomeTitle.Caption := 'Welcome to the URU Setup Wizard';
+
+  CustomWelcomeDesc := TLabel.Create(WizardForm.WelcomePage);
+  CustomWelcomeDesc.Parent := WizardForm.WelcomePage;
+  CustomWelcomeDesc.AutoSize := False;
+  CustomWelcomeDesc.WordWrap := True;
+  CustomWelcomeDesc.ShowAccelChar := False;
+  CustomWelcomeDesc.Left := ScaleX(176);
+  CustomWelcomeDesc.Top := ScaleY(62);
+  CustomWelcomeDesc.Width := ScaleX(300);
+  CustomWelcomeDesc.Height := ScaleY(36);
+  CustomWelcomeDesc.Caption :=
     'This will install URU - Universal aRchiving Utility {#AppVersion} on your computer.' + #13#10 +
     'Click Next to continue, or Cancel to exit Setup.';
 
+  // Theme Selector Card on Welcome Page
+  PnlThemeSelector := TPanel.Create(WizardForm.WelcomePage);
+  PnlThemeSelector.Parent := WizardForm.WelcomePage;
+  PnlThemeSelector.Left := ScaleX(176);
+  PnlThemeSelector.Top := ScaleY(102);
+  PnlThemeSelector.Width := ScaleX(300);
+  PnlThemeSelector.Height := ScaleY(28);
+  PnlThemeSelector.BevelKind := bkFlat;
+  PnlThemeSelector.BevelOuter := bvNone;
+  PnlThemeSelector.ParentBackground := False;
+
+  LblThemeHeader := TLabel.Create(PnlThemeSelector);
+  LblThemeHeader.Parent := PnlThemeSelector;
+  LblThemeHeader.AutoSize := False;
+  LblThemeHeader.ShowAccelChar := False;
+  LblThemeHeader.Left := ScaleX(8);
+  LblThemeHeader.Top := ScaleY(6);
+  LblThemeHeader.Width := ScaleX(85);
+  LblThemeHeader.Height := ScaleY(16);
+  LblThemeHeader.Font.Style := [fsBold];
+  LblThemeHeader.Font.Size := 8;
+  LblThemeHeader.Caption := 'Setup Theme:';
+
+  RbThemeDark := TNewRadioButton.Create(PnlThemeSelector);
+  RbThemeDark.Parent := PnlThemeSelector;
+  RbThemeDark.Left := ScaleX(96);
+  RbThemeDark.Top := ScaleY(6);
+  RbThemeDark.Width := ScaleX(16);
+  RbThemeDark.Height := ScaleY(16);
+  RbThemeDark.Caption := '';
+  RbThemeDark.Checked := CurrentThemeIsDark;
+  RbThemeDark.OnClick := @OnThemeRadioClick;
+
+  LblRbThemeDark := TLabel.Create(PnlThemeSelector);
+  LblRbThemeDark.Parent := PnlThemeSelector;
+  LblRbThemeDark.AutoSize := False;
+  LblRbThemeDark.ShowAccelChar := False;
+  LblRbThemeDark.Left := ScaleX(116);
+  LblRbThemeDark.Top := ScaleY(6);
+  LblRbThemeDark.Width := ScaleX(65);
+  LblRbThemeDark.Height := ScaleY(16);
+  LblRbThemeDark.Font.Size := 8;
+  LblRbThemeDark.Caption := '🌙 Dark';
+  LblRbThemeDark.Cursor := crHandPoint;
+  LblRbThemeDark.OnClick := @OnThemeDarkLblClick;
+
+  RbThemeLight := TNewRadioButton.Create(PnlThemeSelector);
+  RbThemeLight.Parent := PnlThemeSelector;
+  RbThemeLight.Left := ScaleX(185);
+  RbThemeLight.Top := ScaleY(6);
+  RbThemeLight.Width := ScaleX(16);
+  RbThemeLight.Height := ScaleY(16);
+  RbThemeLight.Caption := '';
+  RbThemeLight.Checked := not CurrentThemeIsDark;
+  RbThemeLight.OnClick := @OnThemeRadioClick;
+
+  LblRbThemeLight := TLabel.Create(PnlThemeSelector);
+  LblRbThemeLight.Parent := PnlThemeSelector;
+  LblRbThemeLight.AutoSize := False;
+  LblRbThemeLight.ShowAccelChar := False;
+  LblRbThemeLight.Left := ScaleX(205);
+  LblRbThemeLight.Top := ScaleY(6);
+  LblRbThemeLight.Width := ScaleX(65);
+  LblRbThemeLight.Height := ScaleY(16);
+  LblRbThemeLight.Font.Size := 8;
+  LblRbThemeLight.Caption := '☀️ Light';
+  LblRbThemeLight.Cursor := crHandPoint;
+  LblRbThemeLight.OnClick := @OnThemeLightLblClick;
+
+  // Feature Showcase Billboard Card
   BbPanel := TPanel.Create(WizardForm.WelcomePage);
   BbPanel.Parent := WizardForm.WelcomePage;
-  BbPanel.Left := WizardForm.WelcomeLabel2.Left;
-  BbPanel.Top := WizardForm.WelcomeLabel2.Top + WizardForm.WelcomeLabel2.Height + ScaleY(8);
-  BbPanel.Width := WizardForm.WelcomeLabel2.Width;
-  BbPanel.Height := ScaleY(138);
+  BbPanel.Left := ScaleX(176);
+  BbPanel.Top := ScaleY(134);
+  BbPanel.Width := ScaleX(300);
+  BbPanel.Height := ScaleY(148);
   BbPanel.BevelKind := bkFlat;
   BbPanel.BevelOuter := bvNone;
   BbPanel.ParentBackground := False;
 
   BbTitleLabel := TLabel.Create(BbPanel);
   BbTitleLabel.Parent := BbPanel;
-  BbTitleLabel.Left := ScaleX(14);
-  BbTitleLabel.Top := ScaleY(10);
-  BbTitleLabel.Width := BbPanel.Width - ScaleX(100);
+  BbTitleLabel.AutoSize := False;
+  BbTitleLabel.ShowAccelChar := False;
+  BbTitleLabel.Left := ScaleX(12);
+  BbTitleLabel.Top := ScaleY(8);
+  BbTitleLabel.Width := ScaleX(195);
+  BbTitleLabel.Height := ScaleY(18);
   BbTitleLabel.Font.Style := [fsBold];
   BbTitleLabel.Font.Size := 9;
-  BbTitleLabel.StyleElements := BbTitleLabel.StyleElements - [seFont];
 
   BbCounterLabel := TLabel.Create(BbPanel);
   BbCounterLabel.Parent := BbPanel;
-  BbCounterLabel.Left := BbPanel.Width - ScaleX(85);
-  BbCounterLabel.Top := ScaleY(11);
-  BbCounterLabel.Width := ScaleX(72);
+  BbCounterLabel.AutoSize := False;
+  BbCounterLabel.ShowAccelChar := False;
+  BbCounterLabel.Left := ScaleX(215);
+  BbCounterLabel.Top := ScaleY(8);
+  BbCounterLabel.Width := ScaleX(75);
+  BbCounterLabel.Height := ScaleY(16);
   BbCounterLabel.Alignment := taRightJustify;
   BbCounterLabel.Font.Size := 8;
   BbCounterLabel.Font.Style := [fsBold];
-  BbCounterLabel.StyleElements := BbCounterLabel.StyleElements - [seFont];
 
-  BbDescLabel := TNewStaticText.Create(BbPanel);
-  BbDescLabel.AutoSize := False;
-  BbDescLabel.Left := ScaleX(14);
-  BbDescLabel.Top := ScaleY(34);
-  BbDescLabel.Width := BbPanel.Width - ScaleX(28);
-  BbDescLabel.WordWrap := True;
-  BbDescLabel.Font.Size := 9;
-  BbDescLabel.StyleElements := BbDescLabel.StyleElements - [seFont];
+  BbDescLabel := TLabel.Create(BbPanel);
   BbDescLabel.Parent := BbPanel;
-
-  if IsDarkInstallMode then
-  begin
-    BbPanel.Color := StrToColor('#1E293B');
-    BbTitleLabel.Font.Color := StrToColor('#F8FAFC');
-    BbDescLabel.Font.Color := StrToColor('#CBD5E1');
-    BbCounterLabel.Font.Color := StrToColor('#38BDF8');
-  end
-  else
-  begin
-    BbPanel.Color := StrToColor('#F1F5F9');
-    BbTitleLabel.Font.Color := StrToColor('#0F172A');
-    BbDescLabel.Font.Color := StrToColor('#1E293B');
-    BbCounterLabel.Font.Color := StrToColor('#0284C7');
-  end;
+  BbDescLabel.AutoSize := False;
+  BbDescLabel.WordWrap := True;
+  BbDescLabel.ShowAccelChar := False;
+  BbDescLabel.Left := ScaleX(12);
+  BbDescLabel.Top := ScaleY(30);
+  BbDescLabel.Width := ScaleX(276);
+  BbDescLabel.Height := ScaleY(70);
+  BbDescLabel.Font.Size := 9;
 
   BbPrevBtn := TNewButton.Create(BbPanel);
   BbPrevBtn.Parent := BbPanel;
-  BbPrevBtn.Left := ScaleX(14);
-  BbPrevBtn.Top := ScaleY(104);
-  BbPrevBtn.Width := ScaleX(70);
-  BbPrevBtn.Height := ScaleY(24);
+  BbPrevBtn.Left := ScaleX(12);
+  BbPrevBtn.Top := ScaleY(110);
+  BbPrevBtn.Width := ScaleX(72);
+  BbPrevBtn.Height := ScaleY(26);
   BbPrevBtn.Caption := '◀ Prev';
   BbPrevBtn.OnClick := @OnPrevSlideClick;
 
   BbNextBtn := TNewButton.Create(BbPanel);
   BbNextBtn.Parent := BbPanel;
   BbNextBtn.Left := ScaleX(90);
-  BbNextBtn.Top := ScaleY(104);
-  BbNextBtn.Width := ScaleX(70);
-  BbNextBtn.Height := ScaleY(24);
+  BbNextBtn.Top := ScaleY(110);
+  BbNextBtn.Width := ScaleX(72);
+  BbNextBtn.Height := ScaleY(26);
   BbNextBtn.Caption := 'Next ▶';
   BbNextBtn.OnClick := @OnNextSlideClick;
 
   CurrentSlideIndex := 0;
   UpdateBillboardSlide(0);
 
-  // F. CREATE FINISHED SPONSOR CALLOUT CARD (On Finished Page)
-  WizardForm.FinishedLabel.AutoSize := False;
-  WizardForm.FinishedLabel.WordWrap := True;
-  WizardForm.FinishedLabel.Left := WizardForm.FinishedHeadingLabel.Left;
-  WizardForm.FinishedLabel.Width := WizardForm.FinishedPage.Width - WizardForm.FinishedHeadingLabel.Left - ScaleX(16);
-  WizardForm.FinishedLabel.Top := ScaleY(86);
-  WizardForm.FinishedLabel.Height := ScaleY(44);
-  WizardForm.FinishedLabel.Caption :=
-    'Setup has finished installing URU on your computer.' + #13#10 +
+  // F. CREATE CUSTOM FINISHED HEADINGS & SPONSOR CALLOUT CARD
+  WizardForm.FinishedHeadingLabel.Visible := False;
+  WizardForm.FinishedLabel.Visible := False;
+
+  CustomFinishedTitle := TLabel.Create(WizardForm.FinishedPage);
+  CustomFinishedTitle.Parent := WizardForm.FinishedPage;
+  CustomFinishedTitle.AutoSize := False;
+  CustomFinishedTitle.WordWrap := True;
+  CustomFinishedTitle.ShowAccelChar := False;
+  CustomFinishedTitle.Left := ScaleX(176);
+  CustomFinishedTitle.Top := ScaleY(12);
+  CustomFinishedTitle.Width := ScaleX(300);
+  CustomFinishedTitle.Height := ScaleY(46);
+  CustomFinishedTitle.Font.Size := 12;
+  CustomFinishedTitle.Font.Style := [fsBold];
+  CustomFinishedTitle.Caption := 'Completing the URU Setup Wizard';
+
+  CustomFinishedDesc := TLabel.Create(WizardForm.FinishedPage);
+  CustomFinishedDesc.Parent := WizardForm.FinishedPage;
+  CustomFinishedDesc.AutoSize := False;
+  CustomFinishedDesc.WordWrap := True;
+  CustomFinishedDesc.ShowAccelChar := False;
+  CustomFinishedDesc.Left := ScaleX(176);
+  CustomFinishedDesc.Top := ScaleY(62);
+  CustomFinishedDesc.Width := ScaleX(300);
+  CustomFinishedDesc.Height := ScaleY(36);
+  CustomFinishedDesc.Caption :=
+    'Setup has completed installing URU on your computer.' + #13#10 +
     'Click Finish to complete installation.';
 
   FinishedSponsorPanel := TPanel.Create(WizardForm.FinishedPage);
@@ -672,55 +1442,44 @@ begin
   FinishedSponsorPanel.ParentBackground := False;
   FinishedSponsorPanel.BevelKind := bkFlat;
   FinishedSponsorPanel.BevelOuter := bvNone;
-  FinishedSponsorPanel.Left := WizardForm.FinishedHeadingLabel.Left;
-  FinishedSponsorPanel.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(8);
-  FinishedSponsorPanel.Width := WizardForm.FinishedLabel.Width;
-  FinishedSponsorPanel.Height := ScaleY(104);
+  FinishedSponsorPanel.Left := ScaleX(176);
+  FinishedSponsorPanel.Top := ScaleY(104);
+  FinishedSponsorPanel.Width := ScaleX(300);
+  FinishedSponsorPanel.Height := ScaleY(138);
 
   SponsorTitle := TLabel.Create(FinishedSponsorPanel);
   SponsorTitle.Parent := FinishedSponsorPanel;
-  SponsorTitle.StyleElements := SponsorTitle.StyleElements - [seFont];
+  SponsorTitle.AutoSize := False;
+  SponsorTitle.ShowAccelChar := False;
   SponsorTitle.Left := ScaleX(12);
   SponsorTitle.Top := ScaleY(8);
-  SponsorTitle.Width := FinishedSponsorPanel.Width - ScaleX(24);
+  SponsorTitle.Width := ScaleX(276);
+  SponsorTitle.Height := ScaleY(18);
   SponsorTitle.Font.Style := [fsBold];
   SponsorTitle.Font.Size := 9;
   SponsorTitle.Caption := 'Universal aRchiving Utility (URU) Development';
 
-  SponsorLabel := TNewStaticText.Create(FinishedSponsorPanel);
+  SponsorLabel := TLabel.Create(FinishedSponsorPanel);
   SponsorLabel.Parent := FinishedSponsorPanel;
-  SponsorLabel.StyleElements := SponsorLabel.StyleElements - [seFont];
   SponsorLabel.AutoSize := False;
   SponsorLabel.WordWrap := True;
+  SponsorLabel.ShowAccelChar := False;
   SponsorLabel.Left := ScaleX(12);
   SponsorLabel.Top := ScaleY(28);
-  SponsorLabel.Width := FinishedSponsorPanel.Width - ScaleX(24);
-  SponsorLabel.Height := ScaleY(38);
+  SponsorLabel.Width := ScaleX(276);
+  SponsorLabel.Height := ScaleY(60);
   SponsorLabel.Font.Size := 8;
   SponsorLabel.Caption :=
     'URU is proudly developed as free, open-source software by Project Architect Saleesh. ' +
     'Support continuous algorithmic research, hardware SIMD optimizations, and maintenance.';
 
-  if IsDarkInstallMode then
-  begin
-    FinishedSponsorPanel.Color := StrToColor('#064E3B');
-    SponsorTitle.Font.Color := StrToColor('#34D399');
-    SponsorLabel.Font.Color := StrToColor('#E2E8F0');
-  end
-  else
-  begin
-    FinishedSponsorPanel.Color := StrToColor('#F0FDF4');
-    SponsorTitle.Font.Color := StrToColor('#166534');
-    SponsorLabel.Font.Color := StrToColor('#334155');
-  end;
-
   BtnSponsorDonate := TNewButton.Create(FinishedSponsorPanel);
   BtnSponsorDonate.Parent := FinishedSponsorPanel;
   BtnSponsorDonate.Left := ScaleX(12);
-  BtnSponsorDonate.Top := ScaleY(70);
+  BtnSponsorDonate.Top := ScaleY(96);
   BtnSponsorDonate.Width := FinishedSponsorPanel.Width - ScaleX(24);
-  BtnSponsorDonate.Height := ScaleY(26);
-  BtnSponsorDonate.Caption := '💚  Sponsor / Donate (github.com/sponsors/saleesh4u)';
+  BtnSponsorDonate.Height := ScaleY(32);
+  BtnSponsorDonate.Caption := '💚  Sponsor & Support Development (GitHub)';
   BtnSponsorDonate.OnClick := @OnSponsorButtonClick;
 
   if WizardForm.RunList <> nil then
@@ -730,49 +1489,106 @@ begin
     WizardForm.RunList.Width := FinishedSponsorPanel.Width;
     WizardForm.RunList.Height := ScaleY(36);
   end;
+
+  // Sizing and positioning setup
+  ResizeWelcomeElements;
+
+  // Apply complete theme styling to all controls
+  ApplyModernTheme;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
+var
+  TargetWidth: Integer;
 begin
+  ApplyModernTheme;
+
+  if WizardForm.PageNameLabel <> nil then
+  begin
+    WizardForm.PageNameLabel.StyleElements := [];
+    if CurrentThemeIsDark then
+      WizardForm.PageNameLabel.Font.Color := DARK_TEXT_PRIMARY
+    else
+      WizardForm.PageNameLabel.Font.Color := LIGHT_TEXT_PRIMARY;
+    WizardForm.PageNameLabel.Font.Style := [fsBold];
+  end;
+
+  if WizardForm.PageDescriptionLabel <> nil then
+  begin
+    WizardForm.PageDescriptionLabel.StyleElements := [];
+    if CurrentThemeIsDark then
+      WizardForm.PageDescriptionLabel.Font.Color := DARK_TEXT_SECONDARY
+    else
+      WizardForm.PageDescriptionLabel.Font.Color := LIGHT_TEXT_SECONDARY;
+  end;
+
   if CurPageID = wpFinished then
   begin
-    WizardForm.FinishedLabel.AutoSize := False;
-    WizardForm.FinishedLabel.WordWrap := True;
-    WizardForm.FinishedLabel.Left := WizardForm.FinishedHeadingLabel.Left;
-    WizardForm.FinishedLabel.Width := WizardForm.FinishedPage.Width - WizardForm.FinishedHeadingLabel.Left - ScaleX(16);
-    WizardForm.FinishedLabel.Top := ScaleY(86);
-    WizardForm.FinishedLabel.Height := ScaleY(44);
-    WizardForm.FinishedLabel.Caption :=
-      'Setup has completed installing URU on your computer.' + #13#10 +
-      'Click Finish to complete installation.';
-
-    FinishedSponsorPanel.Left := WizardForm.FinishedHeadingLabel.Left;
-    FinishedSponsorPanel.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(8);
-    FinishedSponsorPanel.Width := WizardForm.FinishedLabel.Width;
-
-    if WizardForm.RunList <> nil then
-    begin
-      WizardForm.RunList.Left := FinishedSponsorPanel.Left;
-      WizardForm.RunList.Top := FinishedSponsorPanel.Top + FinishedSponsorPanel.Height + ScaleY(8);
-      WizardForm.RunList.Width := FinishedSponsorPanel.Width;
-      WizardForm.RunList.Height := ScaleY(36);
-    end;
+    WizardForm.FinishedHeadingLabel.Visible := False;
+    WizardForm.FinishedLabel.Visible := False;
+    ResizeFinishedElements;
   end
   else if CurPageID = wpWelcome then
   begin
-    WizardForm.WelcomeLabel2.AutoSize := False;
-    WizardForm.WelcomeLabel2.WordWrap := True;
-    WizardForm.WelcomeLabel2.Left := WizardForm.WelcomeLabel1.Left;
-    WizardForm.WelcomeLabel2.Width := WizardForm.WelcomePage.Width - WizardForm.WelcomeLabel2.Left - ScaleX(16);
-    WizardForm.WelcomeLabel2.Top := ScaleY(86);
-    WizardForm.WelcomeLabel2.Height := ScaleY(44);
-    WizardForm.WelcomeLabel2.Caption :=
-      'This will install URU - Universal aRchiving Utility {#AppVersion} on your computer.' + #13#10 +
-      'Click Next to continue, or Cancel to exit Setup.';
+    WizardForm.WelcomeLabel1.Visible := False;
+    WizardForm.WelcomeLabel2.Visible := False;
+    ResizeWelcomeElements;
+  end
+  else if (ExistingInstallPage <> nil) and (CurPageID = ExistingInstallPage.ID) then
+  begin
+    TargetWidth := ExistingInstallPage.Surface.Width - ScaleX(48);
+    if TargetWidth < ScaleX(400) then TargetWidth := ScaleX(410);
 
-    BbPanel.Left := WizardForm.WelcomeLabel2.Left;
-    BbPanel.Top := WizardForm.WelcomeLabel2.Top + WizardForm.WelcomeLabel2.Height + ScaleY(8);
-    BbPanel.Width := WizardForm.WelcomeLabel2.Width;
+    if PnlExistingInfo <> nil then PnlExistingInfo.Width := TargetWidth + ScaleX(32);
+    if LblExistingInfo <> nil then LblExistingInfo.Width := TargetWidth + ScaleX(8);
+    if LblRbUpgrade <> nil then LblRbUpgrade.Width := TargetWidth;
+    if LblUpgradeDesc <> nil then
+    begin
+      LblUpgradeDesc.Width := TargetWidth;
+      LblUpgradeDesc.Height := ScaleY(44);
+    end;
+    if LblRbCleanInstall <> nil then LblRbCleanInstall.Width := TargetWidth;
+    if LblCleanDesc <> nil then
+    begin
+      LblCleanDesc.Width := TargetWidth;
+      LblCleanDesc.Height := ScaleY(44);
+    end;
+  end
+  else if (ModePage <> nil) and (CurPageID = ModePage.ID) then
+  begin
+    TargetWidth := ModePage.Surface.Width - ScaleX(48);
+    if TargetWidth < ScaleX(400) then TargetWidth := ScaleX(410);
+
+    if LblRbDefaults <> nil then LblRbDefaults.Width := TargetWidth;
+    if LblDefaultsDesc <> nil then
+    begin
+      LblDefaultsDesc.Width := TargetWidth;
+      LblDefaultsDesc.Height := ScaleY(52);
+    end;
+    if LblRbAdvanced <> nil then LblRbAdvanced.Width := TargetWidth;
+    if LblAdvancedDesc <> nil then
+    begin
+      LblAdvancedDesc.Width := TargetWidth;
+      LblAdvancedDesc.Height := ScaleY(52);
+    end;
+  end
+  else if (AdvTypePage <> nil) and (CurPageID = AdvTypePage.ID) then
+  begin
+    TargetWidth := AdvTypePage.Surface.Width - ScaleX(48);
+    if TargetWidth < ScaleX(400) then TargetWidth := ScaleX(410);
+
+    if LblRbAdvStandard <> nil then LblRbAdvStandard.Width := TargetWidth;
+    if LblAdvStandardDesc <> nil then
+    begin
+      LblAdvStandardDesc.Width := TargetWidth;
+      LblAdvStandardDesc.Height := ScaleY(52);
+    end;
+    if LblRbAdvPortable <> nil then LblRbAdvPortable.Width := TargetWidth;
+    if LblAdvPortableDesc <> nil then
+    begin
+      LblAdvPortableDesc.Width := TargetWidth;
+      LblAdvPortableDesc.Height := ScaleY(52);
+    end;
   end;
 end;
 
@@ -935,6 +1751,8 @@ begin
   RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\SystemFileAssociations\' + Ext + '\shell\URU');
 end;
 
+procedure RestartWindowsExplorer; forward;
+
 // ==============================================================================
 // INSTALLATION EXECUTION & POST-INSTALLATION HOOKS
 // ==============================================================================
@@ -957,6 +1775,22 @@ begin
     LastSlideTick := GetTickCount;
     CurrentSlideIndex := 0;
     UpdateBillboardSlide(0);
+
+    // Terminate any running URU instances to prevent file locking
+    Exec('taskkill.exe', '/f /im UruApp.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('taskkill.exe', '/f /im uru.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
+    // Unregister COM shell extension and rename locked DLL to allow seamless in-place binary overwrite
+    if FileExists(ExpandConstant('{app}\UruShellExt.dll')) then
+    begin
+      Exec('regsvr32.exe', '/u /s "' + ExpandConstant('{app}\UruShellExt.dll') + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      RenameFile(ExpandConstant('{app}\UruShellExt.dll'), ExpandConstant('{app}\UruShellExt.dll.old'));
+    end;
+    if (ExistingInstallPath <> '') and FileExists(ExistingInstallPath + '\UruShellExt.dll') then
+    begin
+      Exec('regsvr32.exe', '/u /s "' + ExistingInstallPath + '\UruShellExt.dll"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      RenameFile(ExistingInstallPath + '\UruShellExt.dll', ExistingInstallPath + '\UruShellExt.dll.old');
+    end;
 
     // CLEAN INSTALLATION HANDLING: Remove previous installation before extracting new files
     if ExistingInstallFound and (RbCleanInstall <> nil) and RbCleanInstall.Checked then
@@ -1039,20 +1873,45 @@ begin
     // Dynamic context menu for both Classic Windows Explorer and Windows 11 Modern Explorer
     if IsDefaultsMode or WizardIsTaskSelected('shellext') then
     begin
-      // Purge any legacy static subcommands that would otherwise override the dynamic COM extension
-      RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\*\shell\URU\shell');
-      RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\Directory\shell\URU\shell');
-      RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\Folder\shell\URU\shell');
-      RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\Drive\shell\URU\shell');
-      RegDeleteValue(HKEY_CURRENT_USER, 'Software\Classes\*\shell\URU', 'SubCommands');
-      RegDeleteValue(HKEY_CURRENT_USER, 'Software\Classes\Directory\shell\URU', 'SubCommands');
-      RegDeleteValue(HKEY_CURRENT_USER, 'Software\Classes\Folder\shell\URU', 'SubCommands');
-      RegDeleteValue(HKEY_CURRENT_USER, 'Software\Classes\Drive\shell\URU', 'SubCommands');
+      // Purge any legacy or static shell\URU keys that create duplicate iconless entries in Explorer
+      RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\*\shell\URU');
+      RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\Directory\shell\URU');
+      RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\Folder\shell\URU');
+      RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\Drive\shell\URU');
+      RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\Directory\Background\shell\URU');
+      RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\AllFilesystemObjects\shell\URU');
+      RegDeleteKeyIncludingSubkeys(HKEY_LOCAL_MACHINE, 'Software\Classes\*\shell\URU');
+      RegDeleteKeyIncludingSubkeys(HKEY_LOCAL_MACHINE, 'Software\Classes\Directory\shell\URU');
+      RegDeleteKeyIncludingSubkeys(HKEY_LOCAL_MACHINE, 'Software\Classes\Folder\shell\URU');
+      RegDeleteKeyIncludingSubkeys(HKEY_LOCAL_MACHINE, 'Software\Classes\Drive\shell\URU');
+      RegDeleteKeyIncludingSubkeys(HKEY_LOCAL_MACHINE, 'Software\Classes\Directory\Background\shell\URU');
+      RegDeleteKeyIncludingSubkeys(HKEY_LOCAL_MACHINE, 'Software\Classes\AllFilesystemObjects\shell\URU');
+
+      // Register App Paths so Explorer and shell extension always resolve UruApp.exe and uru.exe
+      RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\App Paths\UruApp.exe', '', AppExe);
+      RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\App Paths\UruApp.exe', 'Path', AppDir);
+      RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\App Paths\uru.exe', '', CliExe);
+      RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\App Paths\uru.exe', 'Path', AppDir);
 
       if FileExists(ShellExtDll) then
       begin
         Exec('regsvr32.exe', '/s "' + ShellExtDll + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
       end;
+
+      // Register Windows 11 Modern Top-Level Context Menu (Sparse Package MSIX)
+      if FileExists(AppDir + '\register_sparse_package.ps1') then
+      begin
+        Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + AppDir + '\register_sparse_package.ps1" -Silent', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      end;
+
+      // Register "Open folder in URU" context menu verb for folders and backgrounds
+      RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Classes\Directory\shell\OpenInUru', '', 'Open folder in URU');
+      RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Classes\Directory\shell\OpenInUru', 'Icon', AppIcon);
+      RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Classes\Directory\shell\OpenInUru\command', '', '"' + AppExe + '" "%1"');
+
+      RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Classes\Directory\Background\shell\OpenInUru', '', 'Open folder in URU');
+      RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Classes\Directory\Background\shell\OpenInUru', 'Icon', AppIcon);
+      RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Classes\Directory\Background\shell\OpenInUru\command', '', '"' + AppExe + '" "%V"');
     end;
 
     // 3. Add to User PATH
@@ -1079,7 +1938,34 @@ begin
 
     // 5. Notify Explorer of Shell/Association Changes
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
+
+    // 6. Gracefully reload Windows Explorer to reflect registered shell extensions & associations
+    RestartWindowsExplorer;
   end;
+end;
+
+procedure RestartWindowsExplorer;
+var
+  ResultCode: Integer;
+begin
+  try
+    // 1. Notify Windows Shell of file association & extension changes
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
+
+    // 2. Launch Explorer using ShellExec with SW_SHOWNORMAL (never SW_HIDE!)
+    ShellExec('open', ExpandConstant('{win}\explorer.exe'), '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
+
+    // 3. Robust PowerShell check: if explorer process is absent, launch it immediately
+    Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+         '-NoProfile -ExecutionPolicy Bypass -Command "if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process (Join-Path $env:windir ''explorer.exe'') }"',
+         '', SW_HIDE, ewNoWait, ResultCode);
+  except
+  end;
+end;
+
+function NeedRestart(): Boolean;
+begin
+  Result := False; // Never reboot the computer!
 end;
 
 // ==============================================================================
@@ -1094,6 +1980,8 @@ begin
   RegDeleteKeyIncludingSubkeys(RootKey, 'Software\Classes\Drive\shell\URU');
   RegDeleteKeyIncludingSubkeys(RootKey, 'Software\Classes\Directory\Background\shell\URU');
   RegDeleteKeyIncludingSubkeys(RootKey, 'Software\Classes\AllFilesystemObjects\shell\URU');
+  RegDeleteKeyIncludingSubkeys(RootKey, 'Software\Classes\Directory\shell\OpenInUru');
+  RegDeleteKeyIncludingSubkeys(RootKey, 'Software\Classes\Directory\Background\shell\OpenInUru');
 
   // 2. Classic shellex ContextMenuHandlers (both 'UruShellExt' and 'URU')
   RegDeleteKeyIncludingSubkeys(RootKey, 'Software\Classes\*\shellex\ContextMenuHandlers\UruShellExt');
@@ -1163,6 +2051,9 @@ begin
       Exec('regsvr32.exe', '/u /s "' + ShellExtDll + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     end;
 
+    // Unregister Windows 11 Sparse Package
+    Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -Command "Get-AppxPackage -Name ''URU.Archiving.Suite'' -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
     // 3. Nuclear Purge from both HKEY_CURRENT_USER and HKEY_LOCAL_MACHINE
     PurgeUruFromHive(HKEY_CURRENT_USER);
     PurgeUruFromHive(HKEY_LOCAL_MACHINE);
@@ -1199,7 +2090,7 @@ begin
     DeleteFile(ExpandConstant('{autodesktop}\{#ShortAppName}.lnk'));
     DelTree(ExpandConstant('{autoprograms}\{#ShortAppName}'), True, True, True);
 
-    // Notify Explorer of change
-    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
+    // Refresh Windows Explorer cleanly to immediately clear all context menus without machine reboot
+    RestartWindowsExplorer;
   end;
 end;

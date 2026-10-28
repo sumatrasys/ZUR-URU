@@ -16,6 +16,8 @@ namespace UruApp.Models
         public string Name { get; set; } = "";
         public string FullPath { get; set; } = "";
         public bool IsDirectory { get; set; }
+        public bool IsArchiveContainer { get; set; }
+        public bool IsEstimatedTarget { get; set; }
         public ulong Size { get; set; }
         public ulong? CompressedSize { get; set; }
         public ulong? PackedSize { get => CompressedSize; set => CompressedSize = value; }
@@ -32,14 +34,23 @@ namespace UruApp.Models
         public bool IsPolyglot { get; set; }
         public string? ComplianceNotice { get; set; }
 
-        public string DisplaySize => IsDirectory ? "" : FormatBytes(Size);
-        public string DisplayPacked => (CompressedSize.HasValue && !IsDirectory) ? FormatBytes(CompressedSize.Value) : "";
+        public string DisplaySize => IsDirectory ? (Size > 0 ? FormatBytes(Size) : "") : FormatBytes(Size);
+        public string DisplayPacked
+        {
+            get
+            {
+                if (IsDirectory || !CompressedSize.HasValue) return "";
+                if (IsEstimatedTarget) return $"~{FormatBytes(CompressedSize.Value)}";
+                return FormatBytes(CompressedSize.Value);
+            }
+        }
         public string DisplayRatio
         {
             get
             {
                 if (IsDirectory || Size == 0 || !CompressedSize.HasValue) return "";
                 double ratio = (double)CompressedSize.Value / Size * 100.0;
+                if (IsEstimatedTarget) return $"~{ratio:F1}%";
                 return $"{ratio:F1}%";
             }
         }

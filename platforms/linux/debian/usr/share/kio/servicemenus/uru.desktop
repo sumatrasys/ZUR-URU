@@ -1,0 +1,27 @@
+[Desktop Entry]
+Type=Service
+ServiceTypes=KonqPopupMenu/Plugin
+MimeType=all/allfiles;inode/directory;application/x-zur;application/zip;application/x-tar;application/x-zstd;application/x-gzip;
+Actions=UruCompress;UruExtract;UruTest;UruDlpScan;
+X-KDE-Submenu=URU Archiving Suite
+X-KDE-Priority=TopLevel
+
+[Desktop Action UruCompress]
+Name=Compress to .ZUR (High-Ratio Deduplication)
+Icon=uru
+Exec=uru a "%f.zur" %F
+
+[Desktop Action UruExtract]
+Name=Extract Here (Sanitized with Zero-Trust)
+Icon=uru
+Exec=uru x %f
+
+[Desktop Action UruTest]
+Name=Test Archive Integrity & Checksums
+Icon=uru
+Exec=uru t %f
+
+[Desktop Action UruDlpScan]
+Name=Audit for Leaked Secrets & Tokens (DLP)
+Icon=uru
+Exec=uru dlp %f

@@ -32,7 +32,16 @@ pub enum PolicyError {
 
     #[error("Cloaked executable attack detected: {0} masquerades as non-executable content")]
     CloakedExecutable(String),
+
+    #[error("CDR document sanitization error: {0}")]
+    SanitizationError(String),
 }
+
+pub mod dlp;
+pub use dlp::{Confidence, DlpScanner, SecretFinding, SecretKind};
+
+pub mod cdr;
+pub use cdr::{CdrReport, CdrSanitizer, SanitizedThreat};
 
 /// Tokenized canonical path representing an entry inside an archive.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -162,6 +171,8 @@ pub struct ExtractionPolicy {
     pub propagate_motw: bool,
     /// Whether to quarantine or reject cloaked executable files (Default: true)
     pub quarantine_cloaked_files: bool,
+    /// Whether to run Content Disarm & Reconstruction (CDR) on extracted documents (Default: false)
+    pub sanitize_documents: bool,
 }
 
 impl Default for ExtractionPolicy {
@@ -173,6 +184,7 @@ impl Default for ExtractionPolicy {
             allow_symlinks: false,
             propagate_motw: true,
             quarantine_cloaked_files: true,
+            sanitize_documents: false,
         }
     }
 }

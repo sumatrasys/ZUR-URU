@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=URU Archive Manager
+Comment=Universal aRchiving Utility and Next-Gen ZUR Manager
+GenericName=Archive Manager
+Exec=uru %F
+Terminal=true
+Icon=uru
+Type=Application
+Categories=Utility;Archiving;Compression;System;
+MimeType=application/x-zur;application/x-urpatch;application/zip;application/x-tar;application/x-compressed-tar;application/x-zstd;application/x-gzip;application/x-7z-compressed;
+Keywords=archive;compress;decompress;zip;tar;zstd;zur;deduplication;backup;

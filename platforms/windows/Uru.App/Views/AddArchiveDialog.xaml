@@ -95,6 +95,7 @@
                                 <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                     <TextBlock Text="Archive format:" FontWeight="SemiBold" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,8" />
                                     <RadioButton x:Name="RadioZur" Content=".zur  (Next-Gen Merkle Deduplication)" IsChecked="True" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,6" Checked="Format_Checked" />
+                                    <RadioButton x:Name="Radio7z" Content=".7z   (High-Ratio LZMA2 Solid Archive)" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,6" Checked="Format_Checked" />
                                     <RadioButton x:Name="RadioZip" Content=".zip  (Universal Compatibility)" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,6" Checked="Format_Checked" />
                                     <RadioButton x:Name="RadioTarZst" Content=".tar.zst (Ultra-High Ratio Stream)" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,6" Checked="Format_Checked" />
                                     <RadioButton x:Name="RadioTarGz" Content=".tar.gz  (POSIX Gzip Stream)" Foreground="{StaticResource TextPrimaryBrush}" Checked="Format_Checked" />
@@ -127,6 +128,7 @@
                             <CheckBox x:Name="ChkTestArchived" Content="Test archived files upon completion" IsChecked="True" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,6" />
                             <CheckBox x:Name="ChkLockArchive" Content="Lock archive (prevent modification)" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,6" />
                             <CheckBox x:Name="ChkCreateSfx" Content="Create SFX executable (.exe)" Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <CheckBox x:Name="ChkPostQuantum" Content="Post-Quantum Envelope (NIST FIPS 203 / ML-KEM)" IsChecked="True" Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold" Margin="0,0,0,6" />
                         </UniformGrid>
 
                         <!-- Volume Splitting & Dictionary Size -->

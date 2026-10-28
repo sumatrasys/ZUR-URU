@@ -148,6 +148,29 @@ namespace UruApp.Models
         public bool CheckForUpdatesMonthly { get; set; } = true;
         public DateTime? LastUpdateCheckUtc { get; set; } = null;
 
+        // 7. Explorer Customizable Columns Visibility
+        public bool ShowColFormat { get; set; } = true;
+        public bool ShowColStatus { get; set; } = true;
+        public bool ShowColPackedSize { get; set; } = true;
+        public bool ShowColUnpackedSize { get; set; } = true;
+        public bool ShowColRatio { get; set; } = true;
+        public bool ShowColModified { get; set; } = true;
+        public bool ShowColMethod { get; set; } = true;
+        public bool ShowColCrc { get; set; } = true;
+
+        // 8. Dual-Track Ultrafuturistic Engine & Experimental Algorithm Lab
+        // 0 = Proven Default, 1 = Experimental
+        public int CdcEngineMode { get; set; } = 0; // 0=FastCDC (Proven Default), 1=VectorCDC (Experimental AVX-512)
+        public int ResemblanceMode { get; set; } = 0; // 0=Exact Match Only (Proven Default), 1=Odess Resemblance Delta (Experimental)
+        public int ColumnarMode { get; set; } = 0; // 0=Standard Stream (Proven Default), 1=Vortex Columnar FSST+ALP (Experimental)
+        public int BinaryOptimizerMode { get; set; } = 0; // 0=Raw Passthrough (Proven Default), 1=Courgette/Zucchini Instruction Diff (Experimental)
+        public int SignatureScheme { get; set; } = 0; // 0=Hybrid Ed25519+ML-DSA-87 (Proven Default), 1=SLH-DSA 50-Yr Stateless (Experimental)
+        public int SearchableIndexMode { get; set; } = 0; // 0=Total Envelope (Proven Default), 1=Blind Index SSE (Experimental)
+        public bool EnableThermalThrottle { get; set; } = true; // Automatically step down compression on battery / thermal load
+
+        // 9. Active Ghost Virtual Mounts Persistence
+        public List<PersistedMountInfo> ActiveMounts { get; set; } = new();
+
         private static string GetConfigPath()
         {
             try
@@ -390,6 +413,53 @@ namespace UruApp.Models
                 }
                 catch { }
             }
+
+            // 3. Register "Open folder in URU"
+            try
+            {
+                using var dirKey = Registry.CurrentUser.CreateSubKey(@"Software\Classes\Directory\shell\OpenInUru");
+                dirKey?.SetValue("", "Open folder in URU");
+                dirKey?.SetValue("Icon", $"\"{exePath}\"");
+                using var cmdKey = dirKey?.CreateSubKey("command");
+                cmdKey?.SetValue("", $"\"{exePath}\" \"%1\"");
+
+                using var bgKey = Registry.CurrentUser.CreateSubKey(@"Software\Classes\Directory\Background\shell\OpenInUru");
+                bgKey?.SetValue("", "Open folder in URU");
+                bgKey?.SetValue("Icon", $"\"{exePath}\"");
+                using var bgCmdKey = bgKey?.CreateSubKey("command");
+                bgCmdKey?.SetValue("", $"\"{exePath}\" \"%V\"");
+            }
+            catch { }
         }
+
+        public void ExportConfiguration(string targetFilePath)
+        {
+            var options = new JsonSerializerOptions { WriteIndented = true };
+            string json = JsonSerializer.Serialize(this, options);
+            File.WriteAllText(targetFilePath, json);
+        }
+
+        public static AppSettings ImportConfiguration(string sourceFilePath)
+        {
+            string json = File.ReadAllText(sourceFilePath);
+            var settings = JsonSerializer.Deserialize<AppSettings>(json);
+            if (settings == null)
+            {
+                throw new InvalidOperationException("Failed to parse URU configuration file: invalid or corrupted JSON structure.");
+            }
+            s_instance = settings;
+            settings.Save();
+            return settings;
+        }
+    }
+
+    public class PersistedMountInfo
+    {
+        public string MountPoint { get; set; } = "";
+        public string Engine { get; set; } = "ProjFS";
+        public string ArchivePath { get; set; } = "";
+        public string AccessMode { get; set; } = "Read-Only";
+        public string Status { get; set; } = "Active";
+        public DateTime MountedAt { get; set; } = DateTime.Now;
     }
 }

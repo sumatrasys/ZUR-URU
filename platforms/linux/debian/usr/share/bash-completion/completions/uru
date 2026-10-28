@@ -1,0 +1,46 @@
+# ==============================================================================
+# URU Archiving Suite - Bash Completion Script
+# ==============================================================================
+_uru_completions() {
+    local cur prev words cword
+    _init_completion || return
+
+    local commands="x extract a create dlp l list t test probe bench verify keygen mount seal repair cockpit near-dupes uninstall plugin donate identify audit carve diff patch sfx sweep cdr view help"
+
+    if [ "$cword" -eq 1 ]; then
+        COMPREPLY=( $(compgen -W "$commands -h --help -V --version" -- "$cur") )
+        return 0
+    fi
+
+    local subcmd="${words[1]}"
+    case "$subcmd" in
+        a|create)
+            if [ "$cword" -eq 2 ]; then
+                COMPREPLY=( $(compgen -f -X '!*.@(zur|zip|tar|tar.gz|tar.zst)' -- "$cur") )
+            else
+                COMPREPLY=( $(compgen -f -- "$cur") )
+            fi
+            ;;
+        x|extract|l|list|t|test|verify|audit|carve|mount|view)
+            COMPREPLY=( $(compgen -f -X '!*.@(zur|zip|tar|tar.gz|tar.zst|gz|7z|rar)' -- "$cur") )
+            ;;
+        diff)
+            COMPREPLY=( $(compgen -f -X '!*.@(zur)' -- "$cur") )
+            ;;
+        patch)
+            if [ "$prev" = "-o" ]; then
+                COMPREPLY=( $(compgen -f -- "$cur") )
+            else
+                COMPREPLY=( $(compgen -f -X '!*.@(zur|urpatch)' -- "$cur") )
+            fi
+            ;;
+        dlp|cdr|sweep|identify|near-dupes)
+            COMPREPLY=( $(compgen -f -- "$cur") )
+            ;;
+        *)
+            COMPREPLY=( $(compgen -f -- "$cur") )
+            ;;
+    esac
+}
+
+complete -F _uru_completions uru

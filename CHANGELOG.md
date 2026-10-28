@@ -7,6 +7,150 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Project Architect & Contact:** [https://github.com/saleesh4u](https://github.com/saleesh4u)
 
+## [0.3.3] - 2026-10-28 — Permanent Stub Binary Elimination, Advanced Explorer Suite, File Unlocker & SpaceLens
+
+### Fixed & Root Cause Analysis (RCA)
+
+#### Permanent Stub Binary Elimination & Zero-Tolerance Build Pipeline
+- **RCA - .NET AppHost Stubbing:** Identified that `dotnet build` or `dotnet publish` without `--self-contained true -p:PublishSingleFile=true` produced an incomplete 320 KB AppHost launcher lacking WPF views and CLR runtimes.
+- **RCA - Permissive Staging Fallbacks:** Removed silent fallbacks in `stage_release.sh` that allowed stubs to be copied into `release_windows/`.
+- **RCA - Inno Setup Silent Skips:** Removed `skipifsourcedoesntexist` directives from core runtime files in `uru_setup.iss`.
+- **ISPP Compile-Time Assertions:** Embedded Inno Setup Preprocessor compile-time checks (`#if FileSize(...) < 50000000 #error ... #endif`) ensuring compilation halts immediately if any binary is missing or undersized.
+- **Master Build Script (`build_all_release.sh`):** Created a zero-tolerance master orchestrator that builds Rust MSVC (`uru.exe`, `uru.dll`, `uru-sfx.exe`), C++ shell extension (`UruShellExt.dll`), self-contained .NET 10 WPF GUI (`UruApp.exe`, 68 MB), stages all verified assets, and compiles the signed installer (`UruSetup-v0.3.0-win64.exe`, 76 MB).
+
+#### Zero-Reboot In-Place Upgrade Engine & Shell Recycling
+- **Zero Computer Reboots:** Added `AlwaysRestart=no`, `RestartIfNeededByRun=no`, `CloseApplications=no`, and forced `NeedRestart() => False`. Installer will never reboot the host machine under any circumstance.
+- **Dynamic Explorer Recycling:** Terminating `UruApp.exe`, `uru.exe`, unregistering `UruShellExt.dll`, and briefly closing `explorer.exe` at `ssInstall` guarantees 100% lock-free file overwriting during upgrades. Relaunching Explorer in `ssPostInstall` with `SHChangeNotify(SHCNE_ASSOCCHANGED)` ensures instant right-click context menu activation without rebooting.
+
+#### High-Contrast Adaptive Modern Theme & Bulletproof Alignment (`uru_setup.iss`)
+- **RCA - Win32 UxTheme / Delphi VCL Control Architecture:** Discovered why previous font color changes failed on radio buttons and descriptions. In Delphi/VCL, `TNewRadioButton` and `TNewStaticText` are Win32 windowed controls (`WC_BUTTON` and `STATIC`). When Windows visual styles (`UxTheme.dll`) are active, Windows intercepts their paint cycle and forcibly renders text using the system theme text color (`#000000` / black), completely ignoring `Font.Color`. Conversely, `TLabel` is a non-windowed `TGraphicControl` rendered directly on the parent DC via GDI `SetTextColor` and `DrawTextW`, which strictly honors `Font.Color`.
+- **RCA - Text Squishing & Single-Word Vertical Wrapping:** Identified that Delphi `TLabel` / `TNewStaticText` controls with `WordWrap := True` whose widths were evaluated before parent layout initialization or with `AdjustHeight` collapsed to single-word column widths. Implemented dynamic responsive surface scaling in `CurPageChanged` ensuring labels always span `Surface.Width - ScaleX(48)`.
+- **Billboard Layout Polish:** Resolved overlap between billboard titles and the `Feature X of 9` badge; stripped accelerator characters (`&`) to prevent unexpected underscores (`_Quarantine`).
+- **Decoupled Radio Controls with `TLabel` Captions:** Decoupled all 6 installer radio buttons (`RbUpgrade`, `RbCleanInstall`, `RbDefaults`, `RbAdvanced`, `RbAdvStandard`, `RbAdvPortable`). Set radio button captions to empty string (`Caption := ''`, width 20px) displaying only the native circular glyph, and placed dedicated `TLabel` controls with bold white text (`#F8FAFC`) directly adjacent, wired to toggle the radio buttons on click.
+- **Dedicated Welcome & Finished Headings:** Replaced the built-in `WelcomeLabel1`, `WelcomeLabel2`, `FinishedHeadingLabel`, and `FinishedLabel` with custom `TLabel` titles and descriptions, ensuring bold pure white headings on dark backgrounds.
+- **Modern Left Sidebar & Small Header Bitmaps (`wizard_large.bmp`, `wizard_small.bmp`):** Replaced default Inno Setup cartoon box and CD bitmap with custom, sleek dark-themed bitmaps featuring the official URU logo, gradient background, and feature highlights (`ZUR Container`, `FastCDC Deduplication`, `Post-Quantum Vault`, `Hardware SIMD`).
+
+#### Ghost-Mount VFS Stability & Crash Elimination
+- **RCA - XamlParseException (`Circular` enum):** Traced cascading `TypeConverterMarkupExtension` crashes upon opening `MountDriveWindow` to an invalid enum string `Circular` set on `KeyboardNavigation.TabNavigation`. Replaced with valid enum `Cycle` and eliminated dialog cascade.
+- **ProjFS Callback Pointer Lifespan:** Heap-pinned `Box<win_ffi::PRJ_CALLBACKS>` in `uru-vfs` to eliminate access violations (`0xC0000005`) during directory enumeration.
+- **Stateful Mount Persistence:** Implemented `PersistedMountInfo` in `AppSettings.cs` to automatically reload and re-attach active virtual drives across app restarts.
+
+### Added
+
+#### Advanced File Explorer Capabilities (`MainWindow.xaml` & `MainWindow.xaml.cs`)
+- **Live Search (`Ctrl+F`):** Added dynamic instant filter bar filtering items by filename or extension in real-time via WPF `CollectionViewSource.Filter`.
+- **Customizable Column Headers:** Added `ColumnHeaderContextMenu` allowing users to toggle visibility for all 9 DataGrid columns with state persistence in `AppSettings.cs`.
+- **Explorer Operations:** Added in-place File/Folder Rename (`F2`), New Folder creation (`Ctrl+Shift+N`), Copy Path (`Ctrl+Shift+C`), and selective subfolder extraction (`MenuExtractSelected_Click`).
+- **In-Archive Item Preview:** Enabled double-clicking individual files inside archives to preview them safely without extracting the entire container.
+
+#### Native File Unlocker (`FileUnlockerWindow.xaml` & `FileUnlockerWindow.xaml.cs`)
+- Implemented Windows Restart Manager (`rstrtmgr.dll`: `RmStartSession`, `RmRegisterResources`, `RmGetList`).
+- Scans and displays processes locking files or directories, showing Process ID, Application Name, and executable paths.
+- Provides graceful process termination, forced kill (`Process.Kill()`), and boot delayed-deletion via `MoveFileExW(..., MOVEFILE_DELAY_UNTIL_REBOOT)`.
+
+#### TreeSize SpaceLens Disk & Archive Analyzer (`SpaceLensWindow.xaml` & `SpaceLensWindow.xaml.cs`)
+- Implemented proportional 4-category storage composition bar (Code/Text, Media/Assets, Documents/Data, Compressed/Binaries).
+- Ranked list of top space-consuming items with selective trim and archive repacking.
+
+---
+
+## [0.3.2] - 2026-10-27 — Context Menu Fixes, Genuine Hardware Telemetry & Item Properties
+
+### Fixed
+
+#### Windows Explorer Context Menu Execution & Duplicate Entry Elimination (`UruShellExt.cpp`)
+- **Resolved Non-Functional Context Menu Verbs**: Corrected `GetExecutableDirectory()` in `UruShellExt.cpp` to pass `g_hInst` (the DLL's module handle) rather than `NULL` (which returned Explorer's own host executable `C:\Windows\explorer.exe`).
+- **Installed Path Fallbacks**: Added multi-tier fallback querying `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\UruApp.exe` and `C:\Program Files\URU\UruApp.exe`.
+- **Desktop Process Elevation & Execution**: Enhanced `LaunchProcess` to use `ShellExecuteExW` with `CreateProcessW` fallback, ensuring verbs (`Extract`, `Extract Here`, `Test`, `Add to Archive`, `Compress to .ZUR`) launch successfully under Windows Explorer and UAC.
+- **Eliminated Duplicate Context Menu Group**: Purged legacy static `Software\Classes\*\shell\URU` keys from both HKCU and HKLM in `UruShellExt.cpp`, `register_shell.reg`, and `uru_setup.iss`. The classic and Windows 11 context menus now display a single, unified cascading URU menu with high-DPI icons and dynamic localized verbs.
+
+#### Menu Deduplication (`MainWindow.xaml`)
+- Removed the duplicate `_Hardware Telemetry & Benchmark` menu item from `MenuHelp`, keeping it cleanly organized under `Tools`.
+
+#### Genuine Hardware Telemetry & Real-Time Performance Benchmarking (`BenchmarkWindow.xaml.cs`)
+- **True System Topology Probing**:
+  - Implemented real CPU model detection reading `ProcessorNameString` from `HKLM\HARDWARE\DESCRIPTION\System\CentralProcessor\0`.
+  - Implemented genuine system RAM measurement using Win32 `GlobalMemoryStatusEx` for installed physical RAM and available RAM.
+  - Implemented real SIMD instruction vectorization detection via .NET hardware intrinsics (`AVX-512`, `AVX2`, `AVX`, `AES-NI`, `CLMUL`, `SSE4.2`, `BMI2`, `ARM NEON`).
+- **Dynamic SIMD Badging**: Dynamically sets SIMD badges in both `BenchmarkWindow` and `MainWindow` to reflect actual hardware rather than hardcoded text.
+- **Genuine Continuous Benchmark Loop**:
+  - Removed all mock metrics, static gauge presets, and fabricated throughput numbers.
+  - Generates realistic entropy buffers (~50% compressibility) and executes live multi-threaded compression and decompression passes across user-selected threads (1, 2, 4, 8, 16, or All Cores).
+  - Measures true MB/s throughput using high-precision `Stopwatch.GetTimestamp()`.
+  - Calculates real process CPU utilization and standardized MIPS ratings, updating gauges and byte counters 3-4 times per second.
+
+#### Dedicated File & Archive Item Properties Window (`ItemPropertiesWindow.xaml`)
+- **Decoupled File Properties from About Dialog**: Fixed `BtnInfo_Click` (`File -> Properties`, `Alt+Enter`) which previously showed the "About URU" dialog when no file was selected.
+- **Created Comprehensive Properties Dialog**:
+  - **Single Item**: Displays item name, format type, location, uncompressed size (with exact bytes), packed size, compression ratio, algorithm, modified timestamp, CRC-32 checksum, file attributes, and security/compliance badges.
+  - **Multiple Items**: Displays item count, file/folder breakdown, aggregated original size, packed size, combined compression ratio, and attributes.
+  - **Archive Container**: Displays container name, type, disk size on filesystem, contained file count, total uncompressed data, overall compression ratio, and cryptographic Merkle root status.
+- Added "Copy Path" and "Copy Details" clipboard helpers.
+
+#### Complete Debian Linux Distribution & Packaging (`platforms/linux/`)
+- **Official Debian Package (`.deb`)**:
+  - Implemented automated packaging script [`platforms/linux/build_deb.sh`](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/platforms/linux/build_deb.sh) compiling and assembling `dist_linux/uru_0.3.0_amd64.deb` (2.5 MB).
+  - Bundles native release binaries (`/usr/bin/uru`, `/usr/bin/uru-sfx`), native C-ABI shared library (`/usr/lib/x86_64-linux-gnu/liburu.so`), C99 reader library (`libzur.so`, `libzur.a`), and C headers (`/usr/include/uru/uru.h`, `libzur.h`).
+  - Includes full UNIX manual page (`/usr/share/man/man1/uru.1.gz`), FreeDesktop shared MIME type XML database (`application/x-zur` & `application/x-urpatch`), XDG desktop entry (`uru.desktop`), and multi-resolution Freedesktop icon caches (16x16 through 256x256).
+  - Generated shell auto-completion scripts for Bash, Zsh, and Fish.
+  - Added desktop file manager context menu integration: GNOME Nautilus extension (`uru_nautilus.py`) and KDE Dolphin Service Menu (`uru.desktop`).
+  - Bundles default system-wide zero-trust security policy (`/etc/uru/policy.json`).
+- **Portable Linux Release Tarball (`.tar.gz`)**:
+  - Assembles standalone archive `dist_linux/uru-v0.3.0-linux-x86_64.tar.gz` (5.4 MB) with automated `install.sh` and `uninstall.sh` for non-Debian distributions.
+
+---
+
+## [0.3.1] - 2026-10-27 — Advanced Algorithmic Capabilities, DLP, CDR & Storage Triage
+
+### Added
+
+#### Locality-Sensitive & Fuzzy Hashing (LSH) (`uru-core/src/lsh.rs`)
+- Implemented 256-bit SimHash with 5-byte sliding window shingles and FNV-1a mixing.
+- Integrated Charikar's cosine similarity metric: $\cos(\pi \cdot \text{distance}/256)$.
+- Integrated into solid block directory packing (`add_dir_pronom`), ordering near-duplicates adjacently to maximize dictionary compression.
+- Added CLI command `uru near-dupes <dir> [--threshold 75]` for interactive cluster analysis.
+
+#### FastCDC Binary Delta Patching (`.urpatch`) (`uru-core/src/patch.rs`)
+- Created container specification and binary patch engine with magic `b"ZURPATC1"`.
+- Uses FastCDC content-defined chunking to identify matching blocks between base and target archives.
+- Only stores novel chunks compressed with Zstd, verifying base and target BLAKE3 hashes for bit-exact reconstruction.
+- Added CLI flags `uru diff <a_zur> <b_zur> --emit-patch <out.urpatch>` and `uru patch <base> <patch> -o <target>`.
+
+#### Pre-Flight Secret & PII Interception (DLP) (`uru-policy/src/dlp.rs`)
+- Pre-flight security scanner intercepting private keys (RSA, OpenSSH, EC, PGP), cloud API tokens (AWS, GitHub, Stripe, Slack, GCP), and high-entropy passwords in configuration and `.env` files.
+- Added automated in-place redaction mode (`[REDACTED_...]`).
+- Added CLI flag `uru a <archive> <src> --check-secrets` and command `uru dlp <target> [--redact]`.
+
+#### OS-Native Copy-on-Write Reflink / Block Cloning Engine (`uru-core/src/io/reflink.rs`)
+- Added zero-disk extraction using `ioctl(FICLONE)` on Linux (Btrfs, XFS) and `clonefile` on macOS (APFS).
+- Transparent fallback to standard copy on unsupported filesystems.
+
+#### Storage Triage & "Compress & Evict" (`uru-core/src/triage.rs`)
+- Recursive directory analyzer identifying build bloat (`node_modules`, `target`, `build`, cache dirs, stale files).
+- Compresses space hogs into high-density `.zur` archives and writes `.uru-evicted.json` restoration stubs.
+- In-place restoration command via `uru sweep --restore <stub>`.
+- Added CLI command `uru sweep <target> [--top N] [--min-size MB] [--evict] [--restore <stub>]`.
+
+#### Automated Content Disarm & Reconstruction (CDR) (`uru-policy/src/cdr.rs`)
+- Disarms OOXML documents (`.docx`, `.xlsx`, `.pptx`) by stripping VBA macros (`vbaProject.bin`), ActiveX controls, and external relationship web bugs (Follina vector).
+- Neutralizes PDF interactive actions (`/JavaScript`, `/JS`, `/Launch`, `/EmbeddedFiles`) in-place preserving xref byte offsets.
+- Sanitizes SVG files removing `<script>` tags and inline event handlers.
+- Integrated into extraction pipeline via `uru x <archive> --sanitize` and standalone `uru cdr <target> [--in-place]`.
+
+#### Universal In-Terminal QuickLook (`uru-cli/src/view.rs`)
+- Native 24-bit Truecolor half-block (`▀`) ANSI terminal rasterizer for PNG, BMP, and PPM images.
+- Syntax-highlighted source code viewer with line numbers.
+- In-memory streaming entry extraction from `.zur`, `.zip`, `.tar`, `.tar.gz`, and `.tar.zst` without disk temp files.
+- Added CLI command `uru view <archive> [entry]` and `uru view <file> [-n lines]`.
+
+#### Driverless Windows Virtual Drive Letter Mounting (`uru-vfs/src/winfsp.rs` & `projfs.rs`)
+- Bridged virtual drive letter mounting directly to Windows ProjFS using `DefineDosDeviceW`.
+- Mounts virtual drive letters (`Z:`) on Windows 10/11 with zero 3rd-party kernel driver requirements.
+
+#### Automated Windows Release Staging & Pipeline (`platforms/windows/installer/stage_release.sh`)
+- Automated staging script cleanly assembling release binaries, COM DLLs, .NET 10 GUI, docs, 12 language localization packs, and PDK capability packs.
+- Reduced single-file installer payload to ~16 MB.
+
 ---
 
 ## [0.3.0] - 2026-10-16 — Native Windows 11 Desktop Suite, Dynamic Themes & Plugin Ecosystem

@@ -37,16 +37,16 @@ The `URU Utility` workspace is organized into modular crates:
 
 | Crate | Responsibility |
 |---|---|
-| [`uru-policy`](crates/uru-policy/) | Security envelope, tokenized path sanitization, Zip Slip rejection, ratio limits |
+| [`uru-policy`](crates/uru-policy/) | Security envelope, tokenized path sanitization, Zip Slip rejection, Pre-flight DLP scanner & CDR document sanitizer |
 | [`uru-crypto`](crates/uru-crypto/) | SIMD multi-hash tee (BLAKE3 + SHA-256 + XXH64), clipboard hash sniffing |
-| [`uru-codec`](crates/uru-codec/) | `CompressionEngine` trait with Store, Deflate, Zstandard, and LZMA2 engines |
+| [`uru-codec`](crates/uru-codec/) | `CompressionEngine` trait with Store, Deflate, Zstandard, LZMA2, Numeric, and Tensor bitshuffle engines |
 | [`uru-hardware`](crates/uru-hardware/) | Silicon topology probing, MemoryGovernor, Direct I/O (`O_DIRECT`) aligned buffers |
-| [`uru-core`](crates/uru-core/) | Universal format orchestrator (ZIP, TAR, TAR.GZ, TAR.ZST, ZUR), SFX, Git auditor |
-| [`uru-vfs`](crates/uru-vfs/) | Ghost-Mount VFS engine (FUSE / WinFsp stubs), LRU block cache, HTTP Range reader |
+| [`uru-core`](crates/uru-core/) | Universal format orchestrator (ZIP, TAR, TAR.GZ, TAR.ZST, ZUR), LSH clustering, FastCDC patch, Triage/Sweep, SFX, Reflink |
+| [`uru-vfs`](crates/uru-vfs/) | Ghost-Mount VFS engine (Driverless ProjFS / WinFsp / FUSE), 64MB LRU cache, HTTP Range reader, cluster mesh |
 | [`uru-plugin-abi`](crates/uru-plugin-abi/) | Stable C-ABI plugin interface and signed `.npack` hardware acceleration loader |
 | [`uru-manifest`](crates/uru-manifest/) | Transactional installation manifest, OS desktop/shell integration, clean uninstall |
 | [`uru-ffi`](crates/uru-ffi/) | C-compatible dynamic library (`liburu.so` / `uru.dll`) for third-party embedding |
-| [`uru-cli`](crates/uru-cli/) | Production command-line binary (`uru`) |
+| [`uru-cli`](crates/uru-cli/) | Production command-line binary (`uru`) with 16 subcommands and 24-bit ANSI QuickLook |
 | [`bindings/python`](bindings/python/) | `uru-py` universal Python bindings with native `liburu` dynamic loading |
 
 ---
@@ -186,6 +186,63 @@ uru cockpit firmware.bin
 Purges shell extensions, OS context menus, and registry entries without leaving orphaned files.
 ```bash
 uru uninstall --purge-config
+```
+
+### 14. Near-Duplicate Clustering (`uru near-dupes`)
+Uses 256-bit SimHash locality-sensitive hashing and Charikar cosine similarity to find and cluster similar files:
+```bash
+uru near-dupes ./codebase --threshold 75
+```
+
+### 15. FastCDC Binary Delta Patching (`uru diff` & `uru patch`)
+Computes content-defined binary delta patches between archives and applies them bit-exactly:
+```bash
+# Generate .urpatch container
+uru diff base_v1.zur target_v2.zur --emit-patch update.urpatch
+
+# Reconstruct target archive from base + patch
+uru patch base_v1.zur update.urpatch -o reconstructed_v2.zur
+```
+
+### 16. Pre-Flight Secret & PII Interception (`uru dlp`)
+Scans for AWS, GitHub, Stripe, Slack, GCP tokens, private keys, and high-entropy passwords with optional in-place redaction:
+```bash
+# Standalone scan
+uru dlp ./configs --redact
+
+# Pre-archive verification (aborts if secrets found)
+uru a backup.zur ./project --check-secrets
+```
+
+### 17. Storage Triage & "Compress & Evict" (`uru sweep`)
+Finds space hogs (`node_modules`, `target`, caches) and compresses them into `.zur` leaving restoration stubs:
+```bash
+# Analyze and evict space hogs
+uru sweep ./workspace --top 10 --min-size 10 --evict
+
+# Restore evicted directory
+uru sweep --restore ./workspace/build.uru-evicted.json
+```
+
+### 18. Content Disarm & Reconstruction (`uru cdr`)
+Strips weaponized VBA macros, ActiveX controls, PDF JavaScript/Launch actions, and SVG scripts:
+```bash
+# Disarm files in-place
+uru cdr ./downloads --in-place
+
+# Sanitize documents on extraction
+uru x untrusted_archive.zip -o ./safe_out --sanitize
+```
+
+### 19. Universal In-Terminal QuickLook (`uru view`)
+Renders 24-bit Truecolor ANSI images and syntax-highlighted code directly in the terminal:
+```bash
+# View image or code inside an archive
+uru view backup.zur images/logo.png
+uru view backup.tar.gz src/main.rs -n 40
+
+# View local file directly
+uru view screenshot.png --cols 100
 ```
 
 ---

@@ -13,3 +13,4 @@ description = "Safe-by-default security policies, path sanitization, and sandbox
 thiserror.workspace = true
 tracing.workspace = true
 serde.workspace = true
+zip.workspace = true

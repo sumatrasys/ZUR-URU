@@ -116,6 +116,14 @@ impl PronomMatcher {
             // Codec recommendation
             res.recommended_codec = if sig.is_precompressed {
                 CodecRecommendation::Store
+            } else if sig.puid == "fmt/safetensors"
+                || sig.puid == "fmt/npy"
+                || sig.puid == "fmt/arrow"
+                || sig.puid == "fmt/gguf"
+                || sig.puid == "fmt/onnx"
+                || sig.puid == "fmt/pytorch"
+            {
+                CodecRecommendation::BitshuffleFilter
             } else if sig.category == FormatCategory::Executable {
                 CodecRecommendation::BcjExecutableFilter
             } else if sig.category == FormatCategory::Document || sig.category == FormatCategory::Database {
@@ -127,9 +135,57 @@ impl PronomMatcher {
             return res;
         }
 
-        // 3. Fallback: Extension heuristics for plain text and source code
+        // 3. Fallback: Extension heuristics for plain text, source code, and AI model weights
         if !ext.is_empty() {
             match ext.as_str() {
+                "safetensors" => {
+                    res.puid = "fmt/safetensors".to_string();
+                    res.format_name = "SafeTensors Deep Learning Weights".to_string();
+                    res.mime_type = "application/x-safetensors".to_string();
+                    res.category = FormatCategory::Database;
+                    res.confidence = IdentificationConfidence::ExtensionOnly;
+                    res.recommended_codec = CodecRecommendation::BitshuffleFilter;
+                }
+                "pt" | "pth" | "bin" | "ckpt" => {
+                    res.puid = "fmt/pytorch".to_string();
+                    res.format_name = "PyTorch / ML Tensor Checkpoint".to_string();
+                    res.mime_type = "application/x-pytorch".to_string();
+                    res.category = FormatCategory::Database;
+                    res.confidence = IdentificationConfidence::ExtensionOnly;
+                    res.recommended_codec = CodecRecommendation::BitshuffleFilter;
+                }
+                "onnx" => {
+                    res.puid = "fmt/onnx".to_string();
+                    res.format_name = "Open Neural Network Exchange (ONNX) Model".to_string();
+                    res.mime_type = "application/x-onnx".to_string();
+                    res.category = FormatCategory::Database;
+                    res.confidence = IdentificationConfidence::ExtensionOnly;
+                    res.recommended_codec = CodecRecommendation::BitshuffleFilter;
+                }
+                "npy" => {
+                    res.puid = "fmt/npy".to_string();
+                    res.format_name = "NumPy Numerical Array".to_string();
+                    res.mime_type = "application/x-numpy".to_string();
+                    res.category = FormatCategory::Database;
+                    res.confidence = IdentificationConfidence::ExtensionOnly;
+                    res.recommended_codec = CodecRecommendation::BitshuffleFilter;
+                }
+                "arrow" | "feather" => {
+                    res.puid = "fmt/arrow".to_string();
+                    res.format_name = "Apache Arrow Columnar IPC Format".to_string();
+                    res.mime_type = "application/vnd.apache.arrow.file".to_string();
+                    res.category = FormatCategory::Database;
+                    res.confidence = IdentificationConfidence::ExtensionOnly;
+                    res.recommended_codec = CodecRecommendation::BitshuffleFilter;
+                }
+                "gguf" => {
+                    res.puid = "fmt/gguf".to_string();
+                    res.format_name = "GGUF Quantized Neural Network Model".to_string();
+                    res.mime_type = "application/x-gguf".to_string();
+                    res.category = FormatCategory::Database;
+                    res.confidence = IdentificationConfidence::ExtensionOnly;
+                    res.recommended_codec = CodecRecommendation::BitshuffleFilter;
+                }
                 "txt" | "md" | "markdown" => {
                     res.puid = "x-fmt/111-text".to_string();
                     res.format_name = "Plain Text Document".to_string();

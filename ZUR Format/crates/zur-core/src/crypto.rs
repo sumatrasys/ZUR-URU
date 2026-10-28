@@ -2,13 +2,147 @@
 // Contact: https://github.com/saleesh4u
 
 use argon2::{Algorithm, Argon2, Params, Version};
-use chacha20poly1305::aead::{Aead, KeyInit};
+use chacha20poly1305::aead::{Aead, KeyInit as AeadKeyInit};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
+use ml_kem::{Decapsulate, KeyExport};
 use serde::{Deserialize, Serialize};
+use x25519_dalek::{PublicKey as X25519Public, StaticSecret as X25519Secret};
 use crate::error::ZurError;
 
 pub const KEYSLOT_TYPE_ARGON2ID: u8 = 0x01;
-pub const KEYSLOT_TYPE_PQ_KEM: u8 = 0x02;
+pub const KEYSLOT_TYPE_PQ_HYBRID: u8 = 0x02;
+pub const KEYSLOT_TYPE_PQ_HYBRID_PASSWORD: u8 = 0x03;
+
+/// 1216-byte Post-Quantum Hybrid Recipient Public Key (ML-KEM-768 + X25519)
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct PqHybridPublicKey {
+    pub ml_kem_ek_bytes: Vec<u8>, // 1184 bytes NIST FIPS 203 ML-KEM-768 encapsulation key
+    pub x25519_pk: [u8; 32],       // 32 bytes X25519 ECDH public key
+}
+
+impl PqHybridPublicKey {
+    pub fn encapsulate_hybrid_kek(
+        &self,
+        salt: &[u8; 16],
+    ) -> Result<(Vec<u8>, [u8; 32], [u8; 32]), ZurError> {
+        use rand::Rng;
+
+        // 1. Classical X25519 Ephemeral Key Exchange
+        let mut eph_secret_bytes = [0u8; 32];
+        rand::thread_rng().fill(&mut eph_secret_bytes);
+        let eph_secret = X25519Secret::from(eph_secret_bytes);
+        let eph_pk = X25519Public::from(&eph_secret);
+        let recipient_pk = X25519Public::from(self.x25519_pk);
+        let ss_x25519 = eph_secret.diffie_hellman(&recipient_pk);
+
+        // 2. Post-Quantum ML-KEM-768 Encapsulation
+        if self.ml_kem_ek_bytes.len() != 1184 {
+            return Err(ZurError::CorruptFrame(format!(
+                "Invalid ML-KEM-768 public key length: expected 1184, found {}",
+                self.ml_kem_ek_bytes.len()
+            )));
+        }
+        let mut ek_arr = [0u8; 1184];
+        ek_arr.copy_from_slice(&self.ml_kem_ek_bytes);
+        let ek = ml_kem::ml_kem_768::EncapsulationKey::new(&ek_arr.into())
+            .map_err(|e| ZurError::CorruptFrame(format!("Invalid ML-KEM-768 key: {:?}", e)))?;
+
+        let mut m = [0u8; 32];
+        rand::thread_rng().fill(&mut m);
+        let (ct_mlkem, ss_mlkem) = ek.encapsulate_deterministic(&m.into());
+
+        let eph_pk_bytes = *eph_pk.as_bytes();
+        let ct_bytes = ct_mlkem.as_slice().to_vec();
+
+        // 3. Combine classical + post-quantum shared secrets via BLAKE3-KDF
+        let kek = derive_hybrid_kek(salt, ss_mlkem.as_slice(), ss_x25519.as_bytes(), &eph_pk_bytes);
+
+        Ok((ct_bytes, eph_pk_bytes, kek))
+    }
+}
+
+/// 96-byte Post-Quantum Hybrid Private Keypair Seed (64 bytes ML-KEM + 32 bytes X25519)
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct PqHybridKeypair {
+    pub ml_kem_seed: Vec<u8>, // 64 bytes
+    pub x25519_secret: [u8; 32],
+}
+
+impl PqHybridKeypair {
+    pub fn generate() -> Self {
+        use rand::Rng;
+        let mut ml_kem_seed = vec![0u8; 64];
+        let mut x25519_secret = [0u8; 32];
+        rand::thread_rng().fill(&mut ml_kem_seed[..]);
+        rand::thread_rng().fill(&mut x25519_secret);
+        Self {
+            ml_kem_seed,
+            x25519_secret,
+        }
+    }
+
+    pub fn public_key(&self) -> PqHybridPublicKey {
+        let mut seed_arr = [0u8; 64];
+        seed_arr.copy_from_slice(&self.ml_kem_seed[0..64]);
+        let dk = ml_kem::ml_kem_768::DecapsulationKey::from_seed(seed_arr.into());
+        let ek = dk.encapsulation_key();
+        let ek_bytes = ek.to_bytes().to_vec();
+
+        let sk = X25519Secret::from(self.x25519_secret);
+        let pk = X25519Public::from(&sk);
+
+        PqHybridPublicKey {
+            ml_kem_ek_bytes: ek_bytes,
+            x25519_pk: *pk.as_bytes(),
+        }
+    }
+
+    pub fn decapsulate_hybrid_kek(
+        &self,
+        eph_x25519_pk: &[u8; 32],
+        ct_mlkem: &[u8],
+        salt: &[u8; 16],
+    ) -> Result<[u8; 32], ZurError> {
+        // 1. Classical X25519 ECDH
+        let sk = X25519Secret::from(self.x25519_secret);
+        let eph_pk = X25519Public::from(*eph_x25519_pk);
+        let ss_x25519 = sk.diffie_hellman(&eph_pk);
+
+        // 2. Post-Quantum ML-KEM-768 Decapsulation
+        if ct_mlkem.len() != 1088 {
+            return Err(ZurError::CorruptFrame(format!(
+                "Invalid ML-KEM-768 ciphertext length: expected 1088, found {}",
+                ct_mlkem.len()
+            )));
+        }
+        let mut seed_arr = [0u8; 64];
+        seed_arr.copy_from_slice(&self.ml_kem_seed[0..64]);
+        let dk = ml_kem::ml_kem_768::DecapsulationKey::from_seed(seed_arr.into());
+        let mut ct_arr = [0u8; 1088];
+        ct_arr.copy_from_slice(ct_mlkem);
+        let ss_mlkem = dk.decapsulate(&ct_arr.into());
+
+        // 3. Derive combined hybrid KEK
+        Ok(derive_hybrid_kek(salt, ss_mlkem.as_slice(), ss_x25519.as_bytes(), eph_x25519_pk))
+    }
+}
+
+/// Combines classical X25519 shared secret with NIST FIPS 203 ML-KEM-768 shared secret
+pub fn derive_hybrid_kek(
+    salt: &[u8; 16],
+    ss_mlkem: &[u8],
+    ss_x25519: &[u8],
+    eph_x25519_pk: &[u8; 32],
+) -> [u8; 32] {
+    let mut salt_32 = [0u8; 32];
+    salt_32[0..16].copy_from_slice(salt);
+    let mut hasher = blake3::Hasher::new_keyed(&salt_32);
+    hasher.update(b"ZUR-v0.3-PQ-HYBRID-MLKEM768-X25519");
+    hasher.update(ss_mlkem);
+    hasher.update(ss_x25519);
+    hasher.update(eph_x25519_pk);
+    *hasher.finalize().as_bytes()
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct KeyslotEntry {
@@ -16,7 +150,7 @@ pub struct KeyslotEntry {
     pub slot_type: u8,
     pub salt: [u8; 16],
     pub nonce: [u8; 24],
-    pub wrapped_key: Vec<u8>, // 32 bytes ciphertext + 16 bytes auth tag = 48 bytes
+    pub wrapped_key: Vec<u8>,
     pub hint: String,
 }
 
@@ -69,7 +203,94 @@ impl KeyslotsFrame {
         Ok(())
     }
 
-    /// Attempts to unwrap the master key from any matching password slot using Argon2id
+    /// Adds a Post-Quantum Recipient slot using ML-KEM-768 + X25519 Hybrid Encapsulation
+    pub fn add_pq_hybrid_slot(
+        &mut self,
+        recipient: &PqHybridPublicKey,
+        master_key: &[u8; 32],
+        salt: [u8; 16],
+        nonce: [u8; 24],
+    ) -> Result<(), ZurError> {
+        let (ct_mlkem, eph_pk, kek) = recipient.encapsulate_hybrid_kek(&salt)?;
+
+        let cipher = XChaCha20Poly1305::new_from_slice(&kek)
+            .map_err(|e| ZurError::CorruptFrame(format!("Cipher init failed: {}", e)))?;
+        let xnonce = XNonce::from_slice(&nonce);
+        let encrypted_mk = cipher
+            .encrypt(xnonce, master_key.as_ref())
+            .map_err(|e| ZurError::CorruptFrame(format!("PQ key wrap failed: {}", e)))?;
+
+        let mut wrapped_key = Vec::with_capacity(32 + ct_mlkem.len() + encrypted_mk.len());
+        wrapped_key.extend_from_slice(&eph_pk);
+        wrapped_key.extend_from_slice(&ct_mlkem);
+        wrapped_key.extend_from_slice(&encrypted_mk);
+
+        let slot_id = self.slots.len() as u32;
+        self.slots.push(KeyslotEntry {
+            slot_id,
+            slot_type: KEYSLOT_TYPE_PQ_HYBRID,
+            salt,
+            nonce,
+            wrapped_key,
+            hint: format!("pq-hybrid:{}", hex_encode(&recipient.x25519_pk[..8])),
+        });
+
+        Ok(())
+    }
+
+    /// Adds a Post-Quantum Password slot (Argon2id + ML-KEM-768 + X25519 Dual Vault)
+    pub fn add_pq_password_slot(
+        &mut self,
+        password: &str,
+        master_key: &[u8; 32],
+        salt: [u8; 16],
+        nonce: [u8; 24],
+    ) -> Result<(), ZurError> {
+        // 1. Generate ephemeral PQ keypair
+        let pq_keypair = PqHybridKeypair::generate();
+        let pq_pub = pq_keypair.public_key();
+
+        // 2. Encapsulate master key via PQ Hybrid KEM
+        let (ct_mlkem, eph_pk, kek) = pq_pub.encapsulate_hybrid_kek(&salt)?;
+        let cipher_mk = XChaCha20Poly1305::new_from_slice(&kek)
+            .map_err(|e| ZurError::CorruptFrame(format!("Cipher init failed: {}", e)))?;
+        let xnonce = XNonce::from_slice(&nonce);
+        let enc_mk = cipher_mk
+            .encrypt(xnonce, master_key.as_ref())
+            .map_err(|e| ZurError::CorruptFrame(format!("PQ key wrap failed: {}", e)))?;
+
+        // 3. Wrap PQ keypair seed (64 + 32 = 96 bytes) using Argon2id derived from password
+        let pwd_kek = derive_kek_argon2id(password, &salt)?;
+        let cipher_seed = XChaCha20Poly1305::new_from_slice(&pwd_kek)
+            .map_err(|e| ZurError::CorruptFrame(format!("Cipher init failed: {}", e)))?;
+        let mut seed_bytes = [0u8; 96];
+        seed_bytes[0..64].copy_from_slice(&pq_keypair.ml_kem_seed);
+        seed_bytes[64..96].copy_from_slice(&pq_keypair.x25519_secret);
+        let enc_seed = cipher_seed
+            .encrypt(xnonce, seed_bytes.as_ref())
+            .map_err(|e| ZurError::CorruptFrame(format!("PQ seed wrap failed: {}", e)))?;
+
+        // Stored: eph_pk (32) + ct_mlkem (1088) + enc_mk (48) + enc_seed (112)
+        let mut wrapped_key = Vec::with_capacity(32 + 1088 + 48 + enc_seed.len());
+        wrapped_key.extend_from_slice(&eph_pk);
+        wrapped_key.extend_from_slice(&ct_mlkem);
+        wrapped_key.extend_from_slice(&enc_mk);
+        wrapped_key.extend_from_slice(&enc_seed);
+
+        let slot_id = self.slots.len() as u32;
+        self.slots.push(KeyslotEntry {
+            slot_id,
+            slot_type: KEYSLOT_TYPE_PQ_HYBRID_PASSWORD,
+            salt,
+            nonce,
+            wrapped_key,
+            hint: "argon2id-pq-hybrid-mlkem768".to_string(),
+        });
+
+        Ok(())
+    }
+
+    /// Attempts to unwrap master key from password slot (supports both classical Argon2id and PQ hybrid password)
     pub fn unlock_with_password(&self, password: &str) -> Result<[u8; 32], ZurError> {
         for slot in &self.slots {
             if slot.slot_type == KEYSLOT_TYPE_ARGON2ID {
@@ -85,6 +306,42 @@ impl KeyslotsFrame {
                         }
                     }
                 }
+            } else if slot.slot_type == KEYSLOT_TYPE_PQ_HYBRID_PASSWORD {
+                // Format: eph_pk (32) + ct_mlkem (1088) + enc_mk (48) + enc_seed (112) = 1280 bytes
+                if slot.wrapped_key.len() >= 32 + 1088 + 48 + 112 {
+                    if let Ok(pwd_kek) = derive_kek_argon2id(password, &slot.salt) {
+                        if let Ok(cipher_seed) = XChaCha20Poly1305::new_from_slice(&pwd_kek) {
+                            let xnonce = XNonce::from_slice(&slot.nonce);
+                            let enc_seed = &slot.wrapped_key[32 + 1088 + 48..];
+                            if let Ok(dec_seed) = cipher_seed.decrypt(xnonce, enc_seed) {
+                                if dec_seed.len() == 96 {
+                                    let mut ml_kem_seed = [0u8; 64];
+                                    let mut x25519_secret = [0u8; 32];
+                                    ml_kem_seed.copy_from_slice(&dec_seed[0..64]);
+                                    x25519_secret.copy_from_slice(&dec_seed[64..96]);
+                                    let keypair = PqHybridKeypair { ml_kem_seed: ml_kem_seed.to_vec(), x25519_secret };
+
+                                    let mut eph_pk = [0u8; 32];
+                                    eph_pk.copy_from_slice(&slot.wrapped_key[0..32]);
+                                    let ct_mlkem = &slot.wrapped_key[32..32 + 1088];
+                                    let enc_mk = &slot.wrapped_key[32 + 1088..32 + 1088 + 48];
+
+                                    if let Ok(kek) = keypair.decapsulate_hybrid_kek(&eph_pk, ct_mlkem, &slot.salt) {
+                                        if let Ok(cipher_mk) = XChaCha20Poly1305::new_from_slice(&kek) {
+                                            if let Ok(dec_mk) = cipher_mk.decrypt(xnonce, enc_mk) {
+                                                if dec_mk.len() == 32 {
+                                                    let mut master = [0u8; 32];
+                                                    master.copy_from_slice(&dec_mk);
+                                                    return Ok(master);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -93,40 +350,36 @@ impl KeyslotsFrame {
         ))
     }
 
-    /// Adds a Post-Quantum KEM recipient slot (ML-KEM-768 encapsulation)
-    pub fn add_pq_kem_slot(
-        &mut self,
-        recipient_pubkey: &[u8],
-        master_key: &[u8; 32],
-        ephemeral_salt: [u8; 16],
-        nonce: [u8; 24],
-    ) -> Result<(), ZurError> {
-        // Post-Quantum Hybrid KEM envelope:
-        let mut salt_32 = [0u8; 32];
-        salt_32[0..16].copy_from_slice(&ephemeral_salt);
-        let mut kdf = blake3::Hasher::new_keyed(&salt_32);
-        kdf.update(b"ZUR-v0.1-PQ-KEM-MLKEM768");
-        kdf.update(recipient_pubkey);
-        let kek = *kdf.finalize().as_bytes();
+    /// Unlocks master key from a Post-Quantum Recipient slot using recipient keypair
+    pub fn unlock_with_pq_keypair(&self, keypair: &PqHybridKeypair) -> Result<[u8; 32], ZurError> {
+        for slot in &self.slots {
+            if slot.slot_type == KEYSLOT_TYPE_PQ_HYBRID {
+                if slot.wrapped_key.len() < 32 + 1088 + 48 {
+                    continue;
+                }
+                let mut eph_pk = [0u8; 32];
+                eph_pk.copy_from_slice(&slot.wrapped_key[0..32]);
+                let ct_mlkem = &slot.wrapped_key[32..32 + 1088];
+                let enc_mk = &slot.wrapped_key[32 + 1088..32 + 1088 + 48];
 
-        let cipher = XChaCha20Poly1305::new_from_slice(&kek)
-            .map_err(|e| ZurError::CorruptFrame(format!("Cipher init failed: {}", e)))?;
-        let xnonce = XNonce::from_slice(&nonce);
-        let wrapped_key = cipher
-            .encrypt(xnonce, master_key.as_ref())
-            .map_err(|e| ZurError::CorruptFrame(format!("PQ key wrap failed: {}", e)))?;
+                if let Ok(kek) = keypair.decapsulate_hybrid_kek(&eph_pk, ct_mlkem, &slot.salt) {
+                    if let Ok(cipher) = XChaCha20Poly1305::new_from_slice(&kek) {
+                        let xnonce = XNonce::from_slice(&slot.nonce);
+                        if let Ok(decrypted) = cipher.decrypt(xnonce, enc_mk) {
+                            if decrypted.len() == 32 {
+                                let mut master = [0u8; 32];
+                                master.copy_from_slice(&decrypted);
+                                return Ok(master);
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
-        let slot_id = self.slots.len() as u32;
-        self.slots.push(KeyslotEntry {
-            slot_id,
-            slot_type: KEYSLOT_TYPE_PQ_KEM,
-            salt: ephemeral_salt,
-            nonce,
-            wrapped_key,
-            hint: format!("pq-kem:{}", hex_encode(&recipient_pubkey[..recipient_pubkey.len().min(8)])),
-        });
-
-        Ok(())
+        Err(ZurError::CorruptFrame(
+            "Authentication failed: invalid Post-Quantum keypair or corrupted keyslot".to_string(),
+        ))
     }
 }
 
@@ -334,5 +587,78 @@ mod tests {
         tampered_record.signature_bytes[10] ^= 0x01;
         let tampered_res = verify_signature_record(&tampered_record, &root_hash).unwrap();
         assert!(!tampered_res);
+    }
+
+    #[test]
+    fn test_ml_kem_api() {
+        use ml_kem::Decapsulate;
+        use rand::Rng;
+        let mut seed = [0u8; 64];
+        rand::thread_rng().fill(&mut seed);
+        let dk = ml_kem::ml_kem_768::DecapsulationKey::from_seed(seed.into());
+        let ek = dk.encapsulation_key();
+
+        let mut m = [0u8; 32];
+        rand::thread_rng().fill(&mut m);
+        let (ct, ss) = ek.encapsulate_deterministic(&m.into());
+        let ss2 = dk.decapsulate(&ct);
+        assert_eq!(ss.as_slice(), ss2.as_slice());
+    }
+
+    #[test]
+    fn test_pq_hybrid_recipient_key_wrap_and_unlock() {
+        let master_key = [0x77u8; 32];
+        let salt = [0x12u8; 16];
+        let nonce = [0x34u8; 24];
+
+        // 1. Generate recipient Post-Quantum Hybrid keypair
+        let recipient_keypair = PqHybridKeypair::generate();
+        let recipient_pub = recipient_keypair.public_key();
+
+        // 2. Add PQ recipient keyslot
+        let mut frame = KeyslotsFrame::new();
+        frame.add_pq_hybrid_slot(&recipient_pub, &master_key, salt, nonce).unwrap();
+        assert_eq!(frame.slots.len(), 1);
+        assert_eq!(frame.slots[0].slot_type, KEYSLOT_TYPE_PQ_HYBRID);
+
+        // 3. Recipient unlocks master key
+        let recovered = frame.unlock_with_pq_keypair(&recipient_keypair).unwrap();
+        assert_eq!(recovered, master_key);
+
+        // 4. Unauthorized recipient key fails
+        let wrong_keypair = PqHybridKeypair::generate();
+        assert!(frame.unlock_with_pq_keypair(&wrong_keypair).is_err());
+
+        // 5. Tampered keyslot fails AEAD authentication
+        let mut tampered_frame = frame.clone();
+        let last_idx = tampered_frame.slots[0].wrapped_key.len() - 1;
+        tampered_frame.slots[0].wrapped_key[last_idx] ^= 0x01;
+        assert!(tampered_frame.unlock_with_pq_keypair(&recipient_keypair).is_err());
+    }
+
+    #[test]
+    fn test_pq_password_vault_wrap_and_unlock() {
+        let master_key = [0x88u8; 32];
+        let password = "UltraSecurePostQuantumPassphrase2026!#$";
+        let salt = [0xABu8; 16];
+        let nonce = [0xCDu8; 24];
+
+        // 1. Add dual-vault PQ password slot (Argon2id + ML-KEM-768 + X25519)
+        let mut frame = KeyslotsFrame::new();
+        frame.add_pq_password_slot(password, &master_key, salt, nonce).unwrap();
+        assert_eq!(frame.slots.len(), 1);
+        assert_eq!(frame.slots[0].slot_type, KEYSLOT_TYPE_PQ_HYBRID_PASSWORD);
+
+        // 2. Correct password unwraps identical master key
+        let recovered = frame.unlock_with_password(password).unwrap();
+        assert_eq!(recovered, master_key);
+
+        // 3. Incorrect password fails
+        assert!(frame.unlock_with_password("WrongPassword123").is_err());
+
+        // 4. Tampering with encrypted ML-KEM seed fails authentication
+        let mut tampered = frame.clone();
+        tampered.slots[0].wrapped_key[50] ^= 0xFF;
+        assert!(tampered.unlock_with_password(password).is_err());
     }
 }

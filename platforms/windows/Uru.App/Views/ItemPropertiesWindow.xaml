@@ -1,0 +1,161 @@
+<Window x:Class="UruApp.Views.ItemPropertiesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Properties - URU"
+        Height="540" Width="520"
+        MinHeight="480" MinWidth="460"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BgWindowBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        Icon="/app.ico"
+        FontFamily="Segoe UI Variable Text, Segoe UI, sans-serif">
+
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header Card -->
+        <Border Grid.Row="0" Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,14">
+            <DockPanel LastChildFill="True">
+                <Border Background="#242b38" CornerRadius="6" Width="44" Height="44" DockPanel.Dock="Left" Margin="0,0,12,0" VerticalAlignment="Center">
+                    <Path x:Name="IconItemType" Data="{StaticResource PathIconArchiveBox}" Fill="{StaticResource GoldBrush}" Width="24" Height="24" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="TxtItemTitle" Text="File Name" FontWeight="Bold" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="TxtItemSubtitle" Text="Archive Item" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Properties Details List -->
+        <Border Grid.Row="1" Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="GENERAL SPECIFICATIONS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,10" />
+
+                    <!-- Full Path -->
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Location:" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock x:Name="TxtLocation" Grid.Column="1" Text="-" FontSize="11.5" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                    </Grid>
+
+                    <!-- File Type -->
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Item Type:" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock x:Name="TxtType" Grid.Column="1" Text="-" FontSize="11.5" Foreground="{StaticResource TextPrimaryBrush}" />
+                    </Grid>
+
+                    <Separator Background="{StaticResource BorderBrush}" Margin="0,4,0,10" />
+
+                    <TextBlock Text="STORAGE &amp; COMPRESSION" FontSize="11" FontWeight="Bold" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,10" />
+
+                    <!-- Original Size -->
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Uncompressed Size:" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock x:Name="TxtOriginalSize" Grid.Column="1" Text="-" FontSize="11.5" Foreground="{StaticResource TextPrimaryBrush}" />
+                    </Grid>
+
+                    <!-- Compressed Size -->
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Packed / Disk Size:" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock x:Name="TxtPackedSize" Grid.Column="1" Text="-" FontSize="11.5" Foreground="{StaticResource TextPrimaryBrush}" />
+                    </Grid>
+
+                    <!-- Compression Ratio -->
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Compression Ratio:" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <DockPanel Grid.Column="1">
+                            <TextBlock x:Name="TxtRatio" Text="-" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource EmeraldBrush}" Margin="0,0,8,0" />
+                        </DockPanel>
+                    </Grid>
+
+                    <!-- Compression Method -->
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Compression Method:" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock x:Name="TxtMethod" Grid.Column="1" Text="-" FontSize="11.5" Foreground="{StaticResource TextPrimaryBrush}" />
+                    </Grid>
+
+                    <Separator Background="{StaticResource BorderBrush}" Margin="0,4,0,10" />
+
+                    <TextBlock Text="INTEGRITY &amp; TIMESTAMPS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,10" />
+
+                    <!-- Modified Date -->
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Modified Timestamp:" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock x:Name="TxtModified" Grid.Column="1" Text="-" FontSize="11.5" Foreground="{StaticResource TextPrimaryBrush}" />
+                    </Grid>
+
+                    <!-- Checksum -->
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Checksum (CRC-32):" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock x:Name="TxtChecksum" Grid.Column="1" Text="-" FontSize="11.5" FontFamily="Cascadia Code, Consolas, monospace" Foreground="{StaticResource SkyBrush}" />
+                    </Grid>
+
+                    <!-- Attributes -->
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="File Attributes:" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock x:Name="TxtAttributes" Grid.Column="1" Text="-" FontSize="11.5" Foreground="{StaticResource TextPrimaryBrush}" />
+                    </Grid>
+
+                    <!-- Security / Status -->
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Security &amp; Health:" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock x:Name="TxtSecurityStatus" Grid.Column="1" Text="✔ Normal Valid Item" FontSize="11.5" Foreground="{StaticResource EmeraldBrush}" />
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- Bottom Actions -->
+        <Border Grid.Row="2" Margin="0,14,0,0">
+            <DockPanel LastChildFill="False">
+                <Button Content="Copy Path" Style="{StaticResource SecondaryOutlineButtonStyle}" DockPanel.Dock="Left" Margin="0,0,8,0" Padding="12,6" Click="BtnCopyPath_Click" />
+                <Button Content="Copy Details" Style="{StaticResource SecondaryOutlineButtonStyle}" DockPanel.Dock="Left" Padding="12,6" Click="BtnCopyDetails_Click" />
+                <Button Content="Close" Style="{StaticResource PrimaryGoldButtonStyle}" DockPanel.Dock="Right" Width="90" Padding="0,6" IsDefault="True" Click="BtnClose_Click" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

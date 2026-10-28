@@ -1,0 +1,90 @@
+.TH URU 1 "October 2026" "URU 0.3.0" "User Commands"
+.SH NAME
+uru \- Universal aRchiving Utility and Next-Gen ZUR Format Manager
+.SH SYNOPSIS
+.B uru
+[\fICOMMAND\fR] [\fIOPTIONS\fR] [\fIARGUMENTS\fR...]
+.SH DESCRIPTION
+\fBURU\fR is an ultra-modern, memory-safe systems archiving suite written in Rust.
+It features hardware-saturating asynchronous I/O, SIMD multi-hashing (BLAKE3, SHA-256, CRC-32, MD5),
+FastCDC content-defined chunk deduplication, post-quantum ML-KEM/Argon2id encryption,
+UK National Archives PRONOM format intelligence, Data Loss Prevention (DLP) secret scanning,
+Content Disarm & Reconstruction (CDR) malware disarming, Locality-Sensitive Hashing (LSH) near-duplicate clustering,
+Reed-Solomon bit-rot self-healing (RS16), in-terminal Truecolor QuickLook, and FUSE virtual filesystem mounting.
+
+.SH COMMANDS
+.TP
+\fBa\fR \fIarchive\fR \fIsource\fR...
+Create an archive from files or directories. Supports \fB.zur\fR, \fB.zip\fR, and \fB.tar\fR.
+.TP
+\fBx\fR \fIarchive\fR [\fIdestination\fR]
+Extract files with safe-by-default zero-trust path sanitization (Zip Slip, ADS, and absolute path immune).
+.TP
+\fBl\fR \fIarchive\fR
+List entries contained within an archive.
+.TP
+\fBt\fR \fIarchive\fR
+Test archive integrity and compute single-pass multi-hash digests.
+.TP
+\fBdlp\fR \fItarget\fR [\fB--redact\fR]
+Data Loss Prevention (DLP): scan directory or file for leaked credentials, tokens, or private keys.
+.TP
+\fBcdr\fR \fItarget\fR [\fB--in-place\fR]
+Content Disarm & Reconstruction (CDR): strip VBA macros, ActiveX, and active scripts from documents.
+.TP
+\fBnear-dupes\fR \fIdirectory\fR [\fB--threshold\fR \fI75\fR]
+Discover near-duplicate files using Locality-Sensitive Hashing (LSH / SimHash) and Charikar's cosine similarity.
+.TP
+\fBdiff\fR \fIbase.zur\fR \fItarget.zur\fR [\fB--emit-patch\fR \fIout.urpatch\fR]
+Semantic diff and delta analysis between two archives; optionally emit an incremental binary delta patch.
+.TP
+\fBpatch\fR \fIbase.zur\fR \fIpatch.urpatch\fR \fB-o\fR \fIreconstructed.zur\fR
+Apply an incremental binary delta patch (.urpatch) to a base archive to reconstruct the bit-exact target archive.
+.TP
+\fBsweep\fR \fItarget\fR [\fB--evict\fR] [\fB--restore\fR \fIstub.json\fR]
+Intelligent storage triage and "Compress & Evict" engine for reclaiming developer bloat (node_modules, target).
+.TP
+\fBseal\fR \fItarget\fR [\fB--parity\fR \fI5\fR]
+Create a detached Reed-Solomon RS16 sidecar container for any file (External Sealing).
+.TP
+\fBrepair\fR \fItarget\fR \fIsidecar.seal\fR
+Audit and repair damaged or bit-rotted sectors in-place using a detached sidecar container.
+.TP
+\fBmount\fR \fIarchive\fR \fImountpoint\fR
+Instant zero-extraction virtual filesystem mount (Linux FUSE).
+.TP
+\fBview\fR \fIarchive\fR [\fIentry\fR]
+Universal In-Terminal QuickLook: preview images (24-bit Truecolor) and syntax-highlighted code inside archives.
+.TP
+\fBidentify\fR \fIfile\fR
+PRONOM technical registry format identification and anti-cloaking security analysis.
+.TP
+\fBaudit\fR \fIarchive\fR
+Digital preservation health audit, format obsolescence scoring, and regulatory compliance scan.
+.TP
+\fBcarve\fR \fIcorrupted_archive\fR \fIoutput_dir\fR
+Forensic carving: salvage recognized files from corrupted byte streams using PRONOM signatures.
+.TP
+\fBbench\fR
+Benchmark host CPU compression/decompression throughput, hashing, and latency.
+
+.SH OPTIONS
+.TP
+\fB-h\fR, \fB--help\fR
+Display comprehensive command-line help.
+.TP
+\fB-V\fR, \fB--version\fR
+Display software version.
+
+.SH ENVIRONMENT
+.TP
+\fBURU_MAX_MEMORY\fR
+Overrides the internal RAM governor budget (e.g. 4GB, 512MB).
+.TP
+\fBURU_POLICY_FILE\fR
+Path to custom JSON security policy (default: \fI/etc/uru/policy.json\fR).
+
+.SH AUTHOR
+Project Architect: Saleesh (https://github.com/saleesh4u)
+.SH COPYRIGHT
+Copyright (c) 2026 URU Project Contributors. Dual-licensed under MIT and Apache-2.0.

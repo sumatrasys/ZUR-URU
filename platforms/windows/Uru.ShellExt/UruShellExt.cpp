@@ -15,16 +15,99 @@
 HINSTANCE g_hInst = nullptr;
 long g_serverLocks = 0;
 
-static std::wstring GetExecutableDirectory() {
-    wchar_t path[MAX_PATH] = { 0 };
-    if (GetModuleFileNameW(g_hInst, path, MAX_PATH)) {
-        wchar_t* lastSlash = wcsrchr(path, L'\\');
+static std::wstring FindUruAppExe() {
+    // 1. Check directory of this DLL
+    wchar_t dllPath[MAX_PATH] = { 0 };
+    if (g_hInst && GetModuleFileNameW(g_hInst, dllPath, MAX_PATH)) {
+        wchar_t* lastSlash = wcsrchr(dllPath, L'\\');
         if (lastSlash) {
             *lastSlash = L'\0';
-            return std::wstring(path);
+            std::wstring candidate = std::wstring(dllPath) + L"\\UruApp.exe";
+            if (GetFileAttributesW(candidate.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                return candidate;
+            }
         }
     }
-    return L"C:\\URU";
+
+    // 2. Check App Paths in registry (HKCU and HKLM)
+    const HKEY hives[] = { HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE };
+    for (HKEY h : hives) {
+        HKEY hKey = nullptr;
+        if (RegOpenKeyExW(h, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\UruApp.exe", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+            wchar_t val[MAX_PATH] = { 0 };
+            DWORD dwSize = sizeof(val);
+            if (RegQueryValueExW(hKey, nullptr, nullptr, nullptr, (LPBYTE)val, &dwSize) == ERROR_SUCCESS) {
+                RegCloseKey(hKey);
+                if (GetFileAttributesW(val) != INVALID_FILE_ATTRIBUTES) {
+                    return val;
+                }
+            } else {
+                RegCloseKey(hKey);
+            }
+        }
+    }
+
+    // 3. Check URU file association open command in registry
+    for (HKEY h : hives) {
+        HKEY hKey = nullptr;
+        if (RegOpenKeyExW(h, L"Software\\Classes\\URU.Archive.zur\\shell\\open\\command", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+            wchar_t val[MAX_PATH * 2] = { 0 };
+            DWORD dwSize = sizeof(val);
+            if (RegQueryValueExW(hKey, nullptr, nullptr, nullptr, (LPBYTE)val, &dwSize) == ERROR_SUCCESS) {
+                RegCloseKey(hKey);
+                std::wstring cmd = val;
+                size_t q1 = cmd.find(L'"');
+                if (q1 != std::wstring::npos) {
+                    size_t q2 = cmd.find(L'"', q1 + 1);
+                    if (q2 != std::wstring::npos) {
+                        std::wstring candidate = cmd.substr(q1 + 1, q2 - q1 - 1);
+                        if (GetFileAttributesW(candidate.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                            return candidate;
+                        }
+                    }
+                }
+            } else {
+                RegCloseKey(hKey);
+            }
+        }
+    }
+
+    // 4. Check Program Files\URU
+    wchar_t pf[MAX_PATH] = { 0 };
+    if (SHGetSpecialFolderPathW(nullptr, pf, CSIDL_PROGRAM_FILES, FALSE)) {
+        std::wstring candidate = std::wstring(pf) + L"\\URU\\UruApp.exe";
+        if (GetFileAttributesW(candidate.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            return candidate;
+        }
+    }
+
+    // 5. Fallback to C:\Program Files\URU\UruApp.exe or C:\URU\UruApp.exe
+    if (GetFileAttributesW(L"C:\\Program Files\\URU\\UruApp.exe") != INVALID_FILE_ATTRIBUTES) {
+        return L"C:\\Program Files\\URU\\UruApp.exe";
+    }
+    if (GetFileAttributesW(L"C:\\URU\\UruApp.exe") != INVALID_FILE_ATTRIBUTES) {
+        return L"C:\\URU\\UruApp.exe";
+    }
+
+    return L"C:\\Program Files\\URU\\UruApp.exe";
+}
+
+static std::wstring GetExecutableDirectory() {
+    std::wstring appExe = FindUruAppExe();
+    size_t lastSlash = appExe.find_last_of(L"\\/");
+    if (lastSlash != std::wstring::npos) {
+        return appExe.substr(0, lastSlash);
+    }
+    return L"C:\\Program Files\\URU";
+}
+
+static std::wstring FindUruCliExe() {
+    std::wstring exeDir = GetExecutableDirectory();
+    std::wstring cliCandidate = exeDir + L"\\uru.exe";
+    if (GetFileAttributesW(cliCandidate.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        return cliCandidate;
+    }
+    return L"uru.exe";
 }
 
 static std::wstring ToLower(const std::wstring& str) {
@@ -217,6 +300,19 @@ std::vector<std::wstring> CUruShellExt::GetPathsFromItemArray(IShellItemArray* p
 }
 
 void CUruShellExt::LaunchProcess(const std::wstring& appPath, const std::wstring& arguments, const std::wstring& workDir, bool silent) {
+    // 1. Prefer ShellExecuteExW in Explorer shell extensions for proper UAC & desktop session routing
+    SHELLEXECUTEINFOW sei = { sizeof(sei) };
+    sei.fMask = SEE_MASK_NOZONECHECKS | SEE_MASK_FLAG_NO_UI;
+    sei.lpFile = appPath.c_str();
+    sei.lpParameters = arguments.c_str();
+    sei.lpDirectory = workDir.empty() ? nullptr : workDir.c_str();
+    sei.nShow = silent ? SW_HIDE : SW_SHOWNORMAL;
+
+    if (ShellExecuteExW(&sei)) {
+        return;
+    }
+
+    // 2. Robust fallback to CreateProcessW
     STARTUPINFOW si = { sizeof(si) };
     PROCESS_INFORMATION pi = { 0 };
 
@@ -312,11 +408,80 @@ enum ArchiveCmdId {
     CMD_ARCHIVE_COUNT = 5
 };
 
+struct UruShellSettings {
+    bool IntegrateShell = true;
+    bool IconsInMenu = true;
+    bool CascadedMenu = true;
+    bool MenuOpenArchive = true;
+    bool MenuExtractFiles = true;
+    bool MenuExtractHere = true;
+    bool MenuExtractToFolder = true;
+    bool MenuTestArchive = true;
+    bool MenuAddToArchive = true;
+    bool MenuAddToZur = true;
+    bool MenuAddToZip = true;
+};
+
+static UruShellSettings LoadShellSettings() {
+    UruShellSettings s;
+    wchar_t path[MAX_PATH] = { 0 };
+    if (SHGetSpecialFolderPathW(nullptr, path, CSIDL_APPDATA, FALSE)) {
+        std::wstring jsonPath = std::wstring(path) + L"\\URU\\settings.json";
+        FILE* fp = _wfopen(jsonPath.c_str(), L"rb");
+        if (!fp) {
+            std::wstring localPath = GetExecutableDirectory() + L"\\settings.json";
+            fp = _wfopen(localPath.c_str(), L"rb");
+        }
+        if (fp) {
+            fseek(fp, 0, SEEK_END);
+            long len = ftell(fp);
+            fseek(fp, 0, SEEK_SET);
+            if (len > 0 && len < 65536) {
+                std::string content(len, '\0');
+                fread(&content[0], 1, len, fp);
+                fclose(fp);
+
+                auto checkBool = [&](const char* key, bool& target) {
+                    size_t pos = content.find(key);
+                    if (pos != std::string::npos) {
+                        size_t colon = content.find(':', pos);
+                        if (colon != std::string::npos) {
+                            size_t t = content.find("true", colon);
+                            size_t f = content.find("false", colon);
+                            if (t != std::string::npos && (f == std::string::npos || t < f)) {
+                                target = true;
+                            } else if (f != std::string::npos) {
+                                target = false;
+                            }
+                        }
+                    }
+                };
+
+                checkBool("\"IntegrateShell\"", s.IntegrateShell);
+                checkBool("\"IconsInMenu\"", s.IconsInMenu);
+                checkBool("\"CascadedMenu\"", s.CascadedMenu);
+                checkBool("\"MenuOpenArchive\"", s.MenuOpenArchive);
+                checkBool("\"MenuExtractFiles\"", s.MenuExtractFiles);
+                checkBool("\"MenuExtractHere\"", s.MenuExtractHere);
+                checkBool("\"MenuExtractToFolder\"", s.MenuExtractToFolder);
+                checkBool("\"MenuTestArchive\"", s.MenuTestArchive);
+                checkBool("\"MenuAddToArchive\"", s.MenuAddToArchive);
+                checkBool("\"MenuAddToZur\"", s.MenuAddToZur);
+                checkBool("\"MenuAddToZip\"", s.MenuAddToZip);
+                return s;
+            }
+            fclose(fp);
+        }
+    }
+    return s;
+}
+
 enum NonArchiveCmdId {
-    CMD_ADD_DIALOG = 0,
-    CMD_ADD_ZUR = 1,
-    CMD_ADD_ZIP = 2,
-    CMD_NON_ARCHIVE_COUNT = 3
+    CMD_OPEN_FOLDER = 0,
+    CMD_ADD_DIALOG = 1,
+    CMD_ADD_ZUR = 2,
+    CMD_ADD_ZIP = 3,
+    CMD_NON_ARCHIVE_COUNT = 4
 };
 
 enum class UruStringId {
@@ -328,6 +493,7 @@ enum class UruStringId {
     AddArchive,
     AddZurPrefix,
     AddZipPrefix,
+    OpenFolderInUru,
     ToolTip
 };
 
@@ -344,6 +510,7 @@ static std::wstring GetLocalizedString(UruStringId id, const std::wstring& param
                 case UruStringId::AddArchive: return L"Zu Archiv hinzuf\u00fcgen...";
                 case UruStringId::AddZurPrefix: return L"Zu \"" + param + L".zur\" hinzuf\u00fcgen";
                 case UruStringId::AddZipPrefix: return L"Zu \"" + param + L".zip\" hinzuf\u00fcgen";
+                case UruStringId::OpenFolderInUru: return L"Diesen Ordner in URU \u00f6ffnen";
                 case UruStringId::ToolTip: return L"Universal aRchiving Utility";
             }
             break;
@@ -358,6 +525,7 @@ static std::wstring GetLocalizedString(UruStringId id, const std::wstring& param
                 case UruStringId::AddArchive: return L"A\u00f1adir al archivo...";
                 case UruStringId::AddZurPrefix: return L"A\u00f1adir a \"" + param + L".zur\"";
                 case UruStringId::AddZipPrefix: return L"A\u00f1adir a \"" + param + L".zip\"";
+                case UruStringId::OpenFolderInUru: return L"Abrir carpeta en URU";
                 case UruStringId::ToolTip: return L"Universal aRchiving Utility";
             }
             break;
@@ -372,6 +540,7 @@ static std::wstring GetLocalizedString(UruStringId id, const std::wstring& param
                 case UruStringId::AddArchive: return L"Ajouter \u00e0 l'archive...";
                 case UruStringId::AddZurPrefix: return L"Ajouter \u00e0 \"" + param + L".zur\"";
                 case UruStringId::AddZipPrefix: return L"Ajouter \u00e0 \"" + param + L".zip\"";
+                case UruStringId::OpenFolderInUru: return L"Ouvrir ce dossier dans URU";
                 case UruStringId::ToolTip: return L"Universal aRchiving Utility";
             }
             break;
@@ -386,6 +555,7 @@ static std::wstring GetLocalizedString(UruStringId id, const std::wstring& param
                 case UruStringId::AddArchive: return L"\u30a2\u30fc\u30ab\u30a4\u30d6\u306b\u8ffd\u52a0...";
                 case UruStringId::AddZurPrefix: return L"\"" + param + L".zur\" \u306b\u8ffd\u52a0";
                 case UruStringId::AddZipPrefix: return L"\"" + param + L".zip\" \u306b\u8ffd\u52a0";
+                case UruStringId::OpenFolderInUru: return L"URU \u3067\u3053\u306e\u30d5\u30a9\u30eb\u30c0\u30fc\u3092\u958b\u304f";
                 case UruStringId::ToolTip: return L"Universal aRchiving Utility";
             }
             break;
@@ -400,6 +570,7 @@ static std::wstring GetLocalizedString(UruStringId id, const std::wstring& param
                 case UruStringId::AddArchive: return L"\u6dfb\u52a0\u5230\u538b\u7f29\u5305...";
                 case UruStringId::AddZurPrefix: return L"\u6dfb\u52a0\u5230 \"" + param + L".zur\"";
                 case UruStringId::AddZipPrefix: return L"\u6dfb\u52a0\u5230 \"" + param + L".zip\"";
+                case UruStringId::OpenFolderInUru: return L"\u5728 URU \u4e2d\u6253\u5f00\u6b64\u6587\u4ef6\u5939";
                 case UruStringId::ToolTip: return L"Universal aRchiving Utility";
             }
             break;
@@ -414,6 +585,7 @@ static std::wstring GetLocalizedString(UruStringId id, const std::wstring& param
                 case UruStringId::AddArchive: return L"Add to archive...";
                 case UruStringId::AddZurPrefix: return L"Add to \"" + param + L".zur\"";
                 case UruStringId::AddZipPrefix: return L"Add to \"" + param + L".zip\"";
+                case UruStringId::OpenFolderInUru: return L"Open folder in URU";
                 case UruStringId::ToolTip: return L"Universal aRchiving Utility";
             }
             break;
@@ -441,28 +613,38 @@ IFACEMETHODIMP CUruShellExt::QueryContextMenu(HMENU hmenu, UINT indexMenu, UINT 
         return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
     }
 
+    UruShellSettings cfg = LoadShellSettings();
+    if (!cfg.IntegrateShell) {
+        return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
+    }
+
     HMENU hSubMenu = CreatePopupMenu();
     if (!hSubMenu) {
         return E_FAIL;
     }
 
+    HBITMAP bmpToUse = cfg.IconsInMenu ? m_hMenuBmp : nullptr;
     std::wstring baseName = GetArchiveBaseName(m_targetPath);
-    UINT numCommands = 0;
+    UINT pos = 0;
+
+    DWORD attrs = GetFileAttributesW(m_targetPath.c_str());
+    bool isDirectory = (attrs != INVALID_FILE_ATTRIBUTES) && (attrs & FILE_ATTRIBUTE_DIRECTORY);
 
     if (m_isArchive) {
         // 1. ARCHIVE FILES: ONLY EXTRACTION & INTEGRITY ACTIONS
-        AddContextMenuItem(hSubMenu, 0, idCmdFirst + CMD_OPEN, GetLocalizedString(UruStringId::OpenWithUru), m_hMenuBmp);
-        AddContextMenuItem(hSubMenu, 1, idCmdFirst + CMD_EXTRACT_DIALOG, GetLocalizedString(UruStringId::ExtractFiles), m_hMenuBmp);
-        AddContextMenuItem(hSubMenu, 2, idCmdFirst + CMD_EXTRACT_HERE, GetLocalizedString(UruStringId::ExtractHere), m_hMenuBmp);
-        AddContextMenuItem(hSubMenu, 3, idCmdFirst + CMD_EXTRACT_FOLDER, GetLocalizedString(UruStringId::ExtractFolderPrefix, baseName), m_hMenuBmp);
-        AddContextMenuItem(hSubMenu, 4, idCmdFirst + CMD_TEST, GetLocalizedString(UruStringId::TestIntegrity), m_hMenuBmp);
-        numCommands = CMD_ARCHIVE_COUNT;
+        if (cfg.MenuOpenArchive) AddContextMenuItem(hSubMenu, pos++, idCmdFirst + CMD_OPEN, GetLocalizedString(UruStringId::OpenWithUru), bmpToUse);
+        if (cfg.MenuExtractFiles) AddContextMenuItem(hSubMenu, pos++, idCmdFirst + CMD_EXTRACT_DIALOG, GetLocalizedString(UruStringId::ExtractFiles), bmpToUse);
+        if (cfg.MenuExtractHere) AddContextMenuItem(hSubMenu, pos++, idCmdFirst + CMD_EXTRACT_HERE, GetLocalizedString(UruStringId::ExtractHere), bmpToUse);
+        if (cfg.MenuExtractToFolder) AddContextMenuItem(hSubMenu, pos++, idCmdFirst + CMD_EXTRACT_FOLDER, GetLocalizedString(UruStringId::ExtractFolderPrefix, baseName), bmpToUse);
+        if (cfg.MenuTestArchive) AddContextMenuItem(hSubMenu, pos++, idCmdFirst + CMD_TEST, GetLocalizedString(UruStringId::TestIntegrity), bmpToUse);
     } else {
-        // 2. FOLDERS & REGULAR FILES: ONLY COMPRESSION ACTIONS
-        AddContextMenuItem(hSubMenu, 0, idCmdFirst + CMD_ADD_DIALOG, GetLocalizedString(UruStringId::AddArchive), m_hMenuBmp);
-        AddContextMenuItem(hSubMenu, 1, idCmdFirst + CMD_ADD_ZUR, GetLocalizedString(UruStringId::AddZurPrefix, baseName), m_hMenuBmp);
-        AddContextMenuItem(hSubMenu, 2, idCmdFirst + CMD_ADD_ZIP, GetLocalizedString(UruStringId::AddZipPrefix, baseName), m_hMenuBmp);
-        numCommands = CMD_NON_ARCHIVE_COUNT;
+        // 2. FOLDERS & REGULAR FILES: OPEN FOLDER & COMPRESSION ACTIONS
+        if (isDirectory && m_targetPaths.size() <= 1) {
+            AddContextMenuItem(hSubMenu, pos++, idCmdFirst + CMD_OPEN_FOLDER, GetLocalizedString(UruStringId::OpenFolderInUru), bmpToUse);
+        }
+        if (cfg.MenuAddToArchive) AddContextMenuItem(hSubMenu, pos++, idCmdFirst + CMD_ADD_DIALOG, GetLocalizedString(UruStringId::AddArchive), bmpToUse);
+        if (cfg.MenuAddToZur) AddContextMenuItem(hSubMenu, pos++, idCmdFirst + CMD_ADD_ZUR, GetLocalizedString(UruStringId::AddZurPrefix, baseName), bmpToUse);
+        if (cfg.MenuAddToZip) AddContextMenuItem(hSubMenu, pos++, idCmdFirst + CMD_ADD_ZIP, GetLocalizedString(UruStringId::AddZipPrefix, baseName), bmpToUse);
     }
 
     // Insert root "URU" menu item into Explorer's hmenu
@@ -471,9 +653,9 @@ IFACEMETHODIMP CUruShellExt::QueryContextMenu(HMENU hmenu, UINT indexMenu, UINT 
     mii.dwTypeData = const_cast<LPWSTR>(L"URU");
     mii.hSubMenu = hSubMenu;
 
-    if (m_hMenuBmp) {
+    if (bmpToUse) {
         mii.fMask |= MIIM_BITMAP;
-        mii.hbmpItem = m_hMenuBmp;
+        mii.hbmpItem = bmpToUse;
     }
 
     if (!InsertMenuItemW(hmenu, indexMenu, TRUE, &mii)) {
@@ -481,25 +663,34 @@ IFACEMETHODIMP CUruShellExt::QueryContextMenu(HMENU hmenu, UINT indexMenu, UINT 
         return HRESULT_FROM_WIN32(GetLastError());
     }
 
-    return MAKE_HRESULT(SEVERITY_SUCCESS, 0, numCommands);
+    return MAKE_HRESULT(SEVERITY_SUCCESS, 0, pos);
 }
 
 IFACEMETHODIMP CUruShellExt::InvokeCommand(LPCMINVOKECOMMANDINFO pici) {
     if (!pici) return E_POINTER;
-    if (HIWORD(pici->lpVerb) != 0) {
-        return E_INVALIDARG;
+
+    UINT cmdId = 0;
+    if (HIWORD(pici->lpVerb) == 0) {
+        cmdId = LOWORD(pici->lpVerb);
+    } else {
+        LPCSTR pszVerb = pici->lpVerb;
+        if (_stricmp(pszVerb, "open") == 0) cmdId = CMD_OPEN;
+        else if (_stricmp(pszVerb, "extract") == 0) cmdId = CMD_EXTRACT_DIALOG;
+        else if (_stricmp(pszVerb, "extracthere") == 0) cmdId = CMD_EXTRACT_HERE;
+        else if (_stricmp(pszVerb, "extractfolder") == 0) cmdId = CMD_EXTRACT_FOLDER;
+        else if (_stricmp(pszVerb, "test") == 0) cmdId = CMD_TEST;
+        else if (_stricmp(pszVerb, "openfolder") == 0) cmdId = CMD_OPEN_FOLDER;
+        else if (_stricmp(pszVerb, "add") == 0) cmdId = CMD_ADD_DIALOG;
+        else if (_stricmp(pszVerb, "addzur") == 0) cmdId = CMD_ADD_ZUR;
+        else if (_stricmp(pszVerb, "addzip") == 0) cmdId = CMD_ADD_ZIP;
+        else return E_INVALIDARG;
     }
 
-    UINT cmdId = LOWORD(pici->lpVerb);
-    std::wstring exeDir = GetExecutableDirectory();
-    std::wstring appExe = exeDir + L"\\UruApp.exe";
-    std::wstring cliExe = exeDir + L"\\uru.exe";
+    std::wstring appExe = FindUruAppExe();
+    std::wstring cliExe = FindUruCliExe();
 
-    if (GetFileAttributesW(appExe.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        appExe = L"C:\\URU\\UruApp.exe";
-    }
-    if (GetFileAttributesW(cliExe.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        cliExe = L"C:\\URU\\uru.exe";
+    if (m_targetPath.empty() && !m_targetPaths.empty()) {
+        m_targetPath = m_targetPaths[0];
     }
 
     std::wstring firstPath = m_targetPath;
@@ -543,6 +734,11 @@ IFACEMETHODIMP CUruShellExt::InvokeCommand(LPCMINVOKECOMMANDINFO pici) {
         }
     } else {
         switch (cmdId) {
+            case CMD_OPEN_FOLDER: {
+                std::wstring args = L"\"" + firstPath + L"\"";
+                LaunchProcess(appExe, args, firstPath, false);
+                break;
+            }
             case CMD_ADD_DIALOG: {
                 std::wstring args = L"--add";
                 for (const auto& p : m_targetPaths) {
@@ -638,6 +834,9 @@ IFACEMETHODIMP CUruShellExt::GetTitle(IShellItemArray* psiItemArray, LPWSTR* pps
         case UruCommandType::TestArchive:
             title = GetLocalizedString(UruStringId::TestIntegrity);
             break;
+        case UruCommandType::OpenFolder:
+            title = GetLocalizedString(UruStringId::OpenFolderInUru);
+            break;
     }
 
     return SHStrDupW(title.c_str(), ppszName);
@@ -702,6 +901,12 @@ IFACEMETHODIMP CUruShellExt::EnumSubCommands(IEnumExplorerCommand** ppEnum) {
         return E_NOTIMPL;
     }
 
+    UruShellSettings cfg = LoadShellSettings();
+    if (!cfg.IntegrateShell) {
+        *ppEnum = new CUruEnumExplorerCommand({});
+        return S_OK;
+    }
+
     std::vector<CUruShellExt*> subCmds;
     bool isArchive = false;
     if (m_targetPaths.size() > 1) {
@@ -719,16 +924,21 @@ IFACEMETHODIMP CUruShellExt::EnumSubCommands(IEnumExplorerCommand** ppEnum) {
 
     if (isArchive) {
         // 1. ARCHIVE FILES: ONLY EXTRACTION & INTEGRITY ACTIONS
-        subCmds.push_back(new CUruShellExt(UruCommandType::OpenArchive, m_targetPath, m_targetPaths));
-        subCmds.push_back(new CUruShellExt(UruCommandType::ExtractDialog, m_targetPath, m_targetPaths));
-        subCmds.push_back(new CUruShellExt(UruCommandType::ExtractHere, m_targetPath, m_targetPaths));
-        subCmds.push_back(new CUruShellExt(UruCommandType::ExtractSubfolder, m_targetPath, m_targetPaths));
-        subCmds.push_back(new CUruShellExt(UruCommandType::TestArchive, m_targetPath, m_targetPaths));
+        if (cfg.MenuOpenArchive) subCmds.push_back(new CUruShellExt(UruCommandType::OpenArchive, m_targetPath, m_targetPaths));
+        if (cfg.MenuExtractFiles) subCmds.push_back(new CUruShellExt(UruCommandType::ExtractDialog, m_targetPath, m_targetPaths));
+        if (cfg.MenuExtractHere) subCmds.push_back(new CUruShellExt(UruCommandType::ExtractHere, m_targetPath, m_targetPaths));
+        if (cfg.MenuExtractToFolder) subCmds.push_back(new CUruShellExt(UruCommandType::ExtractSubfolder, m_targetPath, m_targetPaths));
+        if (cfg.MenuTestArchive) subCmds.push_back(new CUruShellExt(UruCommandType::TestArchive, m_targetPath, m_targetPaths));
     } else {
-        // 2. FOLDERS & REGULAR FILES: ONLY COMPRESSION ACTIONS
-        subCmds.push_back(new CUruShellExt(UruCommandType::AddDialog, m_targetPath, m_targetPaths));
-        subCmds.push_back(new CUruShellExt(UruCommandType::AddZur, m_targetPath, m_targetPaths));
-        subCmds.push_back(new CUruShellExt(UruCommandType::AddZip, m_targetPath, m_targetPaths));
+        // 2. FOLDERS & REGULAR FILES: OPEN FOLDER & COMPRESSION ACTIONS
+        DWORD attrs = GetFileAttributesW(m_targetPath.c_str());
+        bool isDirectory = (attrs != INVALID_FILE_ATTRIBUTES) && (attrs & FILE_ATTRIBUTE_DIRECTORY);
+        if (isDirectory && m_targetPaths.size() <= 1) {
+            subCmds.push_back(new CUruShellExt(UruCommandType::OpenFolder, m_targetPath, m_targetPaths));
+        }
+        if (cfg.MenuAddToArchive) subCmds.push_back(new CUruShellExt(UruCommandType::AddDialog, m_targetPath, m_targetPaths));
+        if (cfg.MenuAddToZur) subCmds.push_back(new CUruShellExt(UruCommandType::AddZur, m_targetPath, m_targetPaths));
+        if (cfg.MenuAddToZip) subCmds.push_back(new CUruShellExt(UruCommandType::AddZip, m_targetPath, m_targetPaths));
     }
 
     *ppEnum = new CUruEnumExplorerCommand(subCmds);
@@ -737,18 +947,16 @@ IFACEMETHODIMP CUruShellExt::EnumSubCommands(IEnumExplorerCommand** ppEnum) {
 
 IFACEMETHODIMP CUruShellExt::Invoke(IShellItemArray* psiItemArray, IBindCtx* pbc) {
     std::vector<std::wstring> paths = GetPathsFromItemArray(psiItemArray);
+    if (paths.empty()) {
+        paths = m_targetPaths;
+    }
+    if (paths.empty() && !m_targetPath.empty()) {
+        paths.push_back(m_targetPath);
+    }
     if (paths.empty()) return S_OK;
 
-    std::wstring exeDir = GetExecutableDirectory();
-    std::wstring appExe = exeDir + L"\\UruApp.exe";
-    std::wstring cliExe = exeDir + L"\\uru.exe";
-
-    if (GetFileAttributesW(appExe.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        appExe = L"C:\\URU\\UruApp.exe";
-    }
-    if (GetFileAttributesW(cliExe.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        cliExe = L"C:\\URU\\uru.exe";
-    }
+    std::wstring appExe = FindUruAppExe();
+    std::wstring cliExe = FindUruCliExe();
 
     std::wstring firstPath = paths[0];
     std::wstring parentDir;
@@ -809,6 +1017,11 @@ IFACEMETHODIMP CUruShellExt::Invoke(IShellItemArray* psiItemArray, IBindCtx* pbc
         case UruCommandType::TestArchive: {
             std::wstring args = L"--progress-test \"" + firstPath + L"\"";
             LaunchProcess(appExe, args, parentDir, false);
+            break;
+        }
+        case UruCommandType::OpenFolder: {
+            std::wstring args = L"\"" + firstPath + L"\"";
+            LaunchProcess(appExe, args, firstPath, false);
             break;
         }
         default:
@@ -985,24 +1198,22 @@ STDAPI DllRegisterServer(void) {
     wchar_t modulePath[MAX_PATH] = { 0 };
     GetModuleFileNameW(g_hInst, modulePath, MAX_PATH);
 
-    // 1. Purge legacy static subcommands (cmd1..cmd6) that override dynamic extension
-    RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\Classes\\*\\shell\\URU\\shell");
-    RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\Classes\\Directory\\shell\\URU\\shell");
-    RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\Classes\\Folder\\shell\\URU\\shell");
-    RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\Classes\\Drive\\shell\\URU\\shell");
+    // 1. Thoroughly purge any legacy or static shell\URU keys from both HKCU and HKLM
+    // This eliminates the broken duplicate URU item without icons!
+    const wchar_t* staleShellTargets[] = {
+        L"Software\\Classes\\*\\shell\\URU",
+        L"Software\\Classes\\Directory\\shell\\URU",
+        L"Software\\Classes\\Folder\\shell\\URU",
+        L"Software\\Classes\\Drive\\shell\\URU",
+        L"Software\\Classes\\Directory\\Background\\shell\\URU",
+        L"Software\\Classes\\AllFilesystemObjects\\shell\\URU"
+    };
 
-    HKEY hCleanKey;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Classes\\*\\shell\\URU", 0, KEY_WRITE, &hCleanKey) == ERROR_SUCCESS) {
-        RegDeleteValueW(hCleanKey, L"SubCommands");
-        RegCloseKey(hCleanKey);
-    }
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Classes\\Directory\\shell\\URU", 0, KEY_WRITE, &hCleanKey) == ERROR_SUCCESS) {
-        RegDeleteValueW(hCleanKey, L"SubCommands");
-        RegCloseKey(hCleanKey);
-    }
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Classes\\Folder\\shell\\URU", 0, KEY_WRITE, &hCleanKey) == ERROR_SUCCESS) {
-        RegDeleteValueW(hCleanKey, L"SubCommands");
-        RegCloseKey(hCleanKey);
+    HKEY hives[] = { HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE };
+    for (HKEY hive : hives) {
+        for (const auto* target : staleShellTargets) {
+            RegDeleteTreeW(hive, target);
+        }
     }
 
     // 2. Register CLSID InprocServer32
@@ -1024,12 +1235,15 @@ STDAPI DllRegisterServer(void) {
         RegCloseKey(hKey);
     }
 
-    // 3. Register Classic Context Menu Handlers (shellex) for Win10 & Win11 "Show more options"
+    // 3. Register Classic Context Menu Handlers (shellex)
+    // This provides the single, clean cascading menu WITH logos and rich localized actions
     const wchar_t* shellexTargets[] = {
         L"Software\\Classes\\*\\shellex\\ContextMenuHandlers\\UruShellExt",
         L"Software\\Classes\\Directory\\shellex\\ContextMenuHandlers\\UruShellExt",
         L"Software\\Classes\\Folder\\shellex\\ContextMenuHandlers\\UruShellExt",
-        L"Software\\Classes\\Drive\\shellex\\ContextMenuHandlers\\UruShellExt"
+        L"Software\\Classes\\Drive\\shellex\\ContextMenuHandlers\\UruShellExt",
+        L"Software\\Classes\\Directory\\Background\\shellex\\ContextMenuHandlers\\UruShellExt",
+        L"Software\\Classes\\AllFilesystemObjects\\shellex\\ContextMenuHandlers\\UruShellExt"
     };
 
     for (const auto& target : shellexTargets) {
@@ -1040,20 +1254,16 @@ STDAPI DllRegisterServer(void) {
         }
     }
 
-    // 4. Register Modern Windows 11 Context Menu (ExplorerCommandHandler)
-    const wchar_t* win11Targets[] = {
-        L"Software\\Classes\\*\\shell\\URU",
-        L"Software\\Classes\\Directory\\shell\\URU",
-        L"Software\\Classes\\Drive\\shell\\URU"
-    };
-
-    for (const auto& target : win11Targets) {
-        HKEY hShellKey;
-        if (RegCreateKeyExW(HKEY_CURRENT_USER, target, 0, nullptr, 0, KEY_WRITE, nullptr, &hShellKey, nullptr) == ERROR_SUCCESS) {
-            RegSetValueExW(hShellKey, L"ExplorerCommandHandler", 0, REG_SZ, (const BYTE*)clsidStr, (DWORD)(wcslen(clsidStr) + 1) * sizeof(wchar_t));
-            RegCloseKey(hShellKey);
-        }
+    // 4. Register in Approved Shell Extensions
+    HKEY hApproved;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Approved", 0, nullptr, 0, KEY_WRITE, nullptr, &hApproved, nullptr) == ERROR_SUCCESS) {
+        const wchar_t desc[] = L"URU Context Menu Shell Extension";
+        RegSetValueExW(hApproved, clsidStr, 0, REG_SZ, (const BYTE*)desc, sizeof(desc));
+        RegCloseKey(hApproved);
     }
+
+    // 5. Notify Explorer
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 
     return S_OK;
 }

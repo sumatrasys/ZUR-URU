@@ -181,14 +181,17 @@ pub extern "C" fn uru_extract(
     result.unwrap_or(URU_ERR_PANIC)
 }
 
-/// Creates an archive from a list of input files or directories.
+/// Creates an archive with extended options including Post-Quantum cryptography and encryption passwords.
 #[no_mangle]
-pub extern "C" fn uru_create(
+pub extern "C" fn uru_create_ex(
     archive_path: *const c_char,
     input_paths: *const *const c_char,
     input_count: usize,
     _codec: *const c_char,
     level: i32,
+    parity: u8,
+    password: *const c_char,
+    post_quantum: bool,
     sign_key_path: *const c_char,
     err_buf: *mut c_char,
     err_buf_len: usize,
@@ -225,11 +228,12 @@ pub extern "C" fn uru_create(
         let format = if let Some(codec_str) = unsafe { c_to_str(_codec) } {
             match codec_str.to_lowercase().as_str() {
                 "zur" | "application/x-zur-archive" => ArchiveFormat::Zur,
+                "7z" | "sevenzip" | "application/x-7z-compressed" => ArchiveFormat::SevenZip,
+                "rar" | "application/vnd.rar" | "application/x-rar-compressed" => ArchiveFormat::Rar,
                 "zip" | "application/zip" => ArchiveFormat::Zip,
                 "tar.gz" | "tgz" | "application/x-tar+gzip" => ArchiveFormat::TarGz,
                 "tar.zst" | "tzst" | "application/x-tar+zstd" => ArchiveFormat::TarZst,
                 _ => {
-                    // Unknown hint — fall back to extension detection
                     match UruEngine::detect_format(arc_p) {
                         Ok(f) => f,
                         Err(e) => {
@@ -274,18 +278,21 @@ pub extern "C" fn uru_create(
             None
         };
 
+        let pwd_opt = unsafe { c_to_str(password) };
         let safe_level = if level <= 0 { 3 } else { level as u32 };
 
-        match UruEngine::create_with_options(
+        match UruEngine::create_with_brand_and_pq(
             arc_p,
             &sources,
             format,
             safe_level,
-            0,
-            None,
+            parity,
+            pwd_opt,
             None,
             None,
             sign_key.as_ref(),
+            None,
+            post_quantum,
         ) {
             Ok(_) => URU_OK,
             Err(e) => {
@@ -295,6 +302,49 @@ pub extern "C" fn uru_create(
         }
     });
     result.unwrap_or(URU_ERR_PANIC)
+}
+
+/// Creates an archive from a list of input files or directories (backwards-compatible wrapper).
+#[no_mangle]
+pub extern "C" fn uru_create(
+    archive_path: *const c_char,
+    input_paths: *const *const c_char,
+    input_count: usize,
+    codec: *const c_char,
+    level: i32,
+    sign_key_path: *const c_char,
+    err_buf: *mut c_char,
+    err_buf_len: usize,
+) -> i32 {
+    uru_create_ex(
+        archive_path,
+        input_paths,
+        input_count,
+        codec,
+        level,
+        0,
+        std::ptr::null(),
+        false,
+        sign_key_path,
+        err_buf,
+        err_buf_len,
+    )
+}
+
+/// Returns 1 if archive is protected with NIST FIPS 203 ML-KEM-768 Post-Quantum security, 0 otherwise.
+#[no_mangle]
+pub extern "C" fn uru_archive_is_post_quantum(archive_path: *const c_char) -> i32 {
+    let result = catch_unwind(|| {
+        let arc_str = match unsafe { c_to_str(archive_path) } {
+            Some(s) => s,
+            None => return 0,
+        };
+        match UruEngine::is_archive_post_quantum(Path::new(arc_str)) {
+            Ok(true) => 1,
+            _ => 0,
+        }
+    });
+    result.unwrap_or(0)
 }
 
 /// Verifies cryptographic and structural integrity of an archive.
@@ -858,10 +908,138 @@ pub unsafe extern "C" fn uru_vfs_unmount_archive(
     err_buf_len: usize,
 ) -> i32 {
     let result = catch_unwind(|| {
-        let _ = mount_point;
+        if let Some(mp_str) = c_to_str(mount_point) {
+            #[cfg(target_os = "windows")]
+            {
+                let is_drive_letter = (mp_str.len() == 2 || mp_str.len() == 3)
+                    && mp_str.chars().next().map(|c| c.is_ascii_alphabetic()).unwrap_or(false)
+                    && mp_str.contains(':');
+
+                if is_drive_letter {
+                    use std::ffi::OsStr;
+                    use std::os::windows::ffi::OsStrExt;
+
+                    extern "system" {
+                        fn DefineDosDeviceW(dwFlags: u32, lpDeviceName: *const u16, lpTargetPath: *const u16) -> i32;
+                    }
+
+                    let drive_char = mp_str.chars().next().unwrap().to_ascii_uppercase();
+                    let drive_dev = format!("{}:", drive_char);
+                    let backing_dir = std::env::temp_dir().join(format!("Uru_ProjFs_Drive_{}", drive_char));
+
+                    let dev_w: Vec<u16> = OsStr::new(&drive_dev).encode_wide().chain(std::iter::once(0)).collect();
+                    let target_w: Vec<u16> = OsStr::new(&backing_dir).encode_wide().chain(std::iter::once(0)).collect();
+
+                    unsafe {
+                        DefineDosDeviceW(0x00000002 | 0x00000004, dev_w.as_ptr(), target_w.as_ptr());
+                    }
+                    let _ = uru_vfs::projfs::unmount_active_session(&backing_dir);
+                    let _ = std::fs::remove_dir(&backing_dir);
+                } else {
+                    let _ = uru_vfs::projfs::unmount_active_session(std::path::Path::new(mp_str));
+                }
+            }
+            #[cfg(not(target_os = "windows"))]
+            {
+                let _ = uru_vfs::projfs::unmount_active_session(std::path::Path::new(mp_str));
+            }
+        }
         let _ = err_buf;
         let _ = err_buf_len;
         URU_OK
+    });
+    result.unwrap_or(URU_ERR_PANIC)
+}
+
+/// Checks if Windows Projected File System (ProjFS) is supported and available
+#[no_mangle]
+pub unsafe extern "C" fn uru_vfs_is_projfs_supported() -> i32 {
+    let result = catch_unwind(|| {
+        if uru_vfs::projfs::ProjFsGhostMount::is_supported() {
+            1
+        } else {
+            0
+        }
+    });
+    result.unwrap_or(0)
+}
+
+/// Mounts an archive directly into a target directory using Windows Projected File System (ProjFS)
+#[no_mangle]
+pub unsafe extern "C" fn uru_vfs_mount_projfs(
+    archive_path: *const c_char,
+    mount_dir: *const c_char,
+    err_buf: *mut c_char,
+    err_buf_len: usize,
+) -> i32 {
+    let result = catch_unwind(|| {
+        let arc_str = match c_to_str(archive_path) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "Null or invalid archive_path argument");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+        let md_str = match c_to_str(mount_dir) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "Null or invalid mount_dir argument");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+
+        let is_cloud = arc_str.starts_with("http://")
+            || arc_str.starts_with("https://")
+            || arc_str.starts_with("s3://");
+
+        let ghost = if is_cloud {
+            uru_vfs::projfs::ProjFsGhostMount::new_cloud(arc_str.to_string())
+        } else {
+            uru_vfs::projfs::ProjFsGhostMount::new(std::path::PathBuf::from(arc_str))
+        };
+
+        let config = uru_vfs::projfs::ProjFsMountConfig {
+            mountpoint: std::path::PathBuf::from(md_str),
+            read_only: true,
+        };
+
+        match ghost.mount(&config) {
+            Ok(session) => {
+                uru_vfs::projfs::register_active_session(session);
+                URU_OK
+            }
+            Err(e) => {
+                set_error(err_buf, err_buf_len, &format!("ProjFS mount failed: {}", e));
+                URU_ERR_EXECUTION
+            }
+        }
+    });
+    result.unwrap_or(URU_ERR_PANIC)
+}
+
+/// Unmounts a ProjFS virtual projected directory
+#[no_mangle]
+pub unsafe extern "C" fn uru_vfs_unmount_projfs(
+    mount_dir: *const c_char,
+    err_buf: *mut c_char,
+    err_buf_len: usize,
+) -> i32 {
+    let result = catch_unwind(|| {
+        let md_str = match c_to_str(mount_dir) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "Null or invalid mount_dir argument");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+
+        match uru_vfs::projfs::unmount_active_session(std::path::Path::new(md_str)) {
+            Ok(()) => URU_OK,
+            Err(e) => {
+                set_error(err_buf, err_buf_len, &format!("ProjFS unmount failed: {}", e));
+                URU_ERR_EXECUTION
+            }
+        }
     });
     result.unwrap_or(URU_ERR_PANIC)
 }

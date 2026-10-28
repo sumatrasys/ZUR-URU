@@ -118,7 +118,8 @@
                             <MenuItem x:Name="MenuIntelligenceAudit" Header="_Archive Intelligence &amp; Preservation Audit..." Click="MenuIntelligenceAudit_Click" InputGestureText="Ctrl+Shift+A" />
                             <MenuItem x:Name="MenuArchiveDiff" Header="_Archive Semantic Diff &amp; Delta..." Click="MenuArchiveDiff_Click" InputGestureText="Ctrl+Shift+D" />
                             <MenuItem x:Name="MenuForensicCarve" Header="_Forensic Archive Salvage &amp; Carve..." Click="MenuForensicCarve_Click" />
-                            <MenuItem x:Name="MenuMountDrive" Header="_Mount as Virtual Drive (WinFsp)..." Click="BtnMount_Click" InputGestureText="Ctrl+M" />
+                            <MenuItem x:Name="MenuSpaceLens" Header="Archive Space_Lens (TreeSize)..." Click="MenuSpaceLens_Click" InputGestureText="Ctrl+Shift+L" />
+                            <MenuItem x:Name="MenuFileUnlocker" Header="_MasterKey - Unlock File &amp; Handle..." Click="MenuFileUnlocker_Click" InputGestureText="Ctrl+Shift+U" />
                             <Separator />
                             <MenuItem x:Name="MenuBenchmark" Header="_Hardware Benchmark &amp; Telemetry" Click="BtnBenchmark_Click" />
                             <MenuItem x:Name="MenuEntropy" Header="_Shannon Entropy Audit" Click="BtnEntropy_Click" />
@@ -132,8 +133,6 @@
                             <MenuItem x:Name="MenuGuide" Header="_Compression &amp; Format Knowledge Center..." Click="MenuCompressionGuide_Click" InputGestureText="Ctrl+F1" />
                             <MenuItem x:Name="MenuHelpContents" Header="_Contents / Quick Reference" Click="MenuHelpContents_Click" InputGestureText="F1" />
                             <Separator />
-                            <MenuItem Header="_Hardware Telemetry &amp; Benchmark" Click="BtnBenchmark_Click" />
-                            <Separator />
                             <MenuItem x:Name="MenuDonate" Header="❤️ _Support &amp; Donate to URU..." Click="BtnDonate_Click" />
                             <MenuItem x:Name="MenuAbout" Header="_About URU..." Click="MenuAbout_Click" />
                         </MenuItem>
@@ -145,8 +144,8 @@
                     <Border Background="#2B1A24" BorderBrush="#E11D48" BorderThickness="1" CornerRadius="12" Padding="9,2" Margin="0,0,6,0" Cursor="Hand" ToolTip="Support the open-source developments of the makers of URU (GitHub Sponsors)" MouseLeftButtonUp="BtnDonate_Click">
                         <TextBlock Text="❤️ SUPPORT &amp; DONATE" FontSize="11" FontWeight="Bold" Foreground="#FDA4AF" />
                     </Border>
-                    <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="9,2" Margin="0,0,6,0" Cursor="Hand" ToolTip="AVX-512 SIMD Vectorization &amp; Fast Content-Defined Deduplication. Click to learn how it works." MouseLeftButtonUp="BadgeSimd_Click">
-                        <TextBlock Text="AVX-512 SIMD • FASTCDC" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" />
+                    <Border x:Name="BorderSimdBadge" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="9,2" Margin="0,0,6,0" Cursor="Hand" ToolTip="Hardware SIMD Vectorization &amp; Fast Content-Defined Deduplication. Click to learn how it works." MouseLeftButtonUp="BadgeSimd_Click">
+                        <TextBlock x:Name="TxtMainSimdBadge" Text="SIMD • FASTCDC" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" />
                     </Border>
                     <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="9,2" Cursor="Hand" ToolTip="Dynamic Real-time RAM Governor prevents system Out-Of-Memory freezing. Click to learn how it works." MouseLeftButtonUp="BadgeRam_Click">
                         <TextBlock Text="RAM GOVERNOR: ACTIVE" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource EmeraldBrush}" />
@@ -218,14 +217,6 @@
                     </StackPanel>
                 </Button>
 
-                <!-- Mount Virtual Drive -->
-                <Button Style="{StaticResource FluentToolbarButtonStyle}" Click="BtnMount_Click" ToolTip="Mount archive as a virtual user-mode drive (Ctrl+M)">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="{StaticResource PathIconMount}" Fill="{DynamicResource EmeraldBrush}" Width="15" Height="15" Stretch="Uniform" Margin="0,0,7,0" />
-                        <TextBlock x:Name="TxtToolbarMount" Text="Mount" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-
                 <!-- Quick-Look Preview -->
                 <Button x:Name="BtnTogglePreview" Style="{StaticResource FluentToolbarButtonStyle}" Click="BtnTogglePreview_Click" ToolTip="Toggle Quick-Look Preview (Space / Ctrl+Q)">
                     <StackPanel Orientation="Horizontal">
@@ -251,8 +242,9 @@
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" MinWidth="180" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="240" MinWidth="150" MaxWidth="360" />
                 </Grid.ColumnDefinitions>
 
                 <!-- Nav Controls with Crisp Vector SVGs -->
@@ -279,7 +271,7 @@
                          KeyDown="TxtAddress_KeyDown" />
 
                 <!-- Actions -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="6,0,0,0">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="6,0,10,0">
                     <Button Style="{StaticResource FluentToolbarButtonStyle}" Padding="8,5" Click="BtnGo_Click" ToolTip="Go to path">
                         <TextBlock Text="➔" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" />
                     </Button>
@@ -287,6 +279,29 @@
                         <Path Data="{StaticResource PathIconRefresh}" Fill="{DynamicResource TextSecondaryBrush}" Width="14" Height="14" Stretch="Uniform" />
                     </Button>
                 </StackPanel>
+
+                <!-- Modern Search Box (Ctrl+F) -->
+                <Border Grid.Column="3" Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="6,2">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Path Grid.Column="0" Data="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
+                              Fill="{DynamicResource TextSecondaryBrush}" Width="13" Height="13" Stretch="Uniform" VerticalAlignment="Center" Margin="2,0,6,0" />
+                        <TextBox Grid.Column="1" x:Name="TxtSearch"
+                                 Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}"
+                                 BorderThickness="0" Padding="0,3" FontSize="12" VerticalAlignment="Center"
+                                 TextChanged="TxtSearch_TextChanged" PreviewKeyDown="TxtSearch_PreviewKeyDown" />
+                        <TextBlock Grid.Column="1" x:Name="TxtSearchWatermark" Text="Search files (Ctrl+F)..."
+                                   Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12"
+                                   VerticalAlignment="Center" IsHitTestVisible="False" Margin="2,0,0,0" Opacity="0.6" />
+                        <Button Grid.Column="2" x:Name="BtnClearSearch" Content="✕" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"
+                                Background="Transparent" BorderThickness="0" Cursor="Hand" Padding="4,0"
+                                Click="BtnClearSearch_Click" Visibility="Collapsed" ToolTip="Clear search filter (Esc)" />
+                    </Grid>
+                </Border>
             </Grid>
         </Border>
 
@@ -382,23 +397,47 @@
 
                     <DataGrid.ContextMenu>
                         <ContextMenu Background="{DynamicResource BgCardBrush}" Foreground="{DynamicResource TextPrimaryBrush}">
-                            <MenuItem Header="Open" Click="BtnView_Click" />
+                            <MenuItem Header="Open" Click="BtnView_Click" FontWeight="SemiBold" />
                             <MenuItem Header="Extract files..." Click="BtnExtract_Click" />
                             <MenuItem Header="Extract Here" Click="MenuExtractHere_Click" />
                             <MenuItem Header="Extract to subfolder" Click="MenuExtractToFolder_Click" />
+                            <MenuItem x:Name="MenuGridExtractSelected" Header="Extract Selected to..." Click="MenuExtractSelected_Click" />
+                            <Separator />
+                            <MenuItem Header="Rename" Click="MenuRename_Click" InputGestureText="F2" />
+                            <MenuItem Header="New Folder" Click="MenuNewFolder_Click" InputGestureText="Ctrl+Shift+N" />
+                            <MenuItem Header="Copy Path" Click="MenuCopyPath_Click" InputGestureText="Ctrl+Shift+C" />
                             <Separator />
                             <MenuItem Header="Add to Favorites" Click="MenuGridAddToFavorites_Click" />
                             <Separator />
                             <MenuItem Header="Audit Intelligence &amp; Preservation" Click="MenuIntelligenceAudit_Click" />
+                            <MenuItem Header="Archive SpaceLens (TreeSize)..." Click="MenuSpaceLens_Click" />
+                            <MenuItem Header="Unlock File (MasterKey)..." Click="MenuFileUnlocker_Click" />
                             <MenuItem Header="Test Integrity" Click="BtnTest_Click" />
                             <MenuItem Header="Audit Entropy" Click="BtnEntropy_Click" />
                             <Separator />
                             <MenuItem Header="Add to Archive..." Click="BtnAdd_Click" />
-                            <MenuItem Header="Delete" Click="BtnDelete_Click" />
+                            <MenuItem Header="Delete" Click="BtnDelete_Click" InputGestureText="Del" />
                             <Separator />
-                            <MenuItem Header="Properties" Click="BtnInfo_Click" />
+                            <MenuItem Header="Properties" Click="BtnInfo_Click" InputGestureText="Alt+Enter" />
                         </ContextMenu>
                     </DataGrid.ContextMenu>
+
+                    <DataGrid.Resources>
+                        <ContextMenu x:Key="ColumnHeaderContextMenu" Background="{DynamicResource BgCardBrush}" Foreground="{DynamicResource TextPrimaryBrush}">
+                            <MenuItem Header="Customize Columns" FontWeight="Bold" IsEnabled="False" />
+                            <Separator />
+                            <MenuItem x:Name="MenuColFormat" Header="Format / PUID" IsCheckable="True" Click="MenuToggleColFormat_Click" />
+                            <MenuItem x:Name="MenuColStatus" Header="Security &amp; Risk" IsCheckable="True" Click="MenuToggleColStatus_Click" />
+                            <MenuItem x:Name="MenuColPackedSize" Header="Packed Size" IsCheckable="True" Click="MenuToggleColPackedSize_Click" />
+                            <MenuItem x:Name="MenuColUnpackedSize" Header="Unpacked Size" IsCheckable="True" Click="MenuToggleColUnpackedSize_Click" />
+                            <MenuItem x:Name="MenuColRatio" Header="Compression Ratio" IsCheckable="True" Click="MenuToggleColRatio_Click" />
+                            <MenuItem x:Name="MenuColModified" Header="Date Modified" IsCheckable="True" Click="MenuToggleColModified_Click" />
+                            <MenuItem x:Name="MenuColMethod" Header="Compression Method" IsCheckable="True" Click="MenuToggleColMethod_Click" />
+                            <MenuItem x:Name="MenuColCrc" Header="CRC / Hash" IsCheckable="True" Click="MenuToggleColCrc_Click" />
+                            <Separator />
+                            <MenuItem Header="Reset All Columns to Default" Click="MenuResetColumns_Click" />
+                        </ContextMenu>
+                    </DataGrid.Resources>
 
                     <DataGrid.ColumnHeaderStyle>
                         <Style TargetType="DataGridColumnHeader">
@@ -409,6 +448,7 @@
                             <Setter Property="Padding" Value="8,6" />
                             <Setter Property="BorderThickness" Value="0,0,1,1" />
                             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                            <Setter Property="ContextMenu" Value="{StaticResource ColumnHeaderContextMenu}" />
                         </Style>
                     </DataGrid.ColumnHeaderStyle>
 
@@ -457,21 +497,21 @@
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
                         
-                        <DataGridTextColumn x:Name="ColSize" Header="Size" Binding="{Binding DisplaySize}" Width="95">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="HorizontalAlignment" Value="Right" />
-                                    <Setter Property="Padding" Value="0,0,6,0" />
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
-
                         <DataGridTextColumn x:Name="ColPackedSize" Header="Packed Size" Binding="{Binding DisplayPacked}" Width="95">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="HorizontalAlignment" Value="Right" />
                                     <Setter Property="Padding" Value="0,0,6,0" />
                                     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <DataGridTextColumn x:Name="ColUnpackedSize" Header="Unpacked Size" Binding="{Binding DisplaySize}" Width="105">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="HorizontalAlignment" Value="Right" />
+                                    <Setter Property="Padding" Value="0,0,6,0" />
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
@@ -491,14 +531,6 @@
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="{DynamicResource SkyBrush}" />
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
-
-                        <DataGridTextColumn x:Name="ColAttributes" Header="Attributes" Binding="{Binding Attributes}" Width="85">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>

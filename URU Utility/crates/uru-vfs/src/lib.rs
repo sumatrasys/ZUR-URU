@@ -19,6 +19,7 @@ use std::time::Instant;
 
 pub mod cloud;
 pub mod distributed;
+pub mod projfs;
 pub mod winfsp;
 
 pub use cloud::HttpRangeReader;
@@ -26,6 +27,7 @@ pub use distributed::{
     BlockPublishReport, ChunkLocation, ClusterNode, ClusterTelemetry, DistributedChunkProvider,
     MockClusterMeshProvider, TieredVfsBlockCache, TransportType,
 };
+pub use projfs::{ProjFsGhostMount, ProjFsMountConfig, ProjFsSession};
 pub use winfsp::{WinFspGhostMount, WinFspMountConfig};
 
 #[derive(Error, Debug)]
@@ -48,6 +50,7 @@ pub struct InodeEntry {
     pub is_dir: bool,
     pub size: u64,
     pub archive_index: Option<usize>,
+    pub entry_path: Option<String>,
     /// O(1) name → child inode map for fast VFS lookups.
     pub child_map: HashMap<String, u64>,
     pub children: Vec<u64>,
@@ -140,125 +143,176 @@ impl GhostArchiveVfs {
                 is_dir: true,
                 size: 0,
                 archive_index: None,
+                entry_path: None,
                 child_map: HashMap::new(),
                 children: Vec::new(),
             },
         );
 
-        let is_zur = {
-            let name = archive_path.to_string_lossy().to_lowercase();
-            if name.ends_with(".zur") {
-                true
-            } else {
-                let mut f = File::open(archive_path)?;
-                let mut magic = [0u8; 8];
-                let n = f.read(&mut magic)?;
-                n >= 8 && &magic == b"\x89ZUR\r\n\x1a\n"
-            }
-        };
+        let format = uru_core::UruEngine::detect_format(archive_path)
+            .unwrap_or(uru_core::ArchiveFormat::Zip);
 
-        if is_zur {
-            let file = File::open(archive_path)?;
-            let reader = zur_core::ZurReader::open(file)
-                .map_err(|e| VfsError::Format(e.to_string()))?;
+        match format {
+            uru_core::ArchiveFormat::Zur => {
+                let file = File::open(archive_path)?;
+                let reader = zur_core::ZurReader::open(file)
+                    .map_err(|e| VfsError::Format(e.to_string()))?;
 
-            let mut next_ino = 2;
-            for entry in reader.entries() {
-                let rel_path = match reader.get_path(entry.entry_id) {
-                    Some(p) => p.trim_matches('/'),
-                    None => continue,
-                };
-                if rel_path.is_empty() {
-                    continue;
-                }
+                let mut next_ino = 2;
+                for entry in reader.entries() {
+                    let rel_path = match reader.get_path(entry.entry_id) {
+                        Some(p) => p.trim_matches('/'),
+                        None => continue,
+                    };
+                    if rel_path.is_empty() {
+                        continue;
+                    }
 
-                let parts: Vec<&str> = rel_path.split('/').collect();
-                let mut curr_parent = 1;
+                    let parts: Vec<&str> = rel_path.split('/').collect();
+                    let mut curr_parent = 1;
 
-                for (depth, part) in parts.iter().enumerate() {
-                    let is_leaf = depth == parts.len() - 1;
-                    let is_dir = if is_leaf { entry.entry_type == 1 } else { true };
+                    for (depth, part) in parts.iter().enumerate() {
+                        let is_leaf = depth == parts.len() - 1;
+                        let is_dir = if is_leaf { entry.entry_type == 1 } else { true };
 
-                    // O(1) lookup via child_map
-                    let existing_ino = inodes
-                        .get(&curr_parent)
-                        .and_then(|p| p.child_map.get(*part).copied());
+                        // O(1) lookup via child_map
+                        let existing_ino = inodes
+                            .get(&curr_parent)
+                            .and_then(|p| p.child_map.get(*part).copied());
 
-                    if let Some(child_ino) = existing_ino {
-                        curr_parent = child_ino;
-                    } else {
-                        let new_ino = next_ino;
-                        next_ino += 1;
+                        if let Some(child_ino) = existing_ino {
+                            curr_parent = child_ino;
+                        } else {
+                            let new_ino = next_ino;
+                            next_ino += 1;
 
-                        let new_entry = InodeEntry {
-                            ino: new_ino,
-                            parent_ino: curr_parent,
-                            name: part.to_string(),
-                            is_dir,
-                            size: if is_leaf { entry.file_size } else { 0 },
-                            archive_index: if is_leaf && !is_dir { Some(entry.entry_id as usize) } else { None },
-                            child_map: HashMap::new(),
-                            children: Vec::new(),
-                        };
+                            let new_entry = InodeEntry {
+                                ino: new_ino,
+                                parent_ino: curr_parent,
+                                name: part.to_string(),
+                                is_dir,
+                                size: if is_leaf { entry.file_size } else { 0 },
+                                archive_index: if is_leaf && !is_dir { Some(entry.entry_id as usize) } else { None },
+                                entry_path: if is_leaf && !is_dir { Some(rel_path.to_string()) } else { None },
+                                child_map: HashMap::new(),
+                                children: Vec::new(),
+                            };
 
-                        inodes.insert(new_ino, new_entry);
-                        if let Some(parent) = inodes.get_mut(&curr_parent) {
-                            parent.child_map.insert(part.to_string(), new_ino);
-                            parent.children.push(new_ino);
+                            inodes.insert(new_ino, new_entry);
+                            if let Some(parent) = inodes.get_mut(&curr_parent) {
+                                parent.child_map.insert(part.to_string(), new_ino);
+                                parent.children.push(new_ino);
+                            }
+                            curr_parent = new_ino;
                         }
-                        curr_parent = new_ino;
                     }
                 }
             }
-        } else {
-            let file = File::open(archive_path)?;
-            let mut zip = zip::ZipArchive::new(BufReader::new(file))
-                .map_err(|e| VfsError::Format(e.to_string()))?;
+            uru_core::ArchiveFormat::Zip => {
+                let file = File::open(archive_path)?;
+                let mut zip = zip::ZipArchive::new(BufReader::new(file))
+                    .map_err(|e| VfsError::Format(e.to_string()))?;
 
-            let mut next_ino = 2;
+                let mut next_ino = 2;
 
-            for i in 0..zip.len() {
-                let entry = zip.by_index(i).map_err(|e| VfsError::Format(e.to_string()))?;
-                let raw_name = entry.name().trim_matches('/');
-                if raw_name.is_empty() {
-                    continue;
-                }
+                for i in 0..zip.len() {
+                    let entry = zip.by_index(i).map_err(|e| VfsError::Format(e.to_string()))?;
+                    let raw_name = entry.name().trim_matches('/');
+                    if raw_name.is_empty() {
+                        continue;
+                    }
 
-                let parts: Vec<&str> = raw_name.split('/').collect();
-                let mut curr_parent = 1;
+                    let parts: Vec<&str> = raw_name.split('/').collect();
+                    let mut curr_parent = 1;
 
-                for (depth, part) in parts.iter().enumerate() {
-                    let is_leaf = depth == parts.len() - 1;
-                    let is_dir = if is_leaf { entry.is_dir() } else { true };
+                    for (depth, part) in parts.iter().enumerate() {
+                        let is_leaf = depth == parts.len() - 1;
+                        let is_dir = if is_leaf { entry.is_dir() } else { true };
 
-                    // O(1) lookup via child_map
-                    let existing_ino = inodes
-                        .get(&curr_parent)
-                        .and_then(|p| p.child_map.get(*part).copied());
+                        // O(1) lookup via child_map
+                        let existing_ino = inodes
+                            .get(&curr_parent)
+                            .and_then(|p| p.child_map.get(*part).copied());
 
-                    if let Some(child_ino) = existing_ino {
-                        curr_parent = child_ino;
-                    } else {
-                        let new_ino = next_ino;
-                        next_ino += 1;
+                        if let Some(child_ino) = existing_ino {
+                            curr_parent = child_ino;
+                        } else {
+                            let new_ino = next_ino;
+                            next_ino += 1;
 
-                        let new_entry = InodeEntry {
-                            ino: new_ino,
-                            parent_ino: curr_parent,
-                            name: part.to_string(),
-                            is_dir,
-                            size: if is_leaf { entry.size() } else { 0 },
-                            archive_index: if is_leaf && !is_dir { Some(i) } else { None },
-                            child_map: HashMap::new(),
-                            children: Vec::new(),
-                        };
+                            let new_entry = InodeEntry {
+                                ino: new_ino,
+                                parent_ino: curr_parent,
+                                name: part.to_string(),
+                                is_dir,
+                                size: if is_leaf { entry.size() } else { 0 },
+                                archive_index: if is_leaf && !is_dir { Some(i) } else { None },
+                                entry_path: if is_leaf && !is_dir { Some(raw_name.to_string()) } else { None },
+                                child_map: HashMap::new(),
+                                children: Vec::new(),
+                            };
 
-                        inodes.insert(new_ino, new_entry);
-                        if let Some(parent) = inodes.get_mut(&curr_parent) {
-                            parent.child_map.insert(part.to_string(), new_ino);
-                            parent.children.push(new_ino);
+                            inodes.insert(new_ino, new_entry);
+                            if let Some(parent) = inodes.get_mut(&curr_parent) {
+                                parent.child_map.insert(part.to_string(), new_ino);
+                                parent.children.push(new_ino);
+                            }
+                            curr_parent = new_ino;
                         }
-                        curr_parent = new_ino;
+                    }
+                }
+            }
+            _ => {
+                // Universal format engine support: .7z, .rar, .tar, .tar.zst, .tar.gz
+                let entries = uru_core::UruEngine::list(archive_path)
+                    .map_err(|e| VfsError::Format(e.to_string()))?;
+
+                let mut next_ino = 2;
+
+                for (idx, entry) in entries.iter().enumerate() {
+                    let raw_name = entry.name.replace('\\', "/");
+                    let raw_name = raw_name.trim_matches('/').to_string();
+                    if raw_name.is_empty() {
+                        continue;
+                    }
+
+                    let parts: Vec<&str> = raw_name.split('/').collect();
+                    let mut curr_parent = 1;
+
+                    for (depth, part) in parts.iter().enumerate() {
+                        let is_leaf = depth == parts.len() - 1;
+                        let is_dir = if is_leaf { entry.is_dir } else { true };
+
+                        // O(1) lookup via child_map
+                        let existing_ino = inodes
+                            .get(&curr_parent)
+                            .and_then(|p| p.child_map.get(*part).copied());
+
+                        if let Some(child_ino) = existing_ino {
+                            curr_parent = child_ino;
+                        } else {
+                            let new_ino = next_ino;
+                            next_ino += 1;
+
+                            let new_entry = InodeEntry {
+                                ino: new_ino,
+                                parent_ino: curr_parent,
+                                name: part.to_string(),
+                                is_dir,
+                                size: if is_leaf { entry.uncompressed_size } else { 0 },
+                                archive_index: if is_leaf && !is_dir { Some(idx) } else { None },
+                                entry_path: if is_leaf && !is_dir { Some(raw_name.clone()) } else { None },
+                                child_map: HashMap::new(),
+                                children: Vec::new(),
+                            };
+
+                            inodes.insert(new_ino, new_entry);
+                            if let Some(parent) = inodes.get_mut(&curr_parent) {
+                                parent.child_map.insert(part.to_string(), new_ino);
+                                parent.children.push(new_ino);
+                            }
+                            curr_parent = new_ino;
+                        }
                     }
                 }
             }
@@ -301,41 +355,52 @@ impl GhostArchiveVfs {
         }
 
         // 2. Cache miss: decompress entry from archive
-        let is_zur = {
-            let name = self.archive_path.to_string_lossy().to_lowercase();
-            name.ends_with(".zur")
-        };
+        let format = uru_core::UruEngine::detect_format(&self.archive_path)
+            .unwrap_or(uru_core::ArchiveFormat::Zip);
 
-        let decompressed = if is_zur {
-            let file = File::open(&self.archive_path)?;
-            let mut reader = zur_core::ZurReader::open(file)
-                .map_err(|e| VfsError::Format(e.to_string()))?;
-            let entry = reader
-                .entries()
-                .iter()
-                .find(|e| e.entry_id == arc_idx as u64)
-                .cloned()
-                .ok_or_else(|| VfsError::Format(format!("Unknown entry id {}", arc_idx)))?;
+        let decompressed = match format {
+            uru_core::ArchiveFormat::Zur => {
+                let file = File::open(&self.archive_path)?;
+                let mut reader = zur_core::ZurReader::open(file)
+                    .map_err(|e| VfsError::Format(e.to_string()))?;
+                let entry = reader
+                    .entries()
+                    .iter()
+                    .find(|e| e.entry_id == arc_idx as u64)
+                    .cloned()
+                    .ok_or_else(|| VfsError::Format(format!("Unknown entry id {}", arc_idx)))?;
 
-            let mut out = Vec::new();
-            reader
-                .read_entry(&entry, &mut out)
-                .map_err(|e| VfsError::Format(e.to_string()))?;
-            out
-        } else {
-            let file = File::open(&self.archive_path)?;
-            let mut zip = zip::ZipArchive::new(BufReader::new(file))
-                .map_err(|e| VfsError::Format(e.to_string()))?;
+                let mut out = Vec::new();
+                reader
+                    .read_entry(&entry, &mut out)
+                    .map_err(|e| VfsError::Format(e.to_string()))?;
+                out
+            }
+            uru_core::ArchiveFormat::Zip => {
+                let file = File::open(&self.archive_path)?;
+                let mut zip = zip::ZipArchive::new(BufReader::new(file))
+                    .map_err(|e| VfsError::Format(e.to_string()))?;
 
-            let mut zip_file = zip
-                .by_index(arc_idx)
-                .map_err(|e| VfsError::Format(e.to_string()))?;
+                let mut zip_file = zip
+                    .by_index(arc_idx)
+                    .map_err(|e| VfsError::Format(e.to_string()))?;
 
-            let mut decompressed = Vec::new();
-            zip_file
-                .read_to_end(&mut decompressed)
-                .map_err(VfsError::Io)?;
-            decompressed
+                let mut decompressed = Vec::new();
+                zip_file
+                    .read_to_end(&mut decompressed)
+                    .map_err(VfsError::Io)?;
+                decompressed
+            }
+            _ => {
+                let rel_path = entry.entry_path.as_deref().unwrap_or(&entry.name);
+                uru_core::UruEngine::read_entry_bytes_with_password(
+                    &self.archive_path,
+                    rel_path,
+                    usize::MAX,
+                    None,
+                )
+                .map_err(|e| VfsError::Format(e.to_string()))?
+            }
         };
 
         // 3. Populate LRU cache for subsequent random reads
@@ -548,6 +613,41 @@ mod tests {
             let chunk = vfs.read_bytes(data_ino, 10, 7).unwrap();
             assert_eq!(&chunk, b"Archive");
         }
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_vfs_sevenz_indexing() {
+        let temp_dir = std::env::temp_dir().join("uru_vfs_7z_test");
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        std::fs::create_dir_all(&temp_dir).unwrap();
+
+        let src_file = temp_dir.join("sample.txt");
+        std::fs::write(&src_file, b"Ghost-Mount virtual 7z streaming verified!").unwrap();
+
+        let archive_path = temp_dir.join("vfs_test.7z");
+        uru_core::UruEngine::create(
+            &archive_path,
+            &[src_file],
+            uru_core::ArchiveFormat::SevenZip,
+            3,
+        ).unwrap();
+
+        let vfs = GhostArchiveVfs::new(&archive_path).unwrap();
+        assert!(vfs.inodes.len() >= 2); // root + sample.txt
+
+        let sample_ino = vfs
+            .inodes
+            .values()
+            .find(|n| n.name == "sample.txt")
+            .unwrap()
+            .ino;
+        let bytes = vfs.read_bytes(sample_ino, 0, 11).unwrap();
+        assert_eq!(&bytes, b"Ghost-Mount");
+
+        let chunk = vfs.read_bytes(sample_ino, 12, 7).unwrap();
+        assert_eq!(&chunk, b"virtual");
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }

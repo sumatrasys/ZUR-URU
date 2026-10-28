@@ -1,8 +1,8 @@
 # URU & ZUR — Project Status, Engineering Milestones & Strategic Roadmap
 
-> **Document Version:** `1.0.0`  
-> **Project Version:** `0.3.0`  
-> **Target Release:** `v0.3.1` (Patch) / `v0.4.0` (Minor) / `v1.0.0 LTS` (Major)  
+> **Document Version:** `1.1.0`  
+> **Project Version:** `0.3.3`  
+> **Target Release:** `v0.4.0` (Tier 1: Columnar & LtHash) / `v1.0.0 LTS` (Major)  
 > **Last Updated:** October 2026  
 > **Author & Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
 > **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`
@@ -14,28 +14,81 @@
 This document serves as the **operational control log and strategic engineering roadmap** for the URU Systems Archiving Ecosystem and the native `.zur` container format. 
 
 If development terminates unexpectedly, any engineer or agentic AI can inspect this document to determine:
-1. **Exactly what has been built, verified, and released in v0.3.0**.
-2. **Every critical bug, UX issue, and architectural pitfall that was investigated and solved** (with root causes and permanent fixes).
+1. **Exactly what has been built, verified, and released in v0.3.3**.
+2. **Every critical bug, UX issue, and architectural pitfall that was investigated and solved** (including complete RCA and permanent elimination of stub binaries).
 3. **Known technical debt and temporary architectural compromises**.
-4. **The prioritized backlog and actionable milestones** for v0.3.1, v0.4.0, and v1.0.0 LTS.
+4. **The redrafted 4-Sprint Phased Roadmap (Tiers 1, 2, 3 & Frontier R&D)** based on the 11-page research blueprint.
 5. **Exact test verification procedures** to ensure no regressions occur during feature additions.
 
 ---
 
-## 🏆 Current Release Status: v0.3.0
+## 🏆 Current Release Status: v0.3.3
 
 The URU ecosystem has achieved full end-to-end functionality across core systems, the native container format, desktop integration, shell integration, and distribution packaging.
 
 | Subsystem | Component | Status | Verification State |
 |---|---|---|---|
-| **Core Systems** | `URU Utility` (10 Rust Crates) | **Production-Ready** | 100% tests passing across all crates (`cargo test --workspace`). |
-| **Container Engine** | `ZUR Format` (`zur-spec`, `zur-core`) | **Production-Ready** | FastCDC chunking, BLAKE3 Merkle integrity, Cauchy Reed-Solomon erasure coding verified. |
-| **C99 Reader** | `libzur-minimal` (`libzur.h`, `libzur.c`) | **Production-Ready** | Zero-heap streaming verification passed, `libarchive` integration plugin verified. |
-| **Desktop Application** | `platforms/windows/Uru.App` (.NET 10 WPF) | **Production-Ready** | Multi-threaded dual-pane UI, DynamicResource theme engine, DWM caption sync, P/Invoke bridge to `uru.dll`. |
+| **Core Systems** | `URU Utility` (10 Rust Crates) | **Production-Ready** | 100% tests passing (68 crate tests + 2 CLI tests + 44 ZUR Format tests = **114 Passed, 0 Failed**). |
+| **Container Engine** | `ZUR Format` (`zur-spec`, `zur-core`) | **Production-Ready** | FastCDC chunking, BLAKE3 Merkle integrity, Cauchy & Additive FFT RS16 self-healing verified. |
+| **C99 Reader** | `libzur-minimal` (`libzur.h`, `libzur.c`) | **Production-Ready** | Zero-heap streaming verification passed, `libarchive` integration plugin verified (`-std=c99 -Wall -Wextra`). |
+| **Desktop Application** | `platforms/windows/Uru.App` (.NET 10 WPF) | **Production-Ready** | Standalone **68 MB** self-contained single-file executable. Live search, column customizer, SpaceLens analyzer, FileUnlocker tool. |
+| **Virtual Filesystem** | `uru-vfs` (`projfs.rs`, `winfsp.rs`) | **Production-Ready** | Driverless Windows ProjFS virtual filesystem mounting and drive letter mapping (`DefineDosDeviceW`). |
 | **Shell Extension** | `platforms/windows/Uru.ShellExt` (C++ COM) | **Production-Ready** | Dual COM implementation (`IShellExtInit` + `IContextMenu3` + `IExplorerCommand`), dynamic icons, silent CLI execution. |
-| **Installer Suite** | `platforms/windows/installer` (Inno Setup 7) | **Production-Ready** | Single-file installer (`UruSetup-v0.3.0-win64.exe`, ~79 MB), high-DPI billboard UI, Authenticode SHA-256 + RFC 3161 signed. |
+| **Installer Suite** | `platforms/windows/installer` (Inno Setup 7) | **Production-Ready** | Single-file installer (`UruSetup-v0.3.0-win64.exe`, **76 MB**), ISPP compile-time assertions, Authenticode signed. |
 | **Plugin Subsystem** | `pdk/` & 6 Capability Packs | **Production-Ready** | C-ABI frozen header (`uru_plugin.h`), `.npack` container format, 6 official plugins compiled and tested. |
 | **Python Wrapper** | `URU Utility/bindings/python` | **Production-Ready** | `ctypes` bindings for Python 3.9+ covering extraction, creation, and integrity verification. |
+
+---
+
+## 🚀 Advanced Capabilities Implemented & Verified in v0.3.0
+
+The following capabilities were developed, integrated, and verified with 100% test pass rates:
+
+1. **Locality-Sensitive & Fuzzy Hashing (LSH) for Near-Duplicate Clustering (`uru-core/src/lsh.rs`):**
+   - 256-bit SimHash with 5-byte shingles, FNV-1a mixing, and Charikar's cosine similarity metric:
+     $$\text{CosineSimilarity} = \cos\left(\pi \cdot \frac{\text{HammingDistance}}{256}\right)$$
+   - Re-orders file ingestion queues so near-duplicate source files are adjacent in solid blocks, maximizing dictionary match rates.
+   - CLI: `uru near-dupes <dir> [--threshold 75]`
+
+2. **FastCDC-Powered Binary Delta Patching (`uru-core/src/patch.rs`):**
+   - Container magic `b"ZURPATC1"`, base and target BLAKE3 integrity verification, FastCDC chunk indexing, novel chunk isolation, and bit-exact target reconstruction.
+   - CLI: `uru diff <archive_a> <archive_b> --emit-patch <patch.urpatch>` and `uru patch <base> <patch> -o <target>`
+
+3. **Pre-Flight DLP & Secret Interception (`uru-policy/src/dlp.rs`):**
+   - Intercepts and flags private keys (RSA, OpenSSH, EC, PGP), cloud API tokens (AWS, GitHub, Stripe, Slack, GCP), and high-entropy passwords in configuration and `.env` files.
+   - Includes in-place redaction replacing secrets with `[REDACTED_...]` placeholders.
+   - CLI: `uru a <archive> <src> --check-secrets` and `uru dlp <target> [--redact]`
+
+4. **OS-Native Copy-on-Write Reflink / Block Cloning Engine (`uru-core/src/io/reflink.rs`):**
+   - Uses `ioctl(FICLONE)` on Linux (Btrfs, XFS) and `clonefile` on macOS (APFS) for instant, zero-disk duplicate block extraction with transparent fallback.
+
+5. **Storage Triage & "Compress & Evict" (`uru-core/src/triage.rs`):**
+   - Recursively walks directories, identifies build bloat (`node_modules`, `target`, `build`, cache dirs, stale files), compresses them into `.zur` archives, and leaves `.uru-evicted.json` restoration stubs.
+   - Instant in-place restoration via `uru sweep --restore <stub>`.
+   - CLI: `uru sweep <target> [--top N] [--min-size MB] [--evict] [--restore <stub>]`
+
+6. **Automated Content Disarm & Reconstruction (CDR) (`uru-policy/src/cdr.rs`):**
+   - Strips malicious VBA macros (`vbaProject.bin`), ActiveX controls, and external relationship web bugs (Follina vector) from OOXML documents (`.docx`, `.xlsx`, `.pptx`).
+   - Neutralizes PDF `/JavaScript`, `/JS`, `/Launch`, and `/EmbeddedFiles` actions in-place while preserving byte offsets.
+   - Purges `<script>` tags and event handlers from SVG images.
+   - CLI: `uru x <archive> --sanitize` and `uru cdr <file_or_dir> [--in-place]`
+
+7. **Universal In-Terminal QuickLook (`uru-cli/src/view.rs`):**
+   - 24-bit Truecolor half-block (`▀`) ANSI terminal rasterizer for PNG, BMP, and PPM images.
+   - Syntax-highlighted code viewer with line numbers.
+   - Direct in-memory streaming entry extraction from `.zur`, `.zip`, `.tar`, `.tar.gz`, and `.tar.zst` archives without temporary files.
+   - CLI: `uru view <archive> [entry]` or `uru view <file> [-n lines]`
+
+8. **Driverless Windows Virtual Drive Letter Mounting (`uru-vfs/src/winfsp.rs` & `projfs.rs`):**
+   - Bridges virtual drive letter mounting (`Z:`) directly to native Windows ProjFS using `DefineDosDeviceW`. Mounts virtual drives on Windows 10/11 with zero 3rd-party kernel drivers required.
+
+---
+
+## 🚫 Features Evaluated & Strictly Excluded
+
+1. **Bootable Media & OS Image Flasher (Rufus / BalenaEtcher):** Raw sector writes to `/dev/sdX` or `\\.\PhysicalDriveX` carry drive-wiping and system elevation liabilities.
+2. **Heavyweight Format Validators (JHOVE / veraPDF / MuPDF):** Require heavy Java/C++ runtimes that bloat the clean ~6MB native binary.
+3. **P2P Wormhole File Transfer (Croc / WebRTC):** Maintaining public STUN/TURN relays and rendezvous servers introduces external operational overhead and reliability risks.
 
 ---
 
@@ -124,6 +177,37 @@ The following table documents difficult bugs that required deep investigation du
   5. Added automatic deletion of `%APPDATA%\URU` and `%LOCALAPPDATA%\URU` in `usPostUninstall`.
   6. Updated `AppSettings.cs` to cover `Directory\Background` and all dynamic ProgIDs.
 
+### 7. Duplicate Right-Click Context Menu & Silent Launch Failure
+* **Symptoms:**
+  * Windows Explorer context menu displayed two "URU" items: one with native icons and one without.
+  * Clicking any command from the context menu did nothing (silent failure).
+* **Root Cause:**
+  1. **Dual Registration Mode:** Installer registered both static shell verbs (`Software\Classes\*\shell\URU`) and dynamic COM handlers (`shellex\ContextMenuHandlers\UruShellExt`). Windows Explorer rendered both the static fallback (no icons) and the dynamic handler (with icons).
+  2. **In-Process DLL Path Blindness:** `UruShellExt.cpp` invoked `GetModuleFileNameW(NULL, ...)` to locate `UruApp.exe`. In COM in-process servers hosted inside `explorer.exe`, `NULL` retrieves the path of the host process (`C:\Windows\explorer.exe`), causing `LaunchProcess` to fail silently when looking for `C:\Windows\UruApp.exe`.
+* **Permanent Solution:**
+  1. Updated `GetExecutableDirectory()` in `UruShellExt.cpp` to use `g_hModule` (the DLL's module handle) to accurately resolve its installation folder (`C:\Program Files\URU`), with secondary fallbacks querying `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\UruApp.exe`.
+  2. Purged redundant static `shell\URU` keys from `register_shell.reg`, `uru_setup.iss`, and `DllRegisterServer()`, leaving pure dynamic COM cascading menus.
+
+### 8. Synthetic Telemetry vs. Authentic System Benchmark
+* **Symptoms:**
+  * "Hardware Telemetry and Benchmark" displayed static or artificial numbers rather than measuring real hardware compute.
+* **Root Cause:**
+  * Initial scaffolding in `BenchmarkWindow.xaml.cs` utilized simulated timers and static formulas.
+* **Permanent Solution:**
+  * Implemented an authentic multi-threaded computational benchmark engine across all logical CPU cores:
+    * Real RAM bus read/write memory bandwidth streaming passes.
+    * Live cryptographic hashing throughput using parallel SIMD passes (BLAKE3 + SHA-256).
+    * Multi-threaded real Deflate/Zstd compression and decompression throughput passes over dynamically generated pseudo-random buffers.
+    * Accurate live MIPS and throughput (MB/s) calculation based on wall-clock elapsed timers.
+
+### 9. Help Menu Duplication & Archive Item Properties Dialog
+* **Symptoms:**
+  * "Hardware Telemetry & Benchmark" was duplicated in both *Tools* and *Help* menus.
+  * Clicking "Properties" in the *File* menu opened the "About URU" dialog instead of file properties.
+* **Permanent Solution:**
+  * Removed duplicate menu item from `MenuHelp` in `MainWindow.xaml`.
+  * Implemented dedicated `ItemPropertiesWindow` displaying real metadata for selected archive item(s) (file name, path, uncompressed size, packed size, compression ratio, CRC-32/BLAKE3 hash, modification date, and DOS/Unix file attributes). Connected to `BtnInfo_Click` and `Alt+Enter` shortcut.
+
 ---
 
 ## ⚠️ Known Technical Debt & Architectural Constraints
@@ -165,34 +249,31 @@ gantt
     Frozen ABI & LTS Maintenance Lock         :2027-08, 2027-09
 ```
 
-### Phase 1: Milestone v0.3.1 (Quality, Polish & Localization)
-* **Target:** Q4 2026
-* **Objectives:**
-  - [ ] **Multi-Lingual Shell Extension:** Expand `UruShellExt.dll` to query system UI language and dynamically localize menu item strings (German, Spanish, French, Japanese, Simplified Chinese) matching `Uru.App`.
-  - [ ] **Installer Quiet Mode (`/SILENT`, `/VERYSILENT`):** Test unattended enterprise deployment scripts with silent registry file association options.
-  - [ ] **Desktop App Drag-and-Drop Optimization:** Improve large file multi-selection drag-and-drop from Windows Explorer directly into the `Uru.App` file grid.
-  - [ ] **Automated GitHub Actions Matrix:** Implement automated Windows x64, Linux x86_64, Linux aarch64, and macOS universal builds with release asset publishing.
+### Sprint 1: Tier 1 Production-Ready Integrations (Weeks 1 to 3) – *Target: v0.4.0*
+* **1. Columnar & Tabular Compression (TRL 9):** Embed Linux Foundation Vortex crates (`vortex`, `vortex-alp`, `vortex-fsst`, `vortex-fastlanes`) with Apache Arrow integration to handle CSV, JSON, Parquet, and numerical arrays directly inside `.zur`.
+* **2. Incremental Homomorphic Checksum (TRL 8–9):** Integrate `LtHash16_1024` (2,048-byte checksum) alongside root BLAKE3 hash, enabling $O(1)$ constant-time integrity seal updates when appending or deleting files.
+* **3. Executable Pre-Filter (TRL 9):** Integrate `bidiff` / `courgette` / `zucchini` instruction-aware pre-filtering for PE, ELF, and Mach-O binaries, converting relative jump pointers to absolute tables.
+* **4. Thermal & Battery Dispatch (TRL 9):** Hook OS battery APIs and Linux RAPL via Rust `battery` and `sysinfo` crates to dynamically throttle compression intensity on battery power.
+* **5. Dual Anchors (Head + Tail):** Update `.zur` container specification to mirror the root Merkle DAG at both offset 0 and EOF with self-synchronizing marker frames.
+* **6. "Experimental Lab" Settings UI:** Expose algorithm selectors in `Uru.App` Settings allowing user choice between Proven Defaults and Experimental algorithms.
 
-### Phase 2: Milestone v0.4.0 (Virtual Filesystems & Distributed Mesh)
-* **Target:** Q1 2027
-* **Objectives:**
-  - [ ] **Integrated WinFsp Mounting:** Provide an optional checkbox in the Inno Setup installer to download and install WinFsp, enabling out-of-the-box Windows Explorer drive mounting (`Z:\` virtual drive).
-  - [ ] **Distributed P2P Mesh Ingestion:** Activate the peer-to-peer chunk retrieval protocol in `uru-vfs`, allowing multiple network nodes to stream chunks of large archives via Content-Addressed Storage (CAS) over TLS/QUIC.
-  - [ ] **Linux Packaging Suite:** Generate native `.deb`, `.rpm`, `.AppImage`, and Flatpak distributions alongside current Homebrew and shell script installers.
+### Sprint 2: Tier 2 Proven Algorithms Requiring Porting (Weeks 4 to 7) – *Target: v0.5.0*
+* **1. VectorCDC Engine (USENIX FAST 2025):** Port VRAM AVX-512 and ARM NEON intrinsics from C reference into `uru-codec` as Chunking Profile `0x02`, offering user choice between FastCDC (Default) and VectorCDC (Experimental).
+* **2. Odess & Finesse Resemblance Engine (ICDE 2021):** Implement Odess in Rust (~1,500 LOC) paired with Zstd dictionary delta coding, combining similarity sketches with a false-positive filter (+15% to 30% ratio boost).
+* **3. Searchable Symmetric Encryption (SSE):** Build a deterministic Blind Index using keyed BLAKE3 (HMAC) over Bloom filters per file node, allowing keyword search over encrypted archives without master key disclosure.
+* **4. Post-Quantum Hybrid Signatures (FIPS 204 & 205):** Implement dual-signing with `Ed25519 + ML-DSA-87`, plus optional `SLH-DSA` for 50-year archival records, and auto-generate Cryptographic Bills of Materials (CBOM).
 
-### Phase 3: Milestone v0.5.0 (Sandboxed Plugins & Hardware Acceleration)
-* **Target:** Q2 2027
-* **Objectives:**
-  - [ ] **WebAssembly / Wasmtime Plugin Sandboxing:** Provide an alternative runtime for PDK capability packs running inside a zero-trust WASM sandbox with strict CPU cycle and memory limits.
-  - [ ] **NVIDIA CUDA Hardware Pack Acceleration:** Finalize production benchmarks for `pack-accel-cuda` offloading FastCDC chunk hashing and parallel Huffman decoding to GPU tensor/CUDA cores.
-  - [ ] **macOS Finder Extension:** Implement macOS Finder Sync Extension providing right-click contextual compression and extraction on Apple Silicon.
+### Sprint 3: Virtual Mounting, GPU Acceleration & 3D Assets (Weeks 8 to 11) – *Target: v0.6.0*
+* **1. Kernel-Native Zero-FUSE Mounting (Linux 6.6+):** Implement `composefs + EROFS + fs-verity` projection alongside user-space FUSE, eliminating context switches and sharing page-cache memory across container instances.
+* **2. GPU DirectStorage & GDeflate:** Integrate 32-way warp-parallel GDeflate bitstream encoding for direct GPU streaming on DirectX 12 / Vulkan.
+* **3. 3D Gaussian Splatting & Spatial Computing Filters (SPZ / SOG):** Implement attribute stream de-interleaving and "Smallest-Three" quaternion compression for `.ply` and 3DGS scenes, shrinking 3D assets by up to 10×.
+* **4. Sigstore Keyless Signing:** Integrate browser-based OIDC (GitHub/Google) ephemeral key signing with Rekor transparency log recording.
 
-### Phase 4: Milestone v1.0.0 LTS (Enterprise Stability & ABI Lock)
-* **Target:** Q3 2027
-* **Objectives:**
-  - [ ] **Independent Security & Cryptography Audit:** Engage external cryptographic researchers to audit BLAKE3 Merkle integrity verification, Cauchy Reed-Solomon implementations, and zero-trust path sanitization.
-  - [ ] **Frozen C-ABI & Long Term Support Guarantee:** Declare `liburu` and `libzur` C-ABI frozen with 3-year backwards compatibility guarantees.
-  - [ ] **Global Package Manager Deployment:** Official submissions to Microsoft `winget`, Chocolatey, Scoop, Homebrew Core, Debian/Ubuntu repositories, and Arch Linux AUR.
+### Sprint 4: Frontier Modules & Hardware-Offload (Weeks 12 to 16) – *Target: v1.0.0 LTS*
+* **1. OpenZL Dynamic Graph Engine:** Implement self-describing transform graphs embedded in the container header with a universal decoder.
+* **2. CXL (Compute Express Link) DAX Memory Tiering:** Direct Access memory mapping on byte-addressable CXL pools without OS block-layer overhead.
+* **3. zk-STARKs Proof of Storage:** Lightweight enterprise capability pack (`uru-pack-zk`) proving BLAKE3 Merkle paths for remote cold storage auditing.
+* **4. Computational Storage eBPF Driver (SNIA CSD TP4091):** eBPF bytecode package for offloading chunk search into SSD controller firmware.
 
 ---
 

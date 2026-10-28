@@ -25,6 +25,7 @@ namespace UruApp.Views
         public bool DeleteAfterArchiving => ChkDeleteAfter.IsChecked == true;
         public bool TestArchivedFiles => ChkTestArchived.IsChecked == true;
         public bool CreateSfx => ChkCreateSfx.IsChecked == true;
+        public bool PostQuantum => ChkPostQuantum.IsChecked == true;
 
         public ObservableCollection<string> FinalInputPaths { get; } = new();
 
@@ -110,7 +111,7 @@ namespace UruApp.Views
         {
             SaveFileDialog dlg = new()
             {
-                Filter = "ZUR Container (*.zur)|*.zur|Zip Archive (*.zip)|*.zip|Zstandard Tar (*.tar.zst)|*.tar.zst|Gzip Tar (*.tar.gz)|*.tar.gz|All Files (*.*)|*.*",
+                Filter = "ZUR Container (*.zur)|*.zur|7-Zip Archive (*.7z)|*.7z|Zip Archive (*.zip)|*.zip|Zstandard Tar (*.tar.zst)|*.tar.zst|Gzip Tar (*.tar.gz)|*.tar.gz|All Files (*.*)|*.*",
                 FileName = Path.GetFileName(TxtArchivePath.Text)
             };
             if (dlg.ShowDialog(this) == true)
@@ -123,7 +124,8 @@ namespace UruApp.Views
         private void UpdateFormatFromExtension(string path)
         {
             string lower = path.ToLowerInvariant();
-            if (lower.EndsWith(".zip")) RadioZip.IsChecked = true;
+            if (lower.EndsWith(".7z")) Radio7z.IsChecked = true;
+            else if (lower.EndsWith(".zip")) RadioZip.IsChecked = true;
             else if (lower.EndsWith(".tar.zst") || lower.EndsWith(".tzst")) RadioTarZst.IsChecked = true;
             else if (lower.EndsWith(".tar.gz") || lower.EndsWith(".tgz")) RadioTarGz.IsChecked = true;
             else RadioZur.IsChecked = true;
@@ -132,6 +134,7 @@ namespace UruApp.Views
         private void Format_Checked(object sender, RoutedEventArgs e)
         {
             if (RadioZur?.IsChecked == true) Format = "zur";
+            else if (Radio7z?.IsChecked == true) Format = "7z";
             else if (RadioZip?.IsChecked == true) Format = "zip";
             else if (RadioTarZst?.IsChecked == true) Format = "tar.zst";
             else if (RadioTarGz?.IsChecked == true) Format = "tar.gz";

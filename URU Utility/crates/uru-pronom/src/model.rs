@@ -75,6 +75,8 @@ pub enum CodecRecommendation {
     DenseZstd,
     /// Executable binary; applies BCJ2 / x86 call-relative pre-filter before compression.
     BcjExecutableFilter,
+    /// AI / Deep learning tensor weights (.safetensors, .pt, .onnx, .npy, .arrow); applies SIMD Bitshuffle filter before compression.
+    BitshuffleFilter,
 }
 
 /// Comprehensive PRONOM format definition record.

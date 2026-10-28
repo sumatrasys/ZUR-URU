@@ -24,7 +24,7 @@
                 <TextBlock Text="Continuous multi-threaded SIMD compression and memory bandwidth stress test" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
             </StackPanel>
             <Border Background="#242b38" CornerRadius="6" Padding="10,4" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <TextBlock x:Name="TxtSimdBadge" Text="AVX-512 ACTIVE" FontWeight="Bold" FontSize="11" Foreground="{StaticResource GoldBrush}" />
+                <TextBlock x:Name="TxtSimdBadge" Text="DETECTING SIMD..." FontWeight="Bold" FontSize="11" Foreground="{StaticResource GoldBrush}" />
             </Border>
         </DockPanel>
 
@@ -107,8 +107,8 @@
                         <TextBlock Text="COMPRESSION THROUGHPUT" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" DockPanel.Dock="Top" HorizontalAlignment="Center" />
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock x:Name="TxtCompSpeed" Text="0.0 MB/s" FontSize="26" FontWeight="Bold" Foreground="{StaticResource GoldBrush}" HorizontalAlignment="Center" Margin="0,10" />
-                            <ProgressBar x:Name="GaugeComp" Height="6" Minimum="0" Maximum="3000" Value="850" Foreground="{StaticResource GoldBrush}" Background="{StaticResource BgInputBrush}" BorderThickness="0" Margin="10,0" />
-                            <TextBlock x:Name="TxtCompStats" Text="Processed: 1.2 GB" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                            <ProgressBar x:Name="GaugeComp" Height="6" Minimum="0" Maximum="3000" Value="0" Foreground="{StaticResource GoldBrush}" Background="{StaticResource BgInputBrush}" BorderThickness="0" Margin="10,0" />
+                            <TextBlock x:Name="TxtCompStats" Text="Initializing..." FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,8,0,0" />
                         </StackPanel>
                     </DockPanel>
                 </Border>
@@ -119,8 +119,8 @@
                         <TextBlock Text="DECOMPRESSION THROUGHPUT" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" DockPanel.Dock="Top" HorizontalAlignment="Center" />
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock x:Name="TxtDecompSpeed" Text="0.0 MB/s" FontSize="26" FontWeight="Bold" Foreground="{StaticResource SkyBrush}" HorizontalAlignment="Center" Margin="0,10" />
-                            <ProgressBar x:Name="GaugeDecomp" Height="6" Minimum="0" Maximum="6000" Value="2400" Foreground="{StaticResource SkyBrush}" Background="{StaticResource BgInputBrush}" BorderThickness="0" Margin="10,0" />
-                            <TextBlock x:Name="TxtDecompStats" Text="Processed: 3.5 GB" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                            <ProgressBar x:Name="GaugeDecomp" Height="6" Minimum="0" Maximum="6000" Value="0" Foreground="{StaticResource SkyBrush}" Background="{StaticResource BgInputBrush}" BorderThickness="0" Margin="10,0" />
+                            <TextBlock x:Name="TxtDecompStats" Text="Initializing..." FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,8,0,0" />
                         </StackPanel>
                     </DockPanel>
                 </Border>
@@ -130,9 +130,9 @@
                     <DockPanel LastChildFill="True">
                         <TextBlock Text="OVERALL RATING" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" DockPanel.Dock="Top" HorizontalAlignment="Center" />
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="TxtRating" Text="0 MIPS" FontSize="26" FontWeight="Bold" Foreground="{StaticResource EmeraldBrush}" HorizontalAlignment="Center" Margin="0,10" />
-                            <ProgressBar x:Name="GaugeRating" Height="6" Minimum="0" Maximum="60000" Value="32000" Foreground="{StaticResource EmeraldBrush}" Background="{StaticResource BgInputBrush}" BorderThickness="0" Margin="10,0" />
-                            <TextBlock x:Name="TxtCpuUsage" Text="CPU Usage: 94%" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                            <TextBlock x:Name="TxtRating" Text="-- MIPS" FontSize="26" FontWeight="Bold" Foreground="{StaticResource EmeraldBrush}" HorizontalAlignment="Center" Margin="0,10" />
+                            <ProgressBar x:Name="GaugeRating" Height="6" Minimum="0" Maximum="60000" Value="0" Foreground="{StaticResource EmeraldBrush}" Background="{StaticResource BgInputBrush}" BorderThickness="0" Margin="10,0" />
+                            <TextBlock x:Name="TxtCpuUsage" Text="Measuring CPU Load..." FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,8,0,0" />
                         </StackPanel>
                     </DockPanel>
                 </Border>

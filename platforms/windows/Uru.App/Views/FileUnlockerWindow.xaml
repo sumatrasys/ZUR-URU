@@ -1,0 +1,96 @@
+<Window x:Class="UruApp.Views.FileUnlockerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="URU MasterKey - Process &amp; Handle Unlocker"
+        Height="540" Width="780"
+        MinHeight="450" MinWidth="650"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource BgWindowBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        Icon="../app.ico"
+        FontFamily="Segoe UI Variable Text, Segoe UI, sans-serif">
+
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /> <!-- Header -->
+            <RowDefinition Height="Auto" /> <!-- Target Path Card -->
+            <RowDefinition Height="*" />    <!-- Process Table -->
+            <RowDefinition Height="Auto" /> <!-- Warning Banner -->
+            <RowDefinition Height="Auto" /> <!-- Action Toolbar -->
+        </Grid.RowDefinitions>
+
+        <!-- 1. Header Banner -->
+        <Border Grid.Row="0" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+            <DockPanel LastChildFill="True">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Border x:Name="BadgeLockStatus" Background="#3D121B" BorderBrush="#E11D48" BorderThickness="1" CornerRadius="12" Padding="10,3">
+                        <TextBlock x:Name="TxtLockStatus" Text="🔒 DETECTING LOCKS..." FontSize="11" FontWeight="Bold" Foreground="#FDA4AF" />
+                    </Border>
+                </StackPanel>
+                <StackPanel Orientation="Vertical">
+                    <TextBlock Text="KERNEL &amp; RESTART MANAGER FILE UNLOCKER" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" />
+                    <TextBlock Text="Inspect and terminate processes holding open handles, preventing file deletion or modification." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 2. Target File Card -->
+        <Border Grid.Row="1" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="Target Path:" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <TextBox Grid.Column="1" x:Name="TxtTargetPath" IsReadOnly="True" Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" BorderThickness="0" FontSize="12" VerticalAlignment="Center" />
+                <Button Grid.Column="2" Content="Browse..." Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="10,3" FontSize="11" Click="BtnBrowseTarget_Click" />
+            </Grid>
+        </Border>
+
+        <!-- 3. Process Table -->
+        <Border Grid.Row="2" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,12">
+            <DataGrid x:Name="DataGridLockingProcs"
+                      AutoGenerateColumns="False"
+                      CanUserAddRows="False"
+                      CanUserDeleteRows="False"
+                      IsReadOnly="True"
+                      SelectionMode="Extended"
+                      GridLinesVisibility="Horizontal"
+                      HorizontalGridLinesBrush="{DynamicResource BorderBrush}"
+                      HeadersVisibility="Column"
+                      Background="Transparent"
+                      Foreground="{DynamicResource TextPrimaryBrush}"
+                      BorderThickness="0"
+                      RowHeight="32">
+
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="PID" Binding="{Binding ProcessId}" Width="75" FontWeight="SemiBold" />
+                    <DataGridTextColumn Header="Process Name" Binding="{Binding AppName}" Width="150" FontWeight="Bold" />
+                    <DataGridTextColumn Header="Application Type" Binding="{Binding AppTypeString}" Width="120" />
+                    <DataGridTextColumn Header="Window Title" Binding="{Binding WindowTitle}" Width="*" MinWidth="140" />
+                    <DataGridTextColumn Header="Executable Path" Binding="{Binding FullPath}" Width="200" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <!-- 4. Advisory Note -->
+        <Border x:Name="BannerPendingReboot" Grid.Row="3" Background="#1C2333" BorderBrush="{DynamicResource SkyBrush}" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,12" Visibility="Collapsed">
+            <TextBlock x:Name="TxtRebootStatus" Text="ℹ This file is scheduled to be deleted automatically on the next Windows reboot." FontSize="11" Foreground="{DynamicResource SkyBrush}" />
+        </Border>
+
+        <!-- 5. Action Toolbar -->
+        <DockPanel Grid.Row="4" LastChildFill="False">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                <Button x:Name="BtnKillProcess" Content="⚡ Kill Locking Process" Style="{DynamicResource DangerButtonStyle}" Padding="14,6" FontWeight="SemiBold" Margin="0,0,8,0" Click="BtnKillProcess_Click" />
+                <Button x:Name="BtnCloseGraceful" Content="🚪 Graceful Close" Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="12,6" Margin="0,0,8,0" Click="BtnCloseGraceful_Click" />
+                <Button x:Name="BtnDeleteOnReboot" Content="⏳ Delete on Reboot" Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="12,6" Margin="0,0,8,0" Click="BtnDeleteOnReboot_Click" ToolTip="Uses MoveFileEx with MOVEFILE_DELAY_UNTIL_REBOOT" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button Content="🔄 Re-Scan" Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="14,6" Margin="0,0,8,0" Click="BtnRescan_Click" />
+                <Button Content="Close" Style="{DynamicResource PrimaryButtonStyle}" Padding="16,6" Click="BtnClose_Click" />
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

@@ -3,7 +3,7 @@
 
 use crate::block::{decompress_block_body_with_key, read_block_at_with_key};
 use crate::error::ZurError;
-use crate::erasure::CauchyReedSolomon;
+use crate::erasure::{AdditiveFftReedSolomon16, CauchyReedSolomon};
 use crate::index::ArchiveIndex;
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -171,8 +171,63 @@ impl<R: Read + Seek> ZurReader<R> {
         Err(ZurError::CorruptFrame("No KEYSLOTS frame found in archive".to_string()))
     }
 
+    /// Attempts to unlock the archive using a Post-Quantum Recipient Keypair (NIST FIPS 203 ML-KEM-768 + X25519)
+    pub fn unlock_with_pq_keypair(&mut self, keypair: &crate::crypto::PqHybridKeypair) -> Result<(), ZurError> {
+        let total_size = self.reader.seek(SeekFrom::End(0))?;
+        let mut offset = 64u64;
+
+        while offset + 24 <= total_size {
+            self.reader.seek(SeekFrom::Start(offset))?;
+            let outer = match FrameOuterHeader::read_from(&mut self.reader) {
+                Ok(o) => o,
+                Err(_) => {
+                    offset += 1;
+                    continue;
+                }
+            };
+
+            let frame_len = 24 + outer.stored_len as u64;
+            if offset + frame_len > total_size {
+                break;
+            }
+
+            if outer.stored_len >= 16 + 32 {
+                let mut inner_bytes = [0u8; 16];
+                if self.reader.read_exact(&mut inner_bytes).is_ok() {
+                    let mut cur = &inner_bytes[..];
+                    if let Ok(inner) = FrameInnerHeader::read_from(&mut cur) {
+                        if inner.frame_type == frame_types::KEYSLOTS {
+                            let payload_len = outer.stored_len as usize - 16 - 32;
+                            let mut payload = vec![0u8; payload_len];
+                            self.reader.read_exact(&mut payload)?;
+
+                            let keyslots: crate::crypto::KeyslotsFrame = serde_json::from_slice(&payload)
+                                .map_err(|e| ZurError::CorruptFrame(format!("Invalid KEYSLOTS frame: {}", e)))?;
+                            let master_key = keyslots.unlock_with_pq_keypair(keypair)?;
+                            self.master_key = Some(master_key);
+                            return Ok(());
+                        }
+                    }
+                }
+            }
+
+            offset += frame_len;
+        }
+
+        Err(ZurError::CorruptFrame("No KEYSLOTS frame found in archive".to_string()))
+    }
+
     pub fn header(&self) -> &ZurHeader {
         &self.header
+    }
+
+    pub fn is_encrypted(&self) -> bool {
+        (self.header.critical_features & zur_spec::features::CRITICAL_ENCRYPTED) != 0 || self.header.enc_suite != 0
+    }
+
+    pub fn is_post_quantum(&self) -> bool {
+        (self.header.critical_features & zur_spec::features::CRITICAL_POST_QUANTUM) != 0
+            || self.header.enc_suite == zur_spec::enc_suites::HYBRID_PQ_MLKEM768_X25519
     }
 
     pub fn footer(&self) -> &ZurFooter {
@@ -525,8 +580,13 @@ impl<R: Read + Seek> ZurReader<R> {
             )));
         }
 
-        let rs = CauchyReedSolomon::new(meta.k, meta.m)?;
-        rs.reconstruct(&mut shards)?;
+        if meta.k + meta.m > 256 || meta.m > 16 {
+            let rs = AdditiveFftReedSolomon16::new(meta.k, meta.m)?;
+            rs.reconstruct(&mut shards)?;
+        } else {
+            let rs = CauchyReedSolomon::new(meta.k, meta.m)?;
+            rs.reconstruct(&mut shards)?;
+        }
 
         let mut recovered_body = shards[meta.target_idx].take().ok_or_else(|| {
             ZurError::CorruptFrame("Reconstruction failed to populate target shard".to_string())

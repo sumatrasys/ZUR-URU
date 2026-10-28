@@ -6,10 +6,15 @@ use serde::{Deserialize, Serialize};
 pub mod memory;
 pub use memory::MemoryGovernor;
 
+pub mod power;
+pub use power::{PowerGovernor, PowerSource, ThermalStatus};
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HardwareTopology {
     pub os: String,
     pub arch: String,
+    pub cpu_model: String,
+    pub physical_cores: usize,
     pub logical_cores: usize,
     pub total_ram_bytes: u64,
     pub available_ram_bytes: u64,
@@ -33,7 +38,16 @@ impl HardwareTopology {
         let logical_cores = std::thread::available_parallelism()
             .map(|n| n.get())
             .unwrap_or(1);
+        let physical_cores = if logical_cores > 1 {
+            logical_cores / 2
+        } else {
+            1
+        };
         let (total_ram_bytes, available_ram_bytes) = MemoryGovernor::probe_system_ram();
+
+        let cpu_model = Self::detect_cpu_model().unwrap_or_else(|| {
+            format!("{} ({} Logic Cores)", arch, logical_cores)
+        });
 
         let mut simd_extensions = Vec::new();
 
@@ -64,7 +78,7 @@ impl HardwareTopology {
             }
         }
 
-        // Check for GPU (NVIDIA CUDA, AMD ROCm, Intel OneAPI, Apple Metal)
+        // Check for GPU (NVIDIA CUDA, AMD ROCm, Intel OneAPI, Apple Metal, Windows DirectX)
         let gpu_detected = Self::detect_gpu();
 
         let mut recommended_packs = Vec::new();
@@ -88,6 +102,8 @@ impl HardwareTopology {
         Self {
             os,
             arch,
+            cpu_model,
+            physical_cores,
             logical_cores,
             total_ram_bytes,
             available_ram_bytes,
@@ -97,7 +113,88 @@ impl HardwareTopology {
         }
     }
 
+    fn detect_cpu_model() -> Option<String> {
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        {
+            #[cfg(target_arch = "x86")]
+            use std::arch::x86::__cpuid;
+            #[cfg(target_arch = "x86_64")]
+            use std::arch::x86_64::__cpuid;
+
+            let max_ext = __cpuid(0x80000000).eax;
+            if max_ext >= 0x80000004 {
+                let mut brand_bytes = [0u8; 48];
+                for (i, leaf) in [0x80000002, 0x80000003, 0x80000004].iter().enumerate() {
+                    let cpuid = __cpuid(*leaf);
+                    let regs = [cpuid.eax, cpuid.ebx, cpuid.ecx, cpuid.edx];
+                    for (j, reg) in regs.iter().enumerate() {
+                        let bytes = reg.to_le_bytes();
+                        let offset = i * 16 + j * 4;
+                        brand_bytes[offset..offset + 4].copy_from_slice(&bytes);
+                    }
+                }
+                let brand = String::from_utf8_lossy(&brand_bytes)
+                    .trim_matches(char::from(0))
+                    .trim()
+                    .to_string();
+                if !brand.is_empty() {
+                    return Some(brand);
+                }
+            }
+        }
+
+        #[cfg(target_os = "linux")]
+        {
+            if let Ok(content) = std::fs::read_to_string("/proc/cpuinfo") {
+                for line in content.lines() {
+                    if line.starts_with("model name") {
+                        if let Some((_, model)) = line.split_once(':') {
+                            return Some(model.trim().to_string());
+                        }
+                    }
+                }
+            }
+        }
+
+        None
+    }
+
     fn detect_gpu() -> Option<String> {
+        // --- Windows Detection ---
+        #[cfg(target_os = "windows")]
+        {
+            if let Ok(output) = std::process::Command::new("nvidia-smi")
+                .arg("--query-gpu=name")
+                .arg("--format=csv,noheader")
+                .output()
+            {
+                if output.status.success() {
+                    let name = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                    if !name.is_empty() {
+                        return Some(format!("NVIDIA GPU: {}", name));
+                    }
+                }
+            }
+
+            if let Ok(output) = std::process::Command::new("powershell")
+                .args(["-NoProfile", "-Command", "Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name"])
+                .output()
+            {
+                if output.status.success() {
+                    let s = String::from_utf8_lossy(&output.stdout);
+                    let mut gpus = Vec::new();
+                    for line in s.lines() {
+                        let trimmed = line.trim();
+                        if !trimmed.is_empty() && !trimmed.contains("Remote") {
+                            gpus.push(trimmed.to_string());
+                        }
+                    }
+                    if !gpus.is_empty() {
+                        return Some(gpus.join(" | "));
+                    }
+                }
+            }
+        }
         // --- NVIDIA ---
         #[cfg(target_os = "linux")]
         {

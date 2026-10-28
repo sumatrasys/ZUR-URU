@@ -1,6 +1,9 @@
 // Project Architect: Saleesh (https://github.com/saleesh4u)
 // Contact: https://github.com/saleesh4u
 
+pub mod lthash;
+pub use lthash::{LtHash16_1024, LTHASH_SIZE_BYTES};
+
 use blake3::Hasher as Blake3Hasher;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};

@@ -9,6 +9,8 @@ use uru_core::{ArchiveFormat, ExtractionPolicy, HardwareTopology, UruEngine, Uru
 
 use uru_core::cockpit::{self, calculate_shannon_entropy, render_entropy_blocks};
 
+mod view;
+
 #[derive(Parser, Debug)]
 #[command(
     name = "uru",
@@ -58,6 +60,10 @@ enum Commands {
         /// Require cryptographic Ed25519 signature verification before extracting
         #[arg(long = "require-signature", default_value = "false")]
         require_signature: bool,
+
+        /// Disarm macros and active scripts in extracted documents (Content Disarm & Reconstruction)
+        #[arg(long = "sanitize", default_value = "false")]
+        sanitize: bool,
     },
 
     /// Create an archive from files or directories
@@ -105,6 +111,10 @@ enum Commands {
         #[arg(long = "sfx", default_value = "false")]
         sfx: bool,
 
+        /// Enable Post-Quantum Cryptographic Envelope (NIST FIPS 203 ML-KEM-768 + X25519)
+        #[arg(long = "pq", alias = "post-quantum", default_value = "false")]
+        post_quantum: bool,
+
         /// Dynamic brand/application identifier for the container (e.g. "myco.assets")
         #[arg(long = "brand")]
         brand: Option<String>,
@@ -120,6 +130,21 @@ enum Commands {
         /// Custom container metadata key-value pair (format: KEY=VALUE)
         #[arg(long = "meta", value_parser = parse_key_val)]
         meta: Vec<(String, String)>,
+
+        /// Pre-flight security scan: intercept and reject accidental inclusion of private keys or cloud credentials
+        #[arg(long = "check-secrets", default_value = "false")]
+        check_secrets: bool,
+    },
+
+    /// Data Loss Prevention (DLP): scan directory or file for leaked credentials, tokens, or private keys
+    #[command(name = "dlp")]
+    Dlp {
+        /// Target file or directory to inspect for credentials
+        target: PathBuf,
+
+        /// Automatically redact discovered credentials into safe placeholder tokens
+        #[arg(long = "redact", default_value = "false")]
+        redact: bool,
     },
 
     /// List entries contained in an archive
@@ -237,6 +262,17 @@ enum Commands {
         port: u16,
     },
 
+    /// Discover near-duplicate files using Locality-Sensitive Hashing (LSH / SimHash)
+    #[command(name = "near-dupes")]
+    NearDupes {
+        /// Target directory to inspect for near-duplicate files
+        target: PathBuf,
+
+        /// Minimum similarity percentage threshold (0 to 100, default: 75%)
+        #[arg(short = 't', long = "threshold", default_value = "75")]
+        threshold: f64,
+    },
+
     /// Zero-residue uninstaller: rollback binaries, dynamic packs, and shell integrations
     #[command(name = "uninstall")]
     Uninstall {
@@ -302,9 +338,27 @@ enum Commands {
         /// Modified / newer archive (Archive B)
         archive_b: PathBuf,
 
+        /// Emit exportable FastCDC binary delta patch (.urpatch)
+        #[arg(long = "emit-patch", short = 'p')]
+        emit_patch: Option<PathBuf>,
+
         /// Output in JSON format
         #[arg(long)]
         json: bool,
+    },
+
+    /// Apply an incremental binary delta patch (.urpatch) to a base archive to reconstruct target
+    #[command(name = "patch")]
+    Patch {
+        /// Base archive
+        base: PathBuf,
+
+        /// Incremental delta patch file (.urpatch)
+        patch: PathBuf,
+
+        /// Target reconstructed archive output path
+        #[arg(short = 'o', long = "out")]
+        out: PathBuf,
     },
 
     /// Convert an existing archive (.zur or .zip) into a standalone self-extracting executable (SFX)
@@ -316,6 +370,87 @@ enum Commands {
         /// Output SFX executable path (defaults to <archive>.exe)
         #[arg(short = 'o', long = "out")]
         out: Option<PathBuf>,
+    },
+
+    /// Intelligent storage triage and "Compress & Evict" engine for reclaiming disk bloat
+    #[command(name = "sweep")]
+    Sweep {
+        /// Target directory to inspect for space hogs (defaults to current directory)
+        #[arg(default_value = ".")]
+        target: PathBuf,
+
+        /// Number of top largest candidate directories to display (default: 10)
+        #[arg(short = 'n', long = "top", default_value = "10")]
+        top: usize,
+
+        /// Minimum directory size in megabytes to consider (default: 10 MB)
+        #[arg(short = 'm', long = "min-size", default_value = "10")]
+        min_size_mb: u64,
+
+        /// Filter folders not modified within the last N days
+        #[arg(long = "older-than")]
+        older_than_days: Option<u64>,
+
+        /// Automatically compress and evict the top recommended space hogs into .zur archives
+        #[arg(long = "evict", default_value = "false")]
+        evict: bool,
+
+        /// Specific directory path to evict directly
+        #[arg(long = "target-dir")]
+        target_dir: Option<PathBuf>,
+
+        /// Restore an evicted directory from its stub (.uru-evicted.json) or archive (.zur)
+        #[arg(long = "restore")]
+        restore: Option<PathBuf>,
+
+        /// Custom destination path when restoring
+        #[arg(short = 'o', long = "out")]
+        out: Option<PathBuf>,
+
+        /// Dry run: simulate eviction without modifying or deleting files
+        #[arg(long = "dry-run", default_value = "false")]
+        dry_run: bool,
+
+        /// Output triage report in JSON format
+        #[arg(long = "json", default_value = "false")]
+        json: bool,
+    },
+
+    /// Content Disarm & Reconstruction (CDR): strip VBA macros, ActiveX, and active scripts from documents
+    #[command(name = "cdr")]
+    Cdr {
+        /// Document file or directory to disinfect (.docx, .xlsx, .pptx, .pdf, .svg)
+        target: PathBuf,
+
+        /// Output file or destination directory
+        #[arg(short = 'o', long = "out")]
+        out: Option<PathBuf>,
+
+        /// Disinfect documents in-place
+        #[arg(long = "in-place", default_value = "false")]
+        in_place: bool,
+    },
+
+    /// Universal In-Terminal QuickLook: preview images and syntax-highlighted code inside archives
+    #[command(name = "view", alias = "peek")]
+    View {
+        /// Archive or file to inspect (.zur, .zip, .png, .bmp, .rs, .py, etc.)
+        target: PathBuf,
+
+        /// Path to specific entry inside the archive (optional)
+        entry: Option<String>,
+
+        /// Maximum lines to display for text and source code files (default: 100)
+        #[arg(short = 'n', long = "lines", default_value = "100")]
+        lines: usize,
+
+        /// View all lines without truncating
+        #[arg(long = "all", default_value = "false")]
+        all: bool,
+
+        /// Maximum terminal columns to use for image rendering (default: 80)
+        #[arg(long = "cols", default_value = "80")]
+        cols: usize,
     },
 }
 
@@ -467,6 +602,7 @@ fn main() -> anyhow::Result<()> {
             max_memory,
             direct_io,
             require_signature,
+            sanitize,
         } => {
             if require_signature {
                 match UruEngine::verify_signature(&archive, None) {
@@ -508,6 +644,11 @@ fn main() -> anyhow::Result<()> {
             let mut policy = ExtractionPolicy::default();
             policy.max_expansion_ratio = max_ratio;
             policy.strip_privileges = !preserve_permissions;
+            policy.sanitize_documents = sanitize;
+
+            if sanitize {
+                println!("🛡 [URU CDR] Content Disarm & Reconstruction active: sanitizing documents on-the-fly");
+            }
 
             println!("⚓ [URU] Extracting '{}' -> '{}'...", archive.display(), dest.display());
             let start = Instant::now();
@@ -555,14 +696,47 @@ fn main() -> anyhow::Result<()> {
             profile,
             ultra_dense,
             sfx,
+            post_quantum,
             brand,
             ext,
             mime,
             meta,
+            check_secrets,
         } => {
             if sources.is_empty() {
                 eprintln!("Error: Please provide at least one source file or directory to archive.");
                 std::process::exit(1);
+            }
+
+            if check_secrets {
+                println!("🛡 [URU DLP] Running pre-flight credential and secret scan...");
+                let mut leaks_found = 0usize;
+                for src in &sources {
+                    fn scan_recursive(p: &std::path::Path, leaks: &mut usize) {
+                        if p.is_dir() {
+                            if let Ok(entries) = std::fs::read_dir(p) {
+                                for e in entries.flatten() {
+                                    scan_recursive(&e.path(), leaks);
+                                }
+                            }
+                        } else if p.is_file() {
+                            if let Ok(findings) = uru_policy::DlpScanner::scan_file(p) {
+                                for f in findings {
+                                    *leaks += 1;
+                                    eprintln!("  ⚠️  [EXPOSED SECRET] {}: Line {} -> {} ({})", p.display(), f.line_number, f.kind, f.masked_snippet);
+                                }
+                            }
+                        }
+                    }
+                    scan_recursive(src, &mut leaks_found);
+                }
+
+                if leaks_found > 0 {
+                    eprintln!("❌ Aborting archival: {} secret(s) or sensitive credential(s) detected. Remove or redact them before archiving.", leaks_found);
+                    std::process::exit(1);
+                } else {
+                    println!("✔ Pre-flight scan clean: 0 credentials detected.");
+                }
             }
 
             let workload_profile = if ultra_dense || profile.to_lowercase() == "ultra-dense" || profile.to_lowercase() == "cold" {
@@ -608,17 +782,26 @@ fn main() -> anyhow::Result<()> {
             } else {
                 match archive.extension().and_then(|e| e.to_str()).unwrap_or("") {
                     "zip" => ArchiveFormat::Zip,
+                    "tar" => ArchiveFormat::Tar,
                     "gz" | "tgz" => ArchiveFormat::TarGz,
                     "zst" | "tzst" => ArchiveFormat::TarZst,
                     "zur" => ArchiveFormat::Zur,
+                    "7z" => ArchiveFormat::SevenZip,
+                    "rar" => ArchiveFormat::Rar,
                     _ => {
                         let name = archive.to_string_lossy().to_lowercase();
                         if name.ends_with(".tar.gz") {
                             ArchiveFormat::TarGz
                         } else if name.ends_with(".tar.zst") {
                             ArchiveFormat::TarZst
+                        } else if name.ends_with(".tar") {
+                            ArchiveFormat::Tar
                         } else if name.ends_with(".zur") {
                             ArchiveFormat::Zur
+                        } else if name.ends_with(".7z") {
+                            ArchiveFormat::SevenZip
+                        } else if name.ends_with(".rar") {
+                            ArchiveFormat::Rar
                         } else {
                             ArchiveFormat::Zip
                         }
@@ -672,7 +855,13 @@ fn main() -> anyhow::Result<()> {
                 features.push(format!("Reed-Solomon Parity: {}%", parity));
             }
             if password.is_some() {
-                features.push("Argon2id + XChaCha20-Poly1305 Encrypted".to_string());
+                if post_quantum {
+                    features.push("Argon2id + ML-KEM-768 + X25519 Post-Quantum Encrypted".to_string());
+                } else {
+                    features.push("Argon2id + XChaCha20-Poly1305 Encrypted".to_string());
+                }
+            } else if post_quantum {
+                features.push("NIST FIPS 203 ML-KEM-768 Post-Quantum Envelope".to_string());
             }
             if signing_key_bytes.is_some() {
                 features.push("Ed25519 Cryptographically Signed".to_string());
@@ -691,7 +880,7 @@ fn main() -> anyhow::Result<()> {
             println!("⚓ [URU] Creating archive '{}' (Format: {:?}, Profile: {:?}, Level: {}{})...",
                 archive.display(), format, workload_profile, effective_level, features_desc);
             let start = Instant::now();
-            let hash = UruEngine::create_with_brand(
+            let hash = UruEngine::create_with_brand_and_pq(
                 &archive,
                 &sources,
                 format,
@@ -702,6 +891,7 @@ fn main() -> anyhow::Result<()> {
                 io_config.as_ref(),
                 signing_key_bytes.as_ref(),
                 app_identity,
+                post_quantum,
             )?;
             let elapsed = start.elapsed();
 
@@ -811,15 +1001,15 @@ fn main() -> anyhow::Result<()> {
             println!("╔══════════════════════════════════════════════════════════════╗");
             println!("║              URU SILICON TOPOLOGY PROBER                     ║");
             println!("╚══════════════════════════════════════════════════════════════╝");
-            println!("  OS:             {}", topo.os);
-            println!("  Architecture:   {}", topo.arch);
-            println!("  Logical Cores:  {}", topo.logical_cores);
+            println!("  CPU Model:      {}", topo.cpu_model);
+            println!("  Architecture:   {} ({} Physical Cores, {} Logical Cores)", topo.arch, topo.physical_cores, topo.logical_cores);
+            println!("  OS Platform:    {}", topo.os);
             println!("  RAM Topology:   {:.2} GB Total | {:.2} GB Available",
                 topo.total_ram_bytes as f64 / (1024.0 * 1024.0 * 1024.0),
                 topo.available_ram_bytes as f64 / (1024.0 * 1024.0 * 1024.0)
             );
             println!("  Vector / SIMD:  {}", if topo.simd_extensions.is_empty() { "Standard Baseline".to_string() } else { topo.simd_extensions.join(", ") });
-            println!("  GPU Detected:   {}", topo.gpu_detected.unwrap_or_else(|| "None detected".to_string()));
+            println!("  GPU Detected:   {}", topo.gpu_detected.unwrap_or_else(|| "Integrated / None detected".to_string()));
 
             println!("\n[RECOMMENDED CAPABILITY PACKS (.npack)]");
             if topo.recommended_packs.is_empty() {
@@ -1064,6 +1254,58 @@ fn main() -> anyhow::Result<()> {
                 page_idx += 1;
             }
             println!("───────────────────────────────────────────────────────────────────────────────\n");
+        }
+        Commands::NearDupes { target, threshold } => {
+            println!("🔍 [URU] Scanning '{}' for near-duplicate files (threshold: {:.0}%)...", target.display(), threshold);
+            let start = Instant::now();
+            let mut items = Vec::new();
+
+            fn collect_files(dir: &std::path::Path, items: &mut Vec<uru_core::lsh::FileClusterItem>) {
+                if let Ok(entries) = std::fs::read_dir(dir) {
+                    for entry in entries.flatten() {
+                        let path = entry.path();
+                        if path.is_dir() {
+                            collect_files(&path, items);
+                        } else if path.is_file() {
+                            if let Ok(fp) = uru_core::lsh::LshFingerprint::compute_from_path(&path) {
+                                let ext = path.extension().unwrap_or_default().to_string_lossy().to_string();
+                                items.push(uru_core::lsh::FileClusterItem {
+                                    path: path.clone(),
+                                    relative_path: path.to_string_lossy().to_string(),
+                                    size: fp.file_size,
+                                    fingerprint: fp,
+                                    extension: ext,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+
+            if target.is_file() {
+                println!("Please specify a directory containing multiple files to compare.");
+                return Ok(());
+            }
+
+            collect_files(&target, &mut items);
+            println!("  ├─ Scanned: {} files in {:.2}s", items.len(), start.elapsed().as_secs_f64());
+
+            let min_sim = threshold / 100.0;
+            let dupes = uru_core::lsh::LshClusterer::find_near_duplicates(&items, min_sim);
+
+            if dupes.is_empty() {
+                println!("  └─ No near-duplicate file pairs found above {:.0}% similarity.", threshold);
+            } else {
+                println!("  └─ Found {} near-duplicate file pair(s):", dupes.len());
+                for (idx, pair) in dupes.iter().enumerate().take(20) {
+                    println!("     {}. [{:.1}% match | Hamming dist: {}]", idx + 1, pair.similarity_pct, pair.hamming_distance);
+                    println!("        ├─ File A: {} ({:.1} KB)", pair.file_a.display(), pair.size_a as f64 / 1024.0);
+                    println!("        └─ File B: {} ({:.1} KB)", pair.file_b.display(), pair.size_b as f64 / 1024.0);
+                }
+                if dupes.len() > 20 {
+                    println!("     ... (and {} more pairs)", dupes.len() - 20);
+                }
+            }
         }
         Commands::Uninstall { purge, manifest } => {
             #[cfg(target_os = "windows")]
@@ -1425,7 +1667,50 @@ fn main() -> anyhow::Result<()> {
                 println!("  • ... and {} additional salvaged files.", salvaged.len() - 10);
             }
         }
-        Commands::Diff { archive_a, archive_b, json } => {
+        Commands::Dlp { target, redact } => {
+            println!("🛡 [URU DLP] Auditing '{}' for credentials, tokens, and private keys...", target.display());
+            let start = Instant::now();
+            let mut total_findings = 0usize;
+
+            fn audit_path(p: &std::path::Path, redact: bool, total: &mut usize) {
+                if p.is_dir() {
+                    if let Ok(entries) = std::fs::read_dir(p) {
+                        for e in entries.flatten() {
+                            audit_path(&e.path(), redact, total);
+                        }
+                    }
+                } else if p.is_file() {
+                    let file_name = p.file_name().unwrap_or_default().to_string_lossy();
+                    if let Ok(content) = std::fs::read(p) {
+                        let findings = uru_policy::DlpScanner::scan_content(&file_name, &content);
+                        if !findings.is_empty() {
+                            println!("\n  📄 File: {}", p.display());
+                            for f in &findings {
+                                *total += 1;
+                                println!("     Line {:4} [{:?}] {}: {}", f.line_number, f.confidence, f.kind, f.masked_snippet);
+                            }
+                            if redact {
+                                let (redacted_bytes, count) = uru_policy::DlpScanner::redact_secrets(&file_name, &content);
+                                if count > 0 {
+                                    if let Ok(()) = std::fs::write(p, &redacted_bytes) {
+                                        println!("     ✔ Redacted {} sensitive token(s) in place.", count);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            audit_path(&target, redact, &mut total_findings);
+            println!("\n───────────────────────────────────────────────────────────────────────────────");
+            if total_findings == 0 {
+                println!("✔ Audit Complete: 0 sensitive credentials or private keys detected ({:.2}s).", start.elapsed().as_secs_f64());
+            } else {
+                println!("⚠️  Audit Complete: Found {} potential secret(s) across target ({:.2}s).", total_findings, start.elapsed().as_secs_f64());
+            }
+        }
+        Commands::Diff { archive_a, archive_b, emit_patch, json } => {
             let diff = UruEngine::diff_archives(&archive_a, &archive_b)?;
             if json {
                 println!("{}", serde_json::to_string_pretty(&diff)?);
@@ -1475,6 +1760,30 @@ fn main() -> anyhow::Result<()> {
                 }
                 println!();
             }
+
+            if let Some(patch_path) = emit_patch {
+                println!("📦 [URU] Synthesizing incremental binary delta patch (.urpatch)...");
+                let start = Instant::now();
+                let report = uru_core::patch::UruPatcher::create_patch(&archive_a, &archive_b, &patch_path)?;
+                let elapsed = start.elapsed();
+                println!("✔ Delta patch generated successfully in {:.3}s", elapsed.as_secs_f64());
+                println!("  ├─ Patch File:    {}", report.patch_path);
+                println!("  ├─ Patch Size:    {:.2} KB ({} bytes)", report.patch_size_bytes as f64 / 1024.0, report.patch_size_bytes);
+                println!("  ├─ Novel Chunks:  {}", report.novel_chunks);
+                println!("  ├─ Reused Chunks: {}", report.reused_chunks);
+                println!("  └─ Reuse Ratio:   \x1b[1;32m{:.1}%\x1b[0m of blocks reused from base", report.reuse_ratio_pct);
+            }
+        }
+        Commands::Patch { base, patch, out } => {
+            println!("🩹 [URU] Applying delta patch '{}' to base '{}'...", patch.display(), base.display());
+            let start = Instant::now();
+            let report = uru_core::patch::UruPatcher::apply_patch(&base, &patch, &out)?;
+            let elapsed = start.elapsed();
+            println!("✔ Target archive successfully reconstructed in {:.3}s", elapsed.as_secs_f64());
+            println!("  ├─ Output File:   {}", report.target_path);
+            println!("  ├─ Files Built:   {}", report.total_files_reconstructed);
+            println!("  ├─ Total Bytes:   {:.2} MB ({} bytes)", report.total_bytes_reconstructed as f64 / (1024.0 * 1024.0), report.total_bytes_reconstructed);
+            println!("  └─ BLAKE3 Hash:   {}", report.verified_blake3);
         }
         Commands::Sfx { archive, out } => {
             let sfx_path = out.clone().unwrap_or_else(|| archive.with_extension("exe"));
@@ -1484,6 +1793,172 @@ fn main() -> anyhow::Result<()> {
                 sfx_path.display(),
                 total_size as f64 / (1024.0 * 1024.0)
             );
+        }
+        Commands::Sweep {
+            target,
+            top,
+            min_size_mb,
+            older_than_days,
+            evict,
+            target_dir,
+            restore,
+            out,
+            dry_run,
+            json,
+        } => {
+            if let Some(restore_path) = restore {
+                println!("📦 [URU SWEEP] Restoring evicted directory from '{}'...", restore_path.display());
+                let start = Instant::now();
+                let restored_bytes = uru_core::TriageScanner::restore_evicted(&restore_path, out.as_deref())?;
+                println!("✔ Restoration complete in {:.2}s: restored {:.2} MB ({} bytes)",
+                    start.elapsed().as_secs_f64(),
+                    restored_bytes as f64 / (1024.0 * 1024.0),
+                    restored_bytes
+                );
+                return Ok(());
+            }
+
+            if let Some(specific_dir) = target_dir {
+                let archive_out = specific_dir.with_extension("zur");
+                println!("🧹 [URU SWEEP] Evicting specific directory '{}' -> '{}'...", specific_dir.display(), archive_out.display());
+                let report = uru_core::TriageScanner::compress_and_evict(&specific_dir, &archive_out, dry_run)?;
+                println!("✔ Eviction complete: reclaimed {:.2} MB ({:.1}% disk savings)",
+                    report.savings_bytes as f64 / (1024.0 * 1024.0),
+                    report.savings_percent
+                );
+                println!("  ├─ Archive:  {}", report.archive_path.display());
+                println!("  └─ Stub:     {}", report.stub_path.display());
+                return Ok(());
+            }
+
+            println!("🧹 [URU SWEEP] Triaging storage bloat under '{}'...", target.display());
+            let options = uru_core::SweepOptions {
+                top_n: top,
+                min_size_bytes: min_size_mb * 1024 * 1024,
+                older_than: older_than_days.map(|d| std::time::Duration::from_secs(d * 86400)),
+                max_depth: 5,
+            };
+
+            let report = uru_core::TriageScanner::scan(&target, &options)?;
+
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+                return Ok(());
+            }
+
+            println!("\x1b[1;36m════════════════════════════════════════════════════════════════════════════════════════\x1b[0m");
+            println!("\x1b[1;33m 🧹 URU STORAGE TRIAGE & SPACE-HOG SWEEP REPORT\x1b[0m");
+            println!("\x1b[1;36m════════════════════════════════════════════════════════════════════════════════════════\x1b[0m");
+            println!("  Root Target:          {}", report.target_root.display());
+            println!("  Scanned Footprint:    {:.2} MB across {} files & {} directories",
+                report.total_bytes as f64 / (1024.0 * 1024.0),
+                report.scanned_files,
+                report.scanned_dirs
+            );
+            println!("  Potential Savings:    \x1b[1;32m{:.2} MB\x1b[0m across top {} space hogs\n",
+                report.potential_savings_bytes as f64 / (1024.0 * 1024.0),
+                report.top_candidates.len()
+            );
+
+            if report.top_candidates.is_empty() {
+                println!("  ✔ No directories exceeded threshold of {} MB.", min_size_mb);
+                return Ok(());
+            }
+
+            println!("  {:<12} {:<10} {:<20} {:<6} {}", "SIZE", "FILES", "CATEGORY", "EVICT?", "PATH");
+            println!("  {}", "─".repeat(84));
+            for c in &report.top_candidates {
+                let size_str = format!("{:.1} MB", c.size_bytes as f64 / (1024.0 * 1024.0));
+                let evict_rec = if c.is_recommended { "\x1b[1;32m[YES]\x1b[0m" } else { " [NO]" };
+                println!("  {:<12} {:<10} {:<20} {:<6} {}", size_str, c.file_count, c.category.to_string(), evict_rec, c.relative_path);
+            }
+            println!("  {}", "─".repeat(84));
+
+            if evict {
+                println!("\n🚀 Evicting recommended space hogs into .zur archives...");
+                let mut total_reclaimed = 0u64;
+                for c in &report.top_candidates {
+                    if c.is_recommended {
+                        let archive_out = c.path.with_extension("zur");
+                        print!("  • Evicting {} ... ", c.relative_path);
+                        match uru_core::TriageScanner::compress_and_evict(&c.path, &archive_out, dry_run) {
+                            Ok(ev) => {
+                                println!("\x1b[1;32mDONE\x1b[0m (saved {:.1} MB, {:.0}%)",
+                                    ev.savings_bytes as f64 / (1024.0 * 1024.0),
+                                    ev.savings_percent
+                                );
+                                total_reclaimed += ev.savings_bytes;
+                            }
+                            Err(e) => {
+                                println!("\x1b[1;31mFAILED\x1b[0m: {}", e);
+                            }
+                        }
+                    }
+                }
+                println!("\n✔ Total reclaimed disk space: \x1b[1;32m{:.2} MB\x1b[0m", total_reclaimed as f64 / (1024.0 * 1024.0));
+            } else {
+                println!("\n💡 Tip: Run with `\x1b[1;36muru sweep --evict\x1b[0m` to compress & evict recommended directories,");
+                println!("        or `\x1b[1;36muru sweep --target-dir <path> --evict\x1b[0m` to evict a specific folder.");
+            }
+        }
+        Commands::Cdr { target, out, in_place } => {
+            println!("🛡 [URU CDR] Content Disarm & Reconstruction: auditing '{}'...", target.display());
+            let start = Instant::now();
+            let mut total_threats = 0usize;
+            let mut total_files = 0usize;
+
+            fn sanitize_recursive(p: &std::path::Path, out: Option<&std::path::Path>, in_place: bool, threats: &mut usize, files: &mut usize) -> anyhow::Result<()> {
+                if p.is_dir() {
+                    for entry in std::fs::read_dir(p)? {
+                        let e = entry?;
+                        sanitize_recursive(&e.path(), out, in_place, threats, files)?;
+                    }
+                } else if p.is_file() {
+                    *files += 1;
+                    let file_name = p.file_name().unwrap_or_default().to_string_lossy().to_string();
+                    let raw = std::fs::read(p)?;
+                    let (clean_bytes, report) = uru_policy::CdrSanitizer::sanitize_document(&file_name, &raw)
+                        .map_err(|e| anyhow::anyhow!("CDR error: {}", e))?;
+
+                    if report.disarmed {
+                        println!("  📄 Document: {}", p.display());
+                        for t in &report.threats {
+                            *threats += 1;
+                            println!("     \x1b[1;31m⚠ [{}]\x1b[0m {}", t.threat_type, t.description);
+                        }
+
+                        let dest_path = if in_place {
+                            p.to_path_buf()
+                        } else if let Some(out_dir) = out {
+                            if out_dir.is_dir() {
+                                out_dir.join(&file_name)
+                            } else {
+                                out_dir.to_path_buf()
+                            }
+                        } else {
+                            let stem = p.file_stem().unwrap_or_default().to_string_lossy();
+                            let ext = p.extension().unwrap_or_default().to_string_lossy();
+                            p.with_file_name(format!("{}.clean.{}", stem, ext))
+                        };
+
+                        std::fs::write(&dest_path, &clean_bytes)?;
+                        println!("     \x1b[1;32m✔ Disarmed document written to '{}'\x1b[0m\n", dest_path.display());
+                    }
+                }
+                Ok(())
+            }
+
+            sanitize_recursive(&target, out.as_deref(), in_place, &mut total_threats, &mut total_files)?;
+            println!("───────────────────────────────────────────────────────────────────────────────");
+            if total_threats == 0 {
+                println!("✔ CDR Scan Complete: 0 active macros, ActiveX, or script threats detected across {} file(s) ({:.2}s).", total_files, start.elapsed().as_secs_f64());
+            } else {
+                println!("✔ CDR Complete: Neutralized \x1b[1;32m{}\x1b[0m malicious/active threat(s) across {} document(s) ({:.2}s).", total_threats, total_files, start.elapsed().as_secs_f64());
+            }
+        }
+        Commands::View { target, entry, lines, all, cols } => {
+            let max_lines = if all { usize::MAX } else { lines };
+            view::run_quicklook(&target, entry.as_deref(), max_lines, cols)?;
         }
     }
 

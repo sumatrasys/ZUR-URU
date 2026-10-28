@@ -37,17 +37,73 @@
                     <StackPanel Margin="0,0,10,0">
                         <TextBlock Text="WHAT IS THE .ZUR CONTAINER FORMAT?" FontWeight="Bold" FontSize="14" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,6" />
                         <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextPrimaryBrush}" LineHeight="20" Margin="0,0,0,12">
-                            The .ZUR container format was engineered from first principles by the URU project to overcome the fundamental bottlenecks of legacy 1990s archiving formats (.zip, .rar, .tar.gz). Instead of compressing files as flat byte streams, .ZUR treats archives as Content-Addressed Storage (CAS) with Directed Acyclic Graphs (DAG) and cryptographic verification.
+                            The .ZUR format is an ultrafuturistic, open container specification engineered from first principles in Rust (via the zur-spec and zur-core crates). Designed to overcome the architectural bottlenecks of legacy 1990s formats (ZIP, RAR, 7z), .ZUR combines Content-Addressed Storage (CAS), hardware-accelerated FastCDC deduplication, cryptographic BLAKE3 Merkle tree verification, Reed-Solomon bitrot reconstruction, and post-quantum encryption.
                         </TextBlock>
+
+                        <!-- Binary Framing Architecture Card -->
+                        <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="BINARY CONTAINER FRAMING ARCHITECTURE" FontWeight="Bold" FontSize="12" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,8" />
+                                
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="130" />
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Header Row -->
+                                    <Border Grid.Row="0" Grid.ColumnSpan="3" Background="{StaticResource BgWindowBrush}" Padding="8,4" Margin="0,0,0,6" CornerRadius="4">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="130" />
+                                                <ColumnDefinition Width="110" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="SECTION" FontWeight="Bold" FontSize="11" Foreground="{StaticResource GoldBrush}" />
+                                            <TextBlock Grid.Column="1" Text="SIZE" FontWeight="Bold" FontSize="11" Foreground="{StaticResource GoldBrush}" />
+                                            <TextBlock Grid.Column="2" Text="TECHNICAL SPECIFICATION &amp; FIELDS" FontWeight="Bold" FontSize="11" Foreground="{StaticResource GoldBrush}" />
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- Magic & Header -->
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Container Magic" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource SkyBrush}" Margin="4,4,0,4" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="8 Bytes" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="4,4,0,4" />
+                                    <TextBlock Grid.Row="1" Grid.Column="2" Text="\x89ZUR\r\n\x1a\n (0x89, 'Z', 'U', 'R', 0x0D, 0x0A, 0x1A, 0x0A) — 8-bit safety header verifying binary transfer integrity and CRLF conversion prevention." FontSize="11" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="4,4,0,4" />
+
+                                    <!-- 64-byte Header -->
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Master Header" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource SkyBrush}" Margin="4,4,0,4" />
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="64 Bytes" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="4,4,0,4" />
+                                    <TextBlock Grid.Row="2" Grid.Column="2" Text="Aligned 64-byte frame: Version (v0.1-v1.0), Critical/Optional feature bitmasks, 128-bit Container UUID, Profile ID, BLAKE3 hash flag, FastCDC parameter descriptor, ChaCha20/PQ cipher suite, 4MB max block size, and 32-bit CRC32 header checksum." FontSize="11" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="4,4,0,4" />
+
+                                    <!-- Outer Frame -->
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Outer Segment Frame" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource SkyBrush}" Margin="4,4,0,4" />
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="24 Bytes" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="4,4,0,4" />
+                                    <TextBlock Grid.Row="3" Grid.Column="2" Text="'ZRF1' magic (0x5A, 0x52, 0x46, 0x31), Frame Type (Data, Index, Metadata, Parity), Payload Length, Sequence Index, and CRC32C frame header validator." FontSize="11" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="4,4,0,4" />
+
+                                    <!-- Footer -->
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Container Footer" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource SkyBrush}" Margin="4,4,0,4" />
+                                    <TextBlock Grid.Row="4" Grid.Column="1" Text="128 Bytes" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="4,4,0,4" />
+                                    <TextBlock Grid.Row="4" Grid.Column="2" Text="'ZURFOOT1' magic (0x5A, 0x55, 0x52, 0x46, 0x4F, 0x4F, 0x54, 0x31) located at EOF: Metadata index offset, 32-byte Primary BLAKE3 Merkle Tree Root, Reed-Solomon parity shard offset, uncompressed payload bytes, and cryptographic container seal." FontSize="11" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="4,4,0,4" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
 
                         <!-- Key Pillars Grid -->
                         <UniformGrid Columns="2" Margin="0,0,0,14">
                             <!-- Pillar 1 -->
                             <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,6,8">
                                 <StackPanel>
-                                    <TextBlock Text="1. Content-Defined Deduplication (FastCDC)" FontWeight="SemiBold" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,4" />
+                                    <TextBlock Text="1. Content-Defined Deduplication (FastCDC 3.1)" FontWeight="SemiBold" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,4" />
                                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" LineHeight="18">
-                                        Identical byte sequences across multiple files (or even within a single modified file) are stored exactly once. If you compress 10 virtual machine images or 50 software builds, .ZUR achieves up to 90% space reduction where .zip stores every duplicate.
+                                        Utilizes the fastcdc Rust crate with a 48-byte rolling hash and normalized window boundaries (min 4KB, target 16KB, max 64KB). Shifts caused by minor byte edits inside files do not invalidate downstream boundaries, yielding up to 90% space reduction on VM disks, git repositories, and builds.
                                     </TextBlock>
                                 </StackPanel>
                             </Border>
@@ -55,9 +111,9 @@
                             <!-- Pillar 2 -->
                             <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="6,0,0,8">
                                 <StackPanel>
-                                    <TextBlock Text="2. Blake3 Merkle Tree Verification" FontWeight="SemiBold" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,4" />
+                                    <TextBlock Text="2. BLAKE3 Merkle Tree Verification" FontWeight="SemiBold" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,4" />
                                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" LineHeight="18">
-                                        Every 64KB block has its own cryptographic hash organized into a Merkle tree. URU detects file corruption, tampering, or bit rot instantly without decompressing the whole file, verifying at over 10 GB/sec.
+                                        Every block has a 32-byte BLAKE3 cryptographic hash assembled into a balanced Merkle tree. Hardware SIMD acceleration (AVX-512, AVX2, SSE4.1) allows instant parallel integrity auditing at over 10 GB/s. Damaged chunks are isolated and pinpointed immediately without whole-file decoding.
                                     </TextBlock>
                                 </StackPanel>
                             </Border>
@@ -65,9 +121,9 @@
                             <!-- Pillar 3 -->
                             <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,4,6,0">
                                 <StackPanel>
-                                    <TextBlock Text="3. O(1) Instant Random-Access &amp; VFS" FontWeight="SemiBold" Foreground="{StaticResource SkyBrush}" Margin="0,0,0,4" />
+                                    <TextBlock Text="3. O(1) Instant Random-Access &amp; ProjFS/WinFsp VFS" FontWeight="SemiBold" Foreground="{StaticResource SkyBrush}" Margin="0,0,0,4" />
                                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" LineHeight="18">
-                                        Traditional solid archives (.7z) require decompressing gigabytes from the start to read a single file at the end. .ZUR features an indexed chunk map, allowing random seek in milliseconds and mounting as a native Windows virtual drive (VFS).
+                                        Unlike solid archives (.7z) which must decompress all preceding megabytes, .ZUR stores an explicit chunk index. Any individual file or byte range can be retrieved in O(1) time, powering driverless Windows Projected File System (ProjFS) and WinFsp virtual drives without disk writes.
                                     </TextBlock>
                                 </StackPanel>
                             </Border>
@@ -75,9 +131,9 @@
                             <!-- Pillar 4 -->
                             <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="6,4,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="4. Reed-Solomon Self-Healing &amp; Signatures" FontWeight="SemiBold" Foreground="{StaticResource EmeraldBrush}" Margin="0,0,0,4" />
+                                    <TextBlock Text="4. Reed-Solomon GF(2^8) Self-Healing &amp; PQ Vault" FontWeight="SemiBold" Foreground="{StaticResource EmeraldBrush}" Margin="0,0,0,4" />
                                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" LineHeight="18">
-                                        Optional parity blocks allow .ZUR to mathematically reconstruct damaged or missing data sectors if the storage drive develops bad blocks. Cryptographic author signing via Ed25519 ensures origin authenticity.
+                                        Uses reed-solomon-erasure in GF(2^8) with 8 data + 2 parity shards to reconstruct bit-rotted, corrupt, or missing sectors (up to 20% loss recovery). Employs ChaCha20-Poly1305 AEAD streaming encryption and NIST FIPS 203 ML-KEM-768 / FIPS 204 ML-DSA-65 post-quantum certificates.
                                     </TextBlock>
                                 </StackPanel>
                             </Border>
@@ -90,32 +146,120 @@
             <TabItem Header="Formats Compared" Style="{StaticResource FluentTabItemStyle}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
                     <StackPanel Margin="0,0,10,0">
-                        <TextBlock Text="COMPRESSION FORMAT MATRIX" FontWeight="Bold" FontSize="14" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,10" />
+                        <TextBlock Text="OBJECTIVE ARCHITECTURAL COMPARISON MATRIX" FontWeight="Bold" FontSize="14" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,10" />
 
+                        <!-- 5-Way Comparison Table -->
+                        <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,14">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="130" />
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Table Header -->
+                                <Border Grid.Row="0" Grid.ColumnSpan="6" Background="{StaticResource BgWindowBrush}" Padding="6,4" Margin="0,0,0,6" CornerRadius="4">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="130" />
+                                            <ColumnDefinition Width="110" />
+                                            <ColumnDefinition Width="110" />
+                                            <ColumnDefinition Width="110" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="CAPABILITY" FontWeight="Bold" FontSize="11" Foreground="{StaticResource GoldBrush}" />
+                                        <TextBlock Grid.Column="1" Text=".ZUR (URU)" FontWeight="Bold" FontSize="11" Foreground="{StaticResource GoldBrush}" />
+                                        <TextBlock Grid.Column="2" Text=".ZIP (PKWARE)" FontWeight="Bold" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        <TextBlock Grid.Column="3" Text=".7Z (7-Zip)" FontWeight="Bold" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        <TextBlock Grid.Column="4" Text=".RAR (RARLAB)" FontWeight="Bold" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        <TextBlock Grid.Column="5" Text=".TAR.ZST (POSIX)" FontWeight="Bold" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </Grid>
+                                </Border>
+
+                                <!-- Row 1: Deduplication -->
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Deduplication" FontWeight="SemiBold" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="FastCDC 3.1 (Sub-file)" FontWeight="Bold" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource GoldBrush}" />
+                                <TextBlock Grid.Row="1" Grid.Column="2" Text="None" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="1" Grid.Column="3" Text="Solid stream" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="1" Grid.Column="4" Text="Solid stream" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="1" Grid.Column="5" Text="None" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+
+                                <!-- Row 2: VFS Virtual Drive Mount -->
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Virtual Drive Mount" FontWeight="SemiBold" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="ProjFS &amp; WinFsp Native" FontWeight="Bold" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource EmeraldBrush}" />
+                                <TextBlock Grid.Row="2" Grid.Column="2" Text="Third-party only" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="2" Grid.Column="3" Text="Slow (Solid penalty)" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="2" Grid.Column="4" Text="Slow (Solid penalty)" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="2" Grid.Column="5" Text="Sequential stream only" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+
+                                <!-- Row 3: Random Seek Latency -->
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Random Seek Latency" FontWeight="SemiBold" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="O(1) Indexed Chunks" FontWeight="Bold" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource GoldBrush}" />
+                                <TextBlock Grid.Row="3" Grid.Column="2" Text="O(N) Central Dir" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="3" Grid.Column="3" Text="O(N) Decode Stream" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="3" Grid.Column="4" Text="O(N) Decode Stream" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="3" Grid.Column="5" Text="O(N) Linear Seek" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+
+                                <!-- Row 4: Integrity Verification -->
+                                <TextBlock Grid.Row="4" Grid.Column="0" Text="Cryptographic Hash" FontWeight="SemiBold" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock Grid.Row="4" Grid.Column="1" Text="BLAKE3 Merkle Tree" FontWeight="Bold" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource GoldBrush}" />
+                                <TextBlock Grid.Row="4" Grid.Column="2" Text="CRC32 (Insecure)" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="4" Grid.Column="3" Text="CRC32 / SHA-256" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="4" Grid.Column="4" Text="BLAKE2sp" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="4" Grid.Column="5" Text="None (External)" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+
+                                <!-- Row 5: Self-Healing Parity -->
+                                <TextBlock Grid.Row="5" Grid.Column="0" Text="Bitrot Self-Healing" FontWeight="SemiBold" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock Grid.Row="5" Grid.Column="1" Text="Reed-Solomon GF(2^8)" FontWeight="Bold" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource EmeraldBrush}" />
+                                <TextBlock Grid.Row="5" Grid.Column="2" Text="None" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="5" Grid.Column="3" Text="None" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="5" Grid.Column="4" Text="RAR5 Recovery Record" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="5" Grid.Column="5" Text="None" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+
+                                <!-- Row 6: Post-Quantum Crypto -->
+                                <TextBlock Grid.Row="6" Grid.Column="0" Text="Post-Quantum Vault" FontWeight="SemiBold" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock Grid.Row="6" Grid.Column="1" Text="ML-KEM / ML-DSA" FontWeight="Bold" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource SkyBrush}" />
+                                <TextBlock Grid.Row="6" Grid.Column="2" Text="Legacy ZipCrypto/AES" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="6" Grid.Column="3" Text="Legacy AES-256" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="6" Grid.Column="4" Text="AES-256-CBC" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="6" Grid.Column="5" Text="None" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Format Highlights Cards -->
                         <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,14">
                             <StackPanel>
-                                <!-- ZUR -->
                                 <TextBlock Text="• .ZUR (Next-Gen Container)" FontWeight="Bold" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,2" />
                                 <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10">
-                                    Best for: Large collections, code repositories, virtual machine disks, backup sets, and game assets. Features FastCDC deduplication, random-access seeking, Blake3 Merkle verification, and Windows Virtual Drive mountability.
+                                    Engineered in Rust (zur-core, zur-spec). Best for: Large collections, repositories, virtual machines, database backups, game assets. Provides sub-file FastCDC deduplication, instant random-access seeking, BLAKE3 Merkle integrity, Reed-Solomon erasure recovery, and native ProjFS/WinFsp virtual drive mountability.
                                 </TextBlock>
 
-                                <!-- ZIP -->
-                                <TextBlock Text="• .ZIP (PKWARE Universal)" FontWeight="Bold" Foreground="{StaticResource SkyBrush}" Margin="0,0,0,2" />
+                                <TextBlock Text="• .ZIP (PKWARE Universal Standard)" FontWeight="Bold" Foreground="{StaticResource SkyBrush}" Margin="0,0,0,2" />
                                 <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10">
-                                    Best for: Universal file sharing across legacy systems, emails, and web downloads. Uses DEFLATE (LZ77 + Huffman). Universal compatibility across every OS since 1989, but lacks deduplication and has modest compression ratios.
+                                    Universal format created by Phil Katz in 1989. Uses DEFLATE (LZ77 + Huffman) via the flate2 crate. Standard compatibility across Windows, macOS, Linux, and mobile OSes, but lacks content-defined deduplication, self-healing parity, and Merkle tree verification.
                                 </TextBlock>
 
-                                <!-- 7Z -->
-                                <TextBlock Text="• .7Z (Igor Pavlov 7-Zip)" FontWeight="Bold" Foreground="{StaticResource EmeraldBrush}" Margin="0,0,0,2" />
+                                <TextBlock Text="• .7Z (Igor Pavlov 7-Zip Container)" FontWeight="Bold" Foreground="{StaticResource EmeraldBrush}" Margin="0,0,0,2" />
                                 <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10">
-                                    Best for: Cold static file distribution where maximum ratio is desired and decompression time is secondary. Uses LZMA/LZMA2 solid streams. Very high compression ratio, but solid archives require full decompression from start to access files.
+                                    Solid container format using LZMA/LZMA2. Yields outstanding compression ratios for cold distribution, but solid blocks prevent random seeking (must decompress gigabytes from block start to inspect a single file) and lacks Reed-Solomon recovery or post-quantum certificates.
                                 </TextBlock>
 
-                                <!-- TAR.ZST -->
                                 <TextBlock Text="• .TAR.ZST / .TZST (POSIX Tar + Zstandard)" FontWeight="Bold" Foreground="{StaticResource RoseBrush}" Margin="0,0,0,2" />
                                 <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}">
-                                    Best for: Linux/Unix server backups, devops pipelines, package management (Arch Linux, Fedora). Ultra-fast decompression speeds exceeding 3 GB/s per CPU core with exceptional compression ratios.
+                                    Standard Linux devops streaming archive. Uses Yann Collet's Zstandard (zstd crate) with finite state entropy (tANS). Exceptionally fast decompression (3+ GB/s per core), but lacks random file seeking and sub-file deduplication.
                                 </TextBlock>
                             </StackPanel>
                         </Border>
@@ -127,24 +271,44 @@
             <TabItem Header="Algorithms &amp; SIMD" Style="{StaticResource FluentTabItemStyle}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
                     <StackPanel Margin="0,0,10,0">
-                        <TextBlock Text="CORE ALGORITHMS &amp; HARDWARE ACCELERATION" FontWeight="Bold" FontSize="14" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,10" />
+                        <TextBlock Text="PRODUCTION RUST CRATES &amp; SIMD HARDWARE ACCELERATION" FontWeight="Bold" FontSize="14" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,10" />
 
                         <!-- FastCDC -->
                         <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="Fast Content-Defined Chunking (FastCDC)" FontWeight="SemiBold" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,4" />
+                                <TextBlock Text="Content-Defined Chunking Engine (fastcdc crate)" FontWeight="SemiBold" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,4" />
                                 <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" LineHeight="18">
-                                    Traditional archivers break files into rigid fixed-size blocks (e.g. 64 KB). If 1 byte is inserted at the beginning of a 10 GB file, every subsequent boundary shifts, breaking deduplication. FastCDC uses mathematical rolling hashes to find natural boundary marks based on file content. Even if thousands of edits occur throughout a file, untouched blocks remain identical and deduplicate seamlessly.
+                                    Standard archivers segment data at rigid fixed boundaries (e.g. 64KB). Prepending 1 byte to a 10GB file alters every boundary mark, destroying deduplication. FastCDC uses an optimized 48-byte rolling hash to discover natural semantic break boundaries based on file content. Untouched chunks retain their exact hash, achieving true stream deduplication.
                                 </TextBlock>
                             </StackPanel>
                         </Border>
 
-                        <!-- Zstandard -->
+                        <!-- BLAKE3 -->
                         <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="Zstandard (Zstd) by Yann Collet" FontWeight="SemiBold" Foreground="{StaticResource SkyBrush}" Margin="0,0,0,4" />
+                                <TextBlock Text="Merkle Cryptographic Tree &amp; LtHash (blake3 &amp; uru-crypto crates)" FontWeight="SemiBold" Foreground="{StaticResource SkyBrush}" Margin="0,0,0,4" />
                                 <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" LineHeight="18">
-                                    Zstandard replaces old Huffman coding with Finite State Entropy (tANS), reaching theoretical Shannon entropy limits at speeds several times faster than zlib/deflate. URU allows dialing Zstd from Level 1 (ultra-fast streaming) up to Level 22 (extreme cold storage).
+                                    BLAKE3 is an ultrafast cryptographic tree hash based on Bao and BLAKE2. It exploits processor vector registers (AVX-512, AVX2, SSE4.1) to compute parent nodes in parallel across chunks, reaching 10+ GB/s throughput. Paired with incremental homomorphic LtHash16_1024, URU updates archive hashes in O(1) time without re-hashing unchanged content.
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Reed-Solomon -->
+                        <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="Erasure Coding Self-Healing (reed-solomon-erasure crate)" FontWeight="SemiBold" Foreground="{StaticResource EmeraldBrush}" Margin="0,0,0,4" />
+                                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" LineHeight="18">
+                                    Implements Reed-Solomon erasure coding over Galois Field GF(2^8). Configured with 8 data shards and 2 parity shards per matrix block, allowing URU to mathematically reconstruct up to 2 missing or corrupted chunks without losing any data when disks suffer bitrot or bad sectors.
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Multi-Codec & BCJ -->
+                        <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="Multi-Codec Compression &amp; BCJ Filter (zstd, lz4_flex, uru-codec crates)" FontWeight="SemiBold" Foreground="{StaticResource RoseBrush}" Margin="0,0,0,4" />
+                                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" LineHeight="18">
+                                    Integrates Yann Collet's Zstandard (levels 1-22 using tANS Finite State Entropy) and LZ4 for line-rate streaming. URU applies an x86/ARM/Wasm machine code CALL-JMP instruction pre-filter (BCJ) that converts relative jump offsets to absolute memory addresses, significantly boosting compression ratios on executable binaries.
                                 </TextBlock>
                             </StackPanel>
                         </Border>
@@ -152,12 +316,12 @@
                         <!-- Hardware Badges Explanation -->
                         <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
                             <StackPanel>
-                                <TextBlock Text="Hardware Acceleration Badges Explained:" FontWeight="SemiBold" Foreground="{StaticResource EmeraldBrush}" Margin="0,0,0,6" />
+                                <TextBlock Text="Active Hardware Badges Explained:" FontWeight="SemiBold" Foreground="{StaticResource EmeraldBrush}" Margin="0,0,0,6" />
                                 <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,6">
-                                    <Bold Foreground="{StaticResource GoldBrush}">• [AVX-512 SIMD • FASTCDC]:</Bold> URU has detected that your CPU possesses 512-bit vector SIMD execution units (or AVX2). The rolling hash, Blake3 Merkle tree computations, and memory checksums run in parallel hardware vector registers, achieving 8x–12x throughput compared to generic software loops.
+                                    <Bold Foreground="{StaticResource GoldBrush}">• [AVX2 / AVX-512 SIMD • FASTCDC]:</Bold> The native uru.dll core detected vector SIMD instruction extensions. Rolling chunk hashes, BLAKE3 Merkle nodes, and Galois Field operations execute in parallel 256-bit or 512-bit vector registers with zero overhead.
                                 </TextBlock>
                                 <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}">
-                                    <Bold Foreground="{StaticResource EmeraldBrush}">• [RAM GOVERNOR: ACTIVE]:</Bold> In heavy archivers like 7-Zip (LZMA2 Ultra) or WinRAR (1GB dictionaries), packing large directories can consume 100% of system RAM, causing Windows to stutter, thrash swap space, or crash with Out-Of-Memory. URU's dynamic RAM Governor continuously polls available physical memory and adapts thread queues to guarantee your PC never freezes or exhausts RAM.
+                                    <Bold Foreground="{StaticResource EmeraldBrush}">• [RAM GOVERNOR: ACTIVE]:</Bold> Legacy archivers can exhaust RAM during large jobs, freezing Windows. URU's dynamic RAM Governor continuously polls available physical memory and adapts thread worker queues to guarantee your system never stutters, locks up, or throws Out-Of-Memory exceptions.
                                 </TextBlock>
                             </StackPanel>
                         </Border>

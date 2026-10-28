@@ -8,6 +8,7 @@ use thiserror::Error;
 
 pub mod numeric;
 pub mod prefilter;
+pub mod tensor;
 
 #[derive(Error, Debug)]
 pub enum CodecError {
@@ -79,7 +80,88 @@ impl CompressionEngine for StoreEngine {
     }
 }
 
-/// Standard Deflate / Gzip Engine
+/// SIMD-accelerated DEFLATE/GZIP/ZLIB engine powered by libdeflate (AVX-512 / AVX2 / NEON).
+pub struct LibdeflateEngine;
+
+impl LibdeflateEngine {
+    /// Decompress raw DEFLATE data where output size is known (e.g. from ZIP entries).
+    pub fn decompress_deflate(input: &[u8], exact_size: usize) -> Result<Vec<u8>, CodecError> {
+        let mut decompressor = libdeflater::Decompressor::new();
+        let mut out = vec![0u8; exact_size];
+        let bytes_written = decompressor.deflate_decompress(input, &mut out)
+            .map_err(|e| CodecError::CorruptData(format!("libdeflate raw deflate error: {:?}", e)))?;
+        out.truncate(bytes_written);
+        Ok(out)
+    }
+
+    /// Decompress GZIP stream using libdeflate SIMD kernels.
+    /// If expected size is unknown, extracts it from the GZIP ISIZE footer, with progressive buffer expansion if needed.
+    pub fn decompress_gzip_bounded(input: &[u8], max_output_bytes: usize) -> Result<Vec<u8>, CodecError> {
+        if input.len() < 10 {
+            return Err(CodecError::CorruptData("GZIP data too short".into()));
+        }
+
+        // Fast path: GZIP ISIZE is in the last 4 bytes (modulo 2^32)
+        let mut target_capacity = if input.len() >= 8 {
+            let isize = u32::from_le_bytes(input[input.len() - 4..].try_into().unwrap_or([0, 0, 0, 0])) as usize;
+            if isize > 0 && isize <= max_output_bytes {
+                isize
+            } else {
+                (input.len() * 4).clamp(1024, max_output_bytes)
+            }
+        } else {
+            (input.len() * 4).clamp(1024, max_output_bytes)
+        };
+
+        let mut decompressor = libdeflater::Decompressor::new();
+        loop {
+            let mut out = vec![0u8; target_capacity];
+            match decompressor.gzip_decompress(input, &mut out) {
+                Ok(actual_size) => {
+                    out.truncate(actual_size);
+                    return Ok(out);
+                }
+                Err(libdeflater::DecompressionError::InsufficientSpace) => {
+                    if target_capacity >= max_output_bytes {
+                        return Err(CodecError::CorruptData("libdeflate output exceeded max bounded bytes".into()));
+                    }
+                    target_capacity = (target_capacity * 2).min(max_output_bytes);
+                }
+                Err(e) => {
+                    return Err(CodecError::CorruptData(format!("libdeflate gzip error: {:?}", e)));
+                }
+            }
+        }
+    }
+
+    /// Compress raw DEFLATE stream using libdeflate.
+    pub fn compress_deflate(input: &[u8], level: u32) -> Result<Vec<u8>, CodecError> {
+        let lvl = libdeflater::CompressionLvl::new(level.clamp(1, 12) as i32)
+            .unwrap_or_else(|_| libdeflater::CompressionLvl::default());
+        let mut compressor = libdeflater::Compressor::new(lvl);
+        let max_len = compressor.deflate_compress_bound(input.len());
+        let mut out = vec![0u8; max_len];
+        let actual_size = compressor.deflate_compress(input, &mut out)
+            .map_err(|e| CodecError::CorruptData(format!("libdeflate compress error: {:?}", e)))?;
+        out.truncate(actual_size);
+        Ok(out)
+    }
+
+    /// Compress GZIP stream using libdeflate.
+    pub fn compress_gzip(input: &[u8], level: u32) -> Result<Vec<u8>, CodecError> {
+        let lvl = libdeflater::CompressionLvl::new(level.clamp(1, 12) as i32)
+            .unwrap_or_else(|_| libdeflater::CompressionLvl::default());
+        let mut compressor = libdeflater::Compressor::new(lvl);
+        let max_len = compressor.gzip_compress_bound(input.len());
+        let mut out = vec![0u8; max_len];
+        let actual_size = compressor.gzip_compress(input, &mut out)
+            .map_err(|e| CodecError::CorruptData(format!("libdeflate gzip compress error: {:?}", e)))?;
+        out.truncate(actual_size);
+        Ok(out)
+    }
+}
+
+/// Standard / Accelerated Deflate & Gzip Engine (libdeflate SIMD with flate2 fallback)
 pub struct DeflateEngine;
 
 impl CompressionEngine for DeflateEngine {
@@ -88,6 +170,10 @@ impl CompressionEngine for DeflateEngine {
     }
 
     fn compress(&self, input: &[u8], params: &CodecParams) -> Result<Vec<u8>, CodecError> {
+        if let Ok(compressed) = LibdeflateEngine::compress_gzip(input, params.level) {
+            return Ok(compressed);
+        }
+
         let level = params.level.clamp(0, 9);
         let mut encoder = GzEncoder::new(input, Compression::new(level));
         let mut buffer = Vec::new();
@@ -96,10 +182,23 @@ impl CompressionEngine for DeflateEngine {
     }
 
     fn decompress(&self, input: &[u8]) -> Result<Vec<u8>, CodecError> {
+        self.decompress_bounded(input, CodecParams::default().max_output_bytes)
+    }
+
+    fn decompress_bounded(&self, input: &[u8], max_output_bytes: usize) -> Result<Vec<u8>, CodecError> {
+        if let Ok(decompressed) = LibdeflateEngine::decompress_gzip_bounded(input, max_output_bytes) {
+            return Ok(decompressed);
+        }
+
         let mut decoder = GzDecoder::new(input);
         let mut buffer = Vec::new();
-        decoder.read_to_end(&mut buffer)?;
+        let mut take = (&mut decoder).take(max_output_bytes as u64);
+        take.read_to_end(&mut buffer)?;
         Ok(buffer)
+    }
+
+    fn is_hardware_accelerated(&self) -> bool {
+        true
     }
 }
 
@@ -179,9 +278,26 @@ mod tests {
     fn test_deflate_roundtrip() {
         let data = b"Deflate stream compression test data for URU archive!";
         let engine = DeflateEngine;
+        assert!(engine.is_hardware_accelerated());
         let comp = engine.compress(data, &CodecParams::default()).unwrap();
         let decomp = engine.decompress(&comp).unwrap();
         assert_eq!(decomp, data);
+    }
+
+    #[test]
+    fn test_libdeflate_raw_and_gzip() {
+        let payload = b"Libdeflate SIMD accelerated compression benchmark payload 1234567890 repeating bytes! ";
+        let repeated = payload.repeat(100);
+
+        // Test raw deflate
+        let raw_deflated = LibdeflateEngine::compress_deflate(&repeated, 6).expect("deflate compress");
+        let raw_decomp = LibdeflateEngine::decompress_deflate(&raw_deflated, repeated.len()).expect("deflate decompress");
+        assert_eq!(raw_decomp, repeated);
+
+        // Test gzip
+        let gz_compressed = LibdeflateEngine::compress_gzip(&repeated, 6).expect("gzip compress");
+        let gz_decomp = LibdeflateEngine::decompress_gzip_bounded(&gz_compressed, 1024 * 1024).expect("gzip decompress");
+        assert_eq!(gz_decomp, repeated);
     }
 
     #[test]

@@ -14,12 +14,13 @@ pub mod writer;
 pub use block::{BlockAccumulator, DEFAULT_MAX_BLOCK_RAW};
 pub use crypto::{derive_frame_nonce, derive_kek_argon2id, Ed25519Keypair, KeyslotsFrame, verify_signature_record};
 pub use error::ZurError;
-pub use erasure::{CauchyReedSolomon, CauchyReedSolomon16, GaloisField, GaloisField16};
+pub use erasure::{AdditiveFftReedSolomon16, CauchyReedSolomon, CauchyReedSolomon16, GaloisField, GaloisField16};
 pub use fastcdc::{FastCdc, UltraCdc};
 pub use index::ArchiveIndex;
 pub use reader::ZurReader;
 pub use writer::ZurWriter;
 pub use zur_spec::AppIdentityRecord;
+pub use zur_spec;
 
 #[cfg(test)]
 mod tests {
@@ -256,6 +257,71 @@ mod tests {
         let read_bytes = reader.read_entry(&entry, &mut decrypted_data).unwrap();
         assert_eq!(read_bytes, secret_content.len() as u64);
         assert_eq!(&decrypted_data[..], secret_content);
+    }
+
+    #[test]
+    fn test_zur_post_quantum_archive_creation_and_extraction() {
+        let secret_payload = b"NIST FIPS 203 ML-KEM-768 + X25519 Post-Quantum Top Secret Document 2026!";
+        let password = "PostQuantumPassphrase!2026";
+        let mut buffer = Cursor::new(Vec::new());
+
+        // Part 1: Post-Quantum Password Vault Archive
+        {
+            let mut writer = ZurWriter::with_pq_options(&mut buffer, 0, Some(password), true, None, None).unwrap();
+            writer
+                .add_file(0, "quantum_doc.txt", 0o600, 0, &mut Cursor::new(secret_payload))
+                .unwrap();
+            writer.finalize().unwrap();
+        }
+
+        let raw_bytes = buffer.into_inner();
+
+        // Ensure header declares Post-Quantum protection
+        let reader = ZurReader::open(Cursor::new(&raw_bytes)).unwrap();
+        assert!(reader.is_post_quantum());
+        assert!(reader.is_encrypted());
+
+        // Opening with correct password succeeds and decapsulates ML-KEM secret
+        let mut pq_reader = ZurReader::open_with_password(Cursor::new(&raw_bytes), password).unwrap();
+        let entry = pq_reader.find_by_path("quantum_doc.txt").expect("entry exists");
+        let mut decrypted = Vec::new();
+        pq_reader.read_entry(&entry, &mut decrypted).unwrap();
+        assert_eq!(&decrypted[..], secret_payload);
+
+        // Part 2: Post-Quantum Recipient Key Encapsulation Archive
+        let recipient_keypair = crypto::PqHybridKeypair::generate();
+        let recipient_pub = recipient_keypair.public_key();
+        let mut recipient_buffer = Cursor::new(Vec::new());
+
+        {
+            let mut writer = ZurWriter::with_pq_options(
+                &mut recipient_buffer,
+                0,
+                None,
+                true,
+                Some(recipient_pub),
+                None,
+            ).unwrap();
+            writer
+                .add_file(0, "recipient_doc.txt", 0o600, 0, &mut Cursor::new(secret_payload))
+                .unwrap();
+            writer.finalize().unwrap();
+        }
+
+        let raw_recipient_bytes = recipient_buffer.into_inner();
+        let mut rec_reader = ZurReader::open(Cursor::new(&raw_recipient_bytes)).unwrap();
+        assert!(rec_reader.is_post_quantum());
+
+        // Unauthorized key fails
+        let unauthorized_keypair = crypto::PqHybridKeypair::generate();
+        assert!(rec_reader.unlock_with_pq_keypair(&unauthorized_keypair).is_err());
+
+        // Authorized key succeeds
+        rec_reader.unlock_with_pq_keypair(&recipient_keypair).unwrap();
+        let entry = rec_reader.find_by_path("recipient_doc.txt").unwrap();
+        let mut decrypted_rec = Vec::new();
+        rec_reader.read_entry(&entry, &mut decrypted_rec).unwrap();
+        assert_eq!(&decrypted_rec[..], secret_payload);
     }
 
     #[test]

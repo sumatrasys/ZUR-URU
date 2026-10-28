@@ -11,6 +11,7 @@ description = "Pluggable CompressionEngine trait and dynamically switched codec 
 
 [dependencies]
 flate2.workspace = true
+libdeflater.workspace = true
 zstd.workspace = true
 thiserror.workspace = true
 serde.workspace = true

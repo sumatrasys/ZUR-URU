@@ -85,4 +85,27 @@ mod tests {
         assert!(carved.iter().any(|c| c.puid == "fmt/13"));
         assert!(carved.iter().any(|c| c.puid == "fmt/729"));
     }
+
+    #[test]
+    fn test_ai_tensor_codec_recommendation() {
+        // SafeTensors format
+        let mut st_header = vec![0u8; 100];
+        st_header[0..8].copy_from_slice(&50u64.to_le_bytes());
+        st_header[8..10].copy_from_slice(b"{\"");
+        let res_st = PronomMatcher::identify_buffers(&st_header, None, 1000, Some("model.safetensors"));
+        assert_eq!(res_st.puid, "fmt/safetensors");
+        assert_eq!(res_st.recommended_codec, CodecRecommendation::BitshuffleFilter);
+
+        // NumPy format
+        let mut npy_header = vec![0u8; 100];
+        npy_header[0..6].copy_from_slice(b"\x93NUMPY");
+        let res_npy = PronomMatcher::identify_buffers(&npy_header, None, 1000, Some("weights.npy"));
+        assert_eq!(res_npy.puid, "fmt/npy");
+        assert_eq!(res_npy.recommended_codec, CodecRecommendation::BitshuffleFilter);
+
+        // PyTorch checkpoint by extension
+        let res_pt = PronomMatcher::identify_buffers(&[], None, 1000, Some("model.pt"));
+        assert_eq!(res_pt.puid, "fmt/pytorch");
+        assert_eq!(res_pt.recommended_codec, CodecRecommendation::BitshuffleFilter);
+    }
 }

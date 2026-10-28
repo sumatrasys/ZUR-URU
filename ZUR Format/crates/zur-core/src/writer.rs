@@ -14,7 +14,7 @@ use zur_spec::{
     FrameOuterHeader, ZurFooter, ZurHeader, FOOTER_MAGIC,
 };
 
-use crate::erasure::CauchyReedSolomon;
+use crate::erasure::{AdditiveFftReedSolomon16, CauchyReedSolomon};
 
 enum PendingExtent {
     Resolved(ChunkDescriptor),
@@ -72,9 +72,20 @@ impl<W: Write + Seek> ZurWriter<W> {
     }
 
     pub fn with_full_options(
+        writer: W,
+        parity_percent: u8,
+        password: Option<&str>,
+        app_identity: Option<AppIdentityRecord>,
+    ) -> Result<Self, ZurError> {
+        Self::with_pq_options(writer, parity_percent, password, false, None, app_identity)
+    }
+
+    pub fn with_pq_options(
         mut writer: W,
         parity_percent: u8,
         password: Option<&str>,
+        post_quantum: bool,
+        pq_recipient: Option<crate::crypto::PqHybridPublicKey>,
         app_identity: Option<AppIdentityRecord>,
     ) -> Result<Self, ZurError> {
         let mut header = ZurHeader::default();
@@ -82,13 +93,24 @@ impl<W: Write + Seek> ZurWriter<W> {
             header.critical_features |= 0x02; // PARITY_PRESENT
         }
 
-        let master_key = if let Some(pwd) = password {
-            header.critical_features |= 0x04; // CRITICAL_ENCRYPTED
-            header.enc_suite = 0x01; // XCHACHA20_POLY1305
+        let is_encrypted = password.is_some() || pq_recipient.is_some();
+        let master_key = if is_encrypted {
+            header.critical_features |= zur_spec::features::CRITICAL_ENCRYPTED;
+            if post_quantum || pq_recipient.is_some() {
+                header.critical_features |= zur_spec::features::CRITICAL_POST_QUANTUM;
+                header.enc_suite = zur_spec::enc_suites::HYBRID_PQ_MLKEM768_X25519;
+            } else {
+                header.enc_suite = zur_spec::enc_suites::XCHACHA20_POLY1305_ARGON2ID;
+            }
 
             let mut key_hasher = blake3::Hasher::new();
             key_hasher.update(b"ZUR-ARCHIVE-MASTER-KEY");
-            key_hasher.update(pwd.as_bytes());
+            if let Some(pwd) = password {
+                key_hasher.update(pwd.as_bytes());
+            } else {
+                let random_bytes: [u8; 32] = rand::random();
+                key_hasher.update(&random_bytes);
+            }
             let m_key = *key_hasher.finalize().as_bytes();
             Some(m_key)
         } else {
@@ -98,11 +120,21 @@ impl<W: Write + Seek> ZurWriter<W> {
         header.write_to(&mut writer)?;
         let mut seq = 1u64;
 
-        if let (Some(m_key), Some(pwd)) = (&master_key, password) {
+        if let Some(m_key) = &master_key {
             let mut keyslots = crate::crypto::KeyslotsFrame::new();
             let salt = [0x5Au8; 16];
             let nonce = [0xA5u8; 24];
-            keyslots.add_password_slot(pwd, m_key, salt, nonce)?;
+
+            if let Some(recipient) = &pq_recipient {
+                keyslots.add_pq_hybrid_slot(recipient, m_key, salt, nonce)?;
+            }
+            if let Some(pwd) = password {
+                if post_quantum {
+                    keyslots.add_pq_password_slot(pwd, m_key, salt, nonce)?;
+                } else {
+                    keyslots.add_password_slot(pwd, m_key, salt, nonce)?;
+                }
+            }
             let payload = serde_json::to_vec(&keyslots)?;
 
             let inner = FrameInnerHeader {
@@ -184,6 +216,10 @@ impl<W: Write + Seek> ZurWriter<W> {
 
     pub fn set_solid_block_size(&mut self, size: usize) {
         self.accumulator.set_max_raw_size(size);
+    }
+
+    pub fn set_tensor_hint(&mut self, elem_size: Option<usize>) {
+        self.accumulator.set_tensor_hint(elem_size);
     }
 
     pub fn with_signing_key(mut self, key: ed25519_dalek::SigningKey) -> Self {
@@ -433,8 +469,13 @@ impl<W: Write + Seek> ZurWriter<W> {
         }
 
         let shard_refs: Vec<&[u8]> = padded_shards.iter().map(|s| s.as_slice()).collect();
-        let rs = CauchyReedSolomon::new(k, m)?;
-        let parity_shards = rs.encode(&shard_refs)?;
+        let parity_shards = if k + m > 256 || m > 16 {
+            let rs = AdditiveFftReedSolomon16::new(k, m)?;
+            rs.encode(&shard_refs)?
+        } else {
+            let rs = CauchyReedSolomon::new(k, m)?;
+            rs.encode(&shard_refs)?
+        };
 
         use byteorder::{LittleEndian, WriteBytesExt};
         let mut meta = Vec::with_capacity(8 + k * (8 + 4 + 32));

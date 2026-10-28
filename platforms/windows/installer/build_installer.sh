@@ -25,8 +25,10 @@ ISS_WIN_PATH="$(wslpath -w "${ISS_FILE}")"
 
 mkdir -p "${REPO_ROOT}/dist_installer"
 
+bash "${SCRIPT_DIR}/stage_release.sh"
+
 echo "[*] Compiling URU Single-File Installer..."
-"${ISCC_WIN_PATH}" "${ISS_WIN_PATH}"
+"${ISCC_WIN_PATH}" "${ISS_WIN_PATH}" </dev/null
 
 SETUP_EXE="${REPO_ROOT}/dist_installer/UruSetup-v0.3.0-win64.exe"
 if [ -f "${SETUP_EXE}" ]; then
@@ -38,7 +40,7 @@ if [ -f "${SETUP_EXE}" ]; then
     # Automated Digital Code Signing Step
     SIGN_SCRIPT_WIN="$(wslpath -w "${SCRIPT_DIR}/sign_installer.ps1")"
     echo "[*] Triggering automated Authenticode code signing..."
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${SIGN_SCRIPT_WIN}" || true
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${SIGN_SCRIPT_WIN}" </dev/null || true
 else
     echo "[-] Build completed, but output file was not found."
     exit 1

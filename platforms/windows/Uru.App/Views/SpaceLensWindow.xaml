@@ -1,0 +1,144 @@
+<Window x:Class="UruApp.Views.SpaceLensWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="URU SpaceLens - Archive TreeSize &amp; Storage Optimizer"
+        Height="620" Width="880"
+        MinHeight="500" MinWidth="700"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource BgWindowBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        Icon="../app.ico"
+        FontFamily="Segoe UI Variable Text, Segoe UI, sans-serif">
+
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /> <!-- Stat Cards -->
+            <RowDefinition Height="Auto" /> <!-- Visual Segmented Space Bar -->
+            <RowDefinition Height="*" />    <!-- Space Breakdown DataGrid -->
+            <RowDefinition Height="Auto" /> <!-- Footer Actions -->
+        </Grid.RowDefinitions>
+
+        <!-- 1. Header Stat Cards -->
+        <Grid Grid.Row="0" Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Card 1: Total Items -->
+            <Border Grid.Column="0" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="TOTAL ARCHIVE ENTRIES" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock x:Name="TxtTotalEntries" Text="0 files" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- Card 2: Uncompressed Footprint -->
+            <Border Grid.Column="1" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="UNCOMPRESSED SIZE" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock x:Name="TxtUncompressedSize" Text="0 MB" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource SkyBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- Card 3: Compressed Storage -->
+            <Border Grid.Column="2" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="ARCHIVE FOOTPRINT" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock x:Name="TxtPackedSize" Text="0 MB" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- Card 4: Dedup & Ratio -->
+            <Border Grid.Column="3" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10">
+                <StackPanel>
+                    <TextBlock Text="STORAGE EFFICIENCY" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock x:Name="TxtEfficiency" Text="0.0% saved" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource EmeraldBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- 2. Visual Proportional Storage Bar -->
+        <Border Grid.Row="1" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,14">
+            <StackPanel>
+                <DockPanel LastChildFill="False" Margin="0,0,0,8">
+                    <TextBlock Text="SPACELENS FOOTPRINT COMPOSITION (TREESIZE ANALYZER)" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" DockPanel.Dock="Left" />
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                        <Ellipse Width="8" Height="8" Fill="#3B82F6" Margin="0,0,4,0" />
+                        <TextBlock Text="Code/Text" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,12,0" />
+                        <Ellipse Width="8" Height="8" Fill="#10B981" Margin="0,0,4,0" />
+                        <TextBlock Text="High Comp." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,12,0" />
+                        <Ellipse Width="8" Height="8" Fill="#F59E0B" Margin="0,0,4,0" />
+                        <TextBlock Text="Binaries" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,12,0" />
+                        <Ellipse Width="8" Height="8" Fill="#EF4444" Margin="0,0,4,0" />
+                        <TextBlock Text="Pre-Compressed / Media" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- Color-Coded Bar -->
+                <Grid Height="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="BarColCode" Width="*" />
+                        <ColumnDefinition x:Name="BarColHigh" Width="*" />
+                        <ColumnDefinition x:Name="BarColBin" Width="*" />
+                        <ColumnDefinition x:Name="BarColMedia" Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Background="#3B82F6" CornerRadius="4,0,0,4" Margin="0,0,1,0" ToolTip="Code &amp; Text Documents" />
+                    <Border Grid.Column="1" Background="#10B981" Margin="0,0,1,0" ToolTip="High-Efficiency Compressible Data" />
+                    <Border Grid.Column="2" Background="#F59E0B" Margin="0,0,1,0" ToolTip="Binaries &amp; Compiled Payloads" />
+                    <Border Grid.Column="3" Background="#EF4444" CornerRadius="0,4,4,0" ToolTip="Pre-Compressed Assets (Video, Audio, Archives)" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- 3. Top Space Wasters & File List -->
+        <Border Grid.Row="2" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,14">
+            <DataGrid x:Name="DataGridSpaceEntries"
+                      AutoGenerateColumns="False"
+                      CanUserAddRows="False"
+                      CanUserDeleteRows="False"
+                      IsReadOnly="True"
+                      SelectionMode="Extended"
+                      GridLinesVisibility="Horizontal"
+                      HorizontalGridLinesBrush="{DynamicResource BorderBrush}"
+                      HeadersVisibility="Column"
+                      Background="Transparent"
+                      Foreground="{DynamicResource TextPrimaryBrush}"
+                      BorderThickness="0"
+                      RowHeight="30">
+
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="File / Entry Name" Binding="{Binding Name}" Width="*" MinWidth="180" FontWeight="SemiBold" />
+                    <DataGridTextColumn Header="Type / Ext" Binding="{Binding Extension}" Width="90" />
+                    <DataGridTextColumn Header="Raw Size" Binding="{Binding DisplayRawSize}" Width="100" />
+                    <DataGridTextColumn Header="Packed Size" Binding="{Binding DisplayPackedSize}" Width="100" />
+                    <DataGridTextColumn Header="Ratio" Binding="{Binding DisplayRatio}" Width="75" />
+                    <DataGridTextColumn Header="% of Archive" Binding="{Binding PercentageString}" Width="95" FontWeight="SemiBold" />
+                    <DataGridTemplateColumn Header="Optimization Status" Width="170">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Background="{Binding StatusBgBrush}" BorderBrush="{Binding StatusBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left">
+                                    <TextBlock Text="{Binding StatusText}" FontSize="11" FontWeight="Bold" Foreground="{Binding StatusFgBrush}" />
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <!-- 4. Footer Actions -->
+        <DockPanel Grid.Row="3" LastChildFill="False">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                <Button Content="Highlight Inefficient (>90% Ratio)" Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="12,6" Margin="0,0,8,0" Click="BtnHighlightInefficient_Click" />
+                <Button Content="✂ Surgical Trim &amp; Repack..." Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="12,6" Click="BtnSurgicalTrim_Click" ToolTip="Re-encodes container omitting bloated or duplicate uncompressed files" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button Content="Close" Style="{DynamicResource PrimaryButtonStyle}" Padding="16,6" Click="BtnClose_Click" />
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

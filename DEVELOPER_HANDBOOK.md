@@ -2,22 +2,72 @@
 
 > **Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
 > **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`  
-> **Current Version:** `0.3.0` (Dual MIT / Apache-2.0 License)  
-> **Status:** Production-Ready Core, Active Continuous Integration  
+> **Current Version:** `0.3.3` (Dual MIT / Apache-2.0 License)  
+> **Status:** Production-Ready Core, 114 Unit & Integration Tests Passing (100% Pass Rate)  
+> **Release Artifacts:** Standalone GUI `UruApp.exe` (**68 MB**), Production Installer `UruSetup-v0.3.0-win64.exe` (**76 MB**)  
 
 ---
 
-## 🎯 Executive Summary & Purpose of this Handbook
+## ⚡ Emergency Resumption Runbook (Quick Start for New Agents / Developers)
 
-This document is the **single source of truth** for anyone resuming development on URU and the `.zur` format—whether a human software architect, engineer, or an agentic AI assistant. If an active development session terminates abruptly, reading this handbook allows immediate resumption with **zero lost context, zero architectural confusion, and zero guesswork**.
+If a developer or AI agent resumes development unexpectedly after a disconnect or compaction, execute these verification commands in sequence:
 
-URU is a next-generation systems archiving, compression, and storage ecosystem engineered in Rust, C99, and modern .NET 10. It replaces legacy 1990s archivers (7-Zip, WinRAR, Tar) by providing:
+```bash
+# 1. Automated Zero-Tolerance Full Windows Build (Rust + ShellExt + .NET 10 GUI + Inno Setup)
+# This master script strictly validates every binary size (fails loudly if any stub is detected)
+cd "/home/saleeshwsl2/VirtualSSD/Projects/PC/URU"
+bash platforms/windows/installer/build_all_release.sh
+
+# 2. Verify workspace health and run all 114 tests (must pass with 0 failures)
+cd "URU Utility" && CARGO_INCREMENTAL=0 cargo test
+cd "../ZUR Format" && CARGO_INCREMENTAL=0 cargo test
+
+# 3. Check minimal C99 library compilation
+cd "ZUR Format/libzur-minimal" && make clean && make
+
+# 4. Standalone Self-Contained .NET 10 WPF GUI Compilation:
+# CRITICAL: NEVER build with --no-self-contained! It produces an empty 320 KB AppHost stub!
+# Always publish self-contained single-file with bundled CLR runtime and native libraries:
+dotnet.exe publish "$(wslpath -w platforms/windows/Uru.App/UruApp.csproj)" \
+    -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+    -o "C:\Temp\UruSelfContained"
+```
+
+> [!NOTE]
+> Always prefix cargo invocations with `CARGO_INCREMENTAL=0` on development machines to prevent incremental compilation cache from filling the system disk partition.
+
+---
+
+## 🎯 Executive Summary & Architectural Mission
+
+This document is the **single source of truth** for anyone resuming development on URU and the `.zur` format. URU is a modern systems archiving, compression, storage triage, and sanitization ecosystem engineered in Rust, C99, and modern .NET 10. It replaces legacy 1990s archivers (7-Zip, WinRAR, Tar) by providing:
+
 1. **Hardware-Saturating Multi-Threading & SIMD Pipelines:** AVX-512, AVX2, ARM NEON, AES-NI vectorization.
 2. **Safe-by-Default Zero-Trust Architecture:** Strict rejection of Zip Slip, path traversal, malicious symlinks, memory ceiling governance.
 3. **The Native `.zur` Container Format:** Content-Defined Chunking (FastCDC), stream deduplication, BLAKE3 Merkle integrity, and Cauchy Reed-Solomon bitrot self-healing.
-4. **Native Windows 11 Desktop GUI:** Modern WPF (.NET 10) application with dark/light themes, internationalization, and plugin manager.
-5. **Dual COM Windows Shell Extension (`UruShellExt.dll`):** Seamless integration with both Windows 11 Modern Context Menu (`IExplorerCommand`) and Windows 10/11 Classic Context Menu (`IShellExtInit` + `IContextMenu3`) featuring dynamic file/folder detection and silent CLI background processing.
-6. **Commercial-Grade Inno Setup 7 Installer:** Authenticode SHA256 + RFC3161 timestamped setup package with interactive billboard showcase, upgrade/clean scan, and portable mode.
+4. **Locality-Sensitive Hashing (LSH):** 256-bit SimHash with Charikar cosine similarity ordering near-duplicates adjacently in solid blocks.
+5. **FastCDC Binary Delta Patching (`.urpatch`):** Forward-only and bi-directional binary delta patches with BLAKE3 integrity verification.
+6. **Pre-Flight DLP & Secret Interception:** Scans and redacts cloud API tokens (AWS, GitHub, Stripe, Slack, GCP), private keys (RSA, OpenSSH, PGP), and high-entropy passwords in configs.
+7. **Storage Triage & "Compress & Evict":** Recursive space-hog scanner (`node_modules`, `target`, cache dirs) replacing bloated folders with `.uru-evicted.json` restoration stubs.
+8. **Automated Content Disarm & Reconstruction (CDR):** Strips weaponized VBA macros, ActiveX controls, and relationship web bugs from Office documents; neutralizes PDF `/JavaScript` and `/Launch` actions in-place.
+9. **Universal In-Terminal QuickLook:** 24-bit Truecolor half-block (`▀`) ANSI terminal rasterizer for PNG, BMP, PPM images and syntax-highlighted code viewer.
+10. **Driverless Virtual Drive Letter Mounting:** Native Windows ProjFS projected virtual filesystem with `DefineDosDeviceW` drive letter mapping (`Z:`).
+11. **Native Windows 11 Desktop GUI:** Modern WPF (.NET 10) application with dark/light themes, internationalization, and plugin manager.
+12. **Dual COM Windows Shell Extension (`UruShellExt.dll`):** Seamless integration with both Windows 11 Modern Context Menu (`IExplorerCommand`) and Windows 10/11 Classic Context Menu (`IShellExtInit` + `IContextMenu3`).
+13. **Commercial-Grade Inno Setup 7 Installer:** Authenticode SHA256 + RFC3161 timestamped setup package (`UruSetup-v0.3.0-win64.exe`, 76 MB) with interactive showcase, upgrade/clean scan, portable mode, and zero-tolerance compile-time ISPP assertions.
+14. **Advanced File Explorer Suite:** Real-time live search filter (`Ctrl+F`), customizable column headers context menu with settings persistence, in-place rename (`F2`), new folder (`Ctrl+Shift+N`), copy path (`Ctrl+Shift+C`), selective subfolder extraction, and in-archive item preview.
+15. **Native File Unlocker (`FileUnlockerWindow`):** Windows Restart Manager integration identifying locking processes by PID/Name/Path with graceful close, forced kill, and reboot-delayed kernel deletion.
+16. **TreeSize SpaceLens Disk & Archive Analyzer (`SpaceLensWindow`):** Proportional 4-category visual storage breakdown bar, ranked top space wasters, and surgical in-archive trim.
+17. **Dual-Track Ultrafuturistic Engine:** Dual-track architecture providing proven battle-tested defaults alongside research-grade experimental algorithms (VectorCDC, Odess resemblance, Vortex columnar, Courgette instruction diffing, ML-DSA post-quantum signatures).
+
+---
+
+## 🚫 Features Strictly Excluded (Do Not Implement)
+
+In accordance with architectural review, the following three feature classes are **strictly prohibited**:
+1. **Bootable Media & OS Image Flasher (Rufus / BalenaEtcher):** Raw sector writes to physical drives (`/dev/sdX` or `\\.\PhysicalDriveX`) carry catastrophic drive-wiping and system elevation liabilities.
+2. **Heavyweight Format Validators (JHOVE / veraPDF / MuPDF):** Require heavy Java/C++ runtime dependencies that bloat the clean ~6MB native binary.
+3. **P2P Wormhole File Transfer (Croc / WebRTC):** Maintaining public STUN/TURN relays and rendezvous servers introduces external operational overhead and reliability dependencies.
 
 ---
 
@@ -28,17 +78,31 @@ URU/
 ├── URU Utility/                      # Rust Systems Archiving Workspace (10 Crates)
 │   ├── Cargo.toml                    # Root workspace manifest with profile optimizations
 │   ├── crates/
-│   │   ├── uru-policy/               # Zero-trust path sanitizer, Zip Slip firewall, permission masks
+│   │   ├── uru-policy/               # Zero-trust path sanitizer, Zip Slip firewall, DLP scanner, CDR engine
+│   │   │   ├── src/lib.rs            # CanonicalPath, ExtractionPolicy, path sanitization
+│   │   │   ├── src/dlp.rs            # Pre-flight secret/PII interception (AWS, GitHub, keys, high-entropy)
+│   │   │   └── src/cdr.rs            # Content Disarm & Reconstruction (Office VBA/ActiveX, PDF JS, SVG)
 │   │   ├── uru-crypto/               # SIMD multi-hash tee (BLAKE3 + SHA-256 + XXH64) in single pass
-│   │   ├── uru-codec/                # Compression engines (Store, Deflate, Zstd, LZ4, LZMA2, Numeric, Audio)
+│   │   ├── uru-codec/                # Compression engines (Store, Deflate, Zstd, LZ4, LZMA2, Numeric, Tensor)
 │   │   ├── uru-hardware/             # CPU SIMD/topology discovery, RAM Governor, memory ceiling limits
 │   │   ├── uru-core/                 # Archive pipeline orchestrator, tar/zip/7z parsers, SFX, Git auditor
-│   │   ├── uru-vfs/                  # Ghost-Mount virtual filesystem (FUSE / WinFsp) & cluster mesh
+│   │   │   ├── src/lib.rs            # UruEngine facade, multi-format extraction and creation
+│   │   │   ├── src/lsh.rs            # 256-bit SimHash, Charikar cosine metric, near-duplicate clustering
+│   │   │   ├── src/patch.rs          # FastCDC binary delta patching (.urpatch container, ZURPATC1)
+│   │   │   ├── src/triage.rs         # Storage Triage & "Compress & Evict", .uru-evicted.json stubs
+│   │   │   └── src/io/reflink.rs     # OS Copy-on-Write block cloning (FICLONE ioctl, clonefile)
+│   │   ├── uru-vfs/                  # Ghost-Mount virtual filesystem (ProjFS / FUSE) & cluster mesh
+│   │   │   ├── src/projfs.rs         # Native Windows Projected File System (ProjectedFSLib.dll)
+│   │   │   ├── src/winfsp.rs         # Virtual drive letter mapping via ProjFS + DefineDosDeviceW
+│   │   │   ├── src/cloud.rs          # Cloud HTTP/S3 Range reader & on-demand block streamer
+│   │   │   └── src/distributed.rs    # Distributed chunk provider & cluster mesh transport
 │   │   ├── uru-plugin-abi/           # Frozen C-ABI loader, .npack container parser & Ed25519 signature checks
 │   │   ├── uru-manifest/             # Package/desktop manifest, uninstall registry tracker, zero-residue engine
-│   │   ├── uru-ffi/                  # Native C dynamic library export (`liburu.so` / `uru.dll`, `include/uru.h`)
-│   │   └── uru-cli/                  # Command-line executable (`uru`), 13 subcommands, rich ANSI terminal UI
-│   └── bindings/python/              # Universal Python wrapper (`uru-py`) using ctypes
+│   │   ├── uru-ffi/                  # Native C dynamic library export (liburu.so / uru.dll, include/uru.h)
+│   │   └── uru-cli/                  # Command-line executable (uru) with 16 subcommands & ANSI terminal UI
+│   │       ├── src/main.rs           # CLI entry point, argument parsing, dispatch handlers
+│   │       └── src/view.rs           # Universal In-Terminal QuickLook (24-bit half-block RGB ANSI rasterizer)
+│   └── bindings/python/              # Universal Python wrapper (uru-py) using ctypes
 │
 ├── ZUR Format/                       # Native Next-Generation Archive Container Format
 │   ├── Cargo.toml                    # Workspace manifest for zur-spec and zur-core
@@ -56,15 +120,16 @@ URU/
 │   │   ├── MainWindow.xaml / .cs     # Main dual-pane archive manager & high-density Explorer view
 │   │   ├── Models/                   # AppSettings, LanguageManager, ThemeManager, FileModel
 │   │   ├── Native/UruNative.cs       # P/Invoke C-ABI bridge into uru.dll
-│   │   ├── Views/                    # AboutWindow, AddArchiveDialog, ExtractDialog, ProgressWindow, etc.
-│   │   └── Languages/                # Translation packs (en-US, en-INT, de-DE, es-ES, fr-FR, ja-JP, zh-CN)
-│   ├── Uru.ShellExt/                 # Dual COM In-Process Shell Extension (`UruShellExt.dll`)
-│   │   ├── UruShellExt.h / .cpp      # IShellExtInit, IContextMenu3, IExplorerCommand, 16x16 icon bitmap generator
+│   │   ├── Views/                    # AboutWindow, AddArchiveDialog, ExtractDialog, ProgressWindow, MountDriveWindow
+│   │   └── Languages/                # Translation packs (12 languages: en, de, es, fr, ja, zh, it, pt, ru, pl, cs, tr)
+│   ├── Uru.ShellExt/                 # Dual COM In-Process Shell Extension (UruShellExt.dll)
+│   │   ├── UruShellExt.h / .cpp      # IShellExtInit, IContextMenu3, IExplorerCommand, 16x16 icon generator
 │   │   ├── UruShellExt.def           # DllGetClassObject, DllCanUnloadNow, DllRegisterServer, DllUnregisterServer
 │   │   ├── resource.rc / .res        # Embedded 16x16 / 32x32 / 256x256 multi-resolution icon (ID 101)
 │   │   └── uru.ico                   # Application icon asset
 │   └── installer/                    # Inno Setup 7 Single-File Installer Suite
 │       ├── uru_setup.iss             # Inno Setup Pascal script (Billboard showcase, sponsor card, scan engine)
+│       ├── stage_release.sh          # Automated staging script for release binaries & assets
 │       ├── build_installer.sh        # WSL/Linux automation script to compile installer via ISCC.exe
 │       ├── sign_installer.ps1        # PowerShell Authenticode SHA256 & RFC3161 timestamping pipeline
 │       ├── install.bat               # Windows batch setup fallback
@@ -74,33 +139,25 @@ URU/
 │
 ├── pdk/                              # Plugin Development Kit (PDK)
 │   ├── include/uru_plugin.h          # Frozen C-ABI header for third-party C/C++/Rust hardware plugins
-│   ├── packages/                     # Pre-packaged signed `.npack` capability packs
-│   ├── plugins/                      # Source implementations of official capability packs:
-│   │   ├── uru_audio_pcm/            # Audio PCM pre-filtering accelerator
-│   │   ├── uru_dna_compact/          # Genomic 2-bit DNA base pair compressor
-│   │   ├── uru_fin_tick/             # Financial L3 tick-level delta compression
-│   │   ├── uru_lidar_spatial/        # Point cloud spatial Morton octree packer
-│   │   ├── uru_secret_scrub/         # Memory-sanitizing regex token scrubber
-│   │   └── uru_tensor_shuffler/      # Neural network FP16/BF16/FP8 tensor shuffler
+│   ├── packages/                     # Pre-packaged signed .npack capability packs (6 official packs)
 │   └── examples/                     # Starter templates (c_starter, rust_starter, cuda_starter)
 │
 ├── release_windows/                  # Staging directory for Windows binaries packaged into installer
-│   ├── UruApp.exe                    # Self-contained single-file WPF application
+│   ├── UruApp.exe                    # .NET 10 WPF application executable
 │   ├── uru.exe                       # High-performance native CLI
 │   ├── uru.dll                       # Shared C-ABI engine
+│   ├── uru-sfx.exe                   # SFX standalone PE stub
 │   ├── UruShellExt.dll               # Dual COM Shell Extension
-│   ├── uru.ico                       # Icon
-│   ├── Languages/                    # Localization JSON files
+│   ├── uru.ico / zur.ico             # Application & file format icons
+│   ├── Languages/                    # 12 localization JSON files
 │   ├── docs/                         # Offline documentation
 │   └── pdk/                          # PDK templates and headers
 │
 ├── dist_installer/                   # Release build artifact directory
-│   └── UruSetup-v0.3.0-win64.exe     # Final signed single-file installer executable
 │
 ├── docs/                             # Deep architectural documentation & specifications
-│   ├── ARCHITECTURE_DEEP_DIVE.md     # In-depth architectural decomposition of all sub-systems
-│   ├── ZUR_CONTAINER_SPECIFICATION.md# Complete binary wire format specification for .zur
 │   ├── WINDOWS_INTEGRATION_AND_INSTALLER.md # Explorer integration, COM mechanics, and installer pipeline
+│   ├── ZUR_CONTAINER_SPECIFICATION.md# Complete binary wire format specification for .zur
 │   ├── PDK_ARCHITECTURE_AND_CAPABILITY_PACKS.md # Plugin engineering and ABI specification
 │   ├── DISTRIBUTED_COMPUTING_SPEC.md # Distributed storage and cluster mesh specification
 │   ├── LICENSING_AND_IP_STRATEGY.md  # Dual MIT / Apache-2.0 licensing and IP framework
@@ -145,19 +202,19 @@ cargo build --release --bin uru
 #### Windows Cross-Compilation (from WSL2/Linux):
 ```bash
 cd "URU Utility"
-cargo build --release --target x86_64-pc-windows-msvc --bin uru
-# Output: target/x86_64-pc-windows-msvc/release/uru.exe
+CARGO_INCREMENTAL=0 cargo xwin build --release --target x86_64-pc-windows-msvc -p uru-cli -p uru-ffi -p uru-sfx
+# Outputs:
+#   target/x86_64-pc-windows-msvc/release/uru.exe
+#   target/x86_64-pc-windows-msvc/release/uru.dll
+#   target/x86_64-pc-windows-msvc/release/uru-sfx.exe
 ```
 
-### 2. Build the Shared C-ABI Dynamic Library (`uru.dll` / `liburu.so`)
+### 2. Build the Windows Desktop GUI (`UruApp.exe`)
 
 ```bash
-cd "URU Utility"
-cargo build --release --target x86_64-pc-windows-msvc -p uru-ffi
-# Output: target/x86_64-pc-windows-msvc/release/uru.dll
-# Copy to staging:
-cp target/x86_64-pc-windows-msvc/release/uru.dll ../release_windows/uru.dll
-cp target/x86_64-pc-windows-msvc/release/uru.dll ../platforms/windows/Uru.App/uru.dll
+cd /home/saleeshwsl2/VirtualSSD/Projects/PC/URU
+"/mnt/c/Program Files/dotnet/dotnet.exe" build platforms/windows/Uru.App/UruApp.csproj -c Release -r win-x64 --no-self-contained
+# Output: platforms/windows/Uru.App/bin/Release/net10.0-windows/win-x64/UruApp.exe
 ```
 
 ### 3. Build the Dual COM Windows Shell Extension (`UruShellExt.dll`)
@@ -176,39 +233,26 @@ cd platforms/windows/Uru.ShellExt
   /LIBPATH:/home/saleeshwsl2/.cache/cargo-xwin/xwin/sdk/lib/ucrt/x86_64 \
   /LIBPATH:/home/saleeshwsl2/.cache/cargo-xwin/xwin/sdk/lib/um/x86_64 \
   shell32.lib shlwapi.lib ole32.lib user32.lib advapi32.lib uuid.lib gdi32.lib /OUT:UruShellExt.dll
-
-# Copy to staging:
-cp UruShellExt.dll ../../../release_windows/UruShellExt.dll
 ```
 
-### 4. Build the Windows Desktop GUI (`UruApp.exe`)
+### 4. Stage Release Artifacts & Compile Single-File Inno Setup 7 Installer
 
 ```bash
-# Sync sources to Windows build directory (bypasses WSL UNC path locks during XAML compilation):
-mkdir -p /mnt/c/URU/build_tmp
-cp -rf platforms/windows/Uru.App/* /mnt/c/URU/build_tmp/
+cd /home/saleeshwsl2/VirtualSSD/Projects/PC/URU
 
-# Publish self-contained single-file binary using .NET 10:
-"/mnt/c/Program Files/dotnet/dotnet.exe" publish -c Release -r win-x64 \
-  --self-contained false -p:PublishSingleFile=true \
-  -o "C:\URU\build_out" "C:\URU\build_tmp\UruApp.csproj"
+# 1. Run automated staging:
+bash platforms/windows/installer/stage_release.sh
 
-# Copy resulting binary to staging:
-cp -f /mnt/c/URU/build_out/UruApp.exe release_windows/UruApp.exe
+# 2. Compile and sign installer:
+bash platforms/windows/installer/build_installer.sh
+# Final Output: dist_installer/UruSetup-v0.3.0-win64.exe (~16 MB)
 ```
-
-### 5. Build and Sign the Inno Setup Installer (`UruSetup-v0.3.0-win64.exe`)
-
-```bash
-# Run the master installer build script:
-./platforms/windows/installer/build_installer.sh
-```
-What this script performs automatically:
-1. Verifies that all staged binaries in `release_windows/` are present and up to date.
+What `build_installer.sh` performs automatically:
+1. Executes `stage_release.sh` to stage Rust binaries (`uru.exe`, `uru.dll`, `uru-sfx.exe`), C++ COM DLL (`UruShellExt.dll`), .NET 10 GUI (`UruApp.exe`), icons, docs, 12 language localization packs, PDK packages, and shell scripts.
 2. Invokes `/mnt/c/Program Files/Inno Setup 7/ISCC.exe` to compile `platforms/windows/installer/uru_setup.iss`.
-3. Produces `dist_installer/UruSetup-v0.3.0-win64.exe` using `lzma2/ultra64` compression.
-4. Automatically invokes `platforms/windows/installer/sign_installer.ps1` via PowerShell to sign the setup executable with Authenticode SHA256 and an RFC3161 timestamp.
-5. Copies the verified, signed installer to `release_windows/UruSetup.exe`.
+3. Produces `dist_installer/UruSetup-v0.3.0-win64.exe` using `lzma2/ultra64` solid compression.
+4. Invokes `platforms/windows/installer/sign_installer.ps1` via PowerShell to sign the setup executable with Authenticode SHA256 and an RFC3161 timestamp.
+5. Mirrors the verified installer to `release_windows/UruSetup.exe`.
 
 ---
 

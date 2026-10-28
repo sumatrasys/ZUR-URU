@@ -2,7 +2,9 @@
 // Contact: https://github.com/saleesh4u
 
 use serde::{Deserialize, Serialize};
+#[cfg(target_os = "linux")]
 use std::fs::File;
+#[cfg(target_os = "linux")]
 use std::io::{BufRead, BufReader};
 
 /// Dynamic memory governor that controls dictionary sizes, I/O ring buffers,
@@ -108,6 +110,42 @@ impl MemoryGovernor {
 
     /// Probe host physical RAM (total and available) in bytes.
     pub fn probe_system_ram() -> (u64, u64) {
+        #[cfg(target_os = "windows")]
+        {
+            #[repr(C)]
+            #[allow(non_snake_case)]
+            struct MEMORYSTATUSEX {
+                dwLength: u32,
+                dwMemoryLoad: u32,
+                ullTotalPhys: u64,
+                ullAvailPhys: u64,
+                ullTotalPageFile: u64,
+                ullAvailPageFile: u64,
+                ullTotalVirtual: u64,
+                ullAvailVirtual: u64,
+                ullAvailExtendedVirtual: u64,
+            }
+            extern "system" {
+                fn GlobalMemoryStatusEx(lpBuffer: *mut MEMORYSTATUSEX) -> i32;
+            }
+            let mut mem = MEMORYSTATUSEX {
+                dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+                dwMemoryLoad: 0,
+                ullTotalPhys: 0,
+                ullAvailPhys: 0,
+                ullTotalPageFile: 0,
+                ullAvailPageFile: 0,
+                ullTotalVirtual: 0,
+                ullAvailVirtual: 0,
+                ullAvailExtendedVirtual: 0,
+            };
+            unsafe {
+                if GlobalMemoryStatusEx(&mut mem) != 0 {
+                    return (mem.ullTotalPhys, mem.ullAvailPhys);
+                }
+            }
+        }
+
         #[cfg(target_os = "linux")]
         {
             if let Ok(file) = File::open("/proc/meminfo") {
@@ -132,12 +170,51 @@ impl MemoryGovernor {
             }
         }
 
-        // Cross-platform fallback: 8 GiB assumed total, 4 GiB available
+        // Cross-platform fallback if OS-specific calls fail
         (8 * 1024 * 1024 * 1024, 4 * 1024 * 1024 * 1024)
     }
 
     /// Read the current process Resident Set Size (RSS) in bytes.
     pub fn current_rss_bytes() -> Option<u64> {
+        #[cfg(target_os = "windows")]
+        {
+            #[repr(C)]
+            #[allow(non_snake_case)]
+            struct PROCESS_MEMORY_COUNTERS {
+                cb: u32,
+                PageFaultCount: u32,
+                PeakWorkingSetSize: usize,
+                WorkingSetSize: usize,
+                QuotaPeakPagedPoolUsage: usize,
+                QuotaPagedPoolUsage: usize,
+                QuotaPeakNonPagedPoolUsage: usize,
+                QuotaNonPagedPoolUsage: usize,
+                PagefileUsage: usize,
+                PeakPagefileUsage: usize,
+            }
+            extern "system" {
+                fn GetCurrentProcess() -> isize;
+                fn K32GetProcessMemoryInfo(hProcess: isize, ppsmemCounters: *mut PROCESS_MEMORY_COUNTERS, cb: u32) -> i32;
+            }
+            let mut pmc = PROCESS_MEMORY_COUNTERS {
+                cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32,
+                PageFaultCount: 0,
+                PeakWorkingSetSize: 0,
+                WorkingSetSize: 0,
+                QuotaPeakPagedPoolUsage: 0,
+                QuotaPagedPoolUsage: 0,
+                QuotaPeakNonPagedPoolUsage: 0,
+                QuotaNonPagedPoolUsage: 0,
+                PagefileUsage: 0,
+                PeakPagefileUsage: 0,
+            };
+            unsafe {
+                if K32GetProcessMemoryInfo(GetCurrentProcess(), &mut pmc, pmc.cb) != 0 {
+                    return Some(pmc.WorkingSetSize as u64);
+                }
+            }
+        }
+
         #[cfg(target_os = "linux")]
         {
             if let Ok(file) = File::open("/proc/self/statm") {

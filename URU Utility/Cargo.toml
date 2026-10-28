@@ -37,12 +37,15 @@ rand = "0.8"
 
 # Codecs & Compression
 flate2 = "1.0"
+libdeflater = "1.26"
 zstd = "0.13"
 lzma-rs = "0.3"
 
 # Archive formats
 tar = "0.4"
 zip = { version = "2.1", default-features = false, features = ["deflate", "bzip2", "time"] }
+sevenz-rust = { version = "0.6.1", default-features = false, features = ["compress", "aes256"] }
+rars = { version = "0.12.3", default-features = false, features = ["encryption", "parallel"] }
 
 # CLI & Terminal Experience
 clap = { version = "4.5", features = ["derive", "cargo"] }

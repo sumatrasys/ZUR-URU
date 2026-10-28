@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use zur_core::erasure::CauchyReedSolomon;
+use zur_core::erasure::{AdditiveFftReedSolomon16, CauchyReedSolomon};
 use zur_core::FastCdc;
 
 pub const SEAL_MAGIC: &[u8; 8] = b"ZURSEAL1";
@@ -68,6 +68,16 @@ impl UruSealer {
         sidecar_out: Option<&Path>,
         parity_percent: u8,
     ) -> Result<SealReport, CoreError> {
+        Self::seal_with_group_size(target_path, sidecar_out, parity_percent, None)
+    }
+
+    /// Generates a detached .zur-seal sidecar with optional custom parity group size
+    pub fn seal_with_group_size(
+        target_path: &Path,
+        sidecar_out: Option<&Path>,
+        parity_percent: u8,
+        group_size: Option<usize>,
+    ) -> Result<SealReport, CoreError> {
         let mut target_file = File::open(target_path)?;
         let total_bytes = target_file.metadata()?.len();
 
@@ -111,7 +121,7 @@ impl UruSealer {
         }
 
         // 2. Group chunks into parity groups (default K=8)
-        let k_size = 8usize;
+        let k_size = group_size.unwrap_or(8usize);
         let mut groups = Vec::new();
         let mut raw_parity_bytes = Vec::new();
 
@@ -144,11 +154,17 @@ impl UruSealer {
             }
 
             let shard_refs: Vec<&[u8]> = padded_shards.iter().map(|s| s.as_slice()).collect();
-            let rs = CauchyReedSolomon::new(k, m)
-                .map_err(|e| CoreError::Corruption(format!("Reed-Solomon init failed: {}", e)))?;
-            let parities = rs
-                .encode(&shard_refs)
-                .map_err(|e| CoreError::Corruption(format!("Reed-Solomon encode failed: {}", e)))?;
+            let parities = if k + m > 256 || m > 16 {
+                let rs = AdditiveFftReedSolomon16::new(k, m)
+                    .map_err(|e| CoreError::Corruption(format!("Reed-Solomon init failed: {}", e)))?;
+                rs.encode(&shard_refs)
+                    .map_err(|e| CoreError::Corruption(format!("Reed-Solomon encode failed: {}", e)))?
+            } else {
+                let rs = CauchyReedSolomon::new(k, m)
+                    .map_err(|e| CoreError::Corruption(format!("Reed-Solomon init failed: {}", e)))?;
+                rs.encode(&shard_refs)
+                    .map_err(|e| CoreError::Corruption(format!("Reed-Solomon encode failed: {}", e)))?
+            };
 
             let parity_data_offset = raw_parity_bytes.len() as u64;
             let mut group_parity_len = 0u64;
@@ -317,11 +333,18 @@ impl UruSealer {
                     shards[group.k + p_idx] = Some(p_buf);
                 }
 
-                // Reconstruct with Cauchy Reed-Solomon
-                let rs = CauchyReedSolomon::new(group.k, group.m)
-                    .map_err(|e| CoreError::Corruption(format!("Reed-Solomon init failed: {}", e)))?;
-                rs.reconstruct(&mut shards)
-                    .map_err(|e| CoreError::Corruption(format!("Reed-Solomon reconstruct failed: {}", e)))?;
+                // Reconstruct with Additive FFT RS or Cauchy Reed-Solomon
+                if group.k + group.m > 256 || group.m > 16 {
+                    let rs = AdditiveFftReedSolomon16::new(group.k, group.m)
+                        .map_err(|e| CoreError::Corruption(format!("Reed-Solomon init failed: {}", e)))?;
+                    rs.reconstruct(&mut shards)
+                        .map_err(|e| CoreError::Corruption(format!("Reed-Solomon reconstruct failed: {}", e)))?;
+                } else {
+                    let rs = CauchyReedSolomon::new(group.k, group.m)
+                        .map_err(|e| CoreError::Corruption(format!("Reed-Solomon init failed: {}", e)))?;
+                    rs.reconstruct(&mut shards)
+                        .map_err(|e| CoreError::Corruption(format!("Reed-Solomon reconstruct failed: {}", e)))?;
+                }
 
                 // Write reconstructed chunks directly into target file in-place!
                 for &global_chunk_idx in &group_corrupt {
@@ -425,6 +448,44 @@ mod tests {
         assert!(rep.fully_restored);
 
         // 5. Verify bit-for-bit identity after repair
+        let restored_data = std::fs::read(&target_path).unwrap();
+        assert_eq!(restored_data, original_data);
+    }
+
+    #[test]
+    fn test_seal_and_repair_high_parity_fft_rs16() {
+        let temp_dir = tempdir().unwrap();
+        let target_path = temp_dir.path().join("ml_model_weights.bin");
+
+        // Create 2 MB binary file (generates ~32 FastCDC chunks)
+        let original_data: Vec<u8> = (0..2 * 1024 * 1024).map(|i| (i * 37 % 251) as u8).collect();
+        std::fs::write(&target_path, &original_data).unwrap();
+
+        // Seal with group_size=32 and 60% parity -> M=20 (>16), triggering AdditiveFftReedSolomon16
+        let seal_rep = UruSealer::seal_with_group_size(&target_path, None, 60, Some(32)).unwrap();
+        assert!(seal_rep.sidecar_path.exists());
+        assert_eq!(seal_rep.total_bytes, 2 * 1024 * 1024);
+
+        // Corrupt 5 distinct chunks
+        {
+            let mut file = OpenOptions::new().write(true).open(&target_path).unwrap();
+            for &offset in &[40_000, 200_000, 500_000, 1_100_000, 1_700_000] {
+                file.seek(SeekFrom::Start(offset)).unwrap();
+                file.write_all(&[0xBA, 0xAD, 0xF0, 0x0D, 0xCA, 0xFE, 0x00, 0x01]).unwrap();
+            }
+            file.flush().unwrap();
+        }
+
+        // Verify corruption
+        assert_ne!(std::fs::read(&target_path).unwrap(), original_data);
+
+        // Run repair using the Additive FFT RS16 sidecar
+        let rep = UruSealer::repair(&target_path, None).unwrap();
+        assert_eq!(rep.corrupt_chunks, 5);
+        assert_eq!(rep.repaired_chunks, 5);
+        assert!(rep.fully_restored);
+
+        // Verify restored data is 100% bit-exact
         let restored_data = std::fs::read(&target_path).unwrap();
         assert_eq!(restored_data, original_data);
     }

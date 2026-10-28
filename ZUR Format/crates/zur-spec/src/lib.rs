@@ -390,6 +390,10 @@ pub mod frame_types {
     pub const KEYSLOTS: u8 = 0x08;
     /// Application / Brand identity frame (declares brand ID, custom extension, MIME, metadata)
     pub const APP_IDENTITY: u8 = 0x09;
+    /// Dual-Anchor Head Mirror / Checkpoint Synchronization Frame (USENIX FAST / Ultrafuturistic spec)
+    pub const CHECKPOINT_SYNC: u8 = 0x0A;
+    /// Incremental Homomorphic Seal Frame (LtHash16_1024)
+    pub const LTHASH_SEAL: u8 = 0x0B;
     pub const PAD: u8 = 0x7F;
 }
 
@@ -510,9 +514,31 @@ impl AppIdentityRecord {
     }
 }
 
+pub mod features {
+    pub const CRITICAL_ENCRYPTED: u64 = 1 << 0;
+    pub const CRITICAL_POST_QUANTUM: u64 = 1 << 1; // NIST FIPS 203 ML-KEM-768
+    pub const CRITICAL_COMPRESSION: u64 = 1 << 2;
+    pub const CRITICAL_PARITY_SEALED: u64 = 1 << 3;
+
+    // Ultrafuturistic Extensions (Sprint 1 to 4)
+    pub const FEAT_DUAL_ANCHOR: u64 = 1 << 4; // Head mirror DAG + trailer index
+    pub const FEAT_LTHASH_SEAL: u64 = 1 << 5; // LtHash16_1024 incremental homomorphic seal
+    pub const FEAT_CHECKPOINTS: u64 = 1 << 6; // Periodic self-synchronizing checkpoint frames
+    pub const FEAT_VORTEX_COLUMNAR: u64 = 1 << 7; // Vortex (FSST / ALP) columnar tabular streams
+    pub const FEAT_INSTRUCTION_PREFILTER: u64 = 1 << 8; // Executable instruction normalization pre-filter
+}
+
+pub mod enc_suites {
+    pub const NONE: u8 = 0x00;
+    pub const XCHACHA20_POLY1305_ARGON2ID: u8 = 0x01;
+    pub const HYBRID_PQ_MLKEM768_X25519: u8 = 0x02; // ML-KEM-768 + X25519 + XChaCha20Poly1305
+}
+
 pub mod sig_algs {
     pub const ED25519: u8 = 0x01;
-    pub const ML_DSA: u8 = 0x02; // Post-Quantum Dilithium
+    pub const ML_DSA: u8 = 0x02; // Post-Quantum Dilithium (FIPS 204)
+    pub const SLH_DSA: u8 = 0x03; // Post-Quantum SPHINCS+ (FIPS 205) Stateless Hash
+    pub const HYBRID_ED25519_ML_DSA: u8 = 0x04; // Dual hybrid signature
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -557,6 +583,7 @@ pub mod codecs {
     pub const FILTER_ZSTD: u16 = 0x03;
     pub const LZMA2: u16 = 0x04;
     pub const FLOAT_SPLIT: u16 = 0x05;
+    pub const BITSHUFFLE_ZSTD: u16 = 0x06;
 }
 
 pub mod entry_types {

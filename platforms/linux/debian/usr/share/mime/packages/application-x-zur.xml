@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-zur">
+    <comment>ZUR Resilient Deduplicated Archive</comment>
+    <comment xml:lang="de">ZUR Resilientes Dedupliziertes Archiv</comment>
+    <comment xml:lang="fr">Archive dédupliquée résiliente ZUR</comment>
+    <comment xml:lang="es">Archivo resiliente deduplicado ZUR</comment>
+    <generic-icon name="application-x-zur"/>
+    <glob pattern="*.zur"/>
+    <glob pattern="*.ZUR"/>
+    <magic priority="80">
+      <match type="string" offset="0" value="ZUR\x01"/>
+      <match type="string" offset="0" value="ZUR1"/>
+    </magic>
+  </mime-type>
+  <mime-type type="application/x-urpatch">
+    <comment>URU Incremental Binary Delta Patch</comment>
+    <generic-icon name="application-x-urpatch"/>
+    <glob pattern="*.urpatch"/>
+    <magic priority="80">
+      <match type="string" offset="0" value="ZURPATC1"/>
+    </magic>
+  </mime-type>
+</mime-info>
