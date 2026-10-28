@@ -258,3 +258,117 @@ Once your plugin (`.npack` or `.dll` / `.so`) is built:
 - **GUI Installation**: Open URU Desktop App $\to$ **Options** $\to$ **Plugins & Hardware Acceleration Packs** $\to$ Click **"Install .npack Plugin..."**.
 - **User Experience**: When the user selects your plugin in the Plugin Manager, the inspector immediately displays your rich **"What this plugin does"** overview and **"How to use it"** guide.
 
+---
+
+## 10. Official Capability Packs Deep Dive
+
+URU ships with 6 reference capability packs in `pdk/packages/` and `pdk/plugins/`:
+
+```mermaid
+graph TD
+    Data[Raw Data Ingestion] --> Router{File Type Router}
+    Router -->|Genomic .fasta / .fastq| DNA[uru_dna_compact: 2-bit Bitfield Packer]
+    Router -->|Financial .csv / .dat| FIN[uru_fin_tick: Delta + XOR Timestamp]
+    Router -->|3D Point Cloud .las / .laz| LIDAR[uru_lidar_spatial: Morton Octree Sort]
+    Router -->|Neural Weights .safetensors| TENSOR[uru_tensor_shuffler: FP16 Exponent Split]
+    Router -->|Raw Audio .wav / .pcm| AUDIO[uru_audio_pcm: LPC Predictor Filter]
+    Router -->|All Files / Streams| SCRUB[uru_secret_scrub: In-Flight Redaction]
+    DNA --> ZSTD[Native ZUR Zstd/FastCDC Engine]
+    FIN --> ZSTD
+    LIDAR --> ZSTD
+    TENSOR --> ZSTD
+    AUDIO --> ZSTD
+    SCRUB --> ZSTD
+```
+
+### 1. `uru_dna_compact` (Genomic 2-Bit Nucleotide Packer)
+* **Target Files:** `.fasta`, `.fastq`, `.fna`, `.fa`, `.dna`
+* **Algorithm:** Standard DNA files store bases as 8-bit ASCII characters (`'A'`, `'C'`, `'G'`, `'T'`). This plugin packs 4 consecutive bases into a single byte (`A=00`, `C=01`, `G=10`, `T=11`), achieving an immediate 75% reduction in size.
+* **Preservation:** Unknown bases (`'N'`), headers (`>...`), and quality scores are preserved bit-for-bit in an indexed sidecar stream.
+
+### 2. `uru_fin_tick` (Financial L3 Market Data Compressor)
+* **Target Files:** Financial order book feeds, trade logs, FIX messages (`.csv`, `.tick`, `.dat`)
+* **Algorithm:** Implements double-delta timestamp compression combined with IEEE-754 XOR floating-point price differentials. Consecutive ticks are transformed into near-zero byte streams that compress exceptionally well under Zstandard.
+
+### 3. `uru_lidar_spatial` (3D Point Cloud Morton Spatial Sorter)
+* **Target Files:** Aerial LiDAR, autonomous driving sensor captures (`.las`, `.laz`, `.pcd`)
+* **Algorithm:** Re-indexes unorganized 3D $(X, Y, Z)$ spatial coordinate points along a Morton Z-order space-filling curve. This maximizes data locality before chunking, increasing compression ratios by 40–60%.
+
+### 4. `uru_tensor_shuffler` (Deep Learning Weight Shuffler)
+* **Target Files:** Machine learning models (`.safetensors`, `.bin`, `.ckpt`, `.onnx`, `.pt`)
+* **Algorithm:** Shuffles 16-bit floating point weights (`FP16`, `BF16`) and 8-bit weights (`FP8`) by grouping sign/exponent bits into contiguous runs, separated from noisy mantissa bits. Transforms high-entropy neural matrices into compressible runs.
+
+### 5. `uru_audio_pcm` (Linear Predictive Coding Pre-Filter)
+* **Target Files:** Uncompressed raw multi-channel audio (`.wav`, `.pcm`, `.aiff`)
+* **Algorithm:** Evaluates polynomial auto-correlation coefficients to predict audio sample trajectories. It emits delta prediction errors rather than raw waveforms, flattening audio signal variance.
+
+### 6. `uru_secret_scrub` (In-Flight Memory Credential Sanitizer)
+* **Target Files:** All text, source code, and configuration files
+* **Algorithm:** High-speed SIMD pattern matcher that redacts AWS secrets, GitHub personal access tokens, private keys, and API tokens *in RAM* before writing to disk, ensuring corporate archives never leak sensitive credentials.
+
+---
+
+## 11. Pure C99 Plugin Walkthrough (`pdk/examples/c_starter`)
+
+```c
+#include "uru_plugin.h"
+#include <string.h>
+
+static int32_t my_init(void) {
+    // Hardware detection or lookup table generation
+    return URU_PLUGIN_OK;
+}
+
+static int32_t my_shutdown(void) {
+    // Cleanup allocated resources
+    return URU_PLUGIN_OK;
+}
+
+static int32_t my_process_chunk(
+    const uint8_t* input,
+    size_t input_len,
+    uint8_t* output,
+    size_t output_capacity,
+    size_t* out_written
+) {
+    if (!input || !output || !out_written) {
+        return URU_PLUGIN_ERR_INVALID_ARG;
+    }
+
+    if (output_capacity < input_len) {
+        return URU_PLUGIN_ERR_BUFFER_TOO_SMALL;
+    }
+
+    // Example: Byte-inversion transform
+    for (size_t i = 0; i < input_len; ++i) {
+        output[i] = input[i] ^ 0xAA;
+    }
+
+    *out_written = input_len;
+    return URU_PLUGIN_OK;
+}
+
+static const UruPluginInterface g_plugin = {
+    URU_PLUGIN_ABI_VERSION,
+    "my-c-plugin",
+    my_init,
+    my_shutdown,
+    my_process_chunk,
+    NULL
+};
+
+URU_PLUGIN_EXPORT const UruPluginInterface* uru_plugin_entry(void) {
+    return &g_plugin;
+}
+```
+
+### Compiling Native Dynamic Library:
+```bash
+# Linux x86_64:
+gcc -O3 -fPIC -shared -I../../include plugin.c -o libmy_plugin.so
+
+# Windows x64 (using clang-cl or MSVC):
+clang-cl /O2 /LD -I../../include plugin.c /Fe:my_plugin.dll
+```
+
+

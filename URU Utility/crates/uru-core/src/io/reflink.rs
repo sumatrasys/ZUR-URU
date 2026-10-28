@@ -36,7 +36,7 @@ pub fn reflink(src: &Path, dest: &Path) -> io::Result<bool> {
             .open(dest)?;
 
         let ret = unsafe {
-            libc::ioctl(dest_file.as_raw_fd(), FICLONE, src_file.as_raw_fd())
+            libc::ioctl(dest_file.as_raw_fd(), FICLONE as _, src_file.as_raw_fd())
         };
 
         if ret == 0 {

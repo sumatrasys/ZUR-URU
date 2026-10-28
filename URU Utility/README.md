@@ -12,7 +12,7 @@
 
 ## ⚓ Overview
 
-URU is a next-generation systems archive utility engineered to surpass legacy archivers (7-Zip, WinRAR, bsdtar). It saturates PCIe 4.0/5.0 NVMe drives via Direct I/O (`O_DIRECT`), blocks archive-borne exploits by default, computes inline multi-hash cryptographic checksums in a single pass, provides instant read-only Ghost-Mount virtual filesystem access, and serves as the reference host implementation for the next-generation [`.zur` format](../../ZUR%20Format/ARCHITECTURE_AND_PROJECT_PLAN.md).
+URU is a next-generation systems archive utility engineered to surpass legacy archivers (7-Zip, WinRAR, bsdtar). It saturates PCIe 4.0/5.0 NVMe drives via Direct I/O (`O_DIRECT`), blocks archive-borne exploits by default, computes inline multi-hash cryptographic checksums in a single pass, provides instant read-only Ghost-Mount virtual filesystem access, and serves as the reference host implementation for the next-generation [`.zur` format](../docs/ZUR_CONTAINER_SPECIFICATION.md).
 
 ---
 

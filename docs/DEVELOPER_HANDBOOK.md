@@ -1,27 +1,28 @@
-# URU & ZUR — Developer Resumption & Continuity Guide
+# URU & ZUR — Master Developer Handbook & Resumption Bible
 
 > **Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
 > **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`  
 > **Current Version:** `0.3.3` (Dual MIT / Apache-2.0 License)  
-> **Verification State:** **114 Passed, 0 Failed, 100% Pass Rate**  
+> **Status:** Production-Ready Core, 114 Unit & Integration Tests Passing (100% Pass Rate)  
 > **Release Artifacts:** Standalone GUI `UruApp.exe` (**68 MB**), Production Installer `UruSetup-v0.3.0-win64.exe` (**76 MB**)  
 > **Last Updated:** October 2026  
 
 ---
 
-## 🧭 Immediate Resumption Quick-Start
+## ⚡ Emergency Resumption Runbook (Quick Start for New Agents / Developers)
 
-If you are a new developer or an AI assistant resuming work on this repository after an abrupt session failure or context loss, **this is your primary guide**. Follow these steps to verify system health and continue development without lost context:
+If a developer or AI assistant resumes development unexpectedly after a disconnect, server restart, or context compaction, execute these verification commands in sequence:
 
-### 1. Zero-Tolerance Single-Command Windows Build & Package
-The entire Windows release pipeline (Rust MSVC binaries, C++ COM shell extension, .NET 10 WPF self-contained GUI, strict staging, and Inno Setup 7 compilation) is automated in one unified, zero-tolerance script:
+### 1. Automated Zero-Tolerance Full Windows Build (Rust + ShellExt + .NET 10 GUI + Inno Setup)
+The entire Windows release pipeline (Rust MSVC binaries, C++ COM shell extension, .NET 10 WPF self-contained GUI, strict staging, and Inno Setup 7 compilation) is automated in one unified master script:
 
 ```bash
 cd "/home/saleeshwsl2/VirtualSSD/Projects/PC/URU"
 bash platforms/windows/installer/build_all_release.sh
 ```
+
 > [!IMPORTANT]
-> **Zero-Tolerance Build Policy:** This script strictly checks that every binary exists and meets minimum size thresholds (e.g. `UruApp.exe >= 50MB`, `uru.exe >= 4MB`, `UruSetup.exe >= 20MB`). If any component is missing, uncompiled, or an AppHost stub, the build **fails immediately with exit code 1**.
+> **Zero-Tolerance Build Policy:** This script strictly validates every binary size and terminates immediately (`exit 1`) if any component is missing, uncompiled, or an AppHost stub (assertions: `UruApp.exe >= 50MB`, `uru.exe >= 4MB`, `uru.dll >= 2.5MB`, `UruSetup.exe >= 20MB`).
 
 ### 2. Manual Component Verification Commands
 
@@ -41,8 +42,9 @@ make clean && make
 cd "/home/saleeshwsl2/VirtualSSD/Projects/PC/URU/URU Utility"
 CARGO_INCREMENTAL=0 cargo xwin build --release --target x86_64-pc-windows-msvc -p uru-cli -p uru-ffi -p uru-sfx
 
-# 4. Build .NET 10 WPF Desktop GUI (MANDATORY: Self-Contained Single-File)
-# DO NOT build with --no-self-contained! That produces an unusable 320 KB AppHost stub.
+# 4. Standalone Self-Contained .NET 10 WPF GUI Compilation:
+# MANDATORY: NEVER build with --no-self-contained! That produces an unusable 320 KB AppHost stub!
+# Always publish self-contained single-file with bundled CLR runtime and native libraries:
 dotnet.exe publish "$(wslpath -w /home/saleeshwsl2/VirtualSSD/Projects/PC/URU/platforms/windows/Uru.App/UruApp.csproj)" \
     -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
     -o "C:\Temp\UruSelfContained"
@@ -55,13 +57,26 @@ bash platforms/linux/build_deb.sh
 ```
 
 > [!NOTE]
-> **Disk Space Rule:** Always run cargo with `CARGO_INCREMENTAL=0` to prevent the incremental compiler cache from exhausting the local disk partition.
+> **Disk Space Rule:** Always prefix cargo invocations with `CARGO_INCREMENTAL=0` on development machines to prevent incremental compilation cache from filling the system disk partition.
+
+---
+
+## 🎯 Executive Summary & Architectural Mission
+
+**URU** is an ultra-high-throughput systems archiver and compression engine designed to saturate modern multi-core NVMe hardware while maintaining mathematical immutability and safe-by-default execution. 
+
+Key architectural pillars:
+1. **Decoupled Deduplication & Compression:** Sub-file FastCDC (variable chunking, 16–64 KiB) separated from macro-block compression (4 MiB blocks).
+2. **Deterministic Cryptographic Verification:** End-to-end BLAKE3 Merkle integrity tree; zero reliance on vulnerable CRC32 for security.
+3. **Hardware Bitrot Self-Healing:** Integrated systematic Cauchy Reed-Solomon Erasure Coding ($GF(2^8)$) and Additive FFT RS16 for automatic in-place data recovery.
+4. **Zero-Trust Security Sandbox:** Rejection of Zip Slip, path traversal, Windows reserved names (`CON`, `PRN`, `AUX`), NTFS Alternate Data Streams (`::$DATA`), and automated disarming of malicious Office VBA macros and PDF JavaScript (CDR).
+5. **Zero-Allocation C99 Streaming Reader (`libzur-minimal`):** Pure C99 reference reader operating in $O(1)$ memory without dynamic heap allocations, suitable for embedded systems and `libarchive` / `bsdtar`.
 
 ---
 
 ## 📦 What Was Built & Verified (Complete Feature Roster)
 
-All core features, native formats, advanced capabilities, and recent diagnostic enhancements are 100% implemented, tested, and passing:
+All core features, native formats, advanced capabilities, and diagnostic UI enhancements are 100% implemented, tested, and passing:
 
 ### 1. Core Archiving & Algorithmic Capabilities
 1. **Locality-Sensitive Hashing (LSH) & Near-Duplicate Clustering:**
@@ -107,6 +122,11 @@ All core features, native formats, advanced capabilities, and recent diagnostic 
 5. **SpaceLens Disk & Archive Space Analyzer (`SpaceLensWindow.xaml`):**
    - TreeSize-style storage composition breakdown with a proportional 4-category visual bar (Code/Text, Media/Assets, Documents/Data, Compressed/Binaries).
    - Ranked list of top space-wasting items with selective trim and archive repacking.
+6. **Dedicated File & Archive Properties Window (`ItemPropertiesWindow.xaml`):**
+   - Complete metadata inspector displaying file name, format type, location, uncompressed size (with exact bytes), packed size, compression ratio, algorithm, modified timestamp, CRC-32 checksum, file attributes, and security/compliance badges.
+7. **Genuine Hardware Telemetry & Benchmarking (`BenchmarkWindow.xaml`):**
+   - True CPU model probing via registry, system RAM detection via Win32 `GlobalMemoryStatusEx`, and real hardware SIMD instruction set detection (`AVX-512`, `AVX2`, `AES-NI`, `CLMUL`, `SSE4.2`, `BMI2`, `ARM NEON`).
+   - Real multi-threaded compression and decompression throughput passes with 100% byte-for-byte integrity verification and standardized MIPS ratings.
 
 ---
 
@@ -152,14 +172,166 @@ In accordance with architectural decisions, the following features are **strictl
 
 ---
 
-## 💡 Important Pitfalls & Lessons Learned
+## 🛠️ Toolchains, Build Environments & Prerequisites
 
-1. **NEVER Publish .NET as Framework-Dependent (`--no-self-contained`):** Doing so generates only a 320 KB AppHost launcher stub without the CLR runtime or compiled WPF windows. Always publish with `--self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`, producing a true 68 MB standalone application.
-2. **Zero-Tolerance Build Assertions:** Build scripts (`stage_release.sh`, `build_all_release.sh`, and `uru_setup.iss`) must never silently ignore missing files or warn without failing. Always enforce strict size assertions (`UruApp.exe >= 50MB`, `uru.exe >= 4MB`, `uru.dll >= 2.5MB`) and terminate immediately with `exit 1` if violated.
-3. **Charikar's Theorem for SimHash:** Linear Hamming distance $(1 - \text{dist}/128)$ underestimates cosine similarity on small files. Always use Charikar's formula: $\cos(\pi \cdot \text{distance}/256)$.
-4. **COM In-Process DLL Path Resolution:** In Windows Explorer COM extensions, calling `GetModuleFileNameW(NULL, ...)` returns Explorer's host process path (`C:\Windows\explorer.exe`), breaking relative path resolution. Always pass `g_hInst` (the DLL's instance) to locate `UruApp.exe` and `uru.exe` in the DLL's install directory, and query `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\UruApp.exe` as fallback.
-5. **Duplicate Context Menu Groups:** Registering both `shellex\ContextMenuHandlers` and static `shell\URU` keys causes Windows Explorer to display duplicate context menu items (one with icons, one without). Context menus should register purely dynamic COM handlers (`shellex\ContextMenuHandlers\UruShellExt`) and purge static `shell\URU` registry keys.
-6. **Borrow Lifetimes in Reader Loops:** Calling `reader.get_path(entry_id)` borrows `reader` immutably. Always clone the path before calling `reader.read_entry(&entry, &mut buf)` to prevent borrow checker conflicts.
-7. **C# SIMD Intrinsics Qualification:** When importing both `System.Runtime.Intrinsics.X86` and `System.Runtime.Intrinsics.Arm`, references to `Aes` are ambiguous. Always qualify explicitly: `System.Runtime.Intrinsics.X86.Aes.IsSupported`.
-8. **Inno Setup Dark Theme Font Visibility & UxTheme Trap:** In Inno Setup Modern wizard, `TNewRadioButton` and `TNewStaticText` are Win32 windowed controls (`WC_BUTTON` / `STATIC`). When Windows visual styles (`UxTheme.dll`) are active, Windows ignores `Font.Color` and forcefully draws text using the system theme text color (`#000000` / black). In contrast, `TLabel` is a non-windowed `TGraphicControl` painted directly by Delphi VCL via GDI `SetTextColor`, which strictly respects `Font.Color`. Therefore, for custom dark installer pages, always set `TNewRadioButton.Caption := ''` (using only its circular glyph) and place adjacent `TLabel` controls for both the option title and description text. Additionally, set `CloseApplications=no` in `[Setup]` to avoid Restart Manager halting installation to prompt closing Windows Explorer.
-9. **WSL to Windows Process Interop Redirection:** When executing Windows console executables (like `ISCC.exe` or `powershell.exe`) from WSL bash scripts, always redirect standard input with `</dev/null` to prevent Windows console pipes from blocking indefinitely waiting for terminal input.
+### 1. Required Installed Tooling
+
+| Toolchain / Runtime | Version | Path / Executable | Purpose |
+|---|---|---|---|
+| **Rust Toolchain** | `1.80+` | `cargo`, `rustc` | Core logic, codecs, CLI, and FFI layer |
+| **Cargo-XWin** | `0.18+` | `cargo-xwin` | Cross-compiles MSVC targets from Linux without a Windows host |
+| **.NET SDK** | `10.0+` | `/mnt/c/Program Files/dotnet/dotnet.exe` | Compiles WPF GUI (`UruApp.exe`) |
+| **LLVM / Clang** | `19.0+` | `/home/saleeshwsl2/.local/bin/clang-cl`, `lld-link` | Compiles C/C++ shell extension (`UruShellExt.dll`) |
+| **Inno Setup** | `7.0+` | `/mnt/c/Program Files/Inno Setup 7/ISCC.exe` | Compiles the production Windows installer (`UruSetup.exe`) |
+| **GCC / Make** | `12.0+` | `gcc`, `make` | Builds standalone C99 `libzur-minimal` and C PDK plugins |
+| **PowerShell** | `7.0+` | `powershell.exe` | Authenticode code-signing and Windows sparse package management |
+
+---
+
+## 🚀 Step-by-Step Build Pipeline
+
+### 1. Build the Rust CLI & Core (`URU Utility`)
+
+#### Native Linux Build:
+```bash
+cd "URU Utility"
+CARGO_INCREMENTAL=0 cargo build --release -p uru-cli -p uru-ffi -p uru-sfx
+# Outputs:
+#   target/release/uru (CLI)
+#   target/release/liburu.so (C-ABI Shared Library)
+#   target/release/uru-sfx (SFX Stub)
+```
+
+#### Windows Cross-Compilation (from WSL2/Linux):
+```bash
+cd "URU Utility"
+CARGO_INCREMENTAL=0 cargo xwin build --release --target x86_64-pc-windows-msvc \
+  -p uru-cli -p uru-ffi -p uru-sfx
+# Outputs:
+#   target/x86_64-pc-windows-msvc/release/uru.exe
+#   target/x86_64-pc-windows-msvc/release/uru.dll
+#   target/x86_64-pc-windows-msvc/release/uru-sfx.exe
+```
+
+### 2. Build the Windows Desktop GUI (`UruApp.exe`)
+
+```bash
+dotnet.exe publish "$(wslpath -w platforms/windows/Uru.App/UruApp.csproj)" \
+    -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+    -o "C:\Temp\UruSelfContained"
+```
+
+### 3. Build the Dual COM Windows Shell Extension (`UruShellExt.dll`)
+
+```bash
+cd platforms/windows/Uru.ShellExt
+
+# Compile and link using clang-cl and lld-link with MSVC SDK:
+/home/saleeshwsl2/.local/bin/clang-cl /std:c++20 /EHsc /O2 /MD /LD /W0 -fuse-ld=lld \
+  /I/home/saleeshwsl2/.cache/cargo-xwin/xwin/crt/include \
+  /I/home/saleeshwsl2/.cache/cargo-xwin/xwin/sdk/include/ucrt \
+  /I/home/saleeshwsl2/.cache/cargo-xwin/xwin/sdk/include/um \
+  /I/home/saleeshwsl2/.cache/cargo-xwin/xwin/sdk/include/shared \
+  UruShellExt.cpp resource.res /link /DEF:UruShellExt.def \
+  /LIBPATH:/home/saleeshwsl2/.cache/cargo-xwin/xwin/crt/lib/x86_64 \
+  /LIBPATH:/home/saleeshwsl2/.cache/cargo-xwin/xwin/sdk/lib/ucrt/x86_64 \
+  /LIBPATH:/home/saleeshwsl2/.cache/cargo-xwin/xwin/sdk/lib/um/x86_64 \
+  shell32.lib shlwapi.lib ole32.lib user32.lib advapi32.lib uuid.lib gdi32.lib /OUT:UruShellExt.dll
+```
+
+### 4. Stage Release Artifacts & Compile Single-File Inno Setup 7 Installer
+
+```bash
+cd /home/saleeshwsl2/VirtualSSD/Projects/PC/URU
+
+# 1. Run automated staging:
+bash platforms/windows/installer/stage_release.sh
+
+# 2. Compile and sign installer:
+bash platforms/windows/installer/build_installer.sh
+# Final Output: dist_installer/UruSetup-v0.3.0-win64.exe (~76 MB)
+```
+
+---
+
+## 🔑 Crucial Architectural Knowledge & Historical Pitfalls
+
+1. **NEVER Publish .NET as Framework-Dependent (`--no-self-contained`):**
+   Doing so generates only a 320 KB AppHost launcher stub without the CLR runtime or compiled WPF windows. Always publish with `--self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`, producing a true 68 MB standalone application.
+
+2. **Zero-Tolerance Build Assertions:**
+   Build scripts (`stage_release.sh`, `build_all_release.sh`, and `uru_setup.iss`) must never silently ignore missing files or warn without failing. Always enforce strict size assertions (`UruApp.exe >= 50MB`, `uru.exe >= 4MB`, `uru.dll >= 2.5MB`) and terminate immediately with `exit 1` if violated.
+
+3. **Windows Context Menu Mechanics (The "Show More Options" Trap & Duplicate Groups):**
+   - Windows 11 context menus query `IExplorerCommand`.
+   - Windows 10 Explorer / "Show more options" queries `IShellExtInit` and `IContextMenu3` via `shellex\ContextMenuHandlers`.
+   - If static subcommands (`*\shell\URU\shell\...`) are also registered, Explorer displays two "URU" menus (one with icons, one without).
+   - `CUruShellExt` implements **both** `IShellExtInit` + `IContextMenu3` AND `IExplorerCommand`.
+   - Static `shell\URU` keys must be permanently unregistered to prevent duplicate context menus.
+
+4. **COM In-Process DLL Path Resolution:**
+   In Windows Explorer COM extensions, calling `GetModuleFileNameW(NULL, ...)` returns Explorer's host process path (`C:\Windows\explorer.exe`), breaking relative path resolution. Always pass `g_hInst` (the DLL's module handle) to locate `UruApp.exe` and `uru.exe` in the DLL's install directory, and query `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\UruApp.exe` as fallback.
+
+5. **Inno Setup Dark Theme Font Visibility & UxTheme Trap:**
+   In Inno Setup Modern wizard, `TNewRadioButton` and `TNewStaticText` are Win32 windowed controls (`WC_BUTTON` / `STATIC`). When Windows visual styles (`UxTheme.dll`) are active, Windows ignores `Font.Color` and forcefully draws text using the system theme text color (`#000000` / black). In contrast, `TLabel` is a non-windowed `TGraphicControl` painted directly by Delphi VCL via GDI `SetTextColor`, which strictly respects `Font.Color`. Therefore, for custom dark installer pages, always set `TNewRadioButton.Caption := ''` (using only its circular glyph) and place adjacent `TLabel` controls for both the option title and description text. Additionally, set `CloseApplications=no` in `[Setup]` to avoid Restart Manager halting installation to prompt closing Windows Explorer.
+
+6. **WSL to Windows Process Interop Redirection:**
+   When executing Windows console executables (like `ISCC.exe` or `powershell.exe`) from WSL bash scripts, always redirect standard input with `</dev/null` to prevent Windows console pipes from blocking indefinitely waiting for terminal input.
+
+7. **Charikar's Theorem for SimHash:**
+   Linear Hamming distance $(1 - \text{dist}/128)$ underestimates cosine similarity on small files. Always use Charikar's formula: $\cos(\pi \cdot \text{distance}/256)$.
+
+8. **Borrow Lifetimes in Reader Loops:**
+   Calling `reader.get_path(entry_id)` borrows `reader` immutably. Always clone the path before calling `reader.read_entry(&entry, &mut buf)` to prevent borrow checker conflicts.
+
+9. **C# SIMD Intrinsics Qualification:**
+   When importing both `System.Runtime.Intrinsics.X86` and `System.Runtime.Intrinsics.Arm`, references to `Aes` are ambiguous. Always qualify explicitly: `System.Runtime.Intrinsics.X86.Aes.IsSupported`.
+
+10. **Clean Uninstallation & Multi-User Registry Purge:**
+    Windows Explorer caches shell extensions aggressively. Uninstallation scripts must unregister the CLSID from `Software\Classes\CLSID\{...}`, purge shell extensions from `*\shellex\ContextMenuHandlers\UruShellExt`, and unregister file type associations.
+
+---
+
+## 🧪 Testing & Quality Assurance Suite
+
+### 1. Run Complete Rust Unit & Integration Tests
+
+```bash
+# Test URU Utility (10 crates, policy checks, crypto vectors, codecs, VFS)
+cd "URU Utility" && CARGO_INCREMENTAL=0 cargo test --workspace
+
+# Test ZUR Format (spec validation, FastCDC chunking, Reed-Solomon Cauchy self-healing)
+cd "../ZUR Format" && CARGO_INCREMENTAL=0 cargo test --workspace
+```
+*Expected Result:* **114 Passed, 0 Failed** (100% Pass Rate).
+
+### 2. Malicious Corpus & Security Fuzz Testing
+
+```bash
+cd "URU Utility"
+cargo test --test malicious_corpus
+```
+*Verifies:* Rejection of Zip-Slip, path traversal (`../`), null bytes, Windows reserved filenames (`CON`, `PRN`), and NTFS Alternate Data Streams (`file.txt:evil.exe`).
+
+### 3. Verify Python Bindings
+
+```bash
+cd "URU Utility/bindings/python"
+pytest tests/ -v
+```
+
+### 4. Verify Authenticode Digital Signature
+
+```powershell
+Get-AuthenticodeSignature "dist_installer\UruSetup-v0.3.0-win64.exe"
+```
+*Expected Status:* Valid, Signed by `CN=URU - Universal aRchiving Utility (Saleesh)`.
+
+---
+
+## 📞 Architectural Contacts & Maintenance
+
+* **Project Architect:** Saleesh
+* **GitHub Profile:** [https://github.com/saleesh4u](https://github.com/saleesh4u)
+* **Sponsorship:** [https://github.com/sponsors/saleesh4u](https://github.com/sponsors/saleesh4u)
+

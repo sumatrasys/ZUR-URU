@@ -20,6 +20,20 @@ Key architectural pillars:
 4. **Zero-Allocation C99 Streaming Reader (`libzur-minimal`):** Standalone zero-heap runtime designed for embedded systems, microcontrollers, and `libarchive` / `bsdtar` integration.
 5. **Open Substrate & Dynamic Branding (`APP_IDENTITY`):** First-class support for custom domain containers (game archives, genomic datasets, CAD models) with dedicated MIME types and schemas.
 
+### 1.1 Comparative Analysis Against Legacy Formats
+Legacy archive formats—**ZIP** (1989), **TAR** (1979), and **7z** (1999)—were engineered when disk blocks, sequential tapes, and dial-up transfers dictated systems design:
+* **The Central Directory Trap:** ZIP stores its directory at the end of the file, making interrupted streaming writes impossible to recover. Solid 7z archives concatenate all files into a single continuous stream, which destroys random access and makes streaming or virtual mounting unviable.
+* **Unauthenticated Vulnerabilities:** Legacy archives lack cryptographic envelope authentication. Plaintext headers leak file hierarchies and sizes, and data integrity relies on CRC32, which is trivially forgeable and vulnerable to bit-flipping attacks.
+* **Cascading Corruption:** In solid TAR and 7z archives, a single bit flip or corrupt sector renders the entire subsequent payload permanently unrecoverable.
+* **Cloud & Distributed Inefficiency:** Modern infrastructure requires streaming gigabyte-scale datasets and container images directly from HTTP object stores (S3, Cloudflare R2, GitHub Releases). Legacy archives force developers to download hundreds of gigabytes just to read a 4 KB file or inspect a single model weight.
+
+### 1.2 The `.zur` Value Proposition
+The **`.zur`** container bridges high-density compression with cloud-native random access, mathematical resilience, and zero-trust security:
+1. **Stream-Writeable & Range-Readable:** Single-pass streaming writers never need to seek backwards. Cloud clients can mount and query remote multi-terabyte archives using two HTTP range requests (footer, then index pages).
+2. **Decoupled Chunking & Compression:** Decouples the **deduplication unit** (FastCDC variable chunks, 16–64 KiB) from the **compression unit** (macro-blocks, default 4 MiB) to achieve maximal dictionary match rates without sacrificing random access.
+3. **Deterministic Verification:** Every frame carries a 256-bit BLAKE3 hash. The tail footer anchors the root of a Merkle tree over all data frames, providing cryptographic immutability.
+4. **Systematic Forward Error Correction:** Cauchy Reed-Solomon parity shards allow exact recovery of missing or bitrot-damaged chunks directly in place.
+
 ---
 
 ## 📐 Binary Wire Format & Layout Topography

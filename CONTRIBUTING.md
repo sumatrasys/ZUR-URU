@@ -130,7 +130,7 @@ gcc -std=c99 -Wall -Wextra -pedantic -Iinclude -c src/libzur.c -o /tmp/libzur.o
 
 # 4. Verify Shell Extension Compilation
 cd "../../platforms/windows/Uru.ShellExt"
-# (Run clang-cl build command documented in DEVELOPER_HANDBOOK.md)
+# (Refer to build instructions in docs/WINDOWS_INTEGRATION_AND_INSTALLER.md)
 ```
 
 ### Writing New Tests
@@ -156,6 +156,6 @@ Before submitting your PR, ensure:
 - [ ] Code compiles cleanly without errors or warnings.
 - [ ] `cargo fmt` and `cargo clippy` pass.
 - [ ] New and existing tests pass (`cargo test --workspace`).
-- [ ] Documentation has been updated (e.g., in `DEVELOPER_HANDBOOK.md` or `docs/`).
+- [ ] Documentation has been updated (e.g., in `docs/DEVELOPER_HANDBOOK.md` or `docs/`).
 - [ ] Commit messages follow the Conventional Commits specification.
 - [ ] If changing the installer or shell extension, high-DPI scaling and silent execution have been verified.

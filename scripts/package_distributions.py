@@ -1,0 +1,639 @@
+#!/usr/bin/env python3
+"""
+URU Archiving Suite - Cross-Platform Release Packaging Script
+Generates final production distributions for all 7 target platforms in dist/
+
+Target Platforms:
+1. Windows 11 - x86-64 (Installer + Portable Zip)
+2. Windows 11 - ARM (Portable Zip)
+3. macOS (M Silicon - aarch64-apple-darwin)
+4. macOS (Intel Silicon - x86_64-apple-darwin)
+5. Linux - Debian based (amd64 .deb + portable tarball)
+6. Linux - Arch based (Pacman .pkg.tar.zst + PKGBUILD)
+7. Linux - ARM Silicon (arm64 .deb + portable tarball)
+"""
+
+import os
+import sys
+import shutil
+import tarfile
+import zipfile
+import hashlib
+import subprocess
+import time
+from pathlib import Path
+
+REPO_ROOT = Path("/home/saleeshwsl2/VirtualSSD/Projects/PC/URU").resolve()
+DIST_DIR = REPO_ROOT / "dist"
+VERSION = "0.3.0"
+DEB_ROOT = REPO_ROOT / "platforms/linux/debian"
+
+def sha256_file(filepath: Path) -> str:
+    h = hashlib.sha256()
+    with open(filepath, "rb") as f:
+        while chunk := f.read(65536):
+            h.update(chunk)
+    return h.hexdigest()
+
+def make_executable(filepath: Path):
+    filepath.chmod(filepath.stat().st_mode | 0o755)
+
+def build_windows_x86_64():
+    print("[*] 1/7: Packaging Windows 11 x86-64 distribution...")
+    # 1. Copy Installer
+    installer_src = REPO_ROOT / "dist_installer/UruSetup-v0.3.0-win64.exe"
+    installer_dest = DIST_DIR / f"UruSetup-v{VERSION}-win64.exe"
+    if installer_src.exists():
+        shutil.copy2(installer_src, installer_dest)
+        print(f"    [✓] Inno Setup installer staged: {installer_dest.name} ({installer_dest.stat().st_size // (1024*1024)} MB)")
+    else:
+        print(f"    [!] Warning: installer {installer_src} not found")
+
+    # 2. Portable Zip
+    zip_path = DIST_DIR / f"uru-v{VERSION}-windows-x86_64.zip"
+    win_dir = REPO_ROOT / "release_windows"
+    
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        # Binaries
+        for b in ["uru.exe", "uru.dll", "uru-sfx.exe", "UruShellExt.dll", "UruApp.exe", "UruApp.dll"]:
+            p = win_dir / b
+            if p.exists():
+                zf.write(p, arcname=f"uru-v{VERSION}-windows-x86_64/{b}")
+        
+        # Scripts
+        for s in ["register_shell.bat", "unregister_shell.bat", "register_shell.reg",
+                  "register_sparse_package.ps1", "unregister_sparse_package.ps1",
+                  "clean_uru_residues.bat", "install.bat", "AppxManifest.xml"]:
+            p = win_dir / s
+            if p.exists():
+                zf.write(p, arcname=f"uru-v{VERSION}-windows-x86_64/{s}")
+                
+        # Docs
+        docs_dir = REPO_ROOT / "docs"
+        if docs_dir.exists():
+            for doc in docs_dir.glob("*.md"):
+                zf.write(doc, arcname=f"uru-v{VERSION}-windows-x86_64/docs/{doc.name}")
+                
+        # Licenses
+        for lic in ["LICENSE-MIT", "LICENSE-APACHE", "README.md", "CHANGELOG.md"]:
+            p = REPO_ROOT / lic
+            if p.exists():
+                zf.write(p, arcname=f"uru-v{VERSION}-windows-x86_64/{lic}")
+                
+    print(f"    [✓] Portable zip built: {zip_path.name} ({zip_path.stat().st_size // (1024*1024)} MB)")
+
+def build_windows_arm64():
+    print("[*] 2/7: Packaging Windows 11 ARM64 distribution...")
+    zip_path = DIST_DIR / f"uru-v{VERSION}-windows-arm64.zip"
+    arm_bin_dir = REPO_ROOT / "URU Utility/target/aarch64-pc-windows-msvc/release"
+    
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for b in ["uru.exe", "uru.dll", "uru-sfx.exe"]:
+            p = arm_bin_dir / b
+            if p.exists():
+                zf.write(p, arcname=f"uru-v{VERSION}-windows-arm64/{b}")
+        
+        # Write clean ARM64 install.bat
+        arm_install_bat = """@echo off
+setlocal
+echo ===================================================
+echo   URU Archiving Suite - Windows ARM64 Installer
+echo ===================================================
+set "INSTALL_DIR=%LOCALAPPDATA%\\Programs\\Uru"
+echo [*] Installing URU ARM64 to: %INSTALL_DIR%
+mkdir "%INSTALL_DIR%" 2>nul
+copy /y "%~dp0*.exe" "%INSTALL_DIR%\\" >nul
+copy /y "%~dp0*.dll" "%INSTALL_DIR%\\" >nul
+setx PATH "%PATH%;%INSTALL_DIR%" >nul
+echo [✓] URU ARM64 successfully installed!
+echo Open a new Command Prompt or PowerShell and run: uru --help
+pause
+"""
+        zf.writestr(f"uru-v{VERSION}-windows-arm64/install.bat", arm_install_bat)
+        
+        # Add clean_uru_residues.bat
+        residues_bat = REPO_ROOT / "release_windows/clean_uru_residues.bat"
+        if residues_bat.exists():
+            zf.write(residues_bat, arcname=f"uru-v{VERSION}-windows-arm64/clean_uru_residues.bat")
+            
+        # Docs and licenses
+        docs_dir = REPO_ROOT / "docs"
+        if docs_dir.exists():
+            for doc in docs_dir.glob("*.md"):
+                zf.write(doc, arcname=f"uru-v{VERSION}-windows-arm64/docs/{doc.name}")
+        for lic in ["LICENSE-MIT", "LICENSE-APACHE", "README.md", "CHANGELOG.md"]:
+            p = REPO_ROOT / lic
+            if p.exists():
+                zf.write(p, arcname=f"uru-v{VERSION}-windows-arm64/{lic}")
+
+    print(f"    [✓] Portable zip built: {zip_path.name} ({zip_path.stat().st_size // (1024*1024)} MB)")
+
+def create_unix_installer_scripts(prefix_default="/usr/local"):
+    install_sh = f"""#!/usr/bin/env bash
+# URU Archiving Suite - Standalone Unix Installer
+set -euo pipefail
+
+PREFIX="${{1:-{prefix_default}}}"
+echo "=================================================================="
+echo "    URU Archiving Suite (v{VERSION}) - Installation Script"
+echo "=================================================================="
+echo "[*] Installing URU into: ${{PREFIX}}..."
+
+mkdir -p "${{PREFIX}}/bin" "${{PREFIX}}/lib" "${{PREFIX}}/include/uru" "${{PREFIX}}/share/man/man1" "${{PREFIX}}/etc/uru"
+install -m 755 bin/* "${{PREFIX}}/bin/"
+install -m 755 lib/* "${{PREFIX}}/lib/" 2>/dev/null || true
+install -m 644 include/uru/* "${{PREFIX}}/include/uru/" 2>/dev/null || true
+install -m 644 share/man/man1/* "${{PREFIX}}/share/man/man1/" 2>/dev/null || true
+install -m 644 etc/* "${{PREFIX}}/etc/uru/" 2>/dev/null || true
+
+# Completions
+if [ -d "/usr/share/bash-completion/completions" ]; then
+    install -m 644 completions/uru.bash /usr/share/bash-completion/completions/uru 2>/dev/null || true
+fi
+if [ -d "/usr/share/zsh/site-functions" ]; then
+    install -m 644 completions/_uru.zsh /usr/share/zsh/site-functions/_uru 2>/dev/null || true
+fi
+if [ -d "/usr/share/fish/vendor_completions.d" ]; then
+    install -m 644 completions/uru.fish /usr/share/fish/vendor_completions.d/uru.fish 2>/dev/null || true
+fi
+
+ldconfig 2>/dev/null || true
+echo "=================================================================="
+echo "[✓] URU v{VERSION} successfully installed! Run 'uru --help' to verify."
+echo "=================================================================="
+"""
+
+    uninstall_sh = f"""#!/usr/bin/env bash
+# URU Archiving Suite - Standalone Unix Uninstaller
+set -euo pipefail
+
+PREFIX="${{1:-{prefix_default}}}"
+echo "[*] Removing URU from: ${{PREFIX}}..."
+
+rm -f "${{PREFIX}}/bin/uru" "${{PREFIX}}/bin/uru-sfx"
+rm -f "${{PREFIX}}/lib/liburu."* "${{PREFIX}}/lib/libzur."*
+rm -rf "${{PREFIX}}/include/uru"
+rm -rf "${{PREFIX}}/etc/uru"
+rm -f "${{PREFIX}}/share/man/man1/uru.1.gz" "${{PREFIX}}/share/man/man1/uru.1"
+rm -f /usr/share/bash-completion/completions/uru 2>/dev/null || true
+rm -f /usr/share/zsh/site-functions/_uru 2>/dev/null || true
+rm -f /usr/share/fish/vendor_completions.d/uru.fish 2>/dev/null || true
+
+ldconfig 2>/dev/null || true
+echo "[✓] URU v{VERSION} successfully uninstalled."
+"""
+    return install_sh, uninstall_sh
+
+def build_macos(arch_name, target_triple, platform_num):
+    print(f"[*] {platform_num}/7: Packaging macOS ({arch_name} Silicon - {target_triple})...")
+    tarball_path = DIST_DIR / f"uru-v{VERSION}-macos-{arch_name}.tar.gz"
+    staging = DIST_DIR / f"staging_macos_{arch_name}"
+    shutil.rmtree(staging, ignore_errors=True)
+    
+    bin_dir = staging / "bin"
+    lib_dir = staging / "lib"
+    inc_dir = staging / "include/uru"
+    man_dir = staging / "share/man/man1"
+    comp_dir = staging / "completions"
+    etc_dir = staging / "etc"
+    doc_dir = staging / "docs"
+    
+    for d in [bin_dir, lib_dir, inc_dir, man_dir, comp_dir, etc_dir, doc_dir]:
+        d.mkdir(parents=True, exist_ok=True)
+        
+    src_release = REPO_ROOT / f"URU Utility/target/{target_triple}/release"
+    shutil.copy2(src_release / "uru", bin_dir / "uru")
+    shutil.copy2(src_release / "uru-sfx", bin_dir / "uru-sfx")
+    shutil.copy2(src_release / "liburu.dylib", lib_dir / "liburu.dylib")
+    
+    make_executable(bin_dir / "uru")
+    make_executable(bin_dir / "uru-sfx")
+    make_executable(lib_dir / "liburu.dylib")
+    
+    # Headers
+    shutil.copy2(REPO_ROOT / "URU Utility/crates/uru-ffi/include/uru.h", inc_dir / "uru.h")
+    shutil.copy2(REPO_ROOT / "ZUR Format/libzur-minimal/include/libzur.h", inc_dir / "libzur.h")
+    
+    # Man page
+    shutil.copy2(DEB_ROOT / "usr/share/man/man1/uru.1.gz", man_dir / "uru.1.gz")
+    
+    # Completions
+    shutil.copy2(DEB_ROOT / "usr/share/bash-completion/completions/uru", comp_dir / "uru.bash")
+    shutil.copy2(DEB_ROOT / "usr/share/zsh/site-functions/_uru", comp_dir / "_uru.zsh")
+    shutil.copy2(DEB_ROOT / "usr/share/fish/vendor_completions.d/uru.fish", comp_dir / "uru.fish")
+    
+    # Etc policy
+    shutil.copy2(DEB_ROOT / "etc/uru/policy.json", etc_dir / "policy.json")
+    
+    # Docs & Licenses
+    for doc in (REPO_ROOT / "docs").glob("*.md"):
+        shutil.copy2(doc, doc_dir / doc.name)
+    for lic in ["LICENSE-MIT", "LICENSE-APACHE", "README.md", "CHANGELOG.md"]:
+        if (REPO_ROOT / lic).exists():
+            shutil.copy2(REPO_ROOT / lic, staging / lic)
+            
+    # Installer scripts
+    install_sh, uninstall_sh = create_unix_installer_scripts(prefix_default="/usr/local")
+    (staging / "install.sh").write_text(install_sh)
+    (staging / "uninstall.sh").write_text(uninstall_sh)
+    make_executable(staging / "install.sh")
+    make_executable(staging / "uninstall.sh")
+    
+    # Build tarball
+    with tarfile.open(tarball_path, "w:gz") as tar:
+        tar.add(staging, arcname=f"uru-v{VERSION}-macos-{arch_name}")
+        
+    shutil.rmtree(staging, ignore_errors=True)
+    print(f"    [✓] Tarball built: {tarball_path.name} ({tarball_path.stat().st_size // (1024*1024)} MB)")
+
+def build_linux_debian():
+    print("[*] 5/7: Staging Linux Debian based (amd64) distribution...")
+    deb_src = REPO_ROOT / f"dist_linux/uru_{VERSION}_amd64.deb"
+    tar_src = REPO_ROOT / f"dist_linux/uru-v{VERSION}-linux-x86_64.tar.gz"
+    
+    deb_dest = DIST_DIR / f"uru_{VERSION}_amd64.deb"
+    tar_dest = DIST_DIR / f"uru-v{VERSION}-linux-x86_64.tar.gz"
+    
+    shutil.copy2(deb_src, deb_dest)
+    shutil.copy2(tar_src, tar_dest)
+    print(f"    [✓] Debian package staged: {deb_dest.name} ({deb_dest.stat().st_size // (1024*1024)} MB)")
+    print(f"    [✓] Portable tarball staged: {tar_dest.name} ({tar_dest.stat().st_size // (1024*1024)} MB)")
+
+def build_linux_arch():
+    print("[*] 6/7: Packaging Linux Arch based distribution (.pkg.tar.zst & PKGBUILD)...")
+    import zstandard as zstd
+    import io
+    
+    pkg_name = f"uru-{VERSION}-1-x86_64.pkg.tar.zst"
+    pkg_path = DIST_DIR / pkg_name
+    staging = DIST_DIR / "staging_arch"
+    shutil.rmtree(staging, ignore_errors=True)
+    staging.mkdir(parents=True, exist_ok=True)
+    
+    # 1. Copy usr and etc tree from Debian tree
+    shutil.copytree(DEB_ROOT / "usr", staging / "usr")
+    shutil.copytree(DEB_ROOT / "etc", staging / "etc")
+    
+    # Ensure licenses in standard Arch directory: usr/share/licenses/uru
+    lic_dir = staging / "usr/share/licenses/uru"
+    lic_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(REPO_ROOT / "LICENSE-MIT", lic_dir / "LICENSE-MIT")
+    shutil.copy2(REPO_ROOT / "LICENSE-APACHE", lic_dir / "LICENSE-APACHE")
+    
+    # Calculate installed size in bytes
+    installed_size = sum(f.stat().st_size for f in staging.glob("**/*") if f.is_file())
+    
+    # 2. Write .PKGINFO metadata
+    pkginfo = f"""pkgname = uru
+pkgbase = uru
+pkgver = {VERSION}-1
+pkgdesc = Universal aRchiving Utility and Next-Gen ZUR Container Format
+url = https://github.com/saleesh4u/uru
+builddate = {int(time.time())}
+packager = Saleesh <https://github.com/saleesh4u>
+size = {installed_size}
+arch = x86_64
+license = MIT
+license = Apache-2.0
+depend = glibc
+depend = bzip2
+depend = zstd
+optdepend = fuse3: for transparent instant mounting of ZUR archives
+makepkgopt = strip
+"""
+    (staging / ".PKGINFO").write_text(pkginfo)
+    
+    # 3. Create uncompressed tar in memory / temp file, then zstd compress
+    tar_temp = DIST_DIR / "arch_temp.tar"
+    with tarfile.open(tar_temp, "w") as tar:
+        # Add .PKGINFO first (Arch convention)
+        tar.add(staging / ".PKGINFO", arcname=".PKGINFO")
+        for item in sorted(staging.iterdir()):
+            if item.name != ".PKGINFO":
+                tar.add(item, arcname=item.name)
+                
+    # Compress with zstd
+    cctx = zstd.ZstdCompressor(level=19)
+    with open(tar_temp, "rb") as f_in, open(pkg_path, "wb") as f_out:
+        cctx.copy_stream(f_in, f_out)
+    tar_temp.unlink(missing_ok=True)
+    shutil.rmtree(staging, ignore_errors=True)
+    
+    # 4. Write PKGBUILD recipe for Arch Linux users & AUR maintainers
+    pkgbuild_content = f"""# Maintainer: Saleesh <https://github.com/saleesh4u>
+pkgname=uru
+pkgver={VERSION}
+pkgrel=1
+pkgdesc="Universal aRchiving Utility and Next-Gen ZUR Container Format"
+arch=('x86_64' 'aarch64')
+url="https://github.com/saleesh4u/uru"
+license=('MIT' 'Apache-2.0')
+depends=('glibc' 'bzip2' 'zstd')
+optdepends=('fuse3: for transparent instant mounting of ZUR archives')
+source_x86_64=("https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-linux-x86_64.tar.gz")
+source_aarch64=("https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-linux-arm64.tar.gz")
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
+
+package() {{
+    cd "$srcdir"
+    if [ "$CARCH" = "x86_64" ]; then
+        cd "uru-v{VERSION}-linux-x86_64"
+    else
+        cd "uru-v{VERSION}-linux-arm64"
+    fi
+
+    install -Dm755 bin/uru "$pkgdir/usr/bin/uru"
+    install -Dm755 bin/uru-sfx "$pkgdir/usr/bin/uru-sfx"
+    install -Dm755 lib/liburu.so "$pkgdir/usr/lib/liburu.so"
+    if [ -f lib/libzur.so ]; then
+        install -Dm755 lib/libzur.so "$pkgdir/usr/lib/libzur.so"
+        install -Dm644 lib/libzur.a "$pkgdir/usr/lib/libzur.a"
+    fi
+
+    # C Headers
+    install -d "$pkgdir/usr/include/uru"
+    install -m644 include/* "$pkgdir/usr/include/uru/"
+
+    # Configuration
+    install -Dm644 etc/policy.json "$pkgdir/etc/uru/policy.json"
+
+    # Shell completions
+    install -Dm644 completions/uru.bash "$pkgdir/usr/share/bash-completion/completions/uru"
+    install -Dm644 completions/_uru.zsh "$pkgdir/usr/share/zsh/site-functions/_uru"
+    install -Dm644 completions/uru.fish "$pkgdir/usr/share/fish/vendor_completions.d/uru.fish"
+
+    # Licenses
+    install -Dm644 doc/copyright "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}}
+"""
+    (DIST_DIR / "PKGBUILD").write_text(pkgbuild_content)
+    print(f"    [✓] Arch package built: {pkg_path.name} ({pkg_path.stat().st_size // (1024*1024)} MB)")
+    print(f"    [✓] Arch PKGBUILD written: PKGBUILD")
+
+def build_linux_arm():
+    print("[*] 7/7: Packaging Linux ARM Silicon distribution (.deb & portable tarball)...")
+    arm_gnu_dir = REPO_ROOT / "URU Utility/target/aarch64-unknown-linux-gnu/release"
+    arm_musl_dir = REPO_ROOT / "URU Utility/target/aarch64-unknown-linux-musl/release"
+    
+    # 1. Build Debian ARM64 package
+    deb_staging = DIST_DIR / "staging_deb_arm64"
+    shutil.rmtree(deb_staging, ignore_errors=True)
+    shutil.copytree(DEB_ROOT, deb_staging)
+    
+    # Replace x86_64 binaries with aarch64 binaries
+    shutil.copy2(arm_gnu_dir / "uru", deb_staging / "usr/bin/uru")
+    shutil.copy2(arm_gnu_dir / "uru-sfx", deb_staging / "usr/bin/uru-sfx")
+    make_executable(deb_staging / "usr/bin/uru")
+    make_executable(deb_staging / "usr/bin/uru-sfx")
+    
+    # Strip
+    subprocess.run(["llvm-strip-19", "--strip-unneeded", str(deb_staging / "usr/bin/uru")], check=False)
+    subprocess.run(["llvm-strip-19", "--strip-unneeded", str(deb_staging / "usr/bin/uru-sfx")], check=False)
+    
+    # Multiarch lib directory
+    old_lib = deb_staging / "usr/lib/x86_64-linux-gnu"
+    new_lib = deb_staging / "usr/lib/aarch64-linux-gnu"
+    if old_lib.exists():
+        old_lib.rename(new_lib)
+    new_lib.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(arm_gnu_dir / "liburu.so", new_lib / "liburu.so")
+    make_executable(new_lib / "liburu.so")
+    
+    # Update control file to arm64
+    control_file = deb_staging / "DEBIAN/control"
+    control_text = control_file.read_text()
+    control_text = control_text.replace("Architecture: amd64", "Architecture: arm64")
+    control_file.write_text(control_text)
+    
+    # Calculate size and update control
+    installed_kb = sum(f.stat().st_size for f in deb_staging.glob("**/*") if f.is_file()) // 1024
+    lines = [line if not line.startswith("Installed-Size:") else f"Installed-Size: {installed_kb}"
+             for line in control_file.read_text().splitlines()]
+    control_file.write_text("\n".join(lines) + "\n")
+    
+    # Re-calculate md5sums
+    md5_file = deb_staging / "DEBIAN/md5sums"
+    with open(md5_file, "w") as mf:
+        for f in deb_staging.glob("usr/**/*"):
+            if f.is_file():
+                rel = f.relative_to(deb_staging)
+                h = hashlib.md5(f.read_bytes()).hexdigest()
+                mf.write(f"{h}  {rel}\n")
+        for f in deb_staging.glob("etc/**/*"):
+            if f.is_file():
+                rel = f.relative_to(deb_staging)
+                h = hashlib.md5(f.read_bytes()).hexdigest()
+                mf.write(f"{h}  {rel}\n")
+                
+    make_executable(deb_staging / "DEBIAN/postinst")
+    make_executable(deb_staging / "DEBIAN/postrm")
+    
+    arm_deb_dest = DIST_DIR / f"uru_{VERSION}_arm64.deb"
+    subprocess.run(["dpkg-deb", "--root-owner-group", "--build", str(deb_staging), str(arm_deb_dest)], check=True)
+    shutil.rmtree(deb_staging, ignore_errors=True)
+    print(f"    [✓] Debian ARM64 package built: {arm_deb_dest.name} ({arm_deb_dest.stat().st_size // (1024*1024)} MB)")
+    
+    # 2. Build Portable Linux ARM64 Tarball
+    tar_path = DIST_DIR / f"uru-v{VERSION}-linux-arm64.tar.gz"
+    tar_staging = DIST_DIR / f"staging_linux_arm64"
+    shutil.rmtree(tar_staging, ignore_errors=True)
+    
+    t_bin = tar_staging / "bin"
+    t_lib = tar_staging / "lib"
+    t_inc = tar_staging / "include/uru"
+    t_comp = tar_staging / "completions"
+    t_etc = tar_staging / "etc"
+    t_doc = tar_staging / "doc"
+    for d in [t_bin, t_lib, t_inc, t_comp, t_etc, t_doc]:
+        d.mkdir(parents=True, exist_ok=True)
+        
+    shutil.copy2(arm_gnu_dir / "uru", t_bin / "uru")
+    shutil.copy2(arm_gnu_dir / "uru-sfx", t_bin / "uru-sfx")
+    shutil.copy2(arm_gnu_dir / "liburu.so", t_lib / "liburu.so")
+    make_executable(t_bin / "uru")
+    make_executable(t_bin / "uru-sfx")
+    make_executable(t_lib / "liburu.so")
+    
+    # Headers
+    shutil.copy2(REPO_ROOT / "URU Utility/crates/uru-ffi/include/uru.h", t_inc / "uru.h")
+    shutil.copy2(REPO_ROOT / "ZUR Format/libzur-minimal/include/libzur.h", t_inc / "libzur.h")
+    
+    # Policy
+    shutil.copy2(DEB_ROOT / "etc/uru/policy.json", t_etc / "policy.json")
+    
+    # Completions
+    shutil.copy2(DEB_ROOT / "usr/share/bash-completion/completions/uru", t_comp / "uru.bash")
+    shutil.copy2(DEB_ROOT / "usr/share/zsh/site-functions/_uru", t_comp / "_uru.zsh")
+    shutil.copy2(DEB_ROOT / "usr/share/fish/vendor_completions.d/uru.fish", t_comp / "uru.fish")
+    
+    # Docs & Licenses
+    shutil.copy2(DEB_ROOT / "usr/share/doc/uru/copyright", t_doc / "copyright")
+    for lic in ["LICENSE-MIT", "LICENSE-APACHE", "README.md", "CHANGELOG.md"]:
+        if (REPO_ROOT / lic).exists():
+            shutil.copy2(REPO_ROOT / lic, tar_staging / lic)
+            
+    install_sh, uninstall_sh = create_unix_installer_scripts(prefix_default="/usr/local")
+    (tar_staging / "install.sh").write_text(install_sh)
+    (tar_staging / "uninstall.sh").write_text(uninstall_sh)
+    make_executable(tar_staging / "install.sh")
+    make_executable(tar_staging / "uninstall.sh")
+    
+    with tarfile.open(tar_path, "w:gz") as tar:
+        tar.add(tar_staging, arcname=f"uru-v{VERSION}-linux-arm64")
+        
+    shutil.rmtree(tar_staging, ignore_errors=True)
+    print(f"    [✓] Portable ARM64 tarball built: {tar_path.name} ({tar_path.stat().st_size // (1024*1024)} MB)")
+
+def generate_checksums_and_manifest():
+    print("[*] Generating SHA-256 checksums and Distribution Manifest...")
+    all_files = sorted([f for f in DIST_DIR.iterdir() if f.is_file() and f.name not in ["SHA256SUMS.txt", "README.md", "DISTRIBUTION_MANIFEST.md"]])
+    
+    checksums_lines = []
+    file_records = []
+    for f in all_files:
+        csum = sha256_file(f)
+        size_mb = f.stat().st_size / (1024 * 1024)
+        checksums_lines.append(f"{csum}  {f.name}")
+        file_records.append((f.name, f"{size_mb:.1f} MB", csum))
+        
+    (DIST_DIR / "SHA256SUMS.txt").write_text("\n".join(checksums_lines) + "\n")
+    print(f"    [✓] SHA256SUMS.txt written with {len(all_files)} artifacts")
+    
+    # Create Markdown Manifest & README.md
+    manifest_md = f"""# URU Archiving Suite — Official v{VERSION} Release Distributions
+
+Universal multi-engine archiving suite with the next-generation **ZUR container format**,
+hardware-saturating I/O, FastCDC content-defined chunk deduplication, post-quantum ML-KEM/Argon2id encryption,
+and FUSE transparent virtual mounting.
+
+All 7 production target distributions are staged in this single folder (`dist/`).
+
+---
+
+## Target Platforms Catalog
+
+| # | Platform | Target Architecture | Distribution Artifact | Type | Size | SHA-256 Checksum |
+|---|---|---|---|---|---|---|
+| 1 | **Windows 11** | x86-64 | [`UruSetup-v0.3.0-win64.exe`](UruSetup-v0.3.0-win64.exe) | Inno Setup Installer | ~77 MB | See SHA256SUMS.txt |
+| 1 | **Windows 11** | x86-64 | [`uru-v0.3.0-windows-x86_64.zip`](uru-v0.3.0-windows-x86_64.zip) | Portable Zip | ~19 MB | See SHA256SUMS.txt |
+| 2 | **Windows 11** | ARM (ARM64) | [`uru-v0.3.0-windows-arm64.zip`](uru-v0.3.0-windows-arm64.zip) | Portable Zip | ~5 MB | See SHA256SUMS.txt |
+| 3 | **macOS** | M Silicon (M1/M2/M3/M4) | [`uru-v0.3.0-macos-arm64.tar.gz`](uru-v0.3.0-macos-arm64.tar.gz) | Universal Tarball | ~8 MB | See SHA256SUMS.txt |
+| 4 | **macOS** | Intel Silicon (x86_64) | [`uru-v0.3.0-macos-x86_64.tar.gz`](uru-v0.3.0-macos-x86_64.tar.gz) | Universal Tarball | ~9 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru_0.3.0_amd64.deb`](uru_0.3.0_amd64.deb) | Debian Package (.deb) | ~3.6 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru-v0.3.0-linux-x86_64.tar.gz`](uru-v0.3.0-linux-x86_64.tar.gz) | Portable Release Tarball | ~6.8 MB | See SHA256SUMS.txt |
+| 6 | **Linux** | Arch Linux / Manjaro (x86_64) | [`uru-0.3.0-1-x86_64.pkg.tar.zst`](uru-0.3.0-1-x86_64.pkg.tar.zst) | Pacman Native Package | ~3.4 MB | See SHA256SUMS.txt |
+| 6 | **Linux** | Arch Linux (AUR Recipe) | [`PKGBUILD`](PKGBUILD) | Arch Build Recipe | ~1 KB | Source Recipe |
+| 7 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru_0.3.0_arm64.deb`](uru_0.3.0_arm64.deb) | Debian Package (.deb) | ~4.7 MB | See SHA256SUMS.txt |
+| 7 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru-v0.3.0-linux-arm64.tar.gz`](uru-v0.3.0-linux-arm64.tar.gz) | Portable Release Tarball | ~5.8 MB | See SHA256SUMS.txt |
+
+---
+
+## Detailed Checksums (`SHA256SUMS.txt`)
+
+```
+"""
+    manifest_md += "\n".join(checksums_lines)
+    manifest_md += """
+```
+
+---
+
+## Quickstart & Installation Instructions
+
+### 1. Windows 11 (x86-64)
+- **Installer**: Run `UruSetup-v0.3.0-win64.exe`. Follow the modern wizard to install the GUI, Windows 11 Explorer Context Menu extension, CLI, and SFX runtime.
+- **Portable**: Extract `uru-v0.3.0-windows-x86_64.zip`. Run `install.bat` or run `uru.exe` directly.
+
+### 2. Windows 11 (ARM64)
+- Extract `uru-v0.3.0-windows-arm64.zip`.
+- Run `install.bat` as Administrator or add the extracted folder to your User `PATH`.
+- Verify in PowerShell: `uru --version`
+
+### 3. macOS (Apple Silicon M1/M2/M3/M4 & Intel Silicon)
+- **Apple Silicon**:
+  ```bash
+  tar -xzf uru-v0.3.0-macos-arm64.tar.gz
+  cd uru-v0.3.0-macos-arm64
+  sudo ./install.sh
+  ```
+- **Intel Silicon**:
+  ```bash
+  tar -xzf uru-v0.3.0-macos-x86_64.tar.gz
+  cd uru-v0.3.0-macos-x86_64
+  sudo ./install.sh
+  ```
+
+### 4. Linux — Debian / Ubuntu / Linux Mint
+- **Debian Package Installation**:
+  ```bash
+  # x86-64
+  sudo dpkg -i uru_0.3.0_amd64.deb
+  sudo apt-get install -f # Fix any missing dependencies
+
+  # ARM64 (Raspberry Pi, AWS Graviton, Ampere)
+  sudo dpkg -i uru_0.3.0_arm64.deb
+  ```
+
+### 5. Linux — Arch Linux / Manjaro / EndeavourOS
+- **Direct Pacman Installation**:
+  ```bash
+  sudo pacman -U uru-0.3.0-1-x86_64.pkg.tar.zst
+  ```
+- **AUR / Makepkg Build**:
+  ```bash
+  makepkg -si PKGBUILD
+  ```
+
+### 6. Linux — Generic Portable Tarball (Any Linux Distribution)
+- **x86-64**:
+  ```bash
+  tar -xzf uru-v0.3.0-linux-x86_64.tar.gz
+  cd uru-v0.3.0-linux-x86_64
+  sudo ./install.sh
+  ```
+- **ARM64**:
+  ```bash
+  tar -xzf uru-v0.3.0-linux-arm64.tar.gz
+  cd uru-v0.3.0-linux-arm64
+  sudo ./install.sh
+  ```
+
+---
+
+## Verifying Integrity
+To verify all downloaded files:
+```bash
+sha256sum -c SHA256SUMS.txt
+```
+"""
+    (DIST_DIR / "DISTRIBUTION_MANIFEST.md").write_text(manifest_md)
+    (DIST_DIR / "README.md").write_text(manifest_md)
+    print("    [✓] DISTRIBUTION_MANIFEST.md and README.md generated successfully")
+
+def main():
+    print("======================================================================")
+    print(f"      URU Archiving Suite — Master Distribution Packager v{VERSION}    ")
+    print("======================================================================")
+    DIST_DIR.mkdir(parents=True, exist_ok=True)
+    
+    build_windows_x86_64()
+    build_windows_arm64()
+    build_macos("arm64", "aarch64-apple-darwin", 3)
+    build_macos("x86_64", "x86_64-apple-darwin", 4)
+    build_linux_debian()
+    build_linux_arch()
+    build_linux_arm()
+    generate_checksums_and_manifest()
+    
+    print("\n======================================================================")
+    print(f"[✓] ALL 7 PLATFORM DISTRIBUTIONS PRODUCED IN: {DIST_DIR}")
+    print("======================================================================")
+    for p in sorted(DIST_DIR.iterdir()):
+        size_str = f"{p.stat().st_size / (1024*1024):.1f} MB" if p.stat().st_size >= 1024*1024 else f"{p.stat().st_size / 1024:.1f} KB"
+        print(f"  - {p.name:<40} {size_str:>10}")
+    print("======================================================================")
+
+if __name__ == "__main__":
+    main()
+

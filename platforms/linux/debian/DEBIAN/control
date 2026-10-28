@@ -7,7 +7,7 @@ Depends: libc6 (>= 2.31), libbz2-1.0
 Recommends: fuse3
 Suggests: nautilus-python
 Maintainer: Saleesh <https://github.com/saleesh4u>
-Installed-Size: 17364
+Installed-Size: 17376
 Homepage: https://github.com/saleesh4u/uru
 Description: Universal aRchiving Utility (URU) and Next-Gen ZUR Format
  Ultra-modern, memory-safe archiving suite built in Rust. Features

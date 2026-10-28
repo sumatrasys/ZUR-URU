@@ -49,7 +49,7 @@ echo [*] Purging URU context menus, CLSIDs, and ProgIDs from ALL registry hives.
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
     "$clsids = @('{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}', '{7F38A8D5-3E71-4B96-A69A-7355B8CF826E}'); " ^
     "$handlers = @('UruShellExt', 'URU'); " ^
-    "$progIds = @('URU.Archive', 'Uru.Archive.zur', 'URUzurl', 'URUzip', 'URUtarzst', 'URUtargz', 'URUtar', 'URUtgz', 'URUtzst', 'URUiso', 'URU7z', 'URUrar'); " ^
+    "$progIds = @('URU.Archive', 'URU.Archive.zur', 'Uru.Archive.zur', 'URUzurl', 'URUzip', 'URUtarzst', 'URUtargz', 'URUtar', 'URUtgz', 'URUtzst', 'URUiso', 'URU7z', 'URUrar'); " ^
     "$contextTargets = @('*', 'Directory', 'Folder', 'Drive', 'Directory\Background', 'AllFilesystemObjects'); " ^
     " " ^
     "function Remove-RegKeyTreeSafe([string]$path) { " ^

@@ -1,24 +1,65 @@
+# ==============================================================================
+# URU Archiving Suite — Professional Git Ignore Rules
+# ==============================================================================
+
+# Rust Build Outputs & Intermediates
 target/
 **/target/
-*.tmp
-*.log
-__pycache__/
-*.pyc
-*.pyo
-*.a
-*.o
-*.so
-*.dll
-*.dylib
+Cargo.lock.backup
+
+# .NET / C# / Visual Studio Intermediates
 bin/
 **/bin/
 obj/
 **/obj/
 .vs/
 *.user
-*:Zone.Identifier*
-.DS_Store
+*.suo
+*.userosscache
+*.sln.docstates
+
+# C / C++ / MSVC Compiler Intermediates
+*.a
+*.o
+*.obj
+*.so
+*.dll
+*.dylib
+*.lib
+*.res
+*.exp
+*.ilk
+*.pdb
+
+# Logs & Temporary Files
+*.tmp
+*.log
+msbuild.log
+*.bak
+*.swp
+*.swo
+
+# Python Bytecode & Environments
+__pycache__/
+*.py[cod]
+*$py.class
 *.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+env/
+ENV/
+
+# Windows & OS Metadata
+.DS_Store
+Thumbs.db
+ehthumbs.db
+desktop.ini
+*:Zone.Identifier*
+
+# Distribution & Staging Packages (Built by CI / Release pipeline)
 dist/
 build/
 dist_installer/
