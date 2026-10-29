@@ -288,8 +288,32 @@ impl AppController {
                         modified_str: "-".to_string(),
                     });
                 }
+            } else if entry.is_dir {
+                // Explicit directory entry
+                let sub_dir_name = remainder;
+                if seen_dirs.insert(sub_dir_name.to_string()) {
+                    let full_sub_path = if prefix.is_empty() {
+                        sub_dir_name.to_string()
+                    } else {
+                        format!("{}{}", prefix, sub_dir_name)
+                    };
+                    results.push(GuiEntry {
+                        name: sub_dir_name.to_string(),
+                        path: full_sub_path,
+                        is_dir: true,
+                        uncompressed_size: 0,
+                        compressed_size: 0,
+                        ratio_str: "-".to_string(),
+                        size_str: "-".to_string(),
+                        packed_str: "-".to_string(),
+                        format_name: "Folder".to_string(),
+                        risk_level: "Clean".to_string(),
+                        is_cloaked: false,
+                        modified_str: "-".to_string(),
+                    });
+                }
             } else {
-                // File or leaf directory
+                // Regular file entry
                 let ratio = if entry.uncompressed_size > 0 {
                     let comp = entry.compressed_size.unwrap_or(entry.uncompressed_size);
                     format!("{:.1}%", (comp as f64 / entry.uncompressed_size as f64) * 100.0)
