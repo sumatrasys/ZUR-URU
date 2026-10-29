@@ -6,7 +6,7 @@
 /**
  * @file uru.h
  * @brief High-Throughput URU Compression & Archive Universal C-ABI Header
- * @copyright (c) 2026 URU Project Contributors. Dual-licensed MIT/Apache-2.0.
+ * @copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and URU Project Contributors. Dual-licensed MIT/Apache-2.0.
  */
 
 #ifndef URU_H

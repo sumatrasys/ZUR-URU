@@ -14,7 +14,7 @@ mod view;
 #[derive(Parser, Debug)]
 #[command(
     name = "uru",
-    author = "URU Project Contributors",
+    author = "Saleesh (https://github.com/saleesh4u) and URU Project Contributors",
     version = "0.3.0",
     about = "Universal aRchiving Utility",
     long_about = "Universal aRchiving Utility (URU) is an ultra-modern systems utility built in Rust.\nFeatures hardware-saturating asynchronous I/O, SIMD multi-hashing, and zero-trust sandboxing.\n\nSupport Open-Source Development: https://github.com/sponsors/saleesh4u",

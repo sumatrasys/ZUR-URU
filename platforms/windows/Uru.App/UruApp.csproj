@@ -12,7 +12,7 @@
     <Company>Saleesh</Company>
     <Product>URU - Universal aRchiving Utility</Product>
     <Description>Universal aRchiving Utility</Description>
-    <Copyright>Copyright (c) 2026 URU Project Contributors. Architect: Saleesh (https://github.com/saleesh4u)</Copyright>
+    <Copyright>Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and URU Project Contributors</Copyright>
     <Version>0.3.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>

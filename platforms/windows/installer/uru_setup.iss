@@ -83,7 +83,7 @@ RestartIfNeededByRun=no
 VersionInfoVersion={#AppVersion}.0
 VersionInfoCompany={#AppPublisher}
 VersionInfoDescription={#AppName} Setup
-VersionInfoCopyright=Copyright (C) 2026 {#AppPublisher}
+VersionInfoCopyright=Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and URU Project Contributors
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

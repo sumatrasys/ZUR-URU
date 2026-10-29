@@ -4,7 +4,7 @@
 """
 URU Compression & Archive Universal Python Bindings
 High-throughput, memory-governed archive operations and silicon telemetry prober.
-Copyright (c) 2026 URU Project Contributors. Dual-licensed MIT/Apache-2.0.
+Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and URU Project Contributors. Dual-licensed MIT/Apache-2.0.
 """
 
 import ctypes
