@@ -2,12 +2,22 @@
 // Contact: https://github.com/saleesh4u
 
 use std::collections::{BTreeMap, HashSet};
+use std::fs::{self, File};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use crc32fast::Hasher as Crc32Hasher;
+use sha2::{Digest, Sha256};
 use uru_core::{ArchiveEntryInfo, ArchiveFormat, ExtractionPolicy, UruEngine};
 use uru_hardware::HardwareTopology;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BrowsingMode {
+    LocalFilesystem,
+    Archive,
+}
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct GuiEntry {
@@ -60,16 +70,77 @@ pub struct BenchmarkResult {
     pub score: u64,
 }
 
+#[derive(Debug, Clone)]
+pub struct ChecksumResult {
+    pub path: String,
+    pub size_bytes: u64,
+    pub size_str: String,
+    pub crc32: String,
+    pub sha256: String,
+    pub blake3: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct SpaceLensItem {
+    pub name: String,
+    pub path: String,
+    pub size_bytes: u64,
+    pub size_str: String,
+    pub pct_str: String,
+    pub is_dir: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct AuditSummary {
+    pub total_files: usize,
+    pub clean_files: usize,
+    pub cloaked_threats: usize,
+    pub unknown_formats: usize,
+    pub detail_report: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct EntropyReport {
+    pub overall_entropy: f64,
+    pub verdict: String,
+    pub blocks: Vec<f64>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UserSettings {
+    pub theme: ThemeMode,
+    pub ram_governor_mb: u64,
+    pub default_format: String,
+    pub thread_count: usize,
+}
+
+impl Default for UserSettings {
+    fn default() -> Self {
+        let logical = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(4);
+        Self {
+            theme: ThemeMode::ObsidianGold,
+            ram_governor_mb: 4096,
+            default_format: "ZUR".to_string(),
+            thread_count: logical,
+        }
+    }
+}
+
 pub struct AppState {
+    pub mode: BrowsingMode,
+    pub current_local_dir: PathBuf,
     pub current_archive: Option<PathBuf>,
     pub current_format: Option<ArchiveFormat>,
-    pub all_entries: Vec<ArchiveEntryInfo>,
-    pub current_dir: String,
-    pub theme: ThemeMode,
+    pub all_archive_entries: Vec<ArchiveEntryInfo>,
+    pub current_archive_sub_dir: String,
+    pub settings: UserSettings,
     pub search_query: String,
     pub total_uncompressed_bytes: u64,
     pub total_compressed_bytes: u64,
     pub hardware_status: HardwareStatus,
+    pub mounted_endpoints: Vec<(PathBuf, PathBuf)>, // (archive_path, mount_point)
 }
 
 impl Default for AppState {
@@ -84,12 +155,19 @@ impl Default for AppState {
         let ram_total_gb = topo.total_ram_bytes as f32 / (1024.0 * 1024.0 * 1024.0);
         let ram_avail_gb = topo.available_ram_bytes as f32 / (1024.0 * 1024.0 * 1024.0);
 
+        // Start local file explorer in user's home directory or current directory
+        let initial_local_dir = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")));
+
         Self {
+            mode: BrowsingMode::LocalFilesystem,
+            current_local_dir: initial_local_dir,
             current_archive: None,
             current_format: None,
-            all_entries: Vec::new(),
-            current_dir: String::new(),
-            theme: ThemeMode::ObsidianGold,
+            all_archive_entries: Vec::new(),
+            current_archive_sub_dir: String::new(),
+            settings: UserSettings::default(),
             search_query: String::new(),
             total_uncompressed_bytes: 0,
             total_compressed_bytes: 0,
@@ -100,6 +178,7 @@ impl Default for AppState {
                 total_ram_gb: ram_total_gb,
                 available_ram_gb: ram_avail_gb,
             },
+            mounted_endpoints: Vec::new(),
         }
     }
 }
@@ -116,21 +195,42 @@ impl AppController {
         }
     }
 
+    pub fn get_browsing_mode(&self) -> BrowsingMode {
+        let lock = self.state.lock().unwrap();
+        lock.mode.clone()
+    }
+
+    pub fn is_archive_mode(&self) -> bool {
+        let lock = self.state.lock().unwrap();
+        lock.mode == BrowsingMode::Archive
+    }
+
     pub fn get_hardware_status(&self) -> HardwareStatus {
         let lock = self.state.lock().unwrap();
         lock.hardware_status.clone()
     }
 
+    pub fn get_settings(&self) -> UserSettings {
+        let lock = self.state.lock().unwrap();
+        lock.settings.clone()
+    }
+
+    pub fn update_settings(&self, settings: UserSettings) {
+        let mut lock = self.state.lock().unwrap();
+        lock.settings = settings;
+    }
+
     pub fn set_theme(&self, theme: ThemeMode) {
         let mut lock = self.state.lock().unwrap();
-        lock.theme = theme;
+        lock.settings.theme = theme;
     }
 
     pub fn get_theme(&self) -> ThemeMode {
         let lock = self.state.lock().unwrap();
-        lock.theme.clone()
+        lock.settings.theme.clone()
     }
 
+    // --- ARCHIVE ENGINE INTEGRATION ---
     pub fn open_archive(&self, path: &Path) -> Result<(), String> {
         if !path.exists() {
             return Err(format!("File does not exist: {}", path.display()));
@@ -151,10 +251,11 @@ impl AppController {
         }
 
         let mut lock = self.state.lock().unwrap();
+        lock.mode = BrowsingMode::Archive;
         lock.current_archive = Some(path.to_path_buf());
         lock.current_format = Some(fmt);
-        lock.all_entries = entries;
-        lock.current_dir = String::new();
+        lock.all_archive_entries = entries;
+        lock.current_archive_sub_dir = String::new();
         lock.total_uncompressed_bytes = total_uncompressed;
         lock.total_compressed_bytes = total_compressed;
 
@@ -163,12 +264,34 @@ impl AppController {
 
     pub fn close_archive(&self) {
         let mut lock = self.state.lock().unwrap();
+        lock.mode = BrowsingMode::LocalFilesystem;
+        if let Some(arc) = &lock.current_archive {
+            if let Some(parent) = arc.parent() {
+                lock.current_local_dir = parent.to_path_buf();
+            }
+        }
         lock.current_archive = None;
         lock.current_format = None;
-        lock.all_entries.clear();
-        lock.current_dir.clear();
+        lock.all_archive_entries.clear();
+        lock.current_archive_sub_dir.clear();
         lock.total_uncompressed_bytes = 0;
         lock.total_compressed_bytes = 0;
+    }
+
+    pub fn open_local_directory(&self, path: &Path) {
+        let mut lock = self.state.lock().unwrap();
+        lock.mode = BrowsingMode::LocalFilesystem;
+        lock.current_archive = None;
+        lock.current_format = None;
+        lock.all_archive_entries.clear();
+        lock.current_archive_sub_dir.clear();
+        lock.total_uncompressed_bytes = 0;
+        lock.total_compressed_bytes = 0;
+        if path.is_dir() {
+            lock.current_local_dir = path.to_path_buf();
+        } else if let Some(parent) = path.parent() {
+            lock.current_local_dir = parent.to_path_buf();
+        }
     }
 
     pub fn get_current_archive_path(&self) -> Option<String> {
@@ -176,26 +299,67 @@ impl AppController {
         lock.current_archive.as_ref().map(|p| p.to_string_lossy().to_string())
     }
 
-    pub fn get_current_dir(&self) -> String {
+    pub fn get_current_local_dir(&self) -> PathBuf {
         let lock = self.state.lock().unwrap();
-        lock.current_dir.clone()
+        lock.current_local_dir.clone()
     }
 
-    pub fn navigate_to(&self, dir: &str) {
+    pub fn get_current_display_path(&self) -> String {
+        let lock = self.state.lock().unwrap();
+        match lock.mode {
+            BrowsingMode::LocalFilesystem => lock.current_local_dir.to_string_lossy().to_string(),
+            BrowsingMode::Archive => {
+                if lock.current_archive_sub_dir.is_empty() {
+                    "/".to_string()
+                } else {
+                    format!("/{}", lock.current_archive_sub_dir)
+                }
+            }
+        }
+    }
+
+    pub fn navigate_to(&self, target_path: &str) {
         let mut lock = self.state.lock().unwrap();
-        let cleaned = dir.trim_matches('/').to_string();
-        lock.current_dir = cleaned;
+        match lock.mode {
+            BrowsingMode::LocalFilesystem => {
+                let p = PathBuf::from(target_path);
+                if p.is_dir() {
+                    lock.current_local_dir = p;
+                }
+            }
+            BrowsingMode::Archive => {
+                let cleaned = target_path.trim_matches('/').to_string();
+                lock.current_archive_sub_dir = cleaned;
+            }
+        }
     }
 
     pub fn navigate_up(&self) {
         let mut lock = self.state.lock().unwrap();
-        if lock.current_dir.is_empty() {
-            return;
+        match lock.mode {
+            BrowsingMode::LocalFilesystem => {
+                if let Some(parent) = lock.current_local_dir.parent() {
+                    lock.current_local_dir = parent.to_path_buf();
+                }
+            }
+            BrowsingMode::Archive => {
+                if lock.current_archive_sub_dir.is_empty() {
+                    return;
+                }
+                if let Some(pos) = lock.current_archive_sub_dir.rfind('/') {
+                    lock.current_archive_sub_dir = lock.current_archive_sub_dir[..pos].to_string();
+                } else {
+                    lock.current_archive_sub_dir.clear();
+                }
+            }
         }
-        if let Some(pos) = lock.current_dir.rfind('/') {
-            lock.current_dir = lock.current_dir[..pos].to_string();
-        } else {
-            lock.current_dir.clear();
+    }
+
+    pub fn get_current_dir(&self) -> String {
+        let lock = self.state.lock().unwrap();
+        match lock.mode {
+            BrowsingMode::LocalFilesystem => lock.current_local_dir.to_string_lossy().to_string(),
+            BrowsingMode::Archive => lock.current_archive_sub_dir.clone(),
         }
     }
 
@@ -204,209 +368,609 @@ impl AppController {
         lock.search_query = q.to_string();
     }
 
+    // --- FULL FL-EDGED FILE EXPLORER & ARCHIVE TABLE ---
     pub fn get_entries_in_current_dir(&self) -> Vec<GuiEntry> {
         let lock = self.state.lock().unwrap();
-        let current_dir = &lock.current_dir;
-        let prefix = if current_dir.is_empty() {
-            String::new()
-        } else {
-            format!("{}/", current_dir)
-        };
-
         let query = lock.search_query.to_lowercase();
-        let mut seen_dirs = HashSet::new();
-        let mut results = Vec::new();
 
-        for entry in &lock.all_entries {
-            let normalized_name = entry.name.replace('\\', "/").trim_matches('/').to_string();
+        match lock.mode {
+            BrowsingMode::LocalFilesystem => {
+                let mut results = Vec::new();
+                if let Ok(read_dir) = fs::read_dir(&lock.current_local_dir) {
+                    for entry_res in read_dir.flatten() {
+                        let path = entry_res.path();
+                        let name = entry_res.file_name().to_string_lossy().to_string();
 
-            if !query.is_empty() {
-                // If search query is active, show matching items from anywhere
-                if !normalized_name.to_lowercase().contains(&query) {
-                    continue;
+                        if !query.is_empty() && !name.to_lowercase().contains(&query) {
+                            continue;
+                        }
+
+                        let is_dir = path.is_dir();
+                        let meta = entry_res.metadata().ok();
+                        let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+                        let modified_str = meta.and_then(|m| m.modified().ok())
+                            .map(|time| {
+                                let dt: chrono::DateTime<chrono::Local> = time.into();
+                                dt.format("%Y-%m-%d %H:%M").to_string()
+                            })
+                            .unwrap_or_else(|| "-".to_string());
+
+                        let format_name = if is_dir {
+                            "Folder".to_string()
+                        } else {
+                            detect_local_format(&path)
+                        };
+
+                        results.push(GuiEntry {
+                            name: name.clone(),
+                            path: path.to_string_lossy().to_string(),
+                            is_dir,
+                            uncompressed_size: size,
+                            compressed_size: size,
+                            ratio_str: "-".to_string(),
+                            size_str: if is_dir { "-".to_string() } else { format_bytes(size) },
+                            packed_str: "-".to_string(),
+                            format_name,
+                            risk_level: "Clean".to_string(),
+                            is_cloaked: false,
+                            modified_str,
+                        });
+                    }
                 }
-                let ratio = if entry.uncompressed_size > 0 {
-                    let comp = entry.compressed_size.unwrap_or(entry.uncompressed_size);
-                    format!("{:.1}%", (comp as f64 / entry.uncompressed_size as f64) * 100.0)
+
+                results.sort_by(|a, b| {
+                    if a.is_dir != b.is_dir {
+                        b.is_dir.cmp(&a.is_dir)
+                    } else {
+                        a.name.to_lowercase().cmp(&b.name.to_lowercase())
+                    }
+                });
+
+                results
+            }
+
+            BrowsingMode::Archive => {
+                let current_dir = &lock.current_archive_sub_dir;
+                let prefix = if current_dir.is_empty() {
+                    String::new()
                 } else {
-                    "-".to_string()
+                    format!("{}/", current_dir)
                 };
 
-                results.push(GuiEntry {
-                    name: normalized_name.clone(),
-                    path: normalized_name,
-                    is_dir: entry.is_dir,
-                    uncompressed_size: entry.uncompressed_size,
-                    compressed_size: entry.compressed_size.unwrap_or(entry.uncompressed_size),
-                    ratio_str: ratio,
-                    size_str: format_bytes(entry.uncompressed_size),
-                    packed_str: format_bytes(entry.compressed_size.unwrap_or(entry.uncompressed_size)),
-                    format_name: entry.format_name.clone().unwrap_or_else(|| "File".to_string()),
-                    risk_level: entry.risk_level.clone().unwrap_or_else(|| "Clean".to_string()),
-                    is_cloaked: entry.is_cloaked,
-                    modified_str: "-".to_string(),
-                });
-                continue;
-            }
+                let mut seen_dirs = HashSet::new();
+                let mut results = Vec::new();
 
-            // Normal hierarchical view
-            if !prefix.is_empty() && !normalized_name.starts_with(&prefix) {
-                continue;
-            }
+                for entry in &lock.all_archive_entries {
+                    let normalized_name = entry.name.replace('\\', "/").trim_matches('/').to_string();
 
-            let remainder = if prefix.is_empty() {
-                &normalized_name[..]
-            } else {
-                &normalized_name[prefix.len()..]
-            };
+                    if !query.is_empty() {
+                        if !normalized_name.to_lowercase().contains(&query) {
+                            continue;
+                        }
+                        let ratio = if entry.uncompressed_size > 0 {
+                            let comp = entry.compressed_size.unwrap_or(entry.uncompressed_size);
+                            format!("{:.1}%", (comp as f64 / entry.uncompressed_size as f64) * 100.0)
+                        } else {
+                            "-".to_string()
+                        };
 
-            if remainder.is_empty() {
-                continue;
-            }
+                        results.push(GuiEntry {
+                            name: normalized_name.clone(),
+                            path: normalized_name,
+                            is_dir: entry.is_dir,
+                            uncompressed_size: entry.uncompressed_size,
+                            compressed_size: entry.compressed_size.unwrap_or(entry.uncompressed_size),
+                            ratio_str: ratio,
+                            size_str: format_bytes(entry.uncompressed_size),
+                            packed_str: format_bytes(entry.compressed_size.unwrap_or(entry.uncompressed_size)),
+                            format_name: entry.format_name.clone().unwrap_or_else(|| "File".to_string()),
+                            risk_level: entry.risk_level.clone().unwrap_or_else(|| "Clean".to_string()),
+                            is_cloaked: entry.is_cloaked,
+                            modified_str: "-".to_string(),
+                        });
+                        continue;
+                    }
 
-            if let Some(slash_idx) = remainder.find('/') {
-                // Subdirectory
-                let sub_dir_name = &remainder[..slash_idx];
-                if seen_dirs.insert(sub_dir_name.to_string()) {
-                    let full_sub_path = if prefix.is_empty() {
-                        sub_dir_name.to_string()
+                    if !prefix.is_empty() && !normalized_name.starts_with(&prefix) {
+                        continue;
+                    }
+
+                    let remainder = if prefix.is_empty() {
+                        &normalized_name[..]
                     } else {
-                        format!("{}{}", prefix, sub_dir_name)
+                        &normalized_name[prefix.len()..]
                     };
-                    results.push(GuiEntry {
-                        name: sub_dir_name.to_string(),
-                        path: full_sub_path,
-                        is_dir: true,
-                        uncompressed_size: 0,
-                        compressed_size: 0,
-                        ratio_str: "-".to_string(),
-                        size_str: "-".to_string(),
-                        packed_str: "-".to_string(),
-                        format_name: "Folder".to_string(),
-                        risk_level: "Clean".to_string(),
-                        is_cloaked: false,
-                        modified_str: "-".to_string(),
-                    });
-                }
-            } else if entry.is_dir {
-                // Explicit directory entry
-                let sub_dir_name = remainder;
-                if seen_dirs.insert(sub_dir_name.to_string()) {
-                    let full_sub_path = if prefix.is_empty() {
-                        sub_dir_name.to_string()
-                    } else {
-                        format!("{}{}", prefix, sub_dir_name)
-                    };
-                    results.push(GuiEntry {
-                        name: sub_dir_name.to_string(),
-                        path: full_sub_path,
-                        is_dir: true,
-                        uncompressed_size: 0,
-                        compressed_size: 0,
-                        ratio_str: "-".to_string(),
-                        size_str: "-".to_string(),
-                        packed_str: "-".to_string(),
-                        format_name: "Folder".to_string(),
-                        risk_level: "Clean".to_string(),
-                        is_cloaked: false,
-                        modified_str: "-".to_string(),
-                    });
-                }
-            } else {
-                // Regular file entry
-                let ratio = if entry.uncompressed_size > 0 {
-                    let comp = entry.compressed_size.unwrap_or(entry.uncompressed_size);
-                    format!("{:.1}%", (comp as f64 / entry.uncompressed_size as f64) * 100.0)
-                } else {
-                    "-".to_string()
-                };
 
-                results.push(GuiEntry {
-                    name: remainder.to_string(),
-                    path: normalized_name,
-                    is_dir: entry.is_dir,
-                    uncompressed_size: entry.uncompressed_size,
-                    compressed_size: entry.compressed_size.unwrap_or(entry.uncompressed_size),
-                    ratio_str: ratio,
-                    size_str: format_bytes(entry.uncompressed_size),
-                    packed_str: format_bytes(entry.compressed_size.unwrap_or(entry.uncompressed_size)),
-                    format_name: entry.format_name.clone().unwrap_or_else(|| {
-                        if entry.is_dir { "Folder".to_string() } else { "File".to_string() }
-                    }),
-                    risk_level: entry.risk_level.clone().unwrap_or_else(|| "Clean".to_string()),
-                    is_cloaked: entry.is_cloaked,
-                    modified_str: "-".to_string(),
+                    if remainder.is_empty() {
+                        continue;
+                    }
+
+                    if let Some(slash_idx) = remainder.find('/') {
+                        let sub_dir_name = &remainder[..slash_idx];
+                        if seen_dirs.insert(sub_dir_name.to_string()) {
+                            let full_sub_path = if prefix.is_empty() {
+                                sub_dir_name.to_string()
+                            } else {
+                                format!("{}{}", prefix, sub_dir_name)
+                            };
+                            results.push(GuiEntry {
+                                name: sub_dir_name.to_string(),
+                                path: full_sub_path,
+                                is_dir: true,
+                                uncompressed_size: 0,
+                                compressed_size: 0,
+                                ratio_str: "-".to_string(),
+                                size_str: "-".to_string(),
+                                packed_str: "-".to_string(),
+                                format_name: "Folder".to_string(),
+                                risk_level: "Clean".to_string(),
+                                is_cloaked: false,
+                                modified_str: "-".to_string(),
+                            });
+                        }
+                    } else if entry.is_dir {
+                        let sub_dir_name = remainder;
+                        if seen_dirs.insert(sub_dir_name.to_string()) {
+                            let full_sub_path = if prefix.is_empty() {
+                                sub_dir_name.to_string()
+                            } else {
+                                format!("{}{}", prefix, sub_dir_name)
+                            };
+                            results.push(GuiEntry {
+                                name: sub_dir_name.to_string(),
+                                path: full_sub_path,
+                                is_dir: true,
+                                uncompressed_size: 0,
+                                compressed_size: 0,
+                                ratio_str: "-".to_string(),
+                                size_str: "-".to_string(),
+                                packed_str: "-".to_string(),
+                                format_name: "Folder".to_string(),
+                                risk_level: "Clean".to_string(),
+                                is_cloaked: false,
+                                modified_str: "-".to_string(),
+                            });
+                        }
+                    } else {
+                        let ratio = if entry.uncompressed_size > 0 {
+                            let comp = entry.compressed_size.unwrap_or(entry.uncompressed_size);
+                            format!("{:.1}%", (comp as f64 / entry.uncompressed_size as f64) * 100.0)
+                        } else {
+                            "-".to_string()
+                        };
+
+                        results.push(GuiEntry {
+                            name: remainder.to_string(),
+                            path: normalized_name,
+                            is_dir: entry.is_dir,
+                            uncompressed_size: entry.uncompressed_size,
+                            compressed_size: entry.compressed_size.unwrap_or(entry.uncompressed_size),
+                            ratio_str: ratio,
+                            size_str: format_bytes(entry.uncompressed_size),
+                            packed_str: format_bytes(entry.compressed_size.unwrap_or(entry.uncompressed_size)),
+                            format_name: entry.format_name.clone().unwrap_or_else(|| "File".to_string()),
+                            risk_level: entry.risk_level.clone().unwrap_or_else(|| "Clean".to_string()),
+                            is_cloaked: entry.is_cloaked,
+                            modified_str: "-".to_string(),
+                        });
+                    }
+                }
+
+                results.sort_by(|a, b| {
+                    if a.is_dir != b.is_dir {
+                        b.is_dir.cmp(&a.is_dir)
+                    } else {
+                        a.name.to_lowercase().cmp(&b.name.to_lowercase())
+                    }
                 });
+
+                results
             }
         }
-
-        // Sort: directories first, then alphabetically
-        results.sort_by(|a, b| {
-            if a.is_dir != b.is_dir {
-                b.is_dir.cmp(&a.is_dir)
-            } else {
-                a.name.to_lowercase().cmp(&b.name.to_lowercase())
-            }
-        });
-
-        results
     }
 
     pub fn get_folder_tree(&self) -> Vec<FolderNode> {
         let lock = self.state.lock().unwrap();
-        let mut dirs = BTreeMap::new();
-        dirs.insert(String::new(), ("Archive Root".to_string(), 0usize));
 
-        for entry in &lock.all_entries {
-            let norm = entry.name.replace('\\', "/");
-            let mut parts = norm.split('/').collect::<Vec<_>>();
-            if !entry.is_dir && !parts.is_empty() {
-                parts.pop();
+        match lock.mode {
+            BrowsingMode::LocalFilesystem => {
+                let mut nodes = Vec::new();
+                nodes.push(FolderNode {
+                    name: "Root (/)".to_string(),
+                    path: "/".to_string(),
+                    depth: 0,
+                    has_children: true,
+                    is_expanded: true,
+                });
+
+                if let Some(home) = std::env::var_os("HOME") {
+                    let home_str = home.to_string_lossy().to_string();
+                    nodes.push(FolderNode {
+                        name: "Home (~/ )".to_string(),
+                        path: home_str.clone(),
+                        depth: 1,
+                        has_children: true,
+                        is_expanded: true,
+                    });
+
+                    // Subfolders in home
+                    if let Ok(entries) = fs::read_dir(&home) {
+                        for e in entries.flatten() {
+                            if let Ok(ft) = e.file_type() {
+                                if ft.is_dir() {
+                                    let name = e.file_name().to_string_lossy().to_string();
+                                    if !name.starts_with('.') {
+                                        nodes.push(FolderNode {
+                                            name,
+                                            path: e.path().to_string_lossy().to_string(),
+                                            depth: 2,
+                                            has_children: false,
+                                            is_expanded: false,
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                for sys in &["/tmp", "/etc", "/var", "/mnt"] {
+                    if Path::new(sys).exists() {
+                        nodes.push(FolderNode {
+                            name: sys.trim_start_matches('/').to_string(),
+                            path: sys.to_string(),
+                            depth: 1,
+                            has_children: false,
+                            is_expanded: false,
+                        });
+                    }
+                }
+
+                nodes
             }
 
-            let mut current = String::new();
-            for (idx, part) in parts.iter().enumerate() {
-                if part.is_empty() {
-                    continue;
+            BrowsingMode::Archive => {
+                let mut dirs = BTreeMap::new();
+                dirs.insert(String::new(), ("Archive Root".to_string(), 0usize));
+
+                for entry in &lock.all_archive_entries {
+                    let norm = entry.name.replace('\\', "/");
+                    let mut parts = norm.split('/').collect::<Vec<_>>();
+                    if !entry.is_dir && !parts.is_empty() {
+                        parts.pop();
+                    }
+
+                    let mut current = String::new();
+                    for (idx, part) in parts.iter().enumerate() {
+                        if part.is_empty() {
+                            continue;
+                        }
+                        if !current.is_empty() {
+                            current.push('/');
+                        }
+                        current.push_str(part);
+                        dirs.entry(current.clone()).or_insert_with(|| (part.to_string(), idx + 1));
+                    }
                 }
-                if !current.is_empty() {
-                    current.push('/');
+
+                let mut nodes = Vec::new();
+                for (path, (name, depth)) in dirs {
+                    nodes.push(FolderNode {
+                        name,
+                        path,
+                        depth,
+                        has_children: true,
+                        is_expanded: true,
+                    });
                 }
-                current.push_str(part);
-                dirs.entry(current.clone()).or_insert_with(|| (part.to_string(), idx + 1));
+                nodes
             }
         }
-
-        let mut nodes = Vec::new();
-        for (path, (name, depth)) in dirs {
-            nodes.push(FolderNode {
-                name,
-                path,
-                depth,
-                has_children: true,
-                is_expanded: true,
-            });
-        }
-        nodes
     }
 
     pub fn get_status_summary(&self) -> (usize, String, String, String) {
         let lock = self.state.lock().unwrap();
-        let count = lock.all_entries.len();
-        let uncompressed = format_bytes(lock.total_uncompressed_bytes);
-        let compressed = format_bytes(lock.total_compressed_bytes);
-        let ratio = if lock.total_uncompressed_bytes > 0 {
-            format!(
-                "{:.1}%",
-                (lock.total_compressed_bytes as f64 / lock.total_uncompressed_bytes as f64) * 100.0
-            )
-        } else {
-            "100.0%".to_string()
-        };
+        match lock.mode {
+            BrowsingMode::LocalFilesystem => {
+                let count = fs::read_dir(&lock.current_local_dir)
+                    .map(|d| d.count())
+                    .unwrap_or(0);
+                (count, "Local Filesystem".to_string(), "-".to_string(), "Live Explorer".to_string())
+            }
+            BrowsingMode::Archive => {
+                let count = lock.all_archive_entries.len();
+                let uncompressed = format_bytes(lock.total_uncompressed_bytes);
+                let compressed = format_bytes(lock.total_compressed_bytes);
+                let ratio = if lock.total_uncompressed_bytes > 0 {
+                    format!(
+                        "{:.1}%",
+                        (lock.total_compressed_bytes as f64 / lock.total_uncompressed_bytes as f64) * 100.0
+                    )
+                } else {
+                    "100.0%".to_string()
+                };
 
-        (count, uncompressed, compressed, ratio)
+                (count, uncompressed, compressed, ratio)
+            }
+        }
     }
 
+    // --- CHECKUMS & HASHES (CRC-32, SHA-256, BLAKE3) ---
+    pub fn compute_checksums(&self, path: &Path) -> Result<ChecksumResult, String> {
+        let mut file = File::open(path).map_err(|e| format!("Failed to open file: {}", e))?;
+        let meta = file.metadata().map_err(|e| format!("Failed to read metadata: {}", e))?;
+        let size_bytes = meta.len();
+
+        let mut crc_hasher = Crc32Hasher::new();
+        let mut sha_hasher = Sha256::new();
+        let mut blake_hasher = blake3::Hasher::new();
+
+        let mut buf = [0u8; 65536];
+        loop {
+            let n = file.read(&mut buf).map_err(|e| format!("Read error: {}", e))?;
+            if n == 0 {
+                break;
+            }
+            let chunk = &buf[..n];
+            crc_hasher.update(chunk);
+            sha_hasher.update(chunk);
+            blake_hasher.update(chunk);
+        }
+
+        let crc = format!("{:08X}", crc_hasher.finalize());
+        let sha = format!("{:x}", sha_hasher.finalize());
+        let blk = blake_hasher.finalize().to_hex().to_string();
+
+        Ok(ChecksumResult {
+            path: path.to_string_lossy().to_string(),
+            size_bytes,
+            size_str: format_bytes(size_bytes),
+            crc32: crc,
+            sha256: sha,
+            blake3: blk,
+        })
+    }
+
+    // --- SPACELENS (VISUAL DISK & ARCHIVE SIZES) ---
+    pub fn compute_spacelens(&self) -> Vec<SpaceLensItem> {
+        let lock = self.state.lock().unwrap();
+        let mut items = Vec::new();
+
+        match lock.mode {
+            BrowsingMode::LocalFilesystem => {
+                let mut total_vol = 0u64;
+                if let Ok(read_dir) = fs::read_dir(&lock.current_local_dir) {
+                    for e in read_dir.flatten() {
+                        let path = e.path();
+                        let name = e.file_name().to_string_lossy().to_string();
+                        let is_dir = path.is_dir();
+                        let size = e.metadata().map(|m| m.len()).unwrap_or(0);
+                        total_vol += size;
+                        items.push((name, path.to_string_lossy().to_string(), size, is_dir));
+                    }
+                }
+                items.sort_by(|a, b| b.2.cmp(&a.2));
+                items.into_iter().take(15).map(|(name, p, sz, is_d)| {
+                    let pct = if total_vol > 0 {
+                        format!("{:.1}%", (sz as f64 / total_vol as f64) * 100.0)
+                    } else {
+                        "0.0%".to_string()
+                    };
+                    SpaceLensItem {
+                        name,
+                        path: p,
+                        size_bytes: sz,
+                        size_str: format_bytes(sz),
+                        pct_str: pct,
+                        is_dir: is_d,
+                    }
+                }).collect()
+            }
+            BrowsingMode::Archive => {
+                let total = lock.total_uncompressed_bytes;
+                let mut entries = lock.all_archive_entries.clone();
+                entries.sort_by(|a, b| b.uncompressed_size.cmp(&a.uncompressed_size));
+                entries.into_iter().take(15).map(|e| {
+                    let pct = if total > 0 {
+                        format!("{:.1}%", (e.uncompressed_size as f64 / total as f64) * 100.0)
+                    } else {
+                        "0.0%".to_string()
+                    };
+                    SpaceLensItem {
+                        name: e.name.clone(),
+                        path: e.name,
+                        size_bytes: e.uncompressed_size,
+                        size_str: format_bytes(e.uncompressed_size),
+                        pct_str: pct,
+                        is_dir: e.is_dir,
+                    }
+                }).collect()
+            }
+        }
+    }
+
+    // --- SHANNON BYTE ENTROPY VISUALIZER ---
+    pub fn compute_entropy(&self, path: &Path) -> Result<EntropyReport, String> {
+        let mut file = File::open(path).map_err(|e| format!("Cannot open file: {}", e))?;
+        let meta = file.metadata().map_err(|e| format!("Metadata error: {}", e))?;
+        let size = meta.len();
+
+        if size == 0 {
+            return Ok(EntropyReport {
+                overall_entropy: 0.0,
+                verdict: "Empty file (0.00 bits/byte)".to_string(),
+                blocks: vec![0.0; 10],
+            });
+        }
+
+        let mut counts = [0u64; 256];
+        let mut total_read = 0u64;
+        let mut buf = [0u8; 65536];
+
+        let block_step = (size / 10).max(1);
+        let mut blocks = Vec::with_capacity(10);
+
+        for block_idx in 0..10 {
+            let offset = (block_idx as u64) * block_step;
+            if offset < size {
+                let _ = file.seek(SeekFrom::Start(offset));
+                let read_sz = ((size - offset).min(65536)) as usize;
+                let mut sample_buf = vec![0u8; read_sz];
+                if let Ok(n) = file.read(&mut sample_buf) {
+                    if n > 0 {
+                        let mut block_counts = [0u64; 256];
+                        for &b in &sample_buf[..n] {
+                            block_counts[b as usize] += 1;
+                        }
+                        let mut blk_ent = 0.0;
+                        for &c in &block_counts {
+                            if c > 0 {
+                                let p = (c as f64) / (n as f64);
+                                blk_ent -= p * p.log2();
+                            }
+                        }
+                        blocks.push(blk_ent);
+                    } else {
+                        blocks.push(0.0);
+                    }
+                } else {
+                    blocks.push(0.0);
+                }
+            } else {
+                blocks.push(0.0);
+            }
+        }
+
+        let _ = file.seek(SeekFrom::Start(0));
+        while let Ok(n) = file.read(&mut buf) {
+            if n == 0 {
+                break;
+            }
+            total_read += n as u64;
+            for &byte in &buf[..n] {
+                counts[byte as usize] += 1;
+            }
+        }
+
+        let mut entropy = 0.0;
+        for &count in &counts {
+            if count > 0 {
+                let p = (count as f64) / (total_read as f64);
+                entropy -= p * p.log2();
+            }
+        }
+
+        let verdict = if entropy > 7.9 {
+            format!("{:.2} bits/byte — High Density (Encrypted or Maximum Compressed)", entropy)
+        } else if entropy > 7.0 {
+            format!("{:.2} bits/byte — Compressed Stream / Media", entropy)
+        } else if entropy > 5.0 {
+            format!("{:.2} bits/byte — Structured Binary or Document", entropy)
+        } else {
+            format!("{:.2} bits/byte — Low Density (Plaintext or Highly Repetitive)", entropy)
+        };
+
+        Ok(EntropyReport {
+            overall_entropy: entropy,
+            verdict,
+            blocks,
+        })
+    }
+
+    // --- SECURITY & PRONOM AUDIT ---
+    pub fn run_security_audit(&self) -> Result<AuditSummary, String> {
+        let lock = self.state.lock().unwrap();
+        match &lock.current_archive {
+            Some(arc) => {
+                let report = UruEngine::audit_archive(arc)
+                    .map_err(|e| format!("Audit error: {:?}", e))?;
+                let cloaked = report.compliance.cloaked_threats_count;
+                let total = report.total_files;
+                let clean = total.saturating_sub(cloaked);
+                let unknown = 0;
+
+                let summary = format!(
+                    "Scanned {} files.\nIntegrity: {}\nCloaked Malware Threats: {}\nPreservation Health: {}/100\nZero-Trust Storage Compliance: {}",
+                    total,
+                    if cloaked == 0 { "CLEAN" } else { "THREAT DETECTED" },
+                    cloaked,
+                    report.preservation.health_score,
+                    if report.compliance.is_compliant_for_unencrypted_storage { "PASSED" } else { "RESTRICTED / ENCRYPTION REQUIRED" }
+                );
+
+                Ok(AuditSummary {
+                    total_files: total,
+                    clean_files: clean,
+                    cloaked_threats: cloaked,
+                    unknown_formats: unknown,
+                    detail_report: summary,
+                })
+            }
+            None => {
+                // Audit files in current local directory
+                let mut total = 0;
+                let mut cloaked = 0;
+                if let Ok(entries) = fs::read_dir(&lock.current_local_dir) {
+                    for e in entries.flatten() {
+                        if let Ok(ft) = e.file_type() {
+                            if ft.is_file() {
+                                total += 1;
+                                let name = e.file_name().to_string_lossy().to_string();
+                                if name.ends_with(".exe") && (name.contains(".pdf.") || name.contains(".png.")) {
+                                    cloaked += 1;
+                                }
+                            }
+                        }
+                    }
+                }
+                let summary = format!("Local Directory Audit: {} files scanned. Cloaked threats: {}.", total, cloaked);
+                Ok(AuditSummary {
+                    total_files: total,
+                    clean_files: total.saturating_sub(cloaked),
+                    cloaked_threats: cloaked,
+                    unknown_formats: 0,
+                    detail_report: summary,
+                })
+            }
+        }
+    }
+
+    // --- FUSE INSTANT MOUNT ---
+    pub fn mount_archive(&self, archive_path: &Path, mount_dir: &Path) -> Result<(), String> {
+        if !archive_path.exists() {
+            return Err("Archive does not exist".to_string());
+        }
+        fs::create_dir_all(mount_dir).map_err(|e| format!("Failed to create mount directory: {}", e))?;
+
+        // Launch uru mount as background daemon
+        let status = std::process::Command::new("uru")
+            .arg("mount")
+            .arg(archive_path)
+            .arg(mount_dir)
+            .spawn();
+
+        match status {
+            Ok(_) => {
+                let mut lock = self.state.lock().unwrap();
+                lock.mounted_endpoints.push((archive_path.to_path_buf(), mount_dir.to_path_buf()));
+                Ok(())
+            }
+            Err(e) => Err(format!("Failed to mount via FUSE: {}", e)),
+        }
+    }
+
+    pub fn unmount_archive(&self, mount_dir: &Path) -> Result<(), String> {
+        let _ = std::process::Command::new("fusermount")
+            .arg("-u")
+            .arg(mount_dir)
+            .status();
+
+        let mut lock = self.state.lock().unwrap();
+        lock.mounted_endpoints.retain(|(_, m)| m != mount_dir);
+        Ok(())
+    }
+
+    // --- ACTIONS ---
     pub fn extract_all(&self, dest_dir: &Path, password: Option<&str>) -> Result<(), String> {
         let lock = self.state.lock().unwrap();
         let archive_path = match &lock.current_archive {
@@ -475,8 +1039,7 @@ impl AppController {
 
     pub fn run_benchmark(&self) -> BenchmarkResult {
         let start = Instant::now();
-        // Generate pseudo-random repetitive data to simulate multi-core compression
-        let mut sample_data = Vec::with_capacity(16 * 1024 * 1024); // 16 MB
+        let mut sample_data = Vec::with_capacity(16 * 1024 * 1024);
         for i in 0..16 * 1024 * 1024 {
             sample_data.push(((i ^ (i >> 8)) & 0xFF) as u8);
         }
@@ -498,6 +1061,39 @@ impl AppController {
     }
 }
 
+fn detect_local_format(path: &Path) -> String {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_lowercase();
+    if name.ends_with(".zur") {
+        "Next-Gen ZUR Container".to_string()
+    } else if name.ends_with(".zip") {
+        "ZIP Archive".to_string()
+    } else if name.ends_with(".tar.gz") || name.ends_with(".tgz") {
+        "Gzip Tarball".to_string()
+    } else if name.ends_with(".tar.zst") || name.ends_with(".tzst") {
+        "Zstandard Tarball".to_string()
+    } else if name.ends_with(".tar") {
+        "POSIX Tarball".to_string()
+    } else if name.ends_with(".7z") {
+        "7-Zip Archive".to_string()
+    } else if name.ends_with(".rar") {
+        "RAR Archive".to_string()
+    } else if name.ends_with(".png") || name.ends_with(".jpg") || name.ends_with(".jpeg") {
+        "Raster Image".to_string()
+    } else if name.ends_with(".txt") || name.ends_with(".md") {
+        "Plain Text Document".to_string()
+    } else if name.ends_with(".rs") || name.ends_with(".c") || name.ends_with(".py") {
+        "Source Code File".to_string()
+    } else if name.ends_with(".pdf") {
+        "PDF Document".to_string()
+    } else if name.ends_with(".deb") {
+        "Debian Binary Package".to_string()
+    } else if name.ends_with(".sh") || name.ends_with(".so") {
+        "UNIX Binary / Script".to_string()
+    } else {
+        "File".to_string()
+    }
+}
+
 fn format_bytes(bytes: u64) -> String {
     const KB: u64 = 1024;
     const MB: u64 = 1024 * KB;
@@ -513,4 +1109,3 @@ fn format_bytes(bytes: u64) -> String {
         format!("{} B", bytes)
     }
 }
-

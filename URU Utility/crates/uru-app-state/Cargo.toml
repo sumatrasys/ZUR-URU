@@ -16,5 +16,9 @@ anyhow = "1.0"
 thiserror = "1.0"
 rfd = "0.15"
 zstd = "0.13"
+crc32fast = "1.4"
+sha2 = "0.10"
+blake3 = "1.5"
+chrono = "0.4"
 
 

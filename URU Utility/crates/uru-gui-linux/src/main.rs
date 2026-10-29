@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use slint::{ComponentHandle, ModelRc, VecModel};
-use uru_app_state::AppController;
+use uru_app_state::{AppController, ThemeMode};
 
 slint::include_modules!();
 
@@ -18,7 +18,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     app.set_simd_badge_text(hw.simd_badge.into());
     app.set_ram_badge_text(hw.ram_governor_badge.into());
 
-    // 2. Helper to refresh the UI table and folders
+    // 2. Refresh helper for dual-mode explorer & status
     let refresh_view = {
         let app_weak = app.as_weak();
         let controller = controller.clone();
@@ -28,9 +28,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 None => return,
             };
 
-            let current_dir = controller.get_current_dir();
-            let current_archive = controller.get_current_archive_path().unwrap_or_default();
+            let is_arc = controller.is_archive_mode();
+            app.set_is_archive_mode(is_arc);
 
+            let current_archive = controller.get_current_archive_path().unwrap_or_default();
             let archive_filename = if !current_archive.is_empty() {
                 Path::new(&current_archive)
                     .file_name()
@@ -38,18 +39,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .unwrap_or(&current_archive)
                     .to_string()
             } else {
-                "No archive opened".to_string()
+                "Local Disk Explorer".to_string()
             };
-
             app.set_current_archive_name(archive_filename.into());
-            let display_path = if current_dir.is_empty() {
-                "/".to_string()
-            } else {
-                format!("/{}", current_dir)
-            };
+
+            let display_path = controller.get_current_display_path();
             app.set_current_path_display(display_path.into());
 
-            // Populate entries
+            // Populate table entries
             let raw_entries = controller.get_entries_in_current_dir();
             let table_model = Rc::new(VecModel::default());
 
@@ -84,14 +81,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let (count, uncomp, comp, ratio) = controller.get_status_summary();
             app.set_status_items(format!("{} Items", count).into());
             app.set_status_size(format!("Size: {}", uncomp).into());
-            app.set_status_packed(format!("Packed: {}", comp).into());
-            app.set_status_ratio(format!("Ratio: {}", ratio).into());
+            app.set_status_packed(if is_arc { format!("Packed: {}", comp) } else { "Local Disk".to_string() }.into());
+            app.set_status_ratio(if is_arc { format!("Ratio: {}", ratio) } else { "Read/Write".to_string() }.into());
 
             // Build Info Modal Text
+            let cur_arc_name = if !current_archive.is_empty() {
+                Path::new(&current_archive).file_name().and_then(|n| n.to_str()).unwrap_or("Archive").to_string()
+            } else {
+                "Local Filesystem".to_string()
+            };
+            let cur_arc_path = if !current_archive.is_empty() {
+                current_archive.clone()
+            } else {
+                controller.get_current_local_dir().to_string_lossy().to_string()
+            };
             let info = format!(
-                "Archive: {}\nPath: {}\nTotal Entries: {}\nUncompressed Volume: {}\nCompressed Volume: {}\nAverage Space Savings: {}\nIntegrity Engine: Ed25519 Merkle Root + BLAKE3\nPlatform: Linux (Wayland / X11 Native)",
-                if !current_archive.is_empty() { Path::new(&current_archive).file_name().and_then(|n| n.to_str()).unwrap_or("Archive") } else { "None" },
-                current_archive,
+                "Container: {}\nPath: {}\nMode: {}\nTotal Entries: {}\nUncompressed Volume: {}\nPacked Volume: {}\nSpace Savings: {}\nIntegrity Engine: Reed-Solomon GF(2^16) + BLAKE3\nPlatform: Linux Native (Slint / Wayland / X11)",
+                cur_arc_name,
+                cur_arc_path,
+                if is_arc { "Archive Container" } else { "Local Direct Explorer" },
                 count,
                 uncomp,
                 comp,
@@ -105,14 +113,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(arg) = std::env::args().nth(1) {
         let p = PathBuf::from(arg);
         if p.exists() {
-            if let Ok(()) = controller.open_archive(&p) {
-                app.set_status_message("Archive opened successfully".into());
-                refresh_view();
+            if p.is_dir() {
+                controller.open_local_directory(&p);
+            } else if let Ok(()) = controller.open_archive(&p) {
+                app.set_status_message(format!("Loaded: {}", p.display()).into());
             }
+            refresh_view();
         }
     }
 
     // 4. Connect Callbacks
+
+    // Open Archive
     {
         let controller = controller.clone();
         let refresh = refresh_view.clone();
@@ -134,11 +146,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if let Some(app) = app_weak.upgrade() {
                     match controller.open_archive(&path) {
                         Ok(()) => {
-                            app.set_status_message(format!("Loaded: {}", path.display()).into());
+                            app.set_status_message(format!("Loaded archive: {}", path.display()).into());
                             refresh();
                         }
                         Err(e) => {
-                            app.set_status_message(format!("Error: {}", e).into());
+                            app.set_status_message(format!("Error opening archive: {}", e).into());
                         }
                     }
                 }
@@ -146,30 +158,91 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
+    // Browse Local Directory
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        let app_weak = app.as_weak();
+        app.on_open_local_dir_dialog(move || {
+            let folder = rfd::FileDialog::new()
+                .set_title("Select Local Directory to Browse - URU")
+                .pick_folder();
+
+            if let Some(path) = folder {
+                controller.open_local_directory(&path);
+                if let Some(app) = app_weak.upgrade() {
+                    app.set_status_message(format!("Browsing directory: {}", path.display()).into());
+                }
+                refresh();
+            }
+        });
+    }
+
+    // Close Archive
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        let app_weak = app.as_weak();
+        app.on_close_archive_action(move || {
+            controller.close_archive();
+            if let Some(app) = app_weak.upgrade() {
+                app.set_status_message("Closed archive. Returned to local disk.".into());
+            }
+            refresh();
+        });
+    }
+
+    // Extract All Action
     {
         let controller = controller.clone();
         let app_weak = app.as_weak();
         app.on_extract_dialog(move || {
-            let folder = rfd::FileDialog::new()
-                .set_title("Select Destination Folder for Extraction")
-                .pick_folder();
+            if let Some(app) = app_weak.upgrade() {
+                let dest_str = app.get_extract_dest_path().to_string();
+                let dest = PathBuf::from(&dest_str);
+                let pwd_str = app.get_extract_password().to_string();
+                let pwd = if pwd_str.is_empty() { None } else { Some(pwd_str.as_str()) };
 
-            if let Some(dest) = folder {
-                if let Some(app) = app_weak.upgrade() {
-                    app.set_status_message("Extracting files...".into());
-                    match controller.extract_all(&dest, None) {
-                        Ok(()) => {
-                            app.set_status_message(format!("Extracted to: {}", dest.display()).into());
-                        }
-                        Err(e) => {
-                            app.set_status_message(format!("Extraction error: {}", e).into());
-                        }
+                app.set_status_message(format!("Extracting to {}...", dest.display()).into());
+                match controller.extract_all(&dest, pwd) {
+                    Ok(()) => {
+                        app.set_status_message(format!("Successfully extracted to {}", dest.display()).into());
+                    }
+                    Err(e) => {
+                        app.set_status_message(format!("Extraction error: {}", e).into());
                     }
                 }
             }
         });
     }
 
+    // Create Archive Action
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        let app_weak = app.as_weak();
+        app.on_create_archive_action(move |dest_name, format, level, password, parity| {
+            if let Some(app) = app_weak.upgrade() {
+                let out_path = PathBuf::from(dest_name.as_str());
+                let cur_dir = controller.get_current_local_dir();
+                let pwd = if password.is_empty() { None } else { Some(password.as_str()) };
+
+                app.set_status_message(format!("Creating {} archive at {}...", format, out_path.display()).into());
+                match controller.create_archive(&out_path, &[cur_dir], format.as_str(), level as u32, pwd, parity as u8) {
+                    Ok(()) => {
+                        app.set_status_message(format!("Archive created successfully: {}", out_path.display()).into());
+                        let _ = controller.open_archive(&out_path);
+                        refresh();
+                    }
+                    Err(e) => {
+                        app.set_status_message(format!("Archive creation error: {}", e).into());
+                    }
+                }
+            }
+        });
+    }
+
+    // Test Archive Integrity
     {
         let controller = controller.clone();
         let app_weak = app.as_weak();
@@ -188,6 +261,177 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
+    // Run Checksum Inspector
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_run_checksum_action(move || {
+            if let Some(app) = app_weak.upgrade() {
+                let target_path = if let Some(arc) = controller.get_current_archive_path() {
+                    PathBuf::from(arc)
+                } else {
+                    let sel = app.get_selected_index();
+                    let entries = controller.get_entries_in_current_dir();
+                    if sel >= 0 && (sel as usize) < entries.len() {
+                        controller.get_current_local_dir().join(&entries[sel as usize].name)
+                    } else if let Some(first) = entries.iter().find(|e| !e.is_dir) {
+                        controller.get_current_local_dir().join(&first.name)
+                    } else {
+                        controller.get_current_local_dir()
+                    }
+                };
+
+                match controller.compute_checksums(&target_path) {
+                    Ok(res) => {
+                        app.set_checksum_file_name(Path::new(&res.path).file_name().unwrap_or_default().to_string_lossy().to_string().into());
+                        app.set_checksum_size(res.size_str.into());
+                        app.set_checksum_crc32(res.crc32.into());
+                        app.set_checksum_sha256(res.sha256.into());
+                        app.set_checksum_blake3(res.blake3.into());
+                        app.set_show_checksum_dialog(true);
+                        app.set_status_message("Checksum calculated single-pass".into());
+                    }
+                    Err(e) => {
+                        app.set_status_message(format!("Checksum error: {}", e).into());
+                    }
+                }
+            }
+        });
+    }
+
+    // SpaceLens Volume Breakdown
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_run_spacelens_action(move || {
+            if let Some(app) = app_weak.upgrade() {
+                let items = controller.compute_spacelens();
+                let sl_model = Rc::new(VecModel::default());
+                for it in items {
+                    let pct_f = it.pct_str.trim_end_matches('%').parse::<f32>().unwrap_or(0.0) / 100.0;
+                    sl_model.push(SpaceLensSlintItem {
+                        name: it.name.into(),
+                        size_str: it.size_str.into(),
+                        pct_str: it.pct_str.into(),
+                        pct_val: pct_f,
+                        is_dir: it.is_dir,
+                    });
+                }
+                app.set_spacelens_items(ModelRc::from(sl_model));
+                app.set_show_spacelens(true);
+            }
+        });
+    }
+
+    // Security & PRONOM Audit
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_run_audit_action(move || {
+            if let Some(app) = app_weak.upgrade() {
+                match controller.run_security_audit() {
+                    Ok(audit) => {
+                        app.set_audit_total(format!("{}", audit.total_files).into());
+                        app.set_audit_clean(format!("{}", audit.clean_files).into());
+                        app.set_audit_threats(format!("{}", audit.cloaked_threats).into());
+                        app.set_audit_details(audit.detail_report.into());
+                        app.set_show_audit(true);
+                    }
+                    Err(e) => {
+                        app.set_status_message(format!("Audit error: {}", e).into());
+                    }
+                }
+            }
+        });
+    }
+
+    // Shannon Byte-Entropy Visualizer
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_run_entropy_action(move || {
+            if let Some(app) = app_weak.upgrade() {
+                let target_path = if let Some(arc) = controller.get_current_archive_path() {
+                    PathBuf::from(arc)
+                } else {
+                    let sel = app.get_selected_index();
+                    let entries = controller.get_entries_in_current_dir();
+                    if sel >= 0 && (sel as usize) < entries.len() {
+                        controller.get_current_local_dir().join(&entries[sel as usize].name)
+                    } else if let Some(first) = entries.iter().find(|e| !e.is_dir) {
+                        controller.get_current_local_dir().join(&first.name)
+                    } else {
+                        controller.get_current_local_dir()
+                    }
+                };
+
+                match controller.compute_entropy(&target_path) {
+                    Ok(ent) => {
+                        app.set_entropy_file_name(Path::new(&target_path).file_name().unwrap_or_default().to_string_lossy().to_string().into());
+                        app.set_entropy_score_str(format!("{:.2} bits/byte", ent.overall_entropy).into());
+                        app.set_entropy_verdict(ent.verdict.into());
+                        let summary = ent.blocks.iter().map(|b| format!("{:.1}", b)).collect::<Vec<_>>().join("  •  ");
+                        app.set_entropy_blocks_summary(summary.into());
+                        app.set_show_entropy(true);
+                    }
+                    Err(e) => {
+                        app.set_status_message(format!("Entropy error: {}", e).into());
+                    }
+                }
+            }
+        });
+    }
+
+    // FUSE Virtual Mount Controller
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_toggle_mount_action(move || {
+            if let Some(app) = app_weak.upgrade() {
+                if let Some(arc) = controller.get_current_archive_path() {
+                    let mount_dir = PathBuf::from("/tmp/uru_mount");
+                    if app.get_mount_is_active() {
+                        let _ = controller.unmount_archive(&mount_dir);
+                        app.set_mount_is_active(false);
+                        app.set_mount_status_message("Unmounted successfully".into());
+                    } else {
+                        match controller.mount_archive(Path::new(&arc), &mount_dir) {
+                            Ok(()) => {
+                                app.set_mount_is_active(true);
+                                app.set_mount_point_path(mount_dir.to_string_lossy().to_string().into());
+                                app.set_mount_status_message(format!("Mounted at {}", mount_dir.display()).into());
+                            }
+                            Err(e) => {
+                                app.set_mount_status_message(format!("Mount error: {}", e).into());
+                            }
+                        }
+                    }
+                } else {
+                    app.set_mount_status_message("Open an archive first before mounting".into());
+                }
+            }
+        });
+    }
+
+    // Theme Switcher Action
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_change_theme_action(move |theme_idx| {
+            if let Some(app) = app_weak.upgrade() {
+                app.set_active_theme(theme_idx);
+                let theme = match theme_idx {
+                    1 => ThemeMode::MidnightEmerald,
+                    2 => ThemeMode::CyberpunkPurple,
+                    3 => ThemeMode::TitaniumSilver,
+                    _ => ThemeMode::ObsidianGold,
+                };
+                controller.set_theme(theme);
+            }
+        });
+    }
+
+    // Run Multi-Core Benchmark
     {
         let controller = controller.clone();
         let app_weak = app.as_weak();
@@ -204,6 +448,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
+    // Directory Tree Navigation
     {
         let controller = controller.clone();
         let refresh = refresh_view.clone();
@@ -213,6 +458,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
+    // Navigate Up One Level
     {
         let controller = controller.clone();
         let refresh = refresh_view.clone();
@@ -222,6 +468,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
+    // Live Search Filter
     {
         let controller = controller.clone();
         let refresh = refresh_view.clone();
@@ -231,28 +478,58 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
+    // Double-click Navigation & Smart Open
     {
         let controller = controller.clone();
         let refresh = refresh_view.clone();
-        app.on_entry_double_clicked(move |_idx| {
+        let app_weak = app.as_weak();
+        app.on_entry_double_clicked(move |idx| {
             let entries = controller.get_entries_in_current_dir();
-            if let Some(item) = entries.get(_idx as usize) {
+            if let Some(item) = entries.get(idx as usize) {
                 if item.is_dir {
                     controller.navigate_to(&item.path);
                     refresh();
+                } else {
+                    let lower = item.name.to_lowercase();
+                    if lower.ends_with(".zur")
+                        || lower.ends_with(".zip")
+                        || lower.ends_with(".tar")
+                        || lower.ends_with(".gz")
+                        || lower.ends_with(".zst")
+                        || lower.ends_with(".7z")
+                        || lower.ends_with(".rar")
+                    {
+                        let arc_path = if !controller.is_archive_mode() {
+                            controller.get_current_local_dir().join(&item.name)
+                        } else {
+                            PathBuf::from(&item.path)
+                        };
+                        if let Ok(()) = controller.open_archive(&arc_path) {
+                            if let Some(app) = app_weak.upgrade() {
+                                app.set_status_message(format!("Opened archive: {}", arc_path.display()).into());
+                            }
+                            refresh();
+                        }
+                    }
                 }
             }
         });
     }
 
+    // Donate / Support
     app.on_donate_clicked(move || {
         let _ = std::process::Command::new("xdg-open")
             .arg("https://github.com/sponsors/saleesh4u")
             .spawn();
     });
 
+    // Exit application
+    app.on_exit_app(move || {
+        std::process::exit(0);
+    });
+
+    // Initial load
     refresh_view();
     app.run()?;
     Ok(())
 }
-

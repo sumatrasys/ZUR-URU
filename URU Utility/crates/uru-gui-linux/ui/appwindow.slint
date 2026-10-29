@@ -1,6 +1,6 @@
 // Project Architect: Saleesh (https://github.com/saleesh4u)
 // Contact: https://github.com/saleesh4u
-// URU Archiving Suite - Native Linux Desktop GUI (Cosmetically Parity with Windows Fluent UI)
+// URU Archiving Suite - Native Linux Desktop GUI (Parity with Windows Desktop Fluent UI)
 
 import { ScrollView } from "std-widgets.slint";
 
@@ -22,26 +22,38 @@ export struct FolderItem {
     depth: int,
 }
 
+export struct SpaceLensSlintItem {
+    name: string,
+    size_str: string,
+    pct_str: string,
+    pct_val: float,
+    is_dir: bool,
+}
+
 component ToolbarButton inherits Rectangle {
     in property <string> text;
     in property <string> icon-text;
     in property <color> accent-color: #f59e0b;
+    in property <color> btn-bg: #1e1e24;
+    in property <color> btn-hover: #2a2a30;
+    in property <color> btn-border: #2e2e36;
+    in property <color> text-color: #f4f4f5;
     callback clicked();
 
     height: 32px;
     border-radius: 6px;
-    background: touch.has-hover ? #2a2a30 : (touch.pressed ? #32323a : #1e1e24);
+    background: touch.has-hover ? btn-hover : (touch.pressed ? #32323a : btn-bg);
     border-width: 1px;
-    border-color: touch.has-hover ? accent-color : #2e2e36;
+    border-color: touch.has-hover ? accent-color : btn-border;
 
     touch := TouchArea {
         clicked => { root.clicked(); }
     }
 
     HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        spacing: 6px;
+        padding-left: 9px;
+        padding-right: 9px;
+        spacing: 5px;
         alignment: center;
 
         Text {
@@ -54,8 +66,8 @@ component ToolbarButton inherits Rectangle {
 
         Text {
             text: root.text;
-            color: #f4f4f5;
-            font-size: 12px;
+            color: root.text-color;
+            font-size: 11px;
             font-weight: 600;
             vertical-alignment: center;
         }
@@ -97,49 +109,136 @@ export component AppWindow inherits Window {
     title: "URU - Universal aRchiving Utility (Linux Edition)";
     min-width: 860px;
     min-height: 540px;
-    preferred-width: 1040px;
-    preferred-height: 640px;
-    background: #121214;
+    preferred-width: 1080px;
+    preferred-height: 680px;
 
+    // Theme selector: 0=Obsidian Gold, 1=Midnight Emerald, 2=Cyberpunk Purple, 3=Titanium Silver
+    in-out property <int> active-theme: 0;
+
+    property <color> bg-win: active-theme == 0 ? #121214 : (active-theme == 1 ? #0a1412 : (active-theme == 2 ? #120b1e : #f8fafc));
+    property <color> bg-head: active-theme == 0 ? #18181b : (active-theme == 1 ? #0f1f1c : (active-theme == 2 ? #1a102b : #f1f5f9));
+    property <color> bg-tool: active-theme == 0 ? #141418 : (active-theme == 1 ? #0d1a17 : (active-theme == 2 ? #150d24 : #e2e8f0));
+    property <color> bg-card-col: active-theme == 0 ? #18181c : (active-theme == 1 ? #11231f : (active-theme == 2 ? #1f1333 : #ffffff));
+    property <color> bg-side: active-theme == 0 ? #16161a : (active-theme == 1 ? #0c1715 : (active-theme == 2 ? #160e25 : #f1f5f9));
+    property <color> bg-input: active-theme == 0 ? #121214 : (active-theme == 1 ? #091310 : (active-theme == 2 ? #120b1e : #ffffff));
+    property <color> b-col: active-theme == 0 ? #27272a : (active-theme == 1 ? #1b332d : (active-theme == 2 ? #341e57 : #cbd5e1));
+    property <color> accent-col: active-theme == 0 ? #f59e0b : (active-theme == 1 ? #10b981 : (active-theme == 2 ? #c084fc : #0284c7));
+    property <color> txt-prim: active-theme == 0 ? #f4f4f5 : (active-theme == 1 ? #ecfdf5 : (active-theme == 2 ? #faf5ff : #0f172a));
+    property <color> txt-sec: active-theme == 0 ? #a1a1aa : (active-theme == 1 ? #a7f3d0 : (active-theme == 2 ? #d8b4fe : #475569));
+    property <color> bg-row-alt: active-theme == 0 ? #141418 : (active-theme == 1 ? #0d1a17 : (active-theme == 2 ? #150d24 : #f1f5f9));
+
+    background: bg-win;
+
+    // View Properties
     in-out property <string> current-archive-name: "No archive opened";
     in-out property <string> current-path-display: "/";
     in-out property <string> filter-text: "";
     in-out property <string> simd-badge-text: "SIMD: AVX2 • FASTCDC";
     in-out property <string> ram-badge-text: "RAM GOVERNOR: ACTIVE";
+    in-out property <bool> is-archive-mode: false;
+    in-out property <bool> show-folder-tree: true;
 
+    // Status Bar
     in-out property <string> status-items: "0 Items";
     in-out property <string> status-size: "Size: 0 B";
     in-out property <string> status-packed: "Packed: 0 B";
     in-out property <string> status-ratio: "Ratio: 0.0%";
     in-out property <string> status-message: "Ready";
 
+    // Table & Tree
     in-out property <[TableItem]> entries: [];
     in-out property <[FolderItem]> folders: [];
     in-out property <int> selected-index: -1;
 
-    // Modal dialog controls
+    // Modals Control
     in-out property <bool> show-about: false;
     in-out property <bool> show-benchmark: false;
     in-out property <bool> show-new-archive: false;
+    in-out property <bool> show-extract-dialog: false;
+    in-out property <bool> show-checksum-dialog: false;
+    in-out property <bool> show-spacelens: false;
+    in-out property <bool> show-audit: false;
+    in-out property <bool> show-entropy: false;
+    in-out property <bool> show-mount: false;
+    in-out property <bool> show-settings: false;
+    in-out property <bool> show-knowledge: false;
     in-out property <bool> show-info: false;
 
+    // Benchmark Modal Data
     in-out property <string> benchmark-speed: "0.0 MB/s";
     in-out property <string> benchmark-duration: "0 ms";
     in-out property <string> benchmark-score: "0";
+
+    // Add Archive Dialog Data
+    in-out property <string> new-arc-dest: "/tmp/archive.zur";
+    in-out property <string> new-arc-format: "zur";
+    in-out property <int> new-arc-level: 6;
+    in-out property <int> new-arc-parity: 5;
+    in-out property <string> new-arc-password: "";
+    in-out property <bool> new-arc-solid: true;
+
+    // Extract Dialog Data
+    in-out property <string> extract-dest-path: "/tmp/uru_extracted";
+    in-out property <string> extract-password: "";
+    in-out property <bool> extract-overwrite: true;
+
+    // Checksum Dialog Data
+    in-out property <string> checksum-file-name: "-";
+    in-out property <string> checksum-size: "-";
+    in-out property <string> checksum-crc32: "-";
+    in-out property <string> checksum-sha256: "-";
+    in-out property <string> checksum-blake3: "-";
+
+    // SpaceLens Data
+    in-out property <[SpaceLensSlintItem]> spacelens-items: [];
+
+    // Audit Data
+    in-out property <string> audit-total: "0";
+    in-out property <string> audit-clean: "0";
+    in-out property <string> audit-threats: "0";
+    in-out property <string> audit-health: "100 / 100";
+    in-out property <string> audit-compliance: "PASSED";
+    in-out property <string> audit-details: "";
+
+    // Entropy Data
+    in-out property <string> entropy-file-name: "-";
+    in-out property <string> entropy-score-str: "0.00 bits/byte";
+    in-out property <string> entropy-verdict: "Unknown";
+    in-out property <string> entropy-blocks-summary: "";
+
+    // Mount Data
+    in-out property <bool> mount-is-active: false;
+    in-out property <string> mount-point-path: "/tmp/uru_mount";
+    in-out property <string> mount-status-message: "FUSE Virtual Filesystem Ready";
+
+    // Settings Data
+    in-out property <string> settings-ram-limit: "8 GB (Auto-Sensing)";
+    in-out property <string> settings-default-format: "zur";
+    in-out property <string> settings-threads: "Auto (Max Hardware Cores)";
+
+    // Info Data
     in-out property <string> info-text: "";
 
     // Callbacks to Rust Controller
     callback open-archive-dialog();
+    callback open-local-dir-dialog();
+    callback close-archive-action();
     callback extract-dialog();
     callback test-archive();
     callback create-archive-action(string, string, int, string, int); // name, format, level, password, parity
     callback run-benchmark();
+    callback run-checksum-action();
+    callback run-spacelens-action();
+    callback run-audit-action();
+    callback run-entropy-action();
+    callback toggle-mount-action();
+    callback change-theme-action(int);
     callback navigate-folder(string);
     callback navigate-up();
     callback search-changed(string);
     callback donate-clicked();
     callback entry-double-clicked(int);
-    callback delete-selected();
+    callback exit-app();
 
     VerticalLayout {
         spacing: 0px;
@@ -147,7 +246,7 @@ export component AppWindow inherits Window {
         // 1. TOP HEADER & MAIN MENU
         Rectangle {
             height: 40px;
-            background: #18181b;
+            background: bg-head;
 
             HorizontalLayout {
                 padding-left: 12px;
@@ -161,11 +260,11 @@ export component AppWindow inherits Window {
                     alignment: start;
 
                     Rectangle {
-                        width: 20px;
-                        height: 20px;
+                        width: 22px;
+                        height: 22px;
                         border-radius: 4px;
-                        background: #f59e0b;
-                        y: 10px;
+                        background: accent-col;
+                        y: 9px;
                         Text {
                             text: "U";
                             color: #000000;
@@ -178,7 +277,7 @@ export component AppWindow inherits Window {
 
                     Text {
                         text: "URU";
-                        color: #f59e0b;
+                        color: accent-col;
                         font-size: 14px;
                         font-weight: 800;
                         vertical-alignment: center;
@@ -186,7 +285,7 @@ export component AppWindow inherits Window {
 
                     Text {
                         text: "ARCHIVE";
-                        color: #a1a1aa;
+                        color: txt-sec;
                         font-size: 11px;
                         font-weight: 600;
                         vertical-alignment: center;
@@ -197,68 +296,98 @@ export component AppWindow inherits Window {
                         spacing: 2px;
                         padding-left: 12px;
 
+                        // File Menu
                         Rectangle {
-                            width: 48px;
+                            width: 52px;
                             height: 26px;
                             border-radius: 4px;
-                            background: menu-file.has-hover ? #27272a : transparent;
+                            background: menu-file.has-hover ? b-col : transparent;
                             menu-file := TouchArea {
                                 clicked => { root.open-archive-dialog(); }
                             }
                             Text {
                                 text: "File";
-                                color: #e4e4e7;
+                                color: txt-prim;
                                 font-size: 12px;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
                         }
 
+                        // Edit Menu
                         Rectangle {
-                            width: 48px;
+                            width: 52px;
                             height: 26px;
                             border-radius: 4px;
-                            background: menu-tools.has-hover ? #27272a : transparent;
+                            background: menu-edit.has-hover ? b-col : transparent;
+                            menu-edit := TouchArea {
+                                clicked => {
+                                    if root.selected-index >= 0 {
+                                        root.selected-index = -1;
+                                    } else {
+                                        root.selected-index = 0;
+                                    }
+                                }
+                            }
+                            Text {
+                                text: "Edit";
+                                color: txt-prim;
+                                font-size: 12px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        // View Menu
+                        Rectangle {
+                            width: 52px;
+                            height: 26px;
+                            border-radius: 4px;
+                            background: menu-view.has-hover ? b-col : transparent;
+                            menu-view := TouchArea {
+                                clicked => {
+                                    root.show-folder-tree = !root.show-folder-tree;
+                                }
+                            }
+                            Text {
+                                text: "View";
+                                color: txt-prim;
+                                font-size: 12px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        // Tools Menu
+                        Rectangle {
+                            width: 52px;
+                            height: 26px;
+                            border-radius: 4px;
+                            background: menu-tools.has-hover ? b-col : transparent;
                             menu-tools := TouchArea {
-                                clicked => { root.test-archive(); }
+                                clicked => { root.show-settings = true; }
                             }
                             Text {
                                 text: "Tools";
-                                color: #e4e4e7;
+                                color: txt-prim;
                                 font-size: 12px;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
                         }
 
+                        // Help Menu
                         Rectangle {
-                            width: 48px;
+                            width: 52px;
                             height: 26px;
                             border-radius: 4px;
-                            background: menu-bench.has-hover ? #27272a : transparent;
-                            menu-bench := TouchArea {
-                                clicked => { root.run-benchmark(); }
-                            }
-                            Text {
-                                text: "Bench";
-                                color: #e4e4e7;
-                                font-size: 12px;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                        }
-
-                        Rectangle {
-                            width: 48px;
-                            height: 26px;
-                            border-radius: 4px;
-                            background: menu-help.has-hover ? #27272a : transparent;
+                            background: menu-help.has-hover ? b-col : transparent;
                             menu-help := TouchArea {
-                                clicked => { root.show-about = true; }
+                                clicked => { root.show-knowledge = true; }
                             }
                             Text {
                                 text: "Help";
-                                color: #e4e4e7;
+                                color: txt-prim;
                                 font-size: 12px;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
@@ -267,7 +396,7 @@ export component AppWindow inherits Window {
                     }
                 }
 
-                // Hardware Badges (Cosmetic Parity with Windows WPF)
+                // Hardware Badges & Accents
                 HorizontalLayout {
                     spacing: 8px;
                     alignment: end;
@@ -282,88 +411,180 @@ export component AppWindow inherits Window {
 
                     PillBadge {
                         text: root.simd-badge-text;
-                        text-color: #f59e0b;
-                        bg-color: #1e1e24;
-                        border-col: #f59e0b;
+                        text-color: accent-col;
+                        bg-color: bg-card-col;
+                        border-col: accent-col;
                         clicked => { root.run-benchmark(); }
                     }
 
                     PillBadge {
                         text: root.ram-badge-text;
                         text-color: #10b981;
-                        bg-color: #1a2622;
+                        bg-color: bg-card-col;
                         border-col: #10b981;
-                        clicked => { }
+                        clicked => { root.show-settings = true; }
                     }
                 }
             }
         }
 
         // Header bottom border
-        Rectangle { height: 1px; background: #27272a; }
+        Rectangle { height: 1px; background: b-col; }
 
-        // 2. ACTION TOOLBAR
+        // 2. ACTION TOOLBAR (COMPLETE 7-ZIP & FLUENT DEPTH)
         Rectangle {
-            height: 46px;
-            background: #141418;
+            height: 48px;
+            background: bg-tool;
 
             HorizontalLayout {
                 padding-left: 10px;
                 padding-right: 10px;
-                spacing: 6px;
+                spacing: 5px;
                 alignment: start;
 
                 ToolbarButton {
                     text: "New";
                     icon-text: "+";
-                    accent-color: #f59e0b;
+                    accent-color: accent-col;
+                    btn-bg: bg-card-col;
+                    btn-border: b-col;
+                    text-color: txt-prim;
                     clicked => { root.show-new-archive = true; }
                 }
 
                 ToolbarButton {
-                    text: "Open";
+                    text: "Open Arc";
                     icon-text: "📂";
                     accent-color: #38bdf8;
+                    btn-bg: bg-card-col;
+                    btn-border: b-col;
+                    text-color: txt-prim;
                     clicked => { root.open-archive-dialog(); }
+                }
+
+                ToolbarButton {
+                    text: "Folder";
+                    icon-text: "📁";
+                    accent-color: #f59e0b;
+                    btn-bg: bg-card-col;
+                    btn-border: b-col;
+                    text-color: txt-prim;
+                    clicked => { root.open-local-dir-dialog(); }
                 }
 
                 ToolbarButton {
                     text: "Extract";
                     icon-text: "⚡";
                     accent-color: #10b981;
-                    clicked => { root.extract-dialog(); }
+                    btn-bg: bg-card-col;
+                    btn-border: b-col;
+                    text-color: txt-prim;
+                    clicked => { root.show-extract-dialog = true; }
                 }
 
                 ToolbarButton {
                     text: "Test";
                     icon-text: "✓";
                     accent-color: #38bdf8;
+                    btn-bg: bg-card-col;
+                    btn-border: b-col;
+                    text-color: txt-prim;
                     clicked => { root.test-archive(); }
                 }
+
+                Rectangle { width: 1px; height: 24px; background: b-col; y: 12px; }
+
+                ToolbarButton {
+                    text: "Checksum";
+                    icon-text: "🔒";
+                    accent-color: #a78bfa;
+                    btn-bg: bg-card-col;
+                    btn-border: b-col;
+                    text-color: txt-prim;
+                    clicked => { root.run-checksum-action(); }
+                }
+
+                ToolbarButton {
+                    text: "Audit";
+                    icon-text: "🛡️";
+                    accent-color: #34d399;
+                    btn-bg: bg-card-col;
+                    btn-border: b-col;
+                    text-color: txt-prim;
+                    clicked => { root.run-audit-action(); }
+                }
+
+                ToolbarButton {
+                    text: "SpaceLens";
+                    icon-text: "🌌";
+                    accent-color: #fb923c;
+                    btn-bg: bg-card-col;
+                    btn-border: b-col;
+                    text-color: txt-prim;
+                    clicked => { root.run-spacelens-action(); }
+                }
+
+                ToolbarButton {
+                    text: "Entropy";
+                    icon-text: "📈";
+                    accent-color: #f43f5e;
+                    btn-bg: bg-card-col;
+                    btn-border: b-col;
+                    text-color: txt-prim;
+                    clicked => { root.run-entropy-action(); }
+                }
+
+                ToolbarButton {
+                    text: "Mount";
+                    icon-text: "💾";
+                    accent-color: #38bdf8;
+                    btn-bg: bg-card-col;
+                    btn-border: b-col;
+                    text-color: txt-prim;
+                    clicked => { root.show-mount = true; }
+                }
+
+                Rectangle { width: 1px; height: 24px; background: b-col; y: 12px; }
 
                 ToolbarButton {
                     text: "Benchmark";
                     icon-text: "📊";
-                    accent-color: #f59e0b;
+                    accent-color: accent-col;
+                    btn-bg: bg-card-col;
+                    btn-border: b-col;
+                    text-color: txt-prim;
                     clicked => { root.run-benchmark(); }
+                }
+
+                ToolbarButton {
+                    text: "Settings";
+                    icon-text: "⚙️";
+                    accent-color: txt-sec;
+                    btn-bg: bg-card-col;
+                    btn-border: b-col;
+                    text-color: txt-prim;
+                    clicked => { root.show-settings = true; }
                 }
 
                 ToolbarButton {
                     text: "Info";
                     icon-text: "ℹ";
-                    accent-color: #a1a1aa;
+                    accent-color: txt-sec;
+                    btn-bg: bg-card-col;
+                    btn-border: b-col;
+                    text-color: txt-prim;
                     clicked => { root.show-info = true; }
                 }
             }
         }
 
         // Toolbar bottom border
-        Rectangle { height: 1px; background: #27272a; }
+        Rectangle { height: 1px; background: b-col; }
 
-        // 3. ADDRESS & SEARCH BAR
+        // 3. ADDRESS & SEARCH BAR (DUAL-MODE)
         Rectangle {
             height: 38px;
-            background: #18181c;
+            background: bg-head;
 
             HorizontalLayout {
                 padding-left: 10px;
@@ -375,18 +596,66 @@ export component AppWindow inherits Window {
                     width: 32px;
                     height: 28px;
                     border-radius: 4px;
-                    background: btn-up.has-hover ? #2e2e36 : #222228;
+                    background: btn-up.has-hover ? b-col : bg-card-col;
                     border-width: 1px;
-                    border-color: #3f3f46;
+                    border-color: b-col;
                     btn-up := TouchArea {
                         clicked => { root.navigate-up(); }
                     }
                     Text {
                         text: "▲";
-                        color: #f4f4f5;
+                        color: txt-prim;
                         font-size: 11px;
                         horizontal-alignment: center;
                         vertical-alignment: center;
+                    }
+                }
+
+                // Mode Indicator Badge
+                Rectangle {
+                    height: 28px;
+                    border-radius: 4px;
+                    background: root.is-archive-mode ? #1e293b : #14281f;
+                    border-width: 1px;
+                    border-color: root.is-archive-mode ? #38bdf8 : #10b981;
+
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        alignment: center;
+                        Text {
+                            text: root.is-archive-mode ? "📦 ARCHIVE MODE" : "📁 LOCAL DISK";
+                            color: root.is-archive-mode ? #38bdf8 : #10b981;
+                            font-size: 10px;
+                            font-weight: 800;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                // Close Archive Button (Visible only when archive is open)
+                if root.is-archive-mode: Rectangle {
+                    height: 28px;
+                    border-radius: 4px;
+                    background: btn-close-arc.has-hover ? #ef4444 : bg-card-col;
+                    border-width: 1px;
+                    border-color: #ef4444;
+
+                    btn-close-arc := TouchArea {
+                        clicked => { root.close-archive-action(); }
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        alignment: center;
+                        Text {
+                            text: "✕ Close Arc";
+                            color: btn-close-arc.has-hover ? #ffffff : #ef4444;
+                            font-size: 10px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
                     }
                 }
 
@@ -394,9 +663,9 @@ export component AppWindow inherits Window {
                 Rectangle {
                     height: 28px;
                     border-radius: 4px;
-                    background: #121214;
+                    background: bg-input;
                     border-width: 1px;
-                    border-color: #3f3f46;
+                    border-color: b-col;
                     horizontal-stretch: 3;
 
                     HorizontalLayout {
@@ -405,15 +674,15 @@ export component AppWindow inherits Window {
                         spacing: 6px;
 
                         Text {
-                            text: "📁";
-                            color: #f59e0b;
+                            text: root.is-archive-mode ? "📦" : "📁";
+                            color: accent-col;
                             font-size: 12px;
                             vertical-alignment: center;
                         }
 
                         Text {
                             text: root.current-archive-name + " : " + root.current-path-display;
-                            color: #e4e4e7;
+                            color: txt-prim;
                             font-size: 11px;
                             font-weight: 500;
                             vertical-alignment: center;
@@ -424,12 +693,12 @@ export component AppWindow inherits Window {
 
                 // Search Filter box
                 Rectangle {
-                    width: 200px;
+                    width: 220px;
                     height: 28px;
                     border-radius: 4px;
-                    background: #121214;
+                    background: bg-input;
                     border-width: 1px;
-                    border-color: #3f3f46;
+                    border-color: b-col;
 
                     HorizontalLayout {
                         padding-left: 8px;
@@ -438,14 +707,14 @@ export component AppWindow inherits Window {
 
                         Text {
                             text: "🔍";
-                            color: #71717a;
+                            color: txt-sec;
                             font-size: 11px;
                             vertical-alignment: center;
                         }
 
                         search-input := TextInput {
                             text: root.filter-text;
-                            color: #f4f4f5;
+                            color: txt-prim;
                             font-size: 11px;
                             vertical-alignment: center;
                             edited => {
@@ -459,7 +728,7 @@ export component AppWindow inherits Window {
         }
 
         // Address bar bottom border
-        Rectangle { height: 1px; background: #27272a; }
+        Rectangle { height: 1px; background: b-col; }
 
         // 4. DUAL-PANE WORKSPACE
         HorizontalLayout {
@@ -467,19 +736,24 @@ export component AppWindow inherits Window {
             vertical-stretch: 1;
 
             // Left Pane: Folder Tree
-            Rectangle {
+            if root.show-folder-tree: Rectangle {
                 width: 220px;
-                background: #16161a;
+                background: bg-side;
 
                 VerticalLayout {
                     padding: 6px;
                     spacing: 2px;
 
-                    Text {
-                        text: "FOLDERS";
-                        color: #71717a;
-                        font-size: 10px;
-                        font-weight: 700;
+                    HorizontalLayout {
+                        alignment: space-between;
+                        padding-left: 4px;
+                        padding-right: 4px;
+                        Text {
+                            text: "DIRECTORY TREE";
+                            color: txt-sec;
+                            font-size: 10px;
+                            font-weight: 700;
+                        }
                     }
 
                     ScrollView {
@@ -490,7 +764,7 @@ export component AppWindow inherits Window {
                             for folder in root.folders: Rectangle {
                                 height: 26px;
                                 border-radius: 4px;
-                                background: folder-touch.has-hover ? #24242c : transparent;
+                                background: folder-touch.has-hover ? b-col : transparent;
 
                                 folder-touch := TouchArea {
                                     clicked => { root.navigate-folder(folder.path); }
@@ -504,14 +778,14 @@ export component AppWindow inherits Window {
 
                                     Text {
                                         text: "📁";
-                                        color: #f59e0b;
+                                        color: accent-col;
                                         font-size: 11px;
                                         vertical-alignment: center;
                                     }
 
                                     Text {
                                         text: folder.name;
-                                        color: #e4e4e7;
+                                        color: txt-prim;
                                         font-size: 11px;
                                         vertical-alignment: center;
                                         overflow: elide;
@@ -524,11 +798,11 @@ export component AppWindow inherits Window {
             }
 
             // Divider vertical line
-            Rectangle { width: 1px; background: #27272a; }
+            if root.show-folder-tree: Rectangle { width: 1px; background: b-col; }
 
             // Right Pane: File Table
             Rectangle {
-                background: #121214;
+                background: bg-win;
                 horizontal-stretch: 1;
 
                 VerticalLayout {
@@ -537,7 +811,7 @@ export component AppWindow inherits Window {
                     // Table Header Row
                     Rectangle {
                         height: 28px;
-                        background: #18181c;
+                        background: bg-head;
 
                         HorizontalLayout {
                             padding-left: 12px;
@@ -546,7 +820,7 @@ export component AppWindow inherits Window {
 
                             Text {
                                 text: "Name";
-                                color: #a1a1aa;
+                                color: txt-sec;
                                 font-size: 11px;
                                 font-weight: 700;
                                 horizontal-stretch: 4;
@@ -554,7 +828,7 @@ export component AppWindow inherits Window {
                             }
                             Text {
                                 text: "Size";
-                                color: #a1a1aa;
+                                color: txt-sec;
                                 font-size: 11px;
                                 font-weight: 700;
                                 horizontal-stretch: 2;
@@ -562,8 +836,8 @@ export component AppWindow inherits Window {
                                 vertical-alignment: center;
                             }
                             Text {
-                                text: "Packed";
-                                color: #a1a1aa;
+                                text: root.is-archive-mode ? "Packed" : "Permissions";
+                                color: txt-sec;
                                 font-size: 11px;
                                 font-weight: 700;
                                 horizontal-stretch: 2;
@@ -571,17 +845,17 @@ export component AppWindow inherits Window {
                                 vertical-alignment: center;
                             }
                             Text {
-                                text: "Ratio";
-                                color: #a1a1aa;
+                                text: root.is-archive-mode ? "Ratio" : "Modified";
+                                color: txt-sec;
                                 font-size: 11px;
                                 font-weight: 700;
-                                horizontal-stretch: 1;
+                                horizontal-stretch: 2;
                                 horizontal-alignment: right;
                                 vertical-alignment: center;
                             }
                             Text {
                                 text: "Format";
-                                color: #a1a1aa;
+                                color: txt-sec;
                                 font-size: 11px;
                                 font-weight: 700;
                                 horizontal-stretch: 2;
@@ -589,8 +863,8 @@ export component AppWindow inherits Window {
                                 vertical-alignment: center;
                             }
                             Text {
-                                text: "Security";
-                                color: #a1a1aa;
+                                text: "Security / Risk";
+                                color: txt-sec;
                                 font-size: 11px;
                                 font-weight: 700;
                                 horizontal-stretch: 2;
@@ -601,7 +875,7 @@ export component AppWindow inherits Window {
                     }
 
                     // Table Header bottom border
-                    Rectangle { height: 1px; background: #27272a; }
+                    Rectangle { height: 1px; background: b-col; }
 
                     // Table Data Rows
                     ScrollView {
@@ -611,7 +885,7 @@ export component AppWindow inherits Window {
 
                             for entry[idx] in root.entries: Rectangle {
                                 height: 26px;
-                                background: root.selected-index == idx ? #2b2b36 : (row-touch.has-hover ? #1c1c22 : (Math.mod(idx, 2) == 0 ? #141418 : #121214));
+                                background: root.selected-index == idx ? (active-theme == 3 ? #cbd5e1 : #2b2b36) : (row-touch.has-hover ? b-col : (Math.mod(idx, 2) == 0 ? bg-row-alt : bg-win));
                                 border-radius: 2px;
 
                                 row-touch := TouchArea {
@@ -635,15 +909,15 @@ export component AppWindow inherits Window {
                                         alignment: start;
 
                                         Text {
-                                            text: entry.is-dir ? "📁" : (entry.is-cloaked ? "⚠️" : "📄");
-                                            color: entry.is-dir ? #f59e0b : (entry.is-cloaked ? #ef4444 : #94a3b8);
+                                            text: entry.is-dir ? "📁" : (entry.is-cloaked ? "⚠️" : (entry.format-name == "ZUR Archive" || entry.format-name == "ZIP Archive" ? "📦" : "📄"));
+                                            color: entry.is-dir ? accent-col : (entry.is-cloaked ? #ef4444 : #94a3b8);
                                             font-size: 11px;
                                             vertical-alignment: center;
                                         }
 
                                         Text {
                                             text: entry.name;
-                                            color: entry.is-cloaked ? #fca5a5 : #f4f4f5;
+                                            color: entry.is-cloaked ? #f87171 : txt-prim;
                                             font-size: 11px;
                                             font-weight: entry.is-dir ? 600 : 400;
                                             vertical-alignment: center;
@@ -654,30 +928,30 @@ export component AppWindow inherits Window {
                                     // Size
                                     Text {
                                         text: entry.size-str;
-                                        color: #d4d4d8;
+                                        color: txt-prim;
                                         font-size: 11px;
                                         horizontal-stretch: 2;
                                         horizontal-alignment: right;
                                         vertical-alignment: center;
                                     }
 
-                                    // Packed
+                                    // Packed or Permissions
                                     Text {
                                         text: entry.packed-str;
-                                        color: #a1a1aa;
+                                        color: txt-sec;
                                         font-size: 11px;
                                         horizontal-stretch: 2;
                                         horizontal-alignment: right;
                                         vertical-alignment: center;
                                     }
 
-                                    // Ratio
+                                    // Ratio or Modified
                                     Text {
                                         text: entry.ratio-str;
-                                        color: #10b981;
+                                        color: root.is-archive-mode ? #10b981 : txt-sec;
                                         font-size: 11px;
                                         font-weight: 600;
-                                        horizontal-stretch: 1;
+                                        horizontal-stretch: 2;
                                         horizontal-alignment: right;
                                         vertical-alignment: center;
                                     }
@@ -712,12 +986,12 @@ export component AppWindow inherits Window {
         }
 
         // Status bar top border
-        Rectangle { height: 1px; background: #27272a; }
+        Rectangle { height: 1px; background: b-col; }
 
         // 5. STATUS BAR
         Rectangle {
             height: 26px;
-            background: #18181b;
+            background: bg-head;
 
             HorizontalLayout {
                 padding-left: 12px;
@@ -731,21 +1005,21 @@ export component AppWindow inherits Window {
 
                     Text {
                         text: root.status-items;
-                        color: #a1a1aa;
+                        color: txt-sec;
                         font-size: 11px;
                         vertical-alignment: center;
                     }
 
                     Text {
                         text: root.status-size;
-                        color: #a1a1aa;
+                        color: txt-sec;
                         font-size: 11px;
                         vertical-alignment: center;
                     }
 
                     Text {
                         text: root.status-packed;
-                        color: #a1a1aa;
+                        color: txt-sec;
                         font-size: 11px;
                         vertical-alignment: center;
                     }
@@ -771,8 +1045,8 @@ export component AppWindow inherits Window {
                     }
 
                     Text {
-                        text: "Linux (Wayland • X11 Native)";
-                        color: #71717a;
+                        text: "Linux (Slint / Wayland • X11 Native)";
+                        color: txt-sec;
                         font-size: 10px;
                         vertical-alignment: center;
                     }
@@ -781,18 +1055,201 @@ export component AppWindow inherits Window {
         }
     }
 
-    // --- POPUP: BENCHMARK MODAL ---
-    if root.show-benchmark : Rectangle {
-        background: #000000aa;
+    // =========================================================================
+    // MODALS & DIALOGS (COMMERCIAL 7-ZIP / PRO GRADE SUITE)
+    // =========================================================================
+
+    // --- MODAL 1: ADD ARCHIVE DIALOG ---
+    if root.show-new-archive: Rectangle {
+        background: #000000bb;
         x: 0px; y: 0px; width: parent.width; height: parent.height;
 
         Rectangle {
-            width: 420px;
-            height: 280px;
-            background: #18181c;
+            width: 480px;
+            height: 420px;
+            background: bg-head;
             border-radius: 8px;
             border-width: 1px;
-            border-color: #f59e0b;
+            border-color: accent-col;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                Text {
+                    text: "📦 Add to Archive (Create New)";
+                    color: accent-col;
+                    font-size: 15px;
+                    font-weight: 800;
+                }
+
+                // Path & Name
+                VerticalLayout {
+                    spacing: 4px;
+                    Text { text: "Archive Destination Path:"; color: txt-sec; font-size: 11px; }
+                    new-name-input := TextInput {
+                        text: root.new-arc-dest;
+                        color: txt-prim;
+                        font-size: 11px;
+                        edited => { root.new-arc-dest = self.text; }
+                    }
+                }
+
+                // Format Selector Buttons
+                VerticalLayout {
+                    spacing: 4px;
+                    Text { text: "Archive Container Format:"; color: txt-sec; font-size: 11px; }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Rectangle {
+                            height: 28px; border-radius: 4px;
+                            background: root.new-arc-format == "zur" ? accent-col : bg-card-col;
+                            border-width: 1px; border-color: b-col;
+                            horizontal-stretch: 1;
+                            TouchArea { clicked => { root.new-arc-format = "zur"; } }
+                            Text { text: "ZUR (Next-Gen)"; color: root.new-arc-format == "zur" ? #000000 : txt-prim; font-size: 10px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                        Rectangle {
+                            height: 28px; border-radius: 4px;
+                            background: root.new-arc-format == "zip" ? accent-col : bg-card-col;
+                            border-width: 1px; border-color: b-col;
+                            horizontal-stretch: 1;
+                            TouchArea { clicked => { root.new-arc-format = "zip"; } }
+                            Text { text: "ZIP"; color: root.new-arc-format == "zip" ? #000000 : txt-prim; font-size: 10px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                        Rectangle {
+                            height: 28px; border-radius: 4px;
+                            background: root.new-arc-format == "tar.zst" ? accent-col : bg-card-col;
+                            border-width: 1px; border-color: b-col;
+                            horizontal-stretch: 1;
+                            TouchArea { clicked => { root.new-arc-format = "tar.zst"; } }
+                            Text { text: "TAR.ZST"; color: root.new-arc-format == "tar.zst" ? #000000 : txt-prim; font-size: 10px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                        Rectangle {
+                            height: 28px; border-radius: 4px;
+                            background: root.new-arc-format == "7z" ? accent-col : bg-card-col;
+                            border-width: 1px; border-color: b-col;
+                            horizontal-stretch: 1;
+                            TouchArea { clicked => { root.new-arc-format = "7z"; } }
+                            Text { text: "7Z"; color: root.new-arc-format == "7z" ? #000000 : txt-prim; font-size: 10px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                    }
+                }
+
+                // Compression Level & Parity Adjusters
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        Text { text: "Compression Level: " + root.new-arc-level + " / 19"; color: txt-sec; font-size: 11px; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Rectangle {
+                                width: 28px; height: 26px; border-radius: 4px; background: bg-card-col; border-width: 1px; border-color: b-col;
+                                TouchArea { clicked => { if root.new-arc-level > 1 { root.new-arc-level = root.new-arc-level - 1; } } }
+                                Text { text: "-"; color: txt-prim; font-size: 14px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            Rectangle {
+                                height: 26px; border-radius: 4px; background: bg-input; border-width: 1px; border-color: b-col; horizontal-stretch: 1;
+                                Text { text: "Level " + root.new-arc-level; color: accent-col; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            Rectangle {
+                                width: 28px; height: 26px; border-radius: 4px; background: bg-card-col; border-width: 1px; border-color: b-col;
+                                TouchArea { clicked => { if root.new-arc-level < 19 { root.new-arc-level = root.new-arc-level + 1; } } }
+                                Text { text: "+"; color: txt-prim; font-size: 14px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        Text { text: "RS16 Parity: " + root.new-arc-parity + "%"; color: txt-sec; font-size: 11px; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Rectangle {
+                                width: 28px; height: 26px; border-radius: 4px; background: bg-card-col; border-width: 1px; border-color: b-col;
+                                TouchArea { clicked => { if root.new-arc-parity > 0 { root.new-arc-parity = root.new-arc-parity - 5; } } }
+                                Text { text: "-"; color: txt-prim; font-size: 14px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            Rectangle {
+                                height: 26px; border-radius: 4px; background: bg-input; border-width: 1px; border-color: b-col; horizontal-stretch: 1;
+                                Text { text: root.new-arc-parity + "% Parity"; color: #10b981; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            Rectangle {
+                                width: 28px; height: 26px; border-radius: 4px; background: bg-card-col; border-width: 1px; border-color: b-col;
+                                TouchArea { clicked => { if root.new-arc-parity < 30 { root.new-arc-parity = root.new-arc-parity + 5; } } }
+                                Text { text: "+"; color: txt-prim; font-size: 14px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                        }
+                    }
+                }
+
+                // Password & Encryption
+                VerticalLayout {
+                    spacing: 4px;
+                    Text { text: "Encryption Password (AES-256-GCM / Post-Quantum):"; color: txt-sec; font-size: 11px; }
+                    pwd-input := TextInput {
+                        text: root.new-arc-password;
+                        color: txt-prim;
+                        font-size: 11px;
+                        edited => { root.new-arc-password = self.text; }
+                    }
+                }
+
+                // Action buttons
+                HorizontalLayout {
+                    spacing: 10px;
+                    Rectangle {
+                        height: 36px;
+                        background: accent-col;
+                        border-radius: 6px;
+                        horizontal-stretch: 1;
+                        TouchArea {
+                            clicked => {
+                                root.show-new-archive = false;
+                                root.create-archive-action(
+                                    root.new-arc-dest,
+                                    root.new-arc-format,
+                                    root.new-arc-level,
+                                    root.new-arc-password,
+                                    root.new-arc-parity
+                                );
+                            }
+                        }
+                        Text { text: "Create Archive"; color: #000000; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+
+                    Rectangle {
+                        height: 36px;
+                        background: bg-card-col;
+                        border-radius: 6px;
+                        border-width: 1px;
+                        border-color: b-col;
+                        horizontal-stretch: 1;
+                        TouchArea { clicked => { root.show-new-archive = false; } }
+                        Text { text: "Cancel"; color: txt-prim; font-size: 12px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- MODAL 2: EXTRACT DIALOG ---
+    if root.show-extract-dialog: Rectangle {
+        background: #000000bb;
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+
+        Rectangle {
+            width: 460px;
+            height: 300px;
+            background: bg-head;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: #10b981;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
 
@@ -801,41 +1258,614 @@ export component AppWindow inherits Window {
                 spacing: 14px;
                 alignment: space-between;
 
-                Text {
-                    text: "⚡ Hardware Benchmark & Telemetry";
-                    color: #f59e0b;
-                    font-size: 15px;
-                    font-weight: 800;
+                Text { text: "⚡ Extract Archive Files"; color: #10b981; font-size: 15px; font-weight: 800; }
+
+                VerticalLayout {
+                    spacing: 4px;
+                    Text { text: "Extract Destination Path:"; color: txt-sec; font-size: 11px; }
+                    dest-input := TextInput {
+                        text: root.extract-dest-path;
+                        color: txt-prim;
+                        font-size: 11px;
+                        edited => { root.extract-dest-path = self.text; }
+                    }
                 }
 
                 VerticalLayout {
+                    spacing: 4px;
+                    Text { text: "Decryption Password (if encrypted):"; color: txt-sec; font-size: 11px; }
+                    ext-pwd := TextInput {
+                        text: root.extract-password;
+                        color: txt-prim;
+                        font-size: 11px;
+                        edited => { root.extract-password = self.text; }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    Rectangle {
+                        height: 36px;
+                        background: #10b981;
+                        border-radius: 6px;
+                        horizontal-stretch: 1;
+                        TouchArea {
+                            clicked => {
+                                root.show-extract-dialog = false;
+                                root.extract-dialog();
+                            }
+                        }
+                        Text { text: "Extract All Files"; color: #000000; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    Rectangle {
+                        height: 36px;
+                        background: bg-card-col;
+                        border-radius: 6px;
+                        border-width: 1px;
+                        border-color: b-col;
+                        horizontal-stretch: 1;
+                        TouchArea { clicked => { root.show-extract-dialog = false; } }
+                        Text { text: "Cancel"; color: txt-prim; font-size: 12px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- MODAL 3: CHECKSUM INSPECTOR ---
+    if root.show-checksum-dialog: Rectangle {
+        background: #000000bb;
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+
+        Rectangle {
+            width: 520px;
+            height: 340px;
+            background: bg-head;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: #a78bfa;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                alignment: space-between;
+
+                Text { text: "🔒 Single-Pass Multi-Hash Inspector"; color: #a78bfa; font-size: 15px; font-weight: 800; }
+
+                VerticalLayout {
                     spacing: 8px;
-                    Text { text: "Compression Speed: " + root.benchmark-speed; color: #10b981; font-size: 13px; font-weight: 700; }
-                    Text { text: "Kernel Execution Time: " + root.benchmark-duration; color: #f4f4f5; font-size: 12px; }
-                    Text { text: "Engine Efficiency Score: " + root.benchmark-score + " pts"; color: #38bdf8; font-size: 13px; font-weight: 700; }
-                    Text { text: "SIMD Vector Engine: Multi-threaded AVX2/NEON Active"; color: #a1a1aa; font-size: 11px; }
+                    Text { text: "Target: " + root.checksum-file-name + " (" + root.checksum-size + ")"; color: txt-prim; font-size: 12px; font-weight: 700; }
+
+                    Rectangle {
+                        height: 30px; border-radius: 4px; background: bg-input; border-width: 1px; border-color: b-col;
+                        HorizontalLayout {
+                            padding-left: 10px; padding-right: 10px;
+                            Text { text: "CRC-32:  " + root.checksum-crc32; color: #10b981; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        }
+                    }
+
+                    Rectangle {
+                        height: 30px; border-radius: 4px; background: bg-input; border-width: 1px; border-color: b-col;
+                        HorizontalLayout {
+                            padding-left: 10px; padding-right: 10px;
+                            Text { text: "SHA-256: " + root.checksum-sha256; color: #38bdf8; font-size: 10px; font-weight: 700; vertical-alignment: center; overflow: elide; }
+                        }
+                    }
+
+                    Rectangle {
+                        height: 30px; border-radius: 4px; background: bg-input; border-width: 1px; border-color: b-col;
+                        HorizontalLayout {
+                            padding-left: 10px; padding-right: 10px;
+                            Text { text: "BLAKE3:  " + root.checksum-blake3; color: #f59e0b; font-size: 10px; font-weight: 700; vertical-alignment: center; overflow: elide; }
+                        }
+                    }
                 }
 
                 Rectangle {
-                    height: 32px;
-                    background: #f59e0b;
-                    border-radius: 4px;
-                    TouchArea { clicked => { root.show-benchmark = false; } }
+                    height: 34px;
+                    background: #a78bfa;
+                    border-radius: 6px;
+                    TouchArea { clicked => { root.show-checksum-dialog = false; } }
                     Text { text: "Close"; color: #000000; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
                 }
             }
         }
     }
 
-    // --- POPUP: ABOUT MODAL ---
-    if root.show-about : Rectangle {
-        background: #000000aa;
+    // --- MODAL 4: SPACELENS VOLUME BREAKDOWN ---
+    if root.show-spacelens: Rectangle {
+        background: #000000bb;
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+
+        Rectangle {
+            width: 560px;
+            height: 440px;
+            background: bg-head;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: #fb923c;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+
+                Text { text: "🌌 SpaceLens — Storage Volume Breakdown"; color: #fb923c; font-size: 15px; font-weight: 800; }
+
+                ScrollView {
+                    VerticalLayout {
+                        spacing: 4px;
+                        for item in root.spacelens-items: Rectangle {
+                            height: 36px;
+                            background: bg-card-col;
+                            border-radius: 4px;
+                            border-width: 1px;
+                            border-color: b-col;
+
+                            VerticalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                padding-top: 4px;
+                                padding-bottom: 4px;
+                                spacing: 2px;
+
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    Text { text: (item.is-dir ? "📁 " : "📄 ") + item.name; color: txt-prim; font-size: 11px; font-weight: 600; overflow: elide; }
+                                    Text { text: item.size-str + " (" + item.pct-str + ")"; color: #fb923c; font-size: 11px; font-weight: 700; }
+                                }
+
+                                // Visual Progress Bar
+                                Rectangle {
+                                    height: 4px;
+                                    background: b-col;
+                                    border-radius: 2px;
+                                    Rectangle {
+                                        x: 0px; y: 0px; height: parent.height;
+                                        width: parent.width * item.pct-val;
+                                        background: #fb923c;
+                                        border-radius: 2px;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 34px;
+                    background: #fb923c;
+                    border-radius: 6px;
+                    TouchArea { clicked => { root.show-spacelens = false; } }
+                    Text { text: "Close SpaceLens"; color: #000000; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+
+    // --- MODAL 5: SECURITY & PRONOM AUDIT ---
+    if root.show-audit: Rectangle {
+        background: #000000bb;
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+
+        Rectangle {
+            width: 520px;
+            height: 420px;
+            background: bg-head;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: #34d399;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                alignment: space-between;
+
+                Text { text: "🛡️ PRONOM Digital Preservation & Security Audit"; color: #34d399; font-size: 15px; font-weight: 800; }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    Rectangle {
+                        height: 50px; background: bg-card-col; border-radius: 6px; border-width: 1px; border-color: b-col; horizontal-stretch: 1;
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: "Files Scanned"; color: txt-sec; font-size: 10px; horizontal-alignment: center; }
+                            Text { text: root.audit-total; color: txt-prim; font-size: 14px; font-weight: 700; horizontal-alignment: center; }
+                        }
+                    }
+                    Rectangle {
+                        height: 50px; background: bg-card-col; border-radius: 6px; border-width: 1px; border-color: b-col; horizontal-stretch: 1;
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: "Threats"; color: #f87171; font-size: 10px; horizontal-alignment: center; }
+                            Text { text: root.audit-threats; color: #f87171; font-size: 14px; font-weight: 700; horizontal-alignment: center; }
+                        }
+                    }
+                    Rectangle {
+                        height: 50px; background: bg-card-col; border-radius: 6px; border-width: 1px; border-color: b-col; horizontal-stretch: 1;
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: "Preservation"; color: #34d399; font-size: 10px; horizontal-alignment: center; }
+                            Text { text: root.audit-health; color: #34d399; font-size: 13px; font-weight: 700; horizontal-alignment: center; }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 140px;
+                    background: bg-input;
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: b-col;
+                    ScrollView {
+                        Text {
+                            text: root.audit-details;
+                            color: txt-prim;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 34px;
+                    background: #34d399;
+                    border-radius: 6px;
+                    TouchArea { clicked => { root.show-audit = false; } }
+                    Text { text: "Close Audit Report"; color: #000000; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+
+    // --- MODAL 6: SHANNON BYTE ENTROPY ---
+    if root.show-entropy: Rectangle {
+        background: #000000bb;
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+
+        Rectangle {
+            width: 500px;
+            height: 340px;
+            background: bg-head;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: #f43f5e;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                alignment: space-between;
+
+                Text { text: "📈 Shannon Byte-Entropy Distribution"; color: #f43f5e; font-size: 15px; font-weight: 800; }
+
+                VerticalLayout {
+                    spacing: 8px;
+                    Text { text: "Target: " + root.entropy-file-name; color: txt-prim; font-size: 12px; font-weight: 700; }
+                    Text { text: "Overall Entropy: " + root.entropy-score-str; color: #f43f5e; font-size: 14px; font-weight: 800; }
+                    Text { text: root.entropy-verdict; color: txt-sec; font-size: 11px; }
+
+                    Rectangle {
+                        height: 40px; background: bg-input; border-radius: 4px; border-width: 1px; border-color: b-col;
+                        HorizontalLayout {
+                            padding-left: 10px; padding-right: 10px; alignment: center;
+                            Text { text: "Blocks: " + root.entropy-blocks-summary; color: #38bdf8; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 34px;
+                    background: #f43f5e;
+                    border-radius: 6px;
+                    TouchArea { clicked => { root.show-entropy = false; } }
+                    Text { text: "Dismiss"; color: #ffffff; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+
+    // --- MODAL 7: FUSE VIRTUAL MOUNT ---
+    if root.show-mount: Rectangle {
+        background: #000000bb;
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+
+        Rectangle {
+            width: 480px;
+            height: 280px;
+            background: bg-head;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: #38bdf8;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 14px;
+                alignment: space-between;
+
+                Text { text: "💾 Linux FUSE Virtual Mount"; color: #38bdf8; font-size: 15px; font-weight: 800; }
+
+                VerticalLayout {
+                    spacing: 6px;
+                    Text { text: "Mount Point: " + root.mount-point-path; color: txt-prim; font-size: 12px; font-weight: 600; }
+                    Text { text: root.mount-status-message; color: root.mount-is-active ? #10b981 : txt-sec; font-size: 12px; }
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    Rectangle {
+                        height: 36px;
+                        background: root.mount-is-active ? #ef4444 : #38bdf8;
+                        border-radius: 6px;
+                        horizontal-stretch: 1;
+                        TouchArea { clicked => { root.toggle-mount-action(); } }
+                        Text { text: root.mount-is-active ? "Unmount Archive" : "Mount to Linux VFS"; color: #000000; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    Rectangle {
+                        height: 36px;
+                        background: bg-card-col;
+                        border-radius: 6px;
+                        border-width: 1px;
+                        border-color: b-col;
+                        horizontal-stretch: 1;
+                        TouchArea { clicked => { root.show-mount = false; } }
+                        Text { text: "Close"; color: txt-prim; font-size: 12px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- MODAL 8: OPTIONS & SETTINGS (THEMES + RAM GOVERNOR) ---
+    if root.show-settings: Rectangle {
+        background: #000000bb;
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+
+        Rectangle {
+            width: 520px;
+            height: 440px;
+            background: bg-head;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: accent-col;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                alignment: space-between;
+
+                Text { text: "⚙️ Preferences & Visual Customization"; color: accent-col; font-size: 15px; font-weight: 800; }
+
+                // Theme Pickers
+                VerticalLayout {
+                    spacing: 6px;
+                    Text { text: "Visual Theme & Accent:"; color: txt-sec; font-size: 11px; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Rectangle {
+                            height: 30px; border-radius: 4px;
+                            background: root.active-theme == 0 ? #f59e0b : #18181c;
+                            border-width: 1px; border-color: #f59e0b; horizontal-stretch: 1;
+                            TouchArea { clicked => { root.change-theme-action(0); } }
+                            Text { text: "🌙 Gold"; color: root.active-theme == 0 ? #000000 : #f59e0b; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                        Rectangle {
+                            height: 30px; border-radius: 4px;
+                            background: root.active-theme == 1 ? #10b981 : #0a1412;
+                            border-width: 1px; border-color: #10b981; horizontal-stretch: 1;
+                            TouchArea { clicked => { root.change-theme-action(1); } }
+                            Text { text: "🌲 Emerald"; color: root.active-theme == 1 ? #000000 : #10b981; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                        Rectangle {
+                            height: 30px; border-radius: 4px;
+                            background: root.active-theme == 2 ? #c084fc : #120b1e;
+                            border-width: 1px; border-color: #c084fc; horizontal-stretch: 1;
+                            TouchArea { clicked => { root.change-theme-action(2); } }
+                            Text { text: "🟣 Purple"; color: root.active-theme == 2 ? #000000 : #c084fc; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                        Rectangle {
+                            height: 30px; border-radius: 4px;
+                            background: root.active-theme == 3 ? #0284c7 : #f1f5f9;
+                            border-width: 1px; border-color: #0284c7; horizontal-stretch: 1;
+                            TouchArea { clicked => { root.change-theme-action(3); } }
+                            Text { text: "⚪ Silver"; color: root.active-theme == 3 ? #ffffff : #0284c7; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                    }
+                }
+
+                // RAM Governor
+                VerticalLayout {
+                    spacing: 4px;
+                    Text { text: "RAM Governor Ceiling:"; color: txt-sec; font-size: 11px; }
+                    Rectangle {
+                        height: 30px; border-radius: 4px; background: bg-input; border-width: 1px; border-color: b-col;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            Text { text: root.settings-ram-limit; color: #10b981; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        }
+                    }
+                }
+
+                // Default Format
+                VerticalLayout {
+                    spacing: 4px;
+                    Text { text: "Default Archive Format:"; color: txt-sec; font-size: 11px; }
+                    Rectangle {
+                        height: 30px; border-radius: 4px; background: bg-input; border-width: 1px; border-color: b-col;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            Text { text: ".zur (Next-Gen Container with RS16 Bit-Rot Healing)"; color: accent-col; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        }
+                    }
+                }
+
+                // Concurrency
+                VerticalLayout {
+                    spacing: 4px;
+                    Text { text: "SIMD Concurrency:"; color: txt-sec; font-size: 11px; }
+                    Rectangle {
+                        height: 30px; border-radius: 4px; background: bg-input; border-width: 1px; border-color: b-col;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            Text { text: root.settings-threads; color: #38bdf8; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 36px;
+                    background: accent-col;
+                    border-radius: 6px;
+                    TouchArea { clicked => { root.show-settings = false; } }
+                    Text { text: "Save & Apply Settings"; color: #000000; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+
+    // --- MODAL 9: KNOWLEDGE CENTER ---
+    if root.show-knowledge: Rectangle {
+        background: #000000bb;
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+
+        Rectangle {
+            width: 560px;
+            height: 450px;
+            background: bg-head;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: #38bdf8;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                alignment: space-between;
+
+                Text { text: "📖 URU Compression & Format Knowledge Center"; color: #38bdf8; font-size: 15px; font-weight: 800; }
+
+                ScrollView {
+                    VerticalLayout {
+                        spacing: 10px;
+
+                        Text {
+                            text: "• ZUR Container: 64-bit chunk-indexed archive with FastCDC content-defined deduplication, zero-copy memory mapping, and cryptographic Merkle integrity.";
+                            color: txt-prim; font-size: 11px; wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: "• Reed-Solomon GF(2^16): Auto-corrects bit-rot and hardware cosmic ray flips up to 30% corrupted bytes without re-downloading.";
+                            color: txt-prim; font-size: 11px; wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: "• Post-Quantum Cryptography: AES-256-GCM / ChaCha20-Poly1305 with ML-KEM Key Encapsulation (FIPS 203) for quantum-resistant long-term archive safety.";
+                            color: txt-prim; font-size: 11px; wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: "• PRONOM Identification: Automatically identifies file types against the UK National Archives database and detects cloaked malware disguised as innocent formats.";
+                            color: txt-prim; font-size: 11px; wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: "• RAM Governor: Dynamically throttles dictionary sizes to never exceed physical memory or trigger Linux OOM Killer freezes.";
+                            color: txt-prim; font-size: 11px; wrap: word-wrap;
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 36px;
+                    background: #38bdf8;
+                    border-radius: 6px;
+                    TouchArea { clicked => { root.show-knowledge = false; } }
+                    Text { text: "Close Knowledge Center"; color: #000000; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+
+    // --- MODAL 10: BENCHMARK MODAL ---
+    if root.show-benchmark : Rectangle {
+        background: #000000bb;
         x: 0px; y: 0px; width: parent.width; height: parent.height;
 
         Rectangle {
             width: 440px;
-            height: 310px;
-            background: #18181c;
+            height: 300px;
+            background: bg-head;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: accent-col;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                alignment: space-between;
+
+                Text {
+                    text: "⚡ Multi-Threaded Hardware Benchmark";
+                    color: accent-col;
+                    font-size: 15px;
+                    font-weight: 800;
+                }
+
+                VerticalLayout {
+                    spacing: 8px;
+                    Text { text: "Compression Throughput: " + root.benchmark-speed; color: #10b981; font-size: 13px; font-weight: 700; }
+                    Text { text: "Kernel Execution Time:  " + root.benchmark-duration; color: txt-prim; font-size: 12px; }
+                    Text { text: "Engine Efficiency Score: " + root.benchmark-score + " pts"; color: #38bdf8; font-size: 13px; font-weight: 700; }
+                    Text { text: "SIMD Engine: AVX2 / NEON Hardware Acceleration Active"; color: txt-sec; font-size: 11px; }
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    Rectangle {
+                        height: 34px;
+                        background: accent-col;
+                        border-radius: 6px;
+                        horizontal-stretch: 1;
+                        TouchArea { clicked => { root.run-benchmark(); } }
+                        Text { text: "Re-run Benchmark"; color: #000000; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    Rectangle {
+                        height: 34px;
+                        background: bg-card-col;
+                        border-radius: 6px;
+                        border-width: 1px;
+                        border-color: b-col;
+                        horizontal-stretch: 1;
+                        TouchArea { clicked => { root.show-benchmark = false; } }
+                        Text { text: "Close"; color: txt-prim; font-size: 12px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- MODAL 11: ABOUT MODAL ---
+    if root.show-about : Rectangle {
+        background: #000000bb;
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+
+        Rectangle {
+            width: 440px;
+            height: 320px;
+            background: bg-head;
             border-radius: 8px;
             border-width: 1px;
             border-color: #38bdf8;
@@ -851,63 +1881,65 @@ export component AppWindow inherits Window {
                     spacing: 10px;
                     alignment: start;
                     Rectangle {
-                        width: 28px; height: 28px; border-radius: 4px; background: #f59e0b;
+                        width: 28px; height: 28px; border-radius: 4px; background: accent-col;
                         Text { text: "U"; color: #000000; font-size: 16px; font-weight: 900; horizontal-alignment: center; vertical-alignment: center; }
                     }
                     VerticalLayout {
-                        Text { text: "Universal aRchiving Utility (URU)"; color: #f4f4f5; font-size: 14px; font-weight: 700; }
-                        Text { text: "Version 0.3.0 (Linux Production Release)"; color: #a1a1aa; font-size: 11px; }
+                        Text { text: "Universal aRchiving Utility (URU)"; color: txt-prim; font-size: 14px; font-weight: 700; }
+                        Text { text: "Version 0.3.0 (Linux Production Release)"; color: txt-sec; font-size: 11px; }
                     }
                 }
 
                 Text {
                     text: "Hardware-Saturating Multi-Engine Compression • FastCDC Stream Deduplication • Reed-Solomon GF(2^16) Bit-Rot Healing • Quantum-Safe Cryptography";
-                    color: #d4d4d8;
+                    color: txt-prim;
                     font-size: 11px;
                     wrap: word-wrap;
                 }
 
                 Text {
                     text: "Architected by Saleesh (https://github.com/saleesh4u)\nDual-Licensed under MIT and Apache 2.0";
-                    color: #71717a;
+                    color: txt-sec;
                     font-size: 11px;
                 }
 
                 HorizontalLayout {
                     spacing: 10px;
                     Rectangle {
-                        height: 32px;
+                        height: 34px;
                         background: #e11d48;
-                        border-radius: 4px;
+                        border-radius: 6px;
                         horizontal-stretch: 1;
                         TouchArea { clicked => { root.donate-clicked(); } }
                         Text { text: "❤️ Support & Donate"; color: #ffffff; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
                     }
                     Rectangle {
-                        height: 32px;
-                        background: #27272a;
-                        border-radius: 4px;
+                        height: 34px;
+                        background: bg-card-col;
+                        border-radius: 6px;
+                        border-width: 1px;
+                        border-color: b-col;
                         horizontal-stretch: 1;
                         TouchArea { clicked => { root.show-about = false; } }
-                        Text { text: "Dismiss"; color: #f4f4f5; font-size: 11px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                        Text { text: "Dismiss"; color: txt-prim; font-size: 11px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
                     }
                 }
             }
         }
     }
 
-    // --- POPUP: INFO MODAL ---
+    // --- MODAL 12: INFO MODAL ---
     if root.show-info : Rectangle {
-        background: #000000aa;
+        background: #000000bb;
         x: 0px; y: 0px; width: parent.width; height: parent.height;
 
         Rectangle {
             width: 440px;
             height: 280px;
-            background: #18181c;
+            background: bg-head;
             border-radius: 8px;
             border-width: 1px;
-            border-color: #27272a;
+            border-color: b-col;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
 
@@ -916,15 +1948,17 @@ export component AppWindow inherits Window {
                 spacing: 12px;
                 alignment: space-between;
 
-                Text { text: "Archive Properties & Health"; color: #f59e0b; font-size: 14px; font-weight: 800; }
-                Text { text: root.info-text; color: #e4e4e7; font-size: 12px; wrap: word-wrap; }
+                Text { text: "Archive Properties & Health"; color: accent-col; font-size: 14px; font-weight: 800; }
+                Text { text: root.info-text; color: txt-prim; font-size: 12px; wrap: word-wrap; }
 
                 Rectangle {
-                    height: 32px;
-                    background: #27272a;
-                    border-radius: 4px;
+                    height: 34px;
+                    background: bg-card-col;
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: b-col;
                     TouchArea { clicked => { root.show-info = false; } }
-                    Text { text: "OK"; color: #f4f4f5; font-size: 12px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                    Text { text: "OK"; color: txt-prim; font-size: 12px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
                 }
             }
         }
