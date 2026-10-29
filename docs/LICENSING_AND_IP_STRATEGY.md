@@ -200,7 +200,7 @@ the Project Entity requires that you accept this Contributor License Agreement
 
 ## 7. Action Items for Immediate Implementation
 
-1. **Commit this IP Plan:** Save as canonical reference in [`docs/LICENSING_AND_IP_STRATEGY.md`](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/docs/LICENSING_AND_IP_STRATEGY.md).
+1. **Commit this IP Plan:** Save as canonical reference in [`docs/LICENSING_AND_IP_STRATEGY.md`](https://github.com/saleesh4u/uru/blob/main/docs/LICENSING_AND_IP_STRATEGY.md).
 2. **Add License Files:**
    * Place `LICENSE-MIT` and `LICENSE-APACHE` in `URU Utility/` and `ZUR Format/`.
    * Add `COPYRIGHT` file declaring ownership by the Project Founders / Entity.

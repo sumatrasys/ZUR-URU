@@ -89,7 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Complete Debian Linux Distribution & Packaging (`platforms/linux/`)
 - **Official Debian Package (`.deb`)**:
-  - Implemented automated packaging script [`platforms/linux/build_deb.sh`](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/platforms/linux/build_deb.sh) compiling and assembling `dist_linux/uru_0.3.0_amd64.deb` (2.5 MB).
+  - Implemented automated packaging script [`platforms/linux/build_deb.sh`](https://github.com/saleesh4u/uru/blob/main/platforms/linux/build_deb.sh) compiling and assembling `dist_linux/uru_0.3.0_amd64.deb` (2.5 MB).
   - Bundles native release binaries (`/usr/bin/uru`, `/usr/bin/uru-sfx`), native C-ABI shared library (`/usr/lib/x86_64-linux-gnu/liburu.so`), C99 reader library (`libzur.so`, `libzur.a`), and C headers (`/usr/include/uru/uru.h`, `libzur.h`).
   - Includes full UNIX manual page (`/usr/share/man/man1/uru.1.gz`), FreeDesktop shared MIME type XML database (`application/x-zur` & `application/x-urpatch`), XDG desktop entry (`uru.desktop`), and multi-resolution Freedesktop icon caches (16x16 through 256x256).
   - Generated shell auto-completion scripts for Bash, Zsh, and Fish.

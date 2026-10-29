@@ -321,4 +321,4 @@ bash build_installer.sh
 * **Chief Architect & Maintainer:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))
 * **Primary Repository:** [https://github.com/saleesh4u/URU](https://github.com/saleesh4u/URU)
 * **Bug Tracker & Feature Requests:** [https://github.com/saleesh4u/URU/issues](https://github.com/saleesh4u/URU/issues)
-* **Licensing Enquiries:** Dual MIT / Apache-2.0 (See [LICENSING_AND_IP_STRATEGY.md](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/docs/LICENSING_AND_IP_STRATEGY.md))
+* **Licensing Enquiries:** Dual MIT / Apache-2.0 (See [LICENSING_AND_IP_STRATEGY.md](https://github.com/saleesh4u/uru/blob/main/docs/LICENSING_AND_IP_STRATEGY.md))

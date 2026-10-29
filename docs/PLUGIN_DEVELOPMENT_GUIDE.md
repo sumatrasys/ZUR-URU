@@ -121,7 +121,7 @@ If during active compression the GPU experiences VRAM exhaustion or a driver tim
 
 ## 7. Step-by-Step: Writing an NVIDIA CUDA Plugin
 
-See [`pdk/examples/cuda_starter/`](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/pdk/examples/cuda_starter/) for the full template.
+See [`pdk/examples/cuda_starter/`](https://github.com/saleesh4u/uru/blob/main/pdk/examples/cuda_starter/) for the full template.
 
 ### 1. Include the Header
 ```c

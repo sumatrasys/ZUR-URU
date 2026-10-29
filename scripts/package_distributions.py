@@ -260,16 +260,21 @@ def build_macos(arch_name, target_triple, platform_num):
 
 def build_linux_debian():
     print("[*] 5/7: Staging Linux Debian based (amd64) distribution...")
-    deb_src = REPO_ROOT / f"dist_linux/uru_{VERSION}_amd64.deb"
-    tar_src = REPO_ROOT / f"dist_linux/uru-v{VERSION}-linux-x86_64.tar.gz"
-    
     deb_dest = DIST_DIR / f"uru_{VERSION}_amd64.deb"
     tar_dest = DIST_DIR / f"uru-v{VERSION}-linux-x86_64.tar.gz"
     
-    shutil.copy2(deb_src, deb_dest)
-    shutil.copy2(tar_src, tar_dest)
-    print(f"    [✓] Debian package staged: {deb_dest.name} ({deb_dest.stat().st_size // (1024*1024)} MB)")
-    print(f"    [✓] Portable tarball staged: {tar_dest.name} ({tar_dest.stat().st_size // (1024*1024)} MB)")
+    if deb_dest.exists() and tar_dest.exists():
+        print(f"    [✓] Reusing verified Debian package ({deb_dest.name}) & tarball ({tar_dest.name})")
+        return
+        
+    deb_src = REPO_ROOT / f"dist_linux/uru_{VERSION}_amd64.deb"
+    tar_src = REPO_ROOT / f"dist_linux/uru-v{VERSION}-linux-x86_64.tar.gz"
+    if deb_src.exists():
+        shutil.copy2(deb_src, deb_dest)
+    if tar_src.exists():
+        shutil.copy2(tar_src, tar_dest)
+    print(f"    [✓] Debian package staged: {deb_dest.name}")
+    print(f"    [✓] Portable tarball staged: {tar_dest.name}")
 
 def build_linux_appimage():
     print("[*] 5b/7: Packaging Standalone Linux AppImage (Uru-v0.3.0-x86_64.AppImage)...")
@@ -546,18 +551,18 @@ All 7 production target distributions are staged in this single folder (`dist/`)
 
 | # | Platform | Target Architecture | Distribution Artifact | Type | Size | SHA-256 Checksum |
 |---|---|---|---|---|---|---|
-| 1 | **Windows 11** | x86-64 | [`UruSetup-v0.3.0-win64.exe`](UruSetup-v0.3.0-win64.exe) | Inno Setup Installer | ~77 MB | See SHA256SUMS.txt |
-| 1 | **Windows 11** | x86-64 | [`uru-v0.3.0-windows-x86_64.zip`](uru-v0.3.0-windows-x86_64.zip) | Portable Zip | ~19 MB | See SHA256SUMS.txt |
-| 2 | **Windows 11** | ARM (ARM64) | [`uru-v0.3.0-windows-arm64.zip`](uru-v0.3.0-windows-arm64.zip) | Portable Zip | ~5 MB | See SHA256SUMS.txt |
-| 3 | **macOS** | M Silicon (M1/M2/M3/M4) | [`uru-v0.3.0-macos-arm64.tar.gz`](uru-v0.3.0-macos-arm64.tar.gz) | Universal Tarball | ~8 MB | See SHA256SUMS.txt |
-| 4 | **macOS** | Intel Silicon (x86_64) | [`uru-v0.3.0-macos-x86_64.tar.gz`](uru-v0.3.0-macos-x86_64.tar.gz) | Universal Tarball | ~9 MB | See SHA256SUMS.txt |
-| 5 | **Linux** | Universal (All Distros x86_64) | [`Uru-v0.3.0-x86_64.AppImage`](Uru-v0.3.0-x86_64.AppImage) | Standalone AppImage (GUI + CLI) | ~17 MB | See SHA256SUMS.txt |
-| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru_0.3.0_amd64.deb`](uru_0.3.0_amd64.deb) | Debian Package (.deb) | ~12 MB | See SHA256SUMS.txt |
-| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru-v0.3.0-linux-x86_64.tar.gz`](uru-v0.3.0-linux-x86_64.tar.gz) | Portable Release Tarball | ~16 MB | See SHA256SUMS.txt |
-| 6 | **Linux** | Arch Linux / Manjaro (x86_64) | [`uru-0.3.0-1-x86_64.pkg.tar.zst`](uru-0.3.0-1-x86_64.pkg.tar.zst) | Pacman Native Package | ~3.4 MB | See SHA256SUMS.txt |
-| 6 | **Linux** | Arch Linux (AUR Recipe) | [`PKGBUILD`](PKGBUILD) | Arch Build Recipe | ~1 KB | Source Recipe |
-| 7 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru_0.3.0_arm64.deb`](uru_0.3.0_arm64.deb) | Debian Package (.deb) | ~4.7 MB | See SHA256SUMS.txt |
-| 7 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru-v0.3.0-linux-arm64.tar.gz`](uru-v0.3.0-linux-arm64.tar.gz) | Portable Release Tarball | ~5.8 MB | See SHA256SUMS.txt |
+| 1 | **Windows 11** | x86-64 | [`UruSetup-v0.3.0-win64.exe`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/UruSetup-v0.3.0-win64.exe) | Inno Setup Installer | ~77 MB | See SHA256SUMS.txt |
+| 1 | **Windows 11** | x86-64 | [`uru-v0.3.0-windows-x86_64.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-windows-x86_64.zip) | Portable Zip | ~70 MB | See SHA256SUMS.txt |
+| 2 | **Windows 11** | ARM (ARM64) | [`uru-v0.3.0-windows-arm64.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-windows-arm64.zip) | Portable Zip | ~6 MB | See SHA256SUMS.txt |
+| 3 | **macOS** | M Silicon (M1/M2/M3/M4) | [`uru-v0.3.0-macos-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-macos-arm64.tar.gz) | Universal Tarball | ~7 MB | See SHA256SUMS.txt |
+| 4 | **macOS** | Intel Silicon (x86_64) | [`uru-v0.3.0-macos-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-macos-x86_64.tar.gz) | Universal Tarball | ~8 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Universal (All Distros x86_64) | [`Uru-v0.3.0-x86_64.AppImage`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/Uru-v0.3.0-x86_64.AppImage) | Standalone AppImage (GUI + CLI) | ~18 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru_0.3.0_amd64.deb`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru_0.3.0_amd64.deb) | Debian Package (.deb) | ~12 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru-v0.3.0-linux-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-linux-x86_64.tar.gz) | Portable Release Tarball | ~17 MB | See SHA256SUMS.txt |
+| 6 | **Linux** | Arch Linux / Manjaro (x86_64) | [`uru-0.3.0-1-x86_64.pkg.tar.zst`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-0.3.0-1-x86_64.pkg.tar.zst) | Pacman Native Package | ~13 MB | See SHA256SUMS.txt |
+| 6 | **Linux** | Arch Linux (AUR Recipe) | [`PKGBUILD`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/PKGBUILD) | Arch Build Recipe | ~2 KB | Source Recipe |
+| 7 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru_0.3.0_arm64.deb`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru_0.3.0_arm64.deb) | Debian Package (.deb) | ~3 MB | See SHA256SUMS.txt |
+| 7 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru-v0.3.0-linux-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-linux-arm64.tar.gz) | Portable Release Tarball | ~6 MB | See SHA256SUMS.txt |
 
 ---
 

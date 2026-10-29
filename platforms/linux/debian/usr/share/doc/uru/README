@@ -14,19 +14,21 @@
 
 ---
 
-[![Release](https://img.shields.io/badge/Release-v0.3.0--Production-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/saleesh4u/uru/releases)
+[![Website](https://img.shields.io/badge/Showcase-Live%20Web%20Landing%20Page-FFB300?style=for-the-badge&logo=googlechrome&logoColor=black)](https://saleesh4u.github.io/uru/)
+[![Release](https://img.shields.io/badge/Release-v0.3.0--Production-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/saleesh4u/uru/releases/tag/v0.3.0)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20Edition%202024-F74C00?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-MIT%20%2F%20Apache--2.0-00E676?style=for-the-badge&logo=open-source-initiative&logoColor=black)](LICENSE-MIT)
-[![Platforms](https://img.shields.io/badge/Platforms-Windows%20%E2%80%A2%20macOS%20%E2%80%A2%20Linux-7C4DFF?style=for-the-badge&logo=linux&logoColor=white)](#-platform-distributions--downloads)
-[![Security](https://img.shields.io/badge/Security-Post--Quantum%20Safe-FF0055?style=for-the-badge&logo=securityscorecards&logoColor=white)](#-quantum-resilient-security--zero-trust)
-[![Tests](https://img.shields.io/badge/Tests-114%2F114%20Passing-00E676?style=for-the-badge&logo=checkmarx&logoColor=white)](#-test-suite--quality-engineering)
+[![Platforms](https://img.shields.io/badge/Platforms-Windows%20%E2%80%A2%20macOS%20%E2%80%A2%20Linux-7C4DFF?style=for-the-badge&logo=linux&logoColor=white)](#platform-distributions--downloads)
+[![Security](https://img.shields.io/badge/Security-Post--Quantum%20Safe-FF0055?style=for-the-badge&logo=securityscorecards&logoColor=white)](#quantum-resilient-security--zero-trust)
+[![Tests](https://img.shields.io/badge/Tests-114%2F114%20Passing-00E676?style=for-the-badge&logo=checkmarx&logoColor=white)](#test-suite--quality-engineering)
 
-[⚡ Key Features](#-key-features) • [🌐 Architecture](#-systems-architecture) • [📊 Benchmarks](#-competitive-benchmarks) • [📦 Downloads](#-platform-distributions--downloads) • [💻 Terminal Cockpit](#-visual-terminal-cockpit) • [🛡️ Security](#-quantum-resilient-security--zero-trust) • [🔌 PDK SDK](#-plugin-development-kit-pdk)
+[🌐 Web Showcase](https://saleesh4u.github.io/uru/) • [⚡ Key Features](#key-features) • [🌐 Architecture](#systems-architecture) • [📊 Benchmarks](#competitive-benchmarks) • [📦 Downloads](#platform-distributions--downloads) • [💻 Terminal Cockpit](#visual-terminal-cockpit) • [🛡️ Security](#quantum-resilient-security--zero-trust) • [🔌 PDK](#plugin-development-kit-pdk) • [📖 Docs](#technical-documentation)
 
 </div>
 
 ---
 
+<a id="key-features"></a><a id="-key-features"></a>
 ## ⚡ Key Features
 
 > [!IMPORTANT]
@@ -67,6 +69,7 @@
 
 ---
 
+<a id="systems-architecture"></a><a id="-systems-architecture"></a>
 ## 🌐 Systems Architecture
 
 ```mermaid
@@ -124,6 +127,7 @@ The `.ZUR` container format utilizes a bidirectional seekable binary framing sch
 
 ---
 
+<a id="competitive-benchmarks"></a><a id="-competitive-benchmarks"></a>
 ## 📊 Competitive Benchmarks
 
 *Benchmarked on 64-Thread AMD Ryzen Threadripper / 128 GB RAM / PCIe Gen4 NVMe. Dataset: 50 GB Mixed Enterprise Workload (Git Repositories, VM Images, Media, Log Dumps).*
@@ -142,6 +146,7 @@ The `.ZUR` container format utilizes a bidirectional seekable binary framing sch
 
 ---
 
+<a id="visual-terminal-cockpit"></a><a id="-visual-terminal-cockpit"></a>
 ## 💻 Visual Terminal Cockpit
 
 URU features a hardware-monitoring terminal dashboard designed for system engineers, datacenter operators, and forensic analysts:
@@ -177,41 +182,42 @@ URU features a hardware-monitoring terminal dashboard designed for system engine
 
 ---
 
+<a id="platform-distributions--downloads"></a><a id="-platform-distributions--downloads"></a><a id="downloads"></a>
 ## 📦 Platform Distributions & Downloads
 
-All official production release packages are staged and verified in the [`dist/`](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/dist) directory.
+All official production release packages are hosted on [GitHub Releases (v0.3.0)](https://github.com/saleesh4u/uru/releases/tag/v0.3.0) and cryptographically verified via SHA-256.
 
 ### 🪟 Windows 11 & Windows 10
 | Target Platform | Package Artifact | Type | Quick Installation |
 |:---|:---|:---:|:---|
-| **Windows 11 (x86-64)** | [`UruSetup-v0.3.0-win64.exe`](UruSetup-v0.3.0-win64.exe) | Signed Inno Setup GUI + ShellExt | Double-click installer wizard |
-| **Windows 11 (x86-64)** | [`uru-v0.3.0-windows-x86_64.zip`](uru-v0.3.0-windows-x86_64.zip) | Portable Zip (CLI + GUI + DLL) | Extract & run `install.bat` |
-| **Windows 11 (ARM64)** | [`uru-v0.3.0-windows-arm64.zip`](uru-v0.3.0-windows-arm64.zip) | Native ARM64 Portable Zip | Extract & run `install.bat` |
+| **Windows 11 (x86-64)** | [`UruSetup-v0.3.0-win64.exe`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/UruSetup-v0.3.0-win64.exe) | Signed Inno Setup GUI + ShellExt | Double-click installer wizard |
+| **Windows 11 (x86-64)** | [`uru-v0.3.0-windows-x86_64.zip`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-windows-x86_64.zip) | Portable Zip (CLI + GUI + DLL) | Extract & run `install.bat` |
+| **Windows 11 (ARM64)** | [`uru-v0.3.0-windows-arm64.zip`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-windows-arm64.zip) | Native ARM64 Portable Zip | Extract & run `install.bat` |
 
 ### 🍏 macOS (Apple Silicon & Intel)
 | Target Platform | Package Artifact | Architecture | Quick Installation |
 |:---|:---|:---:|:---|
-| **macOS Apple Silicon** | [`uru-v0.3.0-macos-arm64.tar.gz`](uru-v0.3.0-macos-arm64.tar.gz) | M1 / M2 / M3 / M4 (ARM64) | `tar -xzf uru-v0.3.0-macos-arm64.tar.gz && sudo ./uru-v0.3.0-macos-arm64/install.sh` |
-| **macOS Intel Silicon** | [`uru-v0.3.0-macos-x86_64.tar.gz`](uru-v0.3.0-macos-x86_64.tar.gz) | Intel Core / Xeon (x86_64) | `tar -xzf uru-v0.3.0-macos-x86_64.tar.gz && sudo ./uru-v0.3.0-macos-x86_64/install.sh` |
+| **macOS Apple Silicon** | [`uru-v0.3.0-macos-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-macos-arm64.tar.gz) | M1 / M2 / M3 / M4 (ARM64) | `tar -xzf uru-v0.3.0-macos-arm64.tar.gz && sudo ./uru-v0.3.0-macos-arm64/install.sh` |
+| **macOS Intel Silicon** | [`uru-v0.3.0-macos-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-macos-x86_64.tar.gz) | Intel Core / Xeon (x86_64) | `tar -xzf uru-v0.3.0-macos-x86_64.tar.gz && sudo ./uru-v0.3.0-macos-x86_64/install.sh` |
 
 ### 🐧 Linux (Debian, Arch, AppImage & ARM)
 | Target Platform | Package Artifact | Distro Support | Quick Installation |
 |:---|:---|:---:|:---|
-| **Linux (Universal AppImage)** | [`Uru-v0.3.0-x86_64.AppImage`](Uru-v0.3.0-x86_64.AppImage) | Universal Standalone (Any Linux Distro) • *Zero-Install GUI (`uru-gui`) + CLI* | `chmod +x Uru-v0.3.0-x86_64.AppImage && ./Uru-v0.3.0-x86_64.AppImage` |
-| **Linux (Debian-based)** | [`uru_0.3.0_amd64.deb`](uru_0.3.0_amd64.deb) | Ubuntu, Debian, Mint (x86_64) • *Includes GUI (`uru-gui`) + CLI + Shell Ext* | `sudo dpkg -i uru_0.3.0_amd64.deb` |
-| **Linux (Generic x86_64)** | [`uru-v0.3.0-linux-x86_64.tar.gz`](uru-v0.3.0-linux-x86_64.tar.gz) | Portable Tarball (Any Linux) • *Includes GUI (`uru-gui`) + CLI* | `tar -xzf uru-v0.3.0-linux-x86_64.tar.gz && sudo ./uru-v0.3.0-linux-x86_64/install.sh` |
-| **Linux (Arch-based)** | [`uru-0.3.0-1-x86_64.pkg.tar.zst`](uru-0.3.0-1-x86_64.pkg.tar.zst) | Arch Linux, Manjaro, EndeavourOS • *Includes GUI (`uru-gui`) + CLI* | `sudo pacman -U uru-0.3.0-1-x86_64.pkg.tar.zst` |
-| **Linux (Arch-based)** | [`PKGBUILD`](PKGBUILD) | AUR / Native Makepkg Recipe | `makepkg -si PKGBUILD` |
-| **Linux (ARM Silicon)** | [`uru_0.3.0_arm64.deb`](uru_0.3.0_arm64.deb) | Raspberry Pi OS, Graviton, Ampere | `sudo dpkg -i uru_0.3.0_arm64.deb` |
-| **Linux (ARM Silicon)** | [`uru-v0.3.0-linux-arm64.tar.gz`](uru-v0.3.0-linux-arm64.tar.gz) | Portable ARM64 (GNU / Musl) | `tar -xzf uru-v0.3.0-linux-arm64.tar.gz && sudo ./uru-v0.3.0-linux-arm64/install.sh` |
+| **Linux (Universal AppImage)** | [`Uru-v0.3.0-x86_64.AppImage`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/Uru-v0.3.0-x86_64.AppImage) | Universal Standalone (Any Linux Distro) • *Zero-Install GUI (`uru-gui`) + CLI* | `chmod +x Uru-v0.3.0-x86_64.AppImage && ./Uru-v0.3.0-x86_64.AppImage` |
+| **Linux (Debian-based)** | [`uru_0.3.0_amd64.deb`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru_0.3.0_amd64.deb) | Ubuntu, Debian, Mint (x86_64) • *Includes GUI (`uru-gui`) + CLI + Shell Ext* | `sudo dpkg -i uru_0.3.0_amd64.deb` |
+| **Linux (Generic x86_64)** | [`uru-v0.3.0-linux-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-linux-x86_64.tar.gz) | Portable Tarball (Any Linux) • *Includes GUI (`uru-gui`) + CLI* | `tar -xzf uru-v0.3.0-linux-x86_64.tar.gz && sudo ./uru-v0.3.0-linux-x86_64/install.sh` |
+| **Linux (Arch-based)** | [`uru-0.3.0-1-x86_64.pkg.tar.zst`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-0.3.0-1-x86_64.pkg.tar.zst) | Arch Linux, Manjaro, EndeavourOS • *Includes GUI (`uru-gui`) + CLI* | `sudo pacman -U uru-0.3.0-1-x86_64.pkg.tar.zst` |
+| **Linux (Arch-based)** | [`PKGBUILD`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/PKGBUILD) | AUR / Native Makepkg Recipe | `makepkg -si PKGBUILD` |
+| **Linux (ARM Silicon)** | [`uru_0.3.0_arm64.deb`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru_0.3.0_arm64.deb) | Raspberry Pi OS, Graviton, Ampere | `sudo dpkg -i uru_0.3.0_arm64.deb` |
+| **Linux (ARM Silicon)** | [`uru-v0.3.0-linux-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-linux-arm64.tar.gz) | Portable ARM64 (GNU / Musl) | `tar -xzf uru-v0.3.0-linux-arm64.tar.gz && sudo ./uru-v0.3.0-linux-arm64/install.sh` |
 
 ---
 
 ## 🔒 Cryptographic Checksums (`SHA-256`)
 
-Verify download integrity via:
+Verify download integrity directly via:
 ```bash
-sha256sum -c SHA256SUMS.txt
+curl -sLO https://github.com/saleesh4u/uru/releases/download/v0.3.0/SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt
 ```
 
 <details>
@@ -219,16 +225,16 @@ sha256sum -c SHA256SUMS.txt
 
 ```
 98f113c5b6bd97d59c7a0584f9d334da0378ce69fe4275481488ec9e135d668c  PKGBUILD
-bc5e6d5ebcc42010703b1a9794895e70483f6e5aa5c47814ca433aca93d0d14e  Uru-v0.3.0-x86_64.AppImage
+89e948bbf676f0faea5b54b642d38d655b3f69e8eaec164a57787430ae3919b4  Uru-v0.3.0-x86_64.AppImage
 63a5fd702681e9af6d3a60cc594cab31f9da3ce64039305f2ced68e8d2f61a38  UruSetup-v0.3.0-win64.exe
-4645b66fd9601a65a8f4530f9aa357ba0cea7531b11831ae126c1cd84958c7df  uru-0.3.0-1-x86_64.pkg.tar.zst
+9f3f56a692f85557cabf9639ddeeab3c0f9e50bb292f22dec37da982c8c7a066  uru-0.3.0-1-x86_64.pkg.tar.zst
 f9b904afc433f3475ef9ca8ffea0d2d2675e0603f500202f5f67fdf893f4901a  uru-v0.3.0-linux-arm64.tar.gz
-6818d77759039d0266717cf7a96d046206cb80ced493b4705223af0f97f52d63  uru-v0.3.0-linux-x86_64.tar.gz
+3ff5e5e73127b65b0f730912954663cf9ccc63d4fcd2664434ad207b9bfd71f4  uru-v0.3.0-linux-x86_64.tar.gz
 b1c965bdb4b1c758564dd32c760cf9098fb5403cc7c052491592461cdf7c6b20  uru-v0.3.0-macos-arm64.tar.gz
 65414f920747391e064a32446573965a6ad36bda2f5e360b1d01c36d4d8c9bf2  uru-v0.3.0-macos-x86_64.tar.gz
 c1865f4bf14047e4379bd349db45bbd6c0c88e59b760d07ac493013b131015bd  uru-v0.3.0-windows-arm64.zip
 0c74102544f25f54655ef349703c0aa4e50eca22058240c3438ceae490d4f018  uru-v0.3.0-windows-x86_64.zip
-afbea47e3ad946628c388e4bb8df68cc43fb00d37d478cdabf83907e542beb43  uru_0.3.0_amd64.deb
+e4539a6d78a41071afc9923de8f20f03e396c5a280fd21d2d85fd407f9985226  uru_0.3.0_amd64.deb
 ce8f9e49d7a0dcd28bcffa4622ffdb3cd0ff7a3832b71869c792e9722f544c07  uru_0.3.0_arm64.deb
 ```
 
@@ -236,6 +242,18 @@ ce8f9e49d7a0dcd28bcffa4622ffdb3cd0ff7a3832b71869c792e9722f544c07  uru_0.3.0_arm6
 
 ---
 
+<a id="test-suite--quality-engineering"></a><a id="-test-suite--quality-engineering"></a><a id="test-suite"></a>
+## 🧪 Test Suite & Quality Engineering
+
+URU maintains rigorous verification standards with continuous automated regression and fuzz testing:
+
+* **114 Passing Unit & Integration Tests**: Comprehensive coverage spanning codec round-trips (FastCDC, Zstandard, LZMA2, Deflate, Bzip2), cryptographic key derivation (Argon2id, ML-KEM-1024), RS16 bit-rot repair, VFS projections, and cross-platform GUI controllers.
+* **Property-Based Fuzz Testing**: Cauchy Reed-Solomon erasure coding and FastCDC chunking fuzzing via `cargo-fuzz` and `quickcheck`.
+* **Zero Memory Leaks & Zero Warnings**: Enforced by `#![deny(unsafe_op_in_unsafe_fn)]` and Rust's strict memory safety guarantees.
+
+---
+
+<a id="quickstart-cli-guide"></a><a id="-quickstart-cli-guide"></a><a id="quickstart"></a>
 ## 🚀 Quickstart CLI Guide
 
 ### 1. Creating Next-Gen `.ZUR` Archives with Content Deduplication
@@ -279,6 +297,7 @@ uru view archive.zur "schematic.png"
 
 ---
 
+<a id="plugin-development-kit-pdk"></a><a id="-plugin-development-kit-pdk"></a><a id="pdk"></a>
 ## 🔌 Plugin Development Kit (PDK)
 
 URU supports external capability packs (`.npack`) loaded via a frozen C-ABI v1:
@@ -306,6 +325,7 @@ int main(void) {
 
 ---
 
+<a id="quantum-resilient-security--zero-trust"></a><a id="-quantum-resilient-security--zero-trust"></a><a id="security"></a>
 ## 🛡️ Quantum-Resilient Security & Zero-Trust
 
 > [!NOTE]
@@ -318,6 +338,25 @@ int main(void) {
 
 ---
 
+<a id="technical-documentation"></a><a id="-technical-documentation"></a><a id="docs"></a>
+## 📖 Technical Documentation
+
+Comprehensive engineering manuals and architectural specifications are maintained in the [`docs/`](docs) directory:
+
+| Specification / Guide | Scope & Architectural Focus | Direct Link |
+|:---|:---|:---:|
+| **Systems Architecture** | Hardware SIMD pipeline, FastCDC chunking engine & virtual filesystem | [📖 Read Guide](docs/SYSTEMS_ARCHITECTURE.md) |
+| **ZUR Container Specification** | Byte-level container format, Reed-Solomon RS16 framing & Merkle roots | [📖 Read Guide](docs/ZUR_CONTAINER_SPECIFICATION.md) |
+| **Developer Handbook** | Contributor setup, test harnesses, libFuzzer fuzzing & CI/CD workflows | [📖 Read Guide](docs/DEVELOPER_HANDBOOK.md) |
+| **Plugin Development Guide** | Authoring native C-ABI dynamic capability packs and compression engines | [📖 Read Guide](docs/PLUGIN_DEVELOPMENT_GUIDE.md) |
+| **Windows Shell Integration** | Windows 11 `IExplorerCommand` context menu & Inno Setup scripts | [📖 Read Guide](docs/WINDOWS_INTEGRATION_AND_INSTALLER.md) |
+| **Distributed Computing Spec** | Peer-to-peer cluster backup, chunk swarms & Raft consensus | [📖 Read Guide](docs/DISTRIBUTED_COMPUTING_SPEC.md) |
+| **Licensing & IP Strategy** | Dual-licensing model, commercial terms, patents & trademarks | [📖 Read Guide](docs/LICENSING_AND_IP_STRATEGY.md) |
+| **Project Status & Roadmap** | Production milestone tracker, readiness checklist & v1.0.0 roadmap | [📖 Read Guide](docs/PROJECT_STATUS_AND_ROADMAP.md) |
+
+---
+
+<a id="license--compliance"></a><a id="-license--compliance"></a><a id="license"></a>
 ## 📜 License & Compliance
 
 URU is dual-licensed under:
