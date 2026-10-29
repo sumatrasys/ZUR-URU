@@ -39,6 +39,10 @@ jobs:
             target: x86_64-pc-windows-msvc
             use_cross: false
             archive_ext: zip
+          - os: windows-latest
+            target: aarch64-pc-windows-msvc
+            use_cross: false
+            archive_ext: zip
 
     steps:
       - name: Checkout repository
@@ -127,26 +131,35 @@ jobs:
 
           Copy-Item "URU Utility\target\${{ matrix.target }}\release\uru.dll" -Destination "platforms\windows\Uru.App\uru.dll" -Force
 
-          dotnet publish "platforms\windows\Uru.App\UruApp.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o "staging-gui"
+          $isArm64 = "${{ matrix.target }}" -like "*aarch64*"
+          $rid = if ($isArm64) { "win-arm64" } else { "win-x64" }
+          $archTag = if ($isArm64) { "windows-arm64" } else { "windows-x86_64" }
+
+          dotnet publish "platforms\windows\Uru.App\UruApp.csproj" -c Release -r $rid --self-contained true -p:PublishSingleFile=true -o "staging-gui"
           if (Test-Path "platforms\windows\installer") {
               Copy-Item "platforms\windows\installer\*" -Destination "staging-gui" -Force -Recurse
+          }
+          if ($isArm64 -and (Test-Path "platforms\windows\Uru.ShellExt\UruShellExt_arm64.dll")) {
+              Copy-Item "platforms\windows\Uru.ShellExt\UruShellExt_arm64.dll" -Destination "staging-gui\UruShellExt.dll" -Force
           }
           Copy-Item "URU Utility\target\${{ matrix.target }}\release\uru.exe" -Destination "staging-gui" -Force
           Copy-Item "README.md" -Destination "staging-gui"
           Copy-Item "CHANGELOG.md" -Destination "staging-gui"
 
-          $stagingDirGui = "uru-$version-windows-x64-gui"
+          $stagingDirGui = "uru-$version-$archTag"
           Rename-Item -Path "staging-gui" -NewName $stagingDirGui
           Compress-Archive -Path "$stagingDirGui\*" -DestinationPath "$stagingDirGui.zip" -Force
           (Get-FileHash "$stagingDirGui.zip" -Algorithm SHA256).Hash.ToLower() + "  $stagingDirGui.zip" | Out-File -Encoding ascii "$stagingDirGui.zip.sha256"
 
-          # 3. Build Single-File Inno Setup Installer
-          Write-Host "[*] Building Inno Setup Single-File Installer..."
-          choco install innosetup -y --no-progress
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "platforms\windows\installer\uru_setup.iss"
-          if (Test-Path "dist_installer\UruSetup-v0.3.0-win64.exe") {
-              Copy-Item "dist_installer\UruSetup-v0.3.0-win64.exe" -Destination "UruSetup-v$version-win64.exe" -Force
-              (Get-FileHash "UruSetup-v$version-win64.exe" -Algorithm SHA256).Hash.ToLower() + "  UruSetup-v$version-win64.exe" | Out-File -Encoding ascii "UruSetup-v$version-win64.exe.sha256"
+          if (-not $isArm64) {
+              # 3. Build Single-File Inno Setup Installer
+              Write-Host "[*] Building Inno Setup Single-File Installer..."
+              choco install innosetup -y --no-progress
+              & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "platforms\windows\installer\uru_setup.iss"
+              if (Test-Path "dist_installer\UruSetup-v0.3.0-win64.exe") {
+                  Copy-Item "dist_installer\UruSetup-v0.3.0-win64.exe" -Destination "UruSetup-v$version-win64.exe" -Force
+                  (Get-FileHash "UruSetup-v$version-win64.exe" -Algorithm SHA256).Hash.ToLower() + "  UruSetup-v$version-win64.exe" | Out-File -Encoding ascii "UruSetup-v$version-win64.exe.sha256"
+              }
           }
         shell: pwsh
 

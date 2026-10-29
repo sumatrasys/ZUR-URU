@@ -68,3 +68,4 @@ dist_linux/
 release_windows/
 platforms/macos/Uru.app/Contents/MacOS/*
 !platforms/macos/Uru.app/Contents/MacOS/.gitkeep
+release_windows_arm64/

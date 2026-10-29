@@ -88,54 +88,71 @@ def build_windows_x86_64():
     print(f"    [✓] Portable zip built: {zip_path.name} ({zip_path.stat().st_size // (1024*1024)} MB)")
 
 def build_windows_arm64():
-    print("[*] 2/7: Packaging Windows 11 ARM64 distribution...")
+    print("[*] 2/7: Packaging Windows 11 ARM64 distribution (100% Native ARM64 GUI & Shell Extensions)...")
+    installer_src = REPO_ROOT / "dist_installer/UruSetup-v0.3.0-arm64.exe"
+    installer_dest = DIST_DIR / f"UruSetup-v{VERSION}-arm64.exe"
+    if installer_src.exists():
+        shutil.copy2(installer_src, installer_dest)
+        print(f"    [✓] Inno Setup ARM64 installer staged: {installer_dest.name} ({installer_dest.stat().st_size // (1024*1024)} MB)")
+    else:
+        print(f"    [!] Warning: ARM64 installer {installer_src} not found")
+
     zip_path = DIST_DIR / f"uru-v{VERSION}-windows-arm64.zip"
-    if zip_path.exists() and zip_path.stat().st_size > 1_000_000:
+    if zip_path.exists() and zip_path.stat().st_size > 50_000_000 and installer_dest.exists():
         print(f"    [✓] Reusing verified Windows ARM64 distribution ({zip_path.stat().st_size // (1024*1024)} MB)")
         return
-    zip_path = DIST_DIR / f"uru-v{VERSION}-windows-arm64.zip"
-    arm_bin_dir = REPO_ROOT / "URU Utility/target/aarch64-pc-windows-msvc/release"
-    
+        
+    arm_dir = REPO_ROOT / "release_windows_arm64"
+    if not arm_dir.exists():
+        arm_dir.mkdir(parents=True, exist_ok=True)
+        
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-        for b in ["uru.exe", "uru.dll", "uru-sfx.exe"]:
-            p = arm_bin_dir / b
+        # 1. Native ARM64 Executables & Dynamic Libraries
+        for b in ["uru.exe", "uru.dll", "uru-sfx.exe", "UruShellExt.dll", "UruApp.exe"]:
+            p = arm_dir / b
             if p.exists():
                 zf.write(p, arcname=f"uru-v{VERSION}-windows-arm64/{b}")
-        
-        # Write clean ARM64 install.bat
-        arm_install_bat = """@echo off
-setlocal
-echo ===================================================
-echo   URU Archiving Suite - Windows ARM64 Installer
-echo ===================================================
-set "INSTALL_DIR=%LOCALAPPDATA%\\Programs\\Uru"
-echo [*] Installing URU ARM64 to: %INSTALL_DIR%
-mkdir "%INSTALL_DIR%" 2>nul
-copy /y "%~dp0*.exe" "%INSTALL_DIR%\\" >nul
-copy /y "%~dp0*.dll" "%INSTALL_DIR%\\" >nul
-setx PATH "%PATH%;%INSTALL_DIR%" >nul
-echo [✓] URU ARM64 successfully installed!
-echo Open a new Command Prompt or PowerShell and run: uru --help
-pause
-"""
-        zf.writestr(f"uru-v{VERSION}-windows-arm64/install.bat", arm_install_bat)
-        
-        # Add clean_uru_residues.bat
-        residues_bat = REPO_ROOT / "release_windows/clean_uru_residues.bat"
-        if residues_bat.exists():
-            zf.write(residues_bat, arcname=f"uru-v{VERSION}-windows-arm64/clean_uru_residues.bat")
-            
-        # Docs and licenses
+                
+        # 2. Windows Shell, Context Menu, and Sparse Package Scripts
+        for s in ["register_shell.bat", "unregister_shell.bat", "register_shell.reg",
+                  "register_sparse_package.ps1", "unregister_sparse_package.ps1",
+                  "clean_uru_residues.bat", "install.bat", "AppxManifest.xml"]:
+            p = arm_dir / s
+            if p.exists():
+                zf.write(p, arcname=f"uru-v{VERSION}-windows-arm64/{s}")
+                
+        # 3. Application Icons
+        for ico in ["uru.ico", "zur.ico", "uru_sfx.ico"]:
+            p = arm_dir / ico
+            if p.exists():
+                zf.write(p, arcname=f"uru-v{VERSION}-windows-arm64/{ico}")
+                
+        # 4. Windows 11 Assets (for Sparse Package & Context Menu Icons)
+        assets_dir = arm_dir / "Assets"
+        if assets_dir.exists():
+            for asset in assets_dir.glob("*"):
+                if asset.is_file():
+                    zf.write(asset, arcname=f"uru-v{VERSION}-windows-arm64/Assets/{asset.name}")
+                    
+        # 5. Localization Language Packs
+        lang_dir = arm_dir / "Languages"
+        if lang_dir.exists():
+            for lang_file in lang_dir.glob("*.json"):
+                zf.write(lang_file, arcname=f"uru-v{VERSION}-windows-arm64/Languages/{lang_file.name}")
+
+        # 6. Documentation
         docs_dir = REPO_ROOT / "docs"
         if docs_dir.exists():
             for doc in docs_dir.glob("*.md"):
                 zf.write(doc, arcname=f"uru-v{VERSION}-windows-arm64/docs/{doc.name}")
+                
+        # 7. Licenses & Master Docs
         for lic in ["LICENSE-MIT", "LICENSE-APACHE", "README.md", "CHANGELOG.md"]:
             p = REPO_ROOT / lic
             if p.exists():
                 zf.write(p, arcname=f"uru-v{VERSION}-windows-arm64/{lic}")
 
-    print(f"    [✓] Portable zip built: {zip_path.name} ({zip_path.stat().st_size // (1024*1024)} MB)")
+    print(f"    [✓] Full Windows ARM64 suite built: {zip_path.name} ({zip_path.stat().st_size // (1024*1024)} MB)")
 
 def create_unix_installer_scripts(prefix_default="/usr/local"):
     install_sh = f"""#!/usr/bin/env bash
@@ -553,7 +570,8 @@ All 7 production target distributions are staged in this single folder (`dist/`)
 |---|---|---|---|---|---|---|
 | 1 | **Windows 11** | x86-64 | [`UruSetup-v0.3.0-win64.exe`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/UruSetup-v0.3.0-win64.exe) | Inno Setup Installer | ~77 MB | See SHA256SUMS.txt |
 | 1 | **Windows 11** | x86-64 | [`uru-v0.3.0-windows-x86_64.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-windows-x86_64.zip) | Portable Zip | ~70 MB | See SHA256SUMS.txt |
-| 2 | **Windows 11** | ARM (ARM64) | [`uru-v0.3.0-windows-arm64.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-windows-arm64.zip) | Portable Zip | ~6 MB | See SHA256SUMS.txt |
+| 2 | **Windows 11** | ARM (ARM64) | [`UruSetup-v0.3.0-arm64.exe`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/UruSetup-v0.3.0-arm64.exe) | Inno Setup Installer | ~61 MB | See SHA256SUMS.txt |
+| 2 | **Windows 11** | ARM (ARM64) | [`uru-v0.3.0-windows-arm64.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-windows-arm64.zip) | Portable Zip | ~63 MB | See SHA256SUMS.txt |
 | 3 | **macOS** | M Silicon (M1/M2/M3/M4) | [`uru-v0.3.0-macos-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-macos-arm64.tar.gz) | Universal Tarball | ~7 MB | See SHA256SUMS.txt |
 | 4 | **macOS** | Intel Silicon (x86_64) | [`uru-v0.3.0-macos-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-macos-x86_64.tar.gz) | Universal Tarball | ~8 MB | See SHA256SUMS.txt |
 | 5 | **Linux** | Universal (All Distros x86_64) | [`Uru-v0.3.0-x86_64.AppImage`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/Uru-v0.3.0-x86_64.AppImage) | Standalone AppImage (GUI + CLI) | ~18 MB | See SHA256SUMS.txt |
@@ -583,9 +601,9 @@ All 7 production target distributions are staged in this single folder (`dist/`)
 - **Portable**: Extract `uru-v0.3.0-windows-x86_64.zip`. Run `install.bat` or run `uru.exe` directly.
 
 ### 2. Windows 11 (ARM64)
-- Extract `uru-v0.3.0-windows-arm64.zip`.
-- Run `install.bat` as Administrator or add the extracted folder to your User `PATH`.
-- Verify in PowerShell: `uru --version`
+- **Installer**: Run `UruSetup-v0.3.0-arm64.exe`. Follow the wizard to install the native ARM64 WPF GUI, Windows 11 Explorer Context Menu extension (`UruShellExt.dll`), Windows 11 Sparse Package, CLI, and SFX runtime.
+- **Portable**: Extract `uru-v0.3.0-windows-arm64.zip`. Run `install.bat` or run `UruApp.exe` directly.
+- Verify in PowerShell or Terminal: `uru --version`
 
 ### 3. macOS (Apple Silicon M1/M2/M3/M4 & Intel Silicon)
 - **Apple Silicon**:
