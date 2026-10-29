@@ -271,6 +271,16 @@ def build_linux_debian():
     print(f"    [✓] Debian package staged: {deb_dest.name} ({deb_dest.stat().st_size // (1024*1024)} MB)")
     print(f"    [✓] Portable tarball staged: {tar_dest.name} ({tar_dest.stat().st_size // (1024*1024)} MB)")
 
+def build_linux_appimage():
+    print("[*] 5b/7: Packaging Standalone Linux AppImage (Uru-v0.3.0-x86_64.AppImage)...")
+    appimage_dest = DIST_DIR / f"Uru-v{VERSION}-x86_64.AppImage"
+    if appimage_dest.exists() and appimage_dest.stat().st_size > 10_000_000:
+        print(f"    [✓] Reusing verified AppImage ({appimage_dest.stat().st_size // (1024*1024)} MB)")
+        return
+    appimage_script = REPO_ROOT / "platforms/linux/build_appimage.sh"
+    if appimage_script.exists():
+        subprocess.run(["bash", str(appimage_script)], check=True)
+
 def build_linux_arch():
     print("[*] 6/7: Packaging Linux Arch based distribution (.pkg.tar.zst & PKGBUILD)...")
     import zstandard as zstd
@@ -541,8 +551,9 @@ All 7 production target distributions are staged in this single folder (`dist/`)
 | 2 | **Windows 11** | ARM (ARM64) | [`uru-v0.3.0-windows-arm64.zip`](uru-v0.3.0-windows-arm64.zip) | Portable Zip | ~5 MB | See SHA256SUMS.txt |
 | 3 | **macOS** | M Silicon (M1/M2/M3/M4) | [`uru-v0.3.0-macos-arm64.tar.gz`](uru-v0.3.0-macos-arm64.tar.gz) | Universal Tarball | ~8 MB | See SHA256SUMS.txt |
 | 4 | **macOS** | Intel Silicon (x86_64) | [`uru-v0.3.0-macos-x86_64.tar.gz`](uru-v0.3.0-macos-x86_64.tar.gz) | Universal Tarball | ~9 MB | See SHA256SUMS.txt |
-| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru_0.3.0_amd64.deb`](uru_0.3.0_amd64.deb) | Debian Package (.deb) | ~3.6 MB | See SHA256SUMS.txt |
-| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru-v0.3.0-linux-x86_64.tar.gz`](uru-v0.3.0-linux-x86_64.tar.gz) | Portable Release Tarball | ~6.8 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Universal (All Distros x86_64) | [`Uru-v0.3.0-x86_64.AppImage`](Uru-v0.3.0-x86_64.AppImage) | Standalone AppImage (GUI + CLI) | ~17 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru_0.3.0_amd64.deb`](uru_0.3.0_amd64.deb) | Debian Package (.deb) | ~12 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru-v0.3.0-linux-x86_64.tar.gz`](uru-v0.3.0-linux-x86_64.tar.gz) | Portable Release Tarball | ~16 MB | See SHA256SUMS.txt |
 | 6 | **Linux** | Arch Linux / Manjaro (x86_64) | [`uru-0.3.0-1-x86_64.pkg.tar.zst`](uru-0.3.0-1-x86_64.pkg.tar.zst) | Pacman Native Package | ~3.4 MB | See SHA256SUMS.txt |
 | 6 | **Linux** | Arch Linux (AUR Recipe) | [`PKGBUILD`](PKGBUILD) | Arch Build Recipe | ~1 KB | Source Recipe |
 | 7 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru_0.3.0_arm64.deb`](uru_0.3.0_arm64.deb) | Debian Package (.deb) | ~4.7 MB | See SHA256SUMS.txt |
@@ -643,6 +654,7 @@ def main():
     build_macos("arm64", "aarch64-apple-darwin", 3)
     build_macos("x86_64", "x86_64-apple-darwin", 4)
     build_linux_debian()
+    build_linux_appimage()
     build_linux_arch()
     build_linux_arm()
     generate_checksums_and_manifest()

@@ -64,4 +64,5 @@ dist/
 build/
 dist_installer/
 dist_linux/
+*.AppDir/
 release_windows/

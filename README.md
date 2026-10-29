@@ -194,9 +194,10 @@ All official production release packages are staged and verified in the [`dist/`
 | **macOS Apple Silicon** | [`uru-v0.3.0-macos-arm64.tar.gz`](uru-v0.3.0-macos-arm64.tar.gz) | M1 / M2 / M3 / M4 (ARM64) | `tar -xzf uru-v0.3.0-macos-arm64.tar.gz && sudo ./uru-v0.3.0-macos-arm64/install.sh` |
 | **macOS Intel Silicon** | [`uru-v0.3.0-macos-x86_64.tar.gz`](uru-v0.3.0-macos-x86_64.tar.gz) | Intel Core / Xeon (x86_64) | `tar -xzf uru-v0.3.0-macos-x86_64.tar.gz && sudo ./uru-v0.3.0-macos-x86_64/install.sh` |
 
-### 🐧 Linux (Debian, Arch & ARM)
+### 🐧 Linux (Debian, Arch, AppImage & ARM)
 | Target Platform | Package Artifact | Distro Support | Quick Installation |
 |:---|:---|:---:|:---|
+| **Linux (Universal AppImage)** | [`Uru-v0.3.0-x86_64.AppImage`](Uru-v0.3.0-x86_64.AppImage) | Universal Standalone (Any Linux Distro) • *Zero-Install GUI (`uru-gui`) + CLI* | `chmod +x Uru-v0.3.0-x86_64.AppImage && ./Uru-v0.3.0-x86_64.AppImage` |
 | **Linux (Debian-based)** | [`uru_0.3.0_amd64.deb`](uru_0.3.0_amd64.deb) | Ubuntu, Debian, Mint (x86_64) • *Includes GUI (`uru-gui`) + CLI + Shell Ext* | `sudo dpkg -i uru_0.3.0_amd64.deb` |
 | **Linux (Generic x86_64)** | [`uru-v0.3.0-linux-x86_64.tar.gz`](uru-v0.3.0-linux-x86_64.tar.gz) | Portable Tarball (Any Linux) • *Includes GUI (`uru-gui`) + CLI* | `tar -xzf uru-v0.3.0-linux-x86_64.tar.gz && sudo ./uru-v0.3.0-linux-x86_64/install.sh` |
 | **Linux (Arch-based)** | [`uru-0.3.0-1-x86_64.pkg.tar.zst`](uru-0.3.0-1-x86_64.pkg.tar.zst) | Arch Linux, Manjaro, EndeavourOS • *Includes GUI (`uru-gui`) + CLI* | `sudo pacman -U uru-0.3.0-1-x86_64.pkg.tar.zst` |
@@ -218,8 +219,9 @@ sha256sum -c SHA256SUMS.txt
 
 ```
 98f113c5b6bd97d59c7a0584f9d334da0378ce69fe4275481488ec9e135d668c  PKGBUILD
+bc5e6d5ebcc42010703b1a9794895e70483f6e5aa5c47814ca433aca93d0d14e  Uru-v0.3.0-x86_64.AppImage
 63a5fd702681e9af6d3a60cc594cab31f9da3ce64039305f2ced68e8d2f61a38  UruSetup-v0.3.0-win64.exe
-8a891f0e5ac7300ce0d78997326c943e3cb899e0a0a519d4a002b64046bc823d  uru-0.3.0-1-x86_64.pkg.tar.zst
+4645b66fd9601a65a8f4530f9aa357ba0cea7531b11831ae126c1cd84958c7df  uru-0.3.0-1-x86_64.pkg.tar.zst
 f9b904afc433f3475ef9ca8ffea0d2d2675e0603f500202f5f67fdf893f4901a  uru-v0.3.0-linux-arm64.tar.gz
 6818d77759039d0266717cf7a96d046206cb80ced493b4705223af0f97f52d63  uru-v0.3.0-linux-x86_64.tar.gz
 b1c965bdb4b1c758564dd32c760cf9098fb5403cc7c052491592461cdf7c6b20  uru-v0.3.0-macos-arm64.tar.gz
