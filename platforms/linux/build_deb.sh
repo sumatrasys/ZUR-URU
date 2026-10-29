@@ -19,9 +19,9 @@ echo "[*] Output Directory: ${DIST_DIR}"
 mkdir -p "${DIST_DIR}"
 
 # 1. Compile Native Rust Release Binaries
-echo "[*] 1/7: Compiling native Rust release binaries (uru, liburu.so, uru-sfx)..."
+echo "[*] 1/7: Compiling native Rust release binaries (uru, liburu.so, uru-sfx, uru-gui)..."
 cd "${REPO_ROOT}/URU Utility"
-CARGO_INCREMENTAL=0 cargo build --release -p uru-cli -p uru-ffi -p uru-sfx
+CARGO_INCREMENTAL=0 cargo build --release -p uru-cli -p uru-ffi -p uru-sfx -p uru-gui-linux
 
 # 2. Compile C99 Minimal Reader Libraries
 echo "[*] 2/7: Compiling C99 libzur-minimal (libzur.so, libzur.a)..."
@@ -41,11 +41,13 @@ mkdir -p "${DEB_ROOT}/usr/bin" \
 # Binaries
 cp -f "${REPO_ROOT}/URU Utility/target/release/uru" "${DEB_ROOT}/usr/bin/uru"
 cp -f "${REPO_ROOT}/URU Utility/target/release/uru-sfx" "${DEB_ROOT}/usr/bin/uru-sfx"
-chmod 755 "${DEB_ROOT}/usr/bin/uru" "${DEB_ROOT}/usr/bin/uru-sfx"
+cp -f "${REPO_ROOT}/URU Utility/target/release/uru-gui" "${DEB_ROOT}/usr/bin/uru-gui"
+chmod 755 "${DEB_ROOT}/usr/bin/uru" "${DEB_ROOT}/usr/bin/uru-sfx" "${DEB_ROOT}/usr/bin/uru-gui"
 
 # Strip binaries to optimize size
 strip --strip-unneeded "${DEB_ROOT}/usr/bin/uru" 2>/dev/null || true
 strip --strip-unneeded "${DEB_ROOT}/usr/bin/uru-sfx" 2>/dev/null || true
+strip --strip-unneeded "${DEB_ROOT}/usr/bin/uru-gui" 2>/dev/null || true
 
 # Shared and Static Libraries
 cp -f "${REPO_ROOT}/URU Utility/target/release/liburu.so" "${DEB_ROOT}/usr/lib/x86_64-linux-gnu/liburu.so"
@@ -180,7 +182,7 @@ set -euo pipefail
 PREFIX="${1:-/usr/local}"
 echo "[*] Removing URU from ${PREFIX}..."
 
-rm -f "${PREFIX}/bin/uru" "${PREFIX}/bin/uru-sfx"
+rm -f "${PREFIX}/bin/uru" "${PREFIX}/bin/uru-sfx" "${PREFIX}/bin/uru-gui"
 rm -f "${PREFIX}/lib/liburu.so" "${PREFIX}/lib/libzur.so" "${PREFIX}/lib/libzur.a"
 rm -rf "${PREFIX}/include/uru"
 rm -rf "${PREFIX}/etc/uru"

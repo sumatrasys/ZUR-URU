@@ -1,0 +1,932 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+// URU Archiving Suite - Native Linux Desktop GUI (Cosmetically Parity with Windows Fluent UI)
+
+import { ScrollView } from "std-widgets.slint";
+
+export struct TableItem {
+    name: string,
+    path: string,
+    is_dir: bool,
+    size_str: string,
+    packed_str: string,
+    ratio_str: string,
+    format_name: string,
+    risk_level: string,
+    is_cloaked: bool,
+}
+
+export struct FolderItem {
+    name: string,
+    path: string,
+    depth: int,
+}
+
+component ToolbarButton inherits Rectangle {
+    in property <string> text;
+    in property <string> icon-text;
+    in property <color> accent-color: #f59e0b;
+    callback clicked();
+
+    height: 32px;
+    border-radius: 6px;
+    background: touch.has-hover ? #2a2a30 : (touch.pressed ? #32323a : #1e1e24);
+    border-width: 1px;
+    border-color: touch.has-hover ? accent-color : #2e2e36;
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        alignment: center;
+
+        Text {
+            text: root.icon-text;
+            color: root.accent-color;
+            font-size: 13px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: root.text;
+            color: #f4f4f5;
+            font-size: 12px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component PillBadge inherits Rectangle {
+    in property <string> text;
+    in property <color> text-color: #f59e0b;
+    in property <color> bg-color: #222228;
+    in property <color> border-col: #f59e0b;
+    callback clicked();
+
+    height: 24px;
+    border-radius: 12px;
+    background: root.bg-color;
+    border-width: 1px;
+    border-color: root.border-col;
+
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        alignment: center;
+        Text {
+            text: root.text;
+            color: root.text-color;
+            font-size: 10px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "URU - Universal aRchiving Utility (Linux Edition)";
+    min-width: 860px;
+    min-height: 540px;
+    preferred-width: 1040px;
+    preferred-height: 640px;
+    background: #121214;
+
+    in-out property <string> current-archive-name: "No archive opened";
+    in-out property <string> current-path-display: "/";
+    in-out property <string> filter-text: "";
+    in-out property <string> simd-badge-text: "SIMD: AVX2 • FASTCDC";
+    in-out property <string> ram-badge-text: "RAM GOVERNOR: ACTIVE";
+
+    in-out property <string> status-items: "0 Items";
+    in-out property <string> status-size: "Size: 0 B";
+    in-out property <string> status-packed: "Packed: 0 B";
+    in-out property <string> status-ratio: "Ratio: 0.0%";
+    in-out property <string> status-message: "Ready";
+
+    in-out property <[TableItem]> entries: [];
+    in-out property <[FolderItem]> folders: [];
+    in-out property <int> selected-index: -1;
+
+    // Modal dialog controls
+    in-out property <bool> show-about: false;
+    in-out property <bool> show-benchmark: false;
+    in-out property <bool> show-new-archive: false;
+    in-out property <bool> show-info: false;
+
+    in-out property <string> benchmark-speed: "0.0 MB/s";
+    in-out property <string> benchmark-duration: "0 ms";
+    in-out property <string> benchmark-score: "0";
+    in-out property <string> info-text: "";
+
+    // Callbacks to Rust Controller
+    callback open-archive-dialog();
+    callback extract-dialog();
+    callback test-archive();
+    callback create-archive-action(string, string, int, string, int); // name, format, level, password, parity
+    callback run-benchmark();
+    callback navigate-folder(string);
+    callback navigate-up();
+    callback search-changed(string);
+    callback donate-clicked();
+    callback entry-double-clicked(int);
+    callback delete-selected();
+
+    VerticalLayout {
+        spacing: 0px;
+
+        // 1. TOP HEADER & MAIN MENU
+        Rectangle {
+            height: 40px;
+            background: #18181b;
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 12px;
+                alignment: space-between;
+
+                // Logo and Branding
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+
+                    Rectangle {
+                        width: 20px;
+                        height: 20px;
+                        border-radius: 4px;
+                        background: #f59e0b;
+                        y: 10px;
+                        Text {
+                            text: "U";
+                            color: #000000;
+                            font-size: 13px;
+                            font-weight: 900;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    Text {
+                        text: "URU";
+                        color: #f59e0b;
+                        font-size: 14px;
+                        font-weight: 800;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: "ARCHIVE";
+                        color: #a1a1aa;
+                        font-size: 11px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+
+                    // Menus
+                    HorizontalLayout {
+                        spacing: 2px;
+                        padding-left: 12px;
+
+                        Rectangle {
+                            width: 48px;
+                            height: 26px;
+                            border-radius: 4px;
+                            background: menu-file.has-hover ? #27272a : transparent;
+                            menu-file := TouchArea {
+                                clicked => { root.open-archive-dialog(); }
+                            }
+                            Text {
+                                text: "File";
+                                color: #e4e4e7;
+                                font-size: 12px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        Rectangle {
+                            width: 48px;
+                            height: 26px;
+                            border-radius: 4px;
+                            background: menu-tools.has-hover ? #27272a : transparent;
+                            menu-tools := TouchArea {
+                                clicked => { root.test-archive(); }
+                            }
+                            Text {
+                                text: "Tools";
+                                color: #e4e4e7;
+                                font-size: 12px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        Rectangle {
+                            width: 48px;
+                            height: 26px;
+                            border-radius: 4px;
+                            background: menu-bench.has-hover ? #27272a : transparent;
+                            menu-bench := TouchArea {
+                                clicked => { root.run-benchmark(); }
+                            }
+                            Text {
+                                text: "Bench";
+                                color: #e4e4e7;
+                                font-size: 12px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        Rectangle {
+                            width: 48px;
+                            height: 26px;
+                            border-radius: 4px;
+                            background: menu-help.has-hover ? #27272a : transparent;
+                            menu-help := TouchArea {
+                                clicked => { root.show-about = true; }
+                            }
+                            Text {
+                                text: "Help";
+                                color: #e4e4e7;
+                                font-size: 12px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                // Hardware Badges (Cosmetic Parity with Windows WPF)
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+
+                    PillBadge {
+                        text: "❤️ DONATE";
+                        text-color: #fda4af;
+                        bg-color: #2b1a24;
+                        border-col: #e11d48;
+                        clicked => { root.donate-clicked(); }
+                    }
+
+                    PillBadge {
+                        text: root.simd-badge-text;
+                        text-color: #f59e0b;
+                        bg-color: #1e1e24;
+                        border-col: #f59e0b;
+                        clicked => { root.run-benchmark(); }
+                    }
+
+                    PillBadge {
+                        text: root.ram-badge-text;
+                        text-color: #10b981;
+                        bg-color: #1a2622;
+                        border-col: #10b981;
+                        clicked => { }
+                    }
+                }
+            }
+        }
+
+        // Header bottom border
+        Rectangle { height: 1px; background: #27272a; }
+
+        // 2. ACTION TOOLBAR
+        Rectangle {
+            height: 46px;
+            background: #141418;
+
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 6px;
+                alignment: start;
+
+                ToolbarButton {
+                    text: "New";
+                    icon-text: "+";
+                    accent-color: #f59e0b;
+                    clicked => { root.show-new-archive = true; }
+                }
+
+                ToolbarButton {
+                    text: "Open";
+                    icon-text: "📂";
+                    accent-color: #38bdf8;
+                    clicked => { root.open-archive-dialog(); }
+                }
+
+                ToolbarButton {
+                    text: "Extract";
+                    icon-text: "⚡";
+                    accent-color: #10b981;
+                    clicked => { root.extract-dialog(); }
+                }
+
+                ToolbarButton {
+                    text: "Test";
+                    icon-text: "✓";
+                    accent-color: #38bdf8;
+                    clicked => { root.test-archive(); }
+                }
+
+                ToolbarButton {
+                    text: "Benchmark";
+                    icon-text: "📊";
+                    accent-color: #f59e0b;
+                    clicked => { root.run-benchmark(); }
+                }
+
+                ToolbarButton {
+                    text: "Info";
+                    icon-text: "ℹ";
+                    accent-color: #a1a1aa;
+                    clicked => { root.show-info = true; }
+                }
+            }
+        }
+
+        // Toolbar bottom border
+        Rectangle { height: 1px; background: #27272a; }
+
+        // 3. ADDRESS & SEARCH BAR
+        Rectangle {
+            height: 38px;
+            background: #18181c;
+
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 8px;
+
+                // Up Button
+                Rectangle {
+                    width: 32px;
+                    height: 28px;
+                    border-radius: 4px;
+                    background: btn-up.has-hover ? #2e2e36 : #222228;
+                    border-width: 1px;
+                    border-color: #3f3f46;
+                    btn-up := TouchArea {
+                        clicked => { root.navigate-up(); }
+                    }
+                    Text {
+                        text: "▲";
+                        color: #f4f4f5;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                // Path display box
+                Rectangle {
+                    height: 28px;
+                    border-radius: 4px;
+                    background: #121214;
+                    border-width: 1px;
+                    border-color: #3f3f46;
+                    horizontal-stretch: 3;
+
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 6px;
+
+                        Text {
+                            text: "📁";
+                            color: #f59e0b;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+
+                        Text {
+                            text: root.current-archive-name + " : " + root.current-path-display;
+                            color: #e4e4e7;
+                            font-size: 11px;
+                            font-weight: 500;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                }
+
+                // Search Filter box
+                Rectangle {
+                    width: 200px;
+                    height: 28px;
+                    border-radius: 4px;
+                    background: #121214;
+                    border-width: 1px;
+                    border-color: #3f3f46;
+
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 4px;
+
+                        Text {
+                            text: "🔍";
+                            color: #71717a;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+
+                        search-input := TextInput {
+                            text: root.filter-text;
+                            color: #f4f4f5;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                            edited => {
+                                root.filter-text = self.text;
+                                root.search-changed(self.text);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Address bar bottom border
+        Rectangle { height: 1px; background: #27272a; }
+
+        // 4. DUAL-PANE WORKSPACE
+        HorizontalLayout {
+            spacing: 0px;
+            vertical-stretch: 1;
+
+            // Left Pane: Folder Tree
+            Rectangle {
+                width: 220px;
+                background: #16161a;
+
+                VerticalLayout {
+                    padding: 6px;
+                    spacing: 2px;
+
+                    Text {
+                        text: "FOLDERS";
+                        color: #71717a;
+                        font-size: 10px;
+                        font-weight: 700;
+                    }
+
+                    ScrollView {
+                        VerticalLayout {
+                            spacing: 1px;
+                            alignment: start;
+
+                            for folder in root.folders: Rectangle {
+                                height: 26px;
+                                border-radius: 4px;
+                                background: folder-touch.has-hover ? #24242c : transparent;
+
+                                folder-touch := TouchArea {
+                                    clicked => { root.navigate-folder(folder.path); }
+                                }
+
+                                HorizontalLayout {
+                                    padding-left: 8px + (folder.depth * 12px);
+                                    padding-right: 6px;
+                                    spacing: 6px;
+                                    alignment: start;
+
+                                    Text {
+                                        text: "📁";
+                                        color: #f59e0b;
+                                        font-size: 11px;
+                                        vertical-alignment: center;
+                                    }
+
+                                    Text {
+                                        text: folder.name;
+                                        color: #e4e4e7;
+                                        font-size: 11px;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Divider vertical line
+            Rectangle { width: 1px; background: #27272a; }
+
+            // Right Pane: File Table
+            Rectangle {
+                background: #121214;
+                horizontal-stretch: 1;
+
+                VerticalLayout {
+                    spacing: 0px;
+
+                    // Table Header Row
+                    Rectangle {
+                        height: 28px;
+                        background: #18181c;
+
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            spacing: 8px;
+
+                            Text {
+                                text: "Name";
+                                color: #a1a1aa;
+                                font-size: 11px;
+                                font-weight: 700;
+                                horizontal-stretch: 4;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: "Size";
+                                color: #a1a1aa;
+                                font-size: 11px;
+                                font-weight: 700;
+                                horizontal-stretch: 2;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: "Packed";
+                                color: #a1a1aa;
+                                font-size: 11px;
+                                font-weight: 700;
+                                horizontal-stretch: 2;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: "Ratio";
+                                color: #a1a1aa;
+                                font-size: 11px;
+                                font-weight: 700;
+                                horizontal-stretch: 1;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: "Format";
+                                color: #a1a1aa;
+                                font-size: 11px;
+                                font-weight: 700;
+                                horizontal-stretch: 2;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: "Security";
+                                color: #a1a1aa;
+                                font-size: 11px;
+                                font-weight: 700;
+                                horizontal-stretch: 2;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    // Table Header bottom border
+                    Rectangle { height: 1px; background: #27272a; }
+
+                    // Table Data Rows
+                    ScrollView {
+                        VerticalLayout {
+                            spacing: 1px;
+                            alignment: start;
+
+                            for entry[idx] in root.entries: Rectangle {
+                                height: 26px;
+                                background: root.selected-index == idx ? #2b2b36 : (row-touch.has-hover ? #1c1c22 : (Math.mod(idx, 2) == 0 ? #141418 : #121214));
+                                border-radius: 2px;
+
+                                row-touch := TouchArea {
+                                    clicked => {
+                                        root.selected-index = idx;
+                                    }
+                                    double-clicked => {
+                                        root.entry-double-clicked(idx);
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 12px;
+                                    spacing: 8px;
+
+                                    // Icon + Name
+                                    HorizontalLayout {
+                                        horizontal-stretch: 4;
+                                        spacing: 6px;
+                                        alignment: start;
+
+                                        Text {
+                                            text: entry.is-dir ? "📁" : (entry.is-cloaked ? "⚠️" : "📄");
+                                            color: entry.is-dir ? #f59e0b : (entry.is-cloaked ? #ef4444 : #94a3b8);
+                                            font-size: 11px;
+                                            vertical-alignment: center;
+                                        }
+
+                                        Text {
+                                            text: entry.name;
+                                            color: entry.is-cloaked ? #fca5a5 : #f4f4f5;
+                                            font-size: 11px;
+                                            font-weight: entry.is-dir ? 600 : 400;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+                                    }
+
+                                    // Size
+                                    Text {
+                                        text: entry.size-str;
+                                        color: #d4d4d8;
+                                        font-size: 11px;
+                                        horizontal-stretch: 2;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+
+                                    // Packed
+                                    Text {
+                                        text: entry.packed-str;
+                                        color: #a1a1aa;
+                                        font-size: 11px;
+                                        horizontal-stretch: 2;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+
+                                    // Ratio
+                                    Text {
+                                        text: entry.ratio-str;
+                                        color: #10b981;
+                                        font-size: 11px;
+                                        font-weight: 600;
+                                        horizontal-stretch: 1;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+
+                                    // Format
+                                    Text {
+                                        text: entry.format-name;
+                                        color: #93c5fd;
+                                        font-size: 10px;
+                                        horizontal-stretch: 2;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+
+                                    // Security Status
+                                    Text {
+                                        text: entry.risk-level;
+                                        color: entry.is-cloaked ? #ef4444 : #10b981;
+                                        font-size: 10px;
+                                        font-weight: 700;
+                                        horizontal-stretch: 2;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Status bar top border
+        Rectangle { height: 1px; background: #27272a; }
+
+        // 5. STATUS BAR
+        Rectangle {
+            height: 26px;
+            background: #18181b;
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 16px;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 14px;
+                    alignment: start;
+
+                    Text {
+                        text: root.status-items;
+                        color: #a1a1aa;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: root.status-size;
+                        color: #a1a1aa;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: root.status-packed;
+                        color: #a1a1aa;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: root.status-ratio;
+                        color: #10b981;
+                        font-size: 11px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    alignment: end;
+
+                    Text {
+                        text: root.status-message;
+                        color: #38bdf8;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: "Linux (Wayland • X11 Native)";
+                        color: #71717a;
+                        font-size: 10px;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+
+    // --- POPUP: BENCHMARK MODAL ---
+    if root.show-benchmark : Rectangle {
+        background: #000000aa;
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+
+        Rectangle {
+            width: 420px;
+            height: 280px;
+            background: #18181c;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: #f59e0b;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 14px;
+                alignment: space-between;
+
+                Text {
+                    text: "⚡ Hardware Benchmark & Telemetry";
+                    color: #f59e0b;
+                    font-size: 15px;
+                    font-weight: 800;
+                }
+
+                VerticalLayout {
+                    spacing: 8px;
+                    Text { text: "Compression Speed: " + root.benchmark-speed; color: #10b981; font-size: 13px; font-weight: 700; }
+                    Text { text: "Kernel Execution Time: " + root.benchmark-duration; color: #f4f4f5; font-size: 12px; }
+                    Text { text: "Engine Efficiency Score: " + root.benchmark-score + " pts"; color: #38bdf8; font-size: 13px; font-weight: 700; }
+                    Text { text: "SIMD Vector Engine: Multi-threaded AVX2/NEON Active"; color: #a1a1aa; font-size: 11px; }
+                }
+
+                Rectangle {
+                    height: 32px;
+                    background: #f59e0b;
+                    border-radius: 4px;
+                    TouchArea { clicked => { root.show-benchmark = false; } }
+                    Text { text: "Close"; color: #000000; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+
+    // --- POPUP: ABOUT MODAL ---
+    if root.show-about : Rectangle {
+        background: #000000aa;
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+
+        Rectangle {
+            width: 440px;
+            height: 310px;
+            background: #18181c;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: #38bdf8;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 10px;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    Rectangle {
+                        width: 28px; height: 28px; border-radius: 4px; background: #f59e0b;
+                        Text { text: "U"; color: #000000; font-size: 16px; font-weight: 900; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    VerticalLayout {
+                        Text { text: "Universal aRchiving Utility (URU)"; color: #f4f4f5; font-size: 14px; font-weight: 700; }
+                        Text { text: "Version 0.3.0 (Linux Production Release)"; color: #a1a1aa; font-size: 11px; }
+                    }
+                }
+
+                Text {
+                    text: "Hardware-Saturating Multi-Engine Compression • FastCDC Stream Deduplication • Reed-Solomon GF(2^16) Bit-Rot Healing • Quantum-Safe Cryptography";
+                    color: #d4d4d8;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+
+                Text {
+                    text: "Architected by Saleesh (https://github.com/saleesh4u)\nDual-Licensed under MIT and Apache 2.0";
+                    color: #71717a;
+                    font-size: 11px;
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    Rectangle {
+                        height: 32px;
+                        background: #e11d48;
+                        border-radius: 4px;
+                        horizontal-stretch: 1;
+                        TouchArea { clicked => { root.donate-clicked(); } }
+                        Text { text: "❤️ Support & Donate"; color: #ffffff; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    Rectangle {
+                        height: 32px;
+                        background: #27272a;
+                        border-radius: 4px;
+                        horizontal-stretch: 1;
+                        TouchArea { clicked => { root.show-about = false; } }
+                        Text { text: "Dismiss"; color: #f4f4f5; font-size: 11px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- POPUP: INFO MODAL ---
+    if root.show-info : Rectangle {
+        background: #000000aa;
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+
+        Rectangle {
+            width: 440px;
+            height: 280px;
+            background: #18181c;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: #27272a;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                alignment: space-between;
+
+                Text { text: "Archive Properties & Health"; color: #f59e0b; font-size: 14px; font-weight: 800; }
+                Text { text: root.info-text; color: #e4e4e7; font-size: 12px; wrap: word-wrap; }
+
+                Rectangle {
+                    height: 32px;
+                    background: #27272a;
+                    border-radius: 4px;
+                    TouchArea { clicked => { root.show-info = false; } }
+                    Text { text: "OK"; color: #f4f4f5; font-size: 12px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+}

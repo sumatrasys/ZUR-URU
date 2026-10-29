@@ -13,6 +13,8 @@ members = [
     "crates/uru-ffi",
     "crates/uru-cli",
     "crates/uru-sfx",
+    "crates/uru-app-state",
+    "crates/uru-gui-linux",
 ]
 
 [workspace.package]

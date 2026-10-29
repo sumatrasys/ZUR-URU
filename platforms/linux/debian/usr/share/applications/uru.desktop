@@ -1,11 +1,20 @@
 [Desktop Entry]
 Name=URU Archive Manager
-Comment=Universal aRchiving Utility and Next-Gen ZUR Manager
+Comment=Universal aRchiving Utility and Next-Gen ZUR Container Manager
 GenericName=Archive Manager
-Exec=uru %F
-Terminal=true
+Exec=uru-gui %F
+Terminal=false
 Icon=uru
 Type=Application
 Categories=Utility;Archiving;Compression;System;
-MimeType=application/x-zur;application/x-urpatch;application/zip;application/x-tar;application/x-compressed-tar;application/x-zstd;application/x-gzip;application/x-7z-compressed;
-Keywords=archive;compress;decompress;zip;tar;zstd;zur;deduplication;backup;
+MimeType=application/x-zur;application/x-urpatch;application/zip;application/x-tar;application/x-compressed-tar;application/x-zstd;application/x-gzip;application/x-7z-compressed;application/x-bzip2;application/x-xz;application/vnd.rar;
+Keywords=archive;compress;decompress;zip;tar;zstd;zur;deduplication;backup;gui;
+Actions=NewArchive;Benchmark;
+
+[Desktop Action NewArchive]
+Name=New Archive...
+Exec=uru-gui
+
+[Desktop Action Benchmark]
+Name=Hardware Benchmark & Telemetry
+Exec=uru-gui

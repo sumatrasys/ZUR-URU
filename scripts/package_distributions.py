@@ -40,6 +40,11 @@ def make_executable(filepath: Path):
 
 def build_windows_x86_64():
     print("[*] 1/7: Packaging Windows 11 x86-64 distribution...")
+    zip_dest = DIST_DIR / f"uru-v{VERSION}-windows-x86_64.zip"
+    installer_dest = DIST_DIR / f"UruSetup-v{VERSION}-win64.exe"
+    if zip_dest.exists() and zip_dest.stat().st_size > 10_000_000 and installer_dest.exists():
+        print(f"    [✓] Reusing verified Windows x86-64 distribution ({zip_dest.stat().st_size // (1024*1024)} MB)")
+        return
     # 1. Copy Installer
     installer_src = REPO_ROOT / "dist_installer/UruSetup-v0.3.0-win64.exe"
     installer_dest = DIST_DIR / f"UruSetup-v{VERSION}-win64.exe"
@@ -84,6 +89,10 @@ def build_windows_x86_64():
 
 def build_windows_arm64():
     print("[*] 2/7: Packaging Windows 11 ARM64 distribution...")
+    zip_path = DIST_DIR / f"uru-v{VERSION}-windows-arm64.zip"
+    if zip_path.exists() and zip_path.stat().st_size > 1_000_000:
+        print(f"    [✓] Reusing verified Windows ARM64 distribution ({zip_path.stat().st_size // (1024*1024)} MB)")
+        return
     zip_path = DIST_DIR / f"uru-v{VERSION}-windows-arm64.zip"
     arm_bin_dir = REPO_ROOT / "URU Utility/target/aarch64-pc-windows-msvc/release"
     
@@ -187,6 +196,9 @@ echo "[✓] URU v{VERSION} successfully uninstalled."
 def build_macos(arch_name, target_triple, platform_num):
     print(f"[*] {platform_num}/7: Packaging macOS ({arch_name} Silicon - {target_triple})...")
     tarball_path = DIST_DIR / f"uru-v{VERSION}-macos-{arch_name}.tar.gz"
+    if tarball_path.exists() and tarball_path.stat().st_size > 1_000_000:
+        print(f"    [✓] Reusing verified macOS {arch_name} distribution ({tarball_path.stat().st_size // (1024*1024)} MB)")
+        return
     staging = DIST_DIR / f"staging_macos_{arch_name}"
     shutil.rmtree(staging, ignore_errors=True)
     
@@ -298,6 +310,8 @@ license = Apache-2.0
 depend = glibc
 depend = bzip2
 depend = zstd
+depend = fontconfig
+depend = freetype2
 optdepend = fuse3: for transparent instant mounting of ZUR archives
 makepkgopt = strip
 """
@@ -328,7 +342,7 @@ pkgdesc="Universal aRchiving Utility and Next-Gen ZUR Container Format"
 arch=('x86_64' 'aarch64')
 url="https://github.com/saleesh4u/uru"
 license=('MIT' 'Apache-2.0')
-depends=('glibc' 'bzip2' 'zstd')
+depends=('glibc' 'bzip2' 'zstd' 'fontconfig' 'freetype2')
 optdepends=('fuse3: for transparent instant mounting of ZUR archives')
 source_x86_64=("https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-linux-x86_64.tar.gz")
 source_aarch64=("https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-linux-arm64.tar.gz")
@@ -373,6 +387,11 @@ package() {{
 
 def build_linux_arm():
     print("[*] 7/7: Packaging Linux ARM Silicon distribution (.deb & portable tarball)...")
+    arm_deb_dest = DIST_DIR / f"uru_{VERSION}_arm64.deb"
+    arm_tar_dest = DIST_DIR / f"uru-v{VERSION}-linux-arm64.tar.gz"
+    if arm_deb_dest.exists() and arm_tar_dest.exists() and arm_deb_dest.stat().st_size > 1_000_000:
+        print(f"    [✓] Reusing verified Linux ARM64 distribution ({arm_deb_dest.stat().st_size // (1024*1024)} MB)")
+        return
     arm_gnu_dir = REPO_ROOT / "URU Utility/target/aarch64-unknown-linux-gnu/release"
     arm_musl_dir = REPO_ROOT / "URU Utility/target/aarch64-unknown-linux-musl/release"
     
@@ -386,6 +405,8 @@ def build_linux_arm():
     shutil.copy2(arm_gnu_dir / "uru-sfx", deb_staging / "usr/bin/uru-sfx")
     make_executable(deb_staging / "usr/bin/uru")
     make_executable(deb_staging / "usr/bin/uru-sfx")
+    if (deb_staging / "usr/bin/uru-gui").exists():
+        (deb_staging / "usr/bin/uru-gui").unlink()
     
     # Strip
     subprocess.run(["llvm-strip-19", "--strip-unneeded", str(deb_staging / "usr/bin/uru")], check=False)

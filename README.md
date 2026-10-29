@@ -197,9 +197,9 @@ All official production release packages are staged and verified in the [`dist/`
 ### 🐧 Linux (Debian, Arch & ARM)
 | Target Platform | Package Artifact | Distro Support | Quick Installation |
 |:---|:---|:---:|:---|
-| **Linux (Debian-based)** | [`uru_0.3.0_amd64.deb`](uru_0.3.0_amd64.deb) | Ubuntu, Debian, Mint (x86_64) | `sudo dpkg -i uru_0.3.0_amd64.deb` |
-| **Linux (Debian-based)** | [`uru-v0.3.0-linux-x86_64.tar.gz`](uru-v0.3.0-linux-x86_64.tar.gz) | Portable Tarball (Any Linux) | `tar -xzf uru-v0.3.0-linux-x86_64.tar.gz && sudo ./uru-v0.3.0-linux-x86_64/install.sh` |
-| **Linux (Arch-based)** | [`uru-0.3.0-1-x86_64.pkg.tar.zst`](uru-0.3.0-1-x86_64.pkg.tar.zst) | Arch Linux, Manjaro, EndeavourOS | `sudo pacman -U uru-0.3.0-1-x86_64.pkg.tar.zst` |
+| **Linux (Debian-based)** | [`uru_0.3.0_amd64.deb`](uru_0.3.0_amd64.deb) | Ubuntu, Debian, Mint (x86_64) • *Includes GUI (`uru-gui`) + CLI + Shell Ext* | `sudo dpkg -i uru_0.3.0_amd64.deb` |
+| **Linux (Generic x86_64)** | [`uru-v0.3.0-linux-x86_64.tar.gz`](uru-v0.3.0-linux-x86_64.tar.gz) | Portable Tarball (Any Linux) • *Includes GUI (`uru-gui`) + CLI* | `tar -xzf uru-v0.3.0-linux-x86_64.tar.gz && sudo ./uru-v0.3.0-linux-x86_64/install.sh` |
+| **Linux (Arch-based)** | [`uru-0.3.0-1-x86_64.pkg.tar.zst`](uru-0.3.0-1-x86_64.pkg.tar.zst) | Arch Linux, Manjaro, EndeavourOS • *Includes GUI (`uru-gui`) + CLI* | `sudo pacman -U uru-0.3.0-1-x86_64.pkg.tar.zst` |
 | **Linux (Arch-based)** | [`PKGBUILD`](PKGBUILD) | AUR / Native Makepkg Recipe | `makepkg -si PKGBUILD` |
 | **Linux (ARM Silicon)** | [`uru_0.3.0_arm64.deb`](uru_0.3.0_arm64.deb) | Raspberry Pi OS, Graviton, Ampere | `sudo dpkg -i uru_0.3.0_arm64.deb` |
 | **Linux (ARM Silicon)** | [`uru-v0.3.0-linux-arm64.tar.gz`](uru-v0.3.0-linux-arm64.tar.gz) | Portable ARM64 (GNU / Musl) | `tar -xzf uru-v0.3.0-linux-arm64.tar.gz && sudo ./uru-v0.3.0-linux-arm64/install.sh` |
@@ -217,17 +217,17 @@ sha256sum -c SHA256SUMS.txt
 <summary><strong>📋 Official SHA-256 Fingerprints</strong></summary>
 
 ```
+98f113c5b6bd97d59c7a0584f9d334da0378ce69fe4275481488ec9e135d668c  PKGBUILD
 63a5fd702681e9af6d3a60cc594cab31f9da3ce64039305f2ced68e8d2f61a38  UruSetup-v0.3.0-win64.exe
-d257f44c8fee92e11045c3143c4a534487df3f4aad1de209226a33124d6e6f41  uru-v0.3.0-windows-x86_64.zip
-c1865f4bf14047e4379bd349db45bbd6c0c88e59b760d07ac493013b131015bd  uru-v0.3.0-windows-arm64.zip
+8a891f0e5ac7300ce0d78997326c943e3cb899e0a0a519d4a002b64046bc823d  uru-0.3.0-1-x86_64.pkg.tar.zst
+f9b904afc433f3475ef9ca8ffea0d2d2675e0603f500202f5f67fdf893f4901a  uru-v0.3.0-linux-arm64.tar.gz
+6818d77759039d0266717cf7a96d046206cb80ced493b4705223af0f97f52d63  uru-v0.3.0-linux-x86_64.tar.gz
 b1c965bdb4b1c758564dd32c760cf9098fb5403cc7c052491592461cdf7c6b20  uru-v0.3.0-macos-arm64.tar.gz
 65414f920747391e064a32446573965a6ad36bda2f5e360b1d01c36d4d8c9bf2  uru-v0.3.0-macos-x86_64.tar.gz
-c87b372dd95537b61496e4727bf995e9789c8e2d4a3038e0e6c4517d1ffca5fa  uru_0.3.0_amd64.deb
-8e27f4aaeb37f31518d2f0757b0438b467bc4da989a5130882e239019bb176d0  uru-v0.3.0-linux-x86_64.tar.gz
-e7dcd88f27ca1792f9f9c897874bdb80ca4a0956be4d4285ab051a6dec639a65  uru-0.3.0-1-x86_64.pkg.tar.zst
-fa8567a7be2ddde0b2196732e9b78594bb6a2d82e143014962db980f34c216ba  PKGBUILD
+c1865f4bf14047e4379bd349db45bbd6c0c88e59b760d07ac493013b131015bd  uru-v0.3.0-windows-arm64.zip
+0c74102544f25f54655ef349703c0aa4e50eca22058240c3438ceae490d4f018  uru-v0.3.0-windows-x86_64.zip
+afbea47e3ad946628c388e4bb8df68cc43fb00d37d478cdabf83907e542beb43  uru_0.3.0_amd64.deb
 ce8f9e49d7a0dcd28bcffa4622ffdb3cd0ff7a3832b71869c792e9722f544c07  uru_0.3.0_arm64.deb
-f9b904afc433f3475ef9ca8ffea0d2d2675e0603f500202f5f67fdf893f4901a  uru-v0.3.0-linux-arm64.tar.gz
 ```
 
 </details>

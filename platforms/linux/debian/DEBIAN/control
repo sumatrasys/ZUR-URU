@@ -3,18 +3,16 @@ Version: 0.3.0
 Section: utils
 Priority: optional
 Architecture: amd64
-Depends: libc6 (>= 2.31), libbz2-1.0
+Depends: libc6 (>= 2.31), libbz2-1.0, libfontconfig1, libfreetype6
 Recommends: fuse3
 Suggests: nautilus-python
 Maintainer: Saleesh <https://github.com/saleesh4u>
-Installed-Size: 17376
+Installed-Size: 39408
 Homepage: https://github.com/saleesh4u/uru
-Description: Universal aRchiving Utility (URU) and Next-Gen ZUR Format
+Description: Universal aRchiving Utility (URU) and Next-Gen ZUR Suite
  Ultra-modern, memory-safe archiving suite built in Rust. Features
- hardware-saturating I/O, FastCDC content-defined chunk deduplication,
- post-quantum ML-KEM/Argon2id encryption, UK National Archives PRONOM
- technical registry format identification, Data Loss Prevention (DLP)
- secret scanning, Content Disarm & Reconstruction (CDR) malware disarming,
- Locality-Sensitive Hashing (LSH) near-duplicate clustering, Reed-Solomon
- bit-rot self-healing (RS16), in-terminal Truecolor QuickLook, and
- FUSE driverless instant archive mounting.
+ native Wayland & X11 desktop graphical interface (uru-gui), hardware-
+ saturating multi-engine CLI (uru), FastCDC content-defined chunk
+ deduplication, post-quantum ML-KEM encryption, UK National Archives PRONOM
+ format identification, Reed-Solomon GF(2^16) bit-rot self-healing,
+ and FUSE driverless instant archive mounting.

@@ -63,4 +63,5 @@ desktop.ini
 dist/
 build/
 dist_installer/
+dist_linux/
 release_windows/
