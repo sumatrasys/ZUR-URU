@@ -1,0 +1,1684 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+// URU Archiving Suite - Native macOS Apple Silicon & Intel Desktop GUI
+
+import { ScrollView } from "std-widgets.slint";
+
+export struct TableItem {
+    name: string,
+    path: string,
+    is_dir: bool,
+    size_str: string,
+    packed_str: string,
+    ratio_str: string,
+    format_name: string,
+    risk_level: string,
+    is_cloaked: bool,
+}
+
+export struct FolderItem {
+    name: string,
+    path: string,
+    depth: int,
+}
+
+export struct SpaceLensSlintItem {
+    name: string,
+    size_str: string,
+    pct_str: string,
+    pct_val: float,
+    is_dir: bool,
+}
+
+component TrafficLightDot inherits Rectangle {
+    in property <color> base-color;
+    in property <color> hover-color;
+    in property <string> symbol: "";
+    callback clicked();
+
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    background: touch.has-hover ? root.hover-color : root.base-color;
+    border-width: 0.5px;
+    border-color: root.hover-color;
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    Text {
+        text: touch.has-hover ? root.symbol : "";
+        font-size: 8px;
+        font-weight: 800;
+        color: #202020;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component MacToolbarButton inherits Rectangle {
+    in property <string> text;
+    in property <string> icon-text;
+    in property <color> accent-color: #0A84FF;
+    in property <color> btn-bg: #282828;
+    in property <color> btn-hover: #323232;
+    in property <color> btn-border: #3A3A3C;
+    in property <color> text-color: #FFFFFF;
+    callback clicked();
+
+    height: 28px;
+    border-radius: 6px;
+    background: touch.has-hover ? btn-hover : (touch.pressed ? #3C3C3E : btn-bg);
+    border-width: 1px;
+    border-color: touch.has-hover ? accent-color : btn-border;
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 5px;
+        alignment: center;
+
+        Text {
+            text: root.icon-text;
+            color: root.accent-color;
+            font-size: 12px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: root.text;
+            color: root.text-color;
+            font-size: 11px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component MacSidebarItem inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> is-active: false;
+    in property <color> text-color: #ECECEC;
+    in property <color> active-bg: #0A84FF;
+    callback clicked();
+
+    height: 26px;
+    border-radius: 5px;
+    background: is-active ? active-bg : (touch.has-hover ? #2C2C2E : transparent);
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 7px;
+        alignment: start;
+
+        Text {
+            text: root.icon;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: root.label;
+            color: root.text-color;
+            font-size: 11px;
+            font-weight: is-active ? 700 : 500;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component MacBadge inherits Rectangle {
+    in property <string> text;
+    in property <color> text-color: #0A84FF;
+    in property <color> bg-color: #1C2738;
+    in property <color> border-col: #0A84FF;
+    callback clicked();
+
+    height: 22px;
+    border-radius: 11px;
+    background: root.bg-color;
+    border-width: 1px;
+    border-color: root.border-col;
+
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        alignment: center;
+        Text {
+            text: root.text;
+            color: root.text-color;
+            font-size: 10px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "URU — Universal aRchiving Utility (macOS Edition)";
+    min-width: 880px;
+    min-height: 560px;
+    preferred-width: 1120px;
+    preferred-height: 720px;
+
+    // Theme selector: 0=macOS Dark Graphite, 1=macOS Light Silver, 2=Obsidian Gold, 3=Midnight Emerald
+    in-out property <int> active-theme: 0;
+
+    property <color> bg-win: active-theme == 0 ? #1E1E1E : (active-theme == 1 ? #ECECEC : (active-theme == 2 ? #0B0C10 : #06110E));
+    property <color> bg-titlebar: active-theme == 0 ? #252526 : (active-theme == 1 ? #F6F6F6 : (active-theme == 2 ? #12141D : #0C1C18));
+    property <color> bg-sidebar: active-theme == 0 ? #191919 : (active-theme == 1 ? #E5E5E5 : (active-theme == 2 ? #0F1015 : #091512));
+    property <color> bg-content: active-theme == 0 ? #1E1E1E : (active-theme == 1 ? #FFFFFF : (active-theme == 2 ? #0B0C10 : #06110E));
+    property <color> bg-toolbar: active-theme == 0 ? #222223 : (active-theme == 1 ? #EAEAEA : (active-theme == 2 ? #141722 : #0D201B));
+    property <color> border-col: active-theme == 0 ? #323234 : (active-theme == 1 ? #D0D0D2 : (active-theme == 2 ? #222533 : #122B24));
+    property <color> text-main: active-theme == 0 ? #F5F5F7 : (active-theme == 1 ? #1D1D1F : (active-theme == 2 ? #F8FAFC : #ECFDF5));
+    property <color> text-muted: active-theme == 0 ? #8E8E93 : (active-theme == 1 ? #6E6E73 : (active-theme == 2 ? #94A3B8 : #6EE7B7));
+    property <color> accent-primary: active-theme == 0 ? #0A84FF : (active-theme == 1 ? #007AFF : (active-theme == 2 ? #F59E0B : #10B981));
+    property <color> accent-hover: active-theme == 0 ? #409CFF : (active-theme == 1 ? #3395FF : (active-theme == 2 ? #FBBF24 : #34D399));
+
+    // Dynamic State Properties
+    in-out property <string> current-archive-name: "Macintosh HD — Local Explorer";
+    in-out property <string> current-path-display: "/";
+    in-out property <string> search-query: "";
+    in-out property <bool> is-archive-mode: false;
+    in-out property <string> status-message: "macOS Apple Silicon Metal VFS Ready";
+    in-out property <string> status-items: "0 Items";
+    in-out property <string> status-size: "Size: 0 B";
+    in-out property <string> status-packed: "Packed: 0 B";
+    in-out property <string> status-ratio: "Ratio: 0%";
+    in-out property <string> simd-badge-text: "Apple M-Series NEON SIMD";
+    in-out property <string> ram-badge-text: "RAM: 8.0 GB Floor";
+
+    in-out property <[TableItem]> entries: [];
+    in-out property <[FolderItem]> folders: [];
+    in-out property <int> selected-index: -1;
+
+    // Modals Control
+    in-out property <bool> show-about: false;
+    in-out property <bool> show-benchmark: false;
+    in-out property <bool> show-new-archive: false;
+    in-out property <bool> show-extract-dialog: false;
+    in-out property <bool> show-checksum-dialog: false;
+    in-out property <bool> show-spacelens: false;
+    in-out property <bool> show-audit: false;
+    in-out property <bool> show-entropy: false;
+    in-out property <bool> show-mount: false;
+    in-out property <bool> show-settings: false;
+    in-out property <bool> show-info: false;
+
+    // Benchmark Modal Data
+    in-out property <string> benchmark-speed: "0.0 MB/s";
+    in-out property <string> benchmark-duration: "0 ms";
+    in-out property <string> benchmark-score: "0";
+
+    // Add Archive Dialog Data
+    in-out property <string> new-arc-dest: "/Volumes/Data/Archive.zur";
+    in-out property <string> new-arc-format: "zur";
+    in-out property <int> new-arc-level: 6;
+    in-out property <int> new-arc-parity: 5;
+    in-out property <string> new-arc-password: "";
+    in-out property <bool> new-arc-solid: true;
+
+    // Extract Dialog Data
+    in-out property <string> extract-dest-path: "~/Downloads/Extracted";
+    in-out property <string> extract-password: "";
+    in-out property <bool> extract-overwrite: true;
+
+    // Checksum Dialog Data
+    in-out property <string> checksum-file-name: "-";
+    in-out property <string> checksum-size: "-";
+    in-out property <string> checksum-crc32: "-";
+    in-out property <string> checksum-sha256: "-";
+    in-out property <string> checksum-blake3: "-";
+
+    // SpaceLens Data
+    in-out property <[SpaceLensSlintItem]> spacelens-items: [];
+
+    // Audit Data
+    in-out property <string> audit-total: "0";
+    in-out property <string> audit-clean: "0";
+    in-out property <string> audit-threats: "0";
+    in-out property <string> audit-health: "100 / 100";
+    in-out property <string> audit-compliance: "PASSED";
+    in-out property <string> audit-details: "";
+
+    // Entropy Data
+    in-out property <string> entropy-file-name: "-";
+    in-out property <string> entropy-score-str: "0.00 bits/byte";
+    in-out property <string> entropy-verdict: "Unknown";
+    in-out property <string> entropy-blocks-summary: "";
+
+    // Mount Data
+    in-out property <bool> mount-is-active: false;
+    in-out property <string> mount-point-path: "/Volumes/UruMount";
+    in-out property <string> mount-status-message: "macOS APFS / FUSE3 Instant Mount Ready";
+
+    // Settings Data
+    in-out property <string> settings-ram-limit: "8 GB (Auto-Sensing)";
+    in-out property <string> settings-default-format: "zur";
+    in-out property <string> settings-threads: "Auto (Max Hardware Cores)";
+
+    // Info Data
+    in-out property <string> info-text: "";
+
+    // Callbacks to Rust Controller
+    callback open-archive-dialog();
+    callback open-local-dir-dialog();
+    callback close-archive-action();
+    callback extract-dialog();
+    callback test-archive();
+    callback create-archive-action(string, string, int, string, int); // name, format, level, password, parity
+    callback run-benchmark();
+    callback run-checksum-action();
+    callback run-spacelens-action();
+    callback run-audit-action();
+    callback run-entropy-action();
+    callback toggle-mount-action();
+    callback change-theme-action(int);
+    callback navigate-folder(string);
+    callback navigate-up();
+    callback search-changed(string);
+    callback donate-clicked();
+    callback entry-double-clicked(int);
+    callback exit-app();
+    callback quick-bookmark(string); // "home", "desktop", "documents", "downloads", "volumes"
+
+    VerticalLayout {
+        spacing: 0px;
+
+        // =========================================================================
+        // 1. MACOS UNIFIED TITLEBAR (Traffic Lights on Left + Center Title + Status)
+        // =========================================================================
+        Rectangle {
+            height: 38px;
+            background: bg-titlebar;
+
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                spacing: 12px;
+                alignment: space-between;
+
+                // Left: macOS Traffic Light Control Dots
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    width: 70px;
+                    y: 13px;
+
+                    TrafficLightDot {
+                        base-color: #FF5F56;
+                        hover-color: #E0443E;
+                        symbol: "×";
+                        clicked => { root.exit-app(); }
+                    }
+                    TrafficLightDot {
+                        base-color: #FFBD2E;
+                        hover-color: #DEA123;
+                        symbol: "−";
+                        clicked => { /* minimize */ }
+                    }
+                    TrafficLightDot {
+                        base-color: #27C93F;
+                        hover-color: #1AAB29;
+                        symbol: "+";
+                        clicked => { /* zoom */ }
+                    }
+                }
+
+                // Center: Window Title & Active Container Name
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+
+                    Text {
+                        text: " URU — ";
+                        color: accent-primary;
+                        font-size: 13px;
+                        font-weight: 800;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: root.current-archive-name;
+                        color: text-main;
+                        font-size: 13px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+
+                // Right: Hardware Badges & Theme Mode Pill
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+
+                    MacBadge {
+                        text: root.simd-badge-text;
+                        text-color: accent-primary;
+                        bg-color: active-theme == 0 ? #10243E : (active-theme == 1 ? #E1EFFF : #1F1905);
+                        border-col: accent-primary;
+                    }
+
+                    MacBadge {
+                        text: root.ram-badge-text;
+                        text-color: text-muted;
+                        bg-color: active-theme == 0 ? #2C2C2E : (active-theme == 1 ? #E0E0E2 : #191B24);
+                        border-col: border-col;
+                    }
+
+                    // Theme Cycler Pill
+                    MacBadge {
+                        text: active-theme == 0 ? "🌓 Dark" : (active-theme == 1 ? "☀️ Light" : (active-theme == 2 ? "🔶 Gold" : "🟢 Emerald"));
+                        text-color: text-main;
+                        bg-color: active-theme == 0 ? #323234 : (active-theme == 1 ? #DADADC : #252836);
+                        border-col: border-col;
+                        clicked => {
+                            root.active-theme = Math.mod(root.active-theme + 1, 4);
+                            root.change-theme-action(root.active-theme);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Titlebar bottom border
+        Rectangle { height: 1px; background: border-col; }
+
+        // =========================================================================
+        // 2. MACOS ACTION TOOLBAR (Pill Buttons with Mac HIG Spacing)
+        // =========================================================================
+        Rectangle {
+            height: 44px;
+            background: bg-toolbar;
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                alignment: start;
+
+                MacToolbarButton {
+                    icon-text: "📦";
+                    text: "Open Archive";
+                    accent-color: accent-primary;
+                    btn-bg: active-theme == 0 ? #2C2C2E : (active-theme == 1 ? #FFFFFF : #1A1C24);
+                    btn-border: border-col;
+                    text-color: text-main;
+                    clicked => { root.open-archive-dialog(); }
+                }
+
+                MacToolbarButton {
+                    icon-text: "➕";
+                    text: "New Archive";
+                    accent-color: #27C93F;
+                    btn-bg: active-theme == 0 ? #2C2C2E : (active-theme == 1 ? #FFFFFF : #1A1C24);
+                    btn-border: border-col;
+                    text-color: text-main;
+                    clicked => { root.show-new-archive = true; }
+                }
+
+                MacToolbarButton {
+                    icon-text: "⬇️";
+                    text: "Extract";
+                    accent-color: #0A84FF;
+                    btn-bg: active-theme == 0 ? #2C2C2E : (active-theme == 1 ? #FFFFFF : #1A1C24);
+                    btn-border: border-col;
+                    text-color: text-main;
+                    clicked => {
+                        if (root.is-archive-mode) {
+                            root.show-extract-dialog = true;
+                        } else {
+                            root.extract-dialog();
+                        }
+                    }
+                }
+
+                MacToolbarButton {
+                    icon-text: "🧪";
+                    text: "Test RS16";
+                    accent-color: #FF9F0A;
+                    btn-bg: active-theme == 0 ? #2C2C2E : (active-theme == 1 ? #FFFFFF : #1A1C24);
+                    btn-border: border-col;
+                    text-color: text-main;
+                    clicked => { root.test-archive(); }
+                }
+
+                MacToolbarButton {
+                    icon-text: "📊";
+                    text: "SpaceLens";
+                    accent-color: #BF5AF2;
+                    btn-bg: active-theme == 0 ? #2C2C2E : (active-theme == 1 ? #FFFFFF : #1A1C24);
+                    btn-border: border-col;
+                    text-color: text-main;
+                    clicked => {
+                        root.run-spacelens-action();
+                        root.show-spacelens = true;
+                    }
+                }
+
+                MacToolbarButton {
+                    icon-text: "⚡";
+                    text: "SIMD Benchmark";
+                    accent-color: #FF375F;
+                    btn-bg: active-theme == 0 ? #2C2C2E : (active-theme == 1 ? #FFFFFF : #1A1C24);
+                    btn-border: border-col;
+                    text-color: text-main;
+                    clicked => {
+                        root.run-benchmark();
+                        root.show-benchmark = true;
+                    }
+                }
+
+                MacToolbarButton {
+                    icon-text: "🛡️";
+                    text: "DLP Audit";
+                    accent-color: #30D158;
+                    btn-bg: active-theme == 0 ? #2C2C2E : (active-theme == 1 ? #FFFFFF : #1A1C24);
+                    btn-border: border-col;
+                    text-color: text-main;
+                    clicked => {
+                        root.run-audit-action();
+                        root.show-audit = true;
+                    }
+                }
+
+                MacToolbarButton {
+                    icon-text: "🗄️";
+                    text: root.mount-is-active ? "Unmount Volume" : "Mount Volume";
+                    accent-color: #64D2FF;
+                    btn-bg: active-theme == 0 ? #2C2C2E : (active-theme == 1 ? #FFFFFF : #1A1C24);
+                    btn-border: border-col;
+                    text-color: text-main;
+                    clicked => { root.show-mount = true; }
+                }
+
+                MacToolbarButton {
+                    icon-text: "ℹ️";
+                    text: "Properties";
+                    accent-color: #5E5CE6;
+                    btn-bg: active-theme == 0 ? #2C2C2E : (active-theme == 1 ? #FFFFFF : #1A1C24);
+                    btn-border: border-col;
+                    text-color: text-main;
+                    clicked => { root.show-info = true; }
+                }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                // Quick Search Bar
+                Rectangle {
+                    width: 170px;
+                    height: 28px;
+                    border-radius: 6px;
+                    background: active-theme == 0 ? #191919 : (active-theme == 1 ? #E0E0E2 : #0F1015);
+                    border-width: 1px;
+                    border-color: border-col;
+
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 6px;
+                        alignment: center;
+
+                        Text {
+                            text: "🔍";
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+
+                        TextInput {
+                            text <=> root.search-query;
+                            color: text-main;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                            edited => { root.search-changed(root.search-query); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Toolbar bottom border
+        Rectangle { height: 1px; background: border-col; }
+
+        // =========================================================================
+        // 3. MAIN WORKSPACE (macOS Dual-Pane: Left Sidebar + Right Table)
+        // =========================================================================
+        HorizontalLayout {
+            spacing: 0px;
+
+            // 3.1 LEFT MACOS SIDEBAR
+            Rectangle {
+                width: 210px;
+                background: bg-sidebar;
+
+                ScrollView {
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 4px;
+
+                        // FAVORITES SECTION
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            padding-top: 4px;
+                            padding-bottom: 2px;
+                            Text {
+                                text: "FAVORITES";
+                                font-size: 10px;
+                                font-weight: 800;
+                                color: text-muted;
+                            }
+                        }
+
+                        MacSidebarItem {
+                            icon: "🏠";
+                            label: "Home Directory";
+                            text-color: text-main;
+                            active-bg: accent-primary;
+                            clicked => { root.quick-bookmark("home"); }
+                        }
+
+                        MacSidebarItem {
+                            icon: "🖥️";
+                            label: "Desktop";
+                            text-color: text-main;
+                            active-bg: accent-primary;
+                            clicked => { root.quick-bookmark("desktop"); }
+                        }
+
+                        MacSidebarItem {
+                            icon: "📄";
+                            label: "Documents";
+                            text-color: text-main;
+                            active-bg: accent-primary;
+                            clicked => { root.quick-bookmark("documents"); }
+                        }
+
+                        MacSidebarItem {
+                            icon: "⬇️";
+                            label: "Downloads";
+                            text-color: text-main;
+                            active-bg: accent-primary;
+                            clicked => { root.quick-bookmark("downloads"); }
+                        }
+
+                        Rectangle { height: 10px; }
+
+                        // LOCATIONS SECTION
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            padding-bottom: 2px;
+                            Text {
+                                text: "LOCATIONS";
+                                font-size: 10px;
+                                font-weight: 800;
+                                color: text-muted;
+                            }
+                        }
+
+                        MacSidebarItem {
+                            icon: "💾";
+                            label: "Macintosh HD / Volumes";
+                            text-color: text-main;
+                            active-bg: accent-primary;
+                            clicked => { root.quick-bookmark("volumes"); }
+                        }
+
+                        MacSidebarItem {
+                            icon: "📦";
+                            label: root.is-archive-mode ? "Active Archive" : "Local Disk";
+                            is-active: root.is-archive-mode;
+                            text-color: text-main;
+                            active-bg: accent-primary;
+                            clicked => { /* keep active */ }
+                        }
+
+                        Rectangle { height: 10px; }
+
+                        // TOOLS SECTION
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            padding-bottom: 2px;
+                            Text {
+                                text: "CAPABILITIES";
+                                font-size: 10px;
+                                font-weight: 800;
+                                color: text-muted;
+                            }
+                        }
+
+                        MacSidebarItem {
+                            icon: "📊";
+                            label: "SpaceLens Analyzer";
+                            text-color: text-main;
+                            active-bg: accent-primary;
+                            clicked => {
+                                root.run-spacelens-action();
+                                root.show-spacelens = true;
+                            }
+                        }
+
+                        MacSidebarItem {
+                            icon: "⚡";
+                            label: "SIMD Hardware Probe";
+                            text-color: text-main;
+                            active-bg: accent-primary;
+                            clicked => {
+                                root.run-benchmark();
+                                root.show-benchmark = true;
+                            }
+                        }
+
+                        MacSidebarItem {
+                            icon: "🛡️";
+                            label: "Zero-Trust Scanner";
+                            text-color: text-main;
+                            active-bg: accent-primary;
+                            clicked => {
+                                root.run-audit-action();
+                                root.show-audit = true;
+                            }
+                        }
+
+                        MacSidebarItem {
+                            icon: "📈";
+                            label: "Shannon Entropy";
+                            text-color: text-main;
+                            active-bg: accent-primary;
+                            clicked => {
+                                root.run-entropy-action();
+                                root.show-entropy = true;
+                            }
+                        }
+
+                        MacSidebarItem {
+                            icon: "🗄️";
+                            label: "Virtual Volume Mount";
+                            text-color: text-main;
+                            active-bg: accent-primary;
+                            clicked => { root.show-mount = true; }
+                        }
+
+                        Rectangle { height: 10px; }
+
+                        // PREFERENCES & ABOUT
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            padding-bottom: 2px;
+                            Text {
+                                text: "PREFERENCES";
+                                font-size: 10px;
+                                font-weight: 800;
+                                color: text-muted;
+                            }
+                        }
+
+                        MacSidebarItem {
+                            icon: "⚙️";
+                            label: "Preferences (⌘,)";
+                            text-color: text-main;
+                            active-bg: accent-primary;
+                            clicked => { root.show-settings = true; }
+                        }
+
+                        MacSidebarItem {
+                            icon: "";
+                            label: "About URU";
+                            text-color: text-main;
+                            active-bg: accent-primary;
+                            clicked => { root.show-about = true; }
+                        }
+                    }
+                }
+            }
+
+            // Sidebar vertical divider
+            Rectangle { width: 1px; background: border-col; }
+
+            // 3.2 RIGHT MAIN CONTENT (Path Breadcrumb Bar + Data Table)
+            VerticalLayout {
+                spacing: 0px;
+
+                // Path Breadcrumb & Navigation Bar
+                Rectangle {
+                    height: 34px;
+                    background: bg-toolbar;
+
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 8px;
+                        alignment: space-between;
+
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+
+                            MacToolbarButton {
+                                icon-text: "◀";
+                                text: "Back";
+                                accent-color: accent-primary;
+                                btn-bg: active-theme == 0 ? #2C2C2E : (active-theme == 1 ? #FFFFFF : #1A1C24);
+                                btn-border: border-col;
+                                text-color: text-main;
+                                clicked => { root.navigate-up(); }
+                            }
+
+                            MacToolbarButton {
+                                icon-text: "▲";
+                                text: "Up";
+                                accent-color: accent-primary;
+                                btn-bg: active-theme == 0 ? #2C2C2E : (active-theme == 1 ? #FFFFFF : #1A1C24);
+                                btn-border: border-col;
+                                text-color: text-main;
+                                clicked => { root.navigate-up(); }
+                            }
+
+                            Rectangle { width: 6px; }
+
+                            Text {
+                                text: "📁 " + root.current-path-display;
+                                color: text-main;
+                                font-size: 12px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        // Close Archive action if in archive mode
+                        if root.is-archive-mode : MacToolbarButton {
+                            icon-text: "✕";
+                            text: "Close Archive";
+                            accent-color: #FF5F56;
+                            btn-bg: active-theme == 0 ? #2C2C2E : (active-theme == 1 ? #FFFFFF : #1A1C24);
+                            btn-border: border-col;
+                            text-color: text-main;
+                            clicked => { root.close-archive-action(); }
+                        }
+                    }
+                }
+
+                // Table Header Row
+                Rectangle {
+                    height: 28px;
+                    background: active-theme == 0 ? #222224 : (active-theme == 1 ? #E8E8EA : #11131A);
+
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 8px;
+
+                        Text { text: "Name"; width: 340px; color: text-muted; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        Text { text: "Size"; width: 100px; color: text-muted; font-size: 11px; font-weight: 700; vertical-alignment: center; horizontal-alignment: right; }
+                        Text { text: "Packed"; width: 100px; color: text-muted; font-size: 11px; font-weight: 700; vertical-alignment: center; horizontal-alignment: right; }
+                        Text { text: "Savings"; width: 90px; color: text-muted; font-size: 11px; font-weight: 700; vertical-alignment: center; horizontal-alignment: right; }
+                        Text { text: "Kind / Format"; width: 130px; color: text-muted; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        Text { text: "Zero-Trust Risk"; horizontal-stretch: 1; color: text-muted; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                    }
+                }
+
+                // Header bottom divider
+                Rectangle { height: 1px; background: border-col; }
+
+                // Table Content (Virtualized File List)
+                Rectangle {
+                    background: bg-content;
+
+                    ScrollView {
+                        VerticalLayout {
+                            padding: 0px;
+                            spacing: 0px;
+
+                            for item[idx] in root.entries : Rectangle {
+                                height: 30px;
+                                background: root.selected-index == idx ? (active-theme == 0 ? #2C3848 : (active-theme == 1 ? #CCE5FF : #1E293B)) : (row-touch.has-hover ? (active-theme == 0 ? #262628 : (active-theme == 1 ? #F2F2F4 : #161922)) : transparent);
+
+                                row-touch := TouchArea {
+                                    clicked => {
+                                        root.selected-index = idx;
+                                    }
+                                    double-clicked => {
+                                        root.selected-index = idx;
+                                        root.entry-double-clicked(idx);
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 12px;
+                                    spacing: 8px;
+
+                                    // Name Column with Folder / File Icon
+                                    HorizontalLayout {
+                                        width: 340px;
+                                        spacing: 6px;
+                                        alignment: start;
+
+                                        Text {
+                                            text: item.is-dir ? "📁" : (item.format-name == "zur" ? "📦" : (item.is-cloaked ? "⚠️" : "📄"));
+                                            font-size: 12px;
+                                            vertical-alignment: center;
+                                        }
+
+                                        Text {
+                                            text: item.name;
+                                            color: item.is-cloaked ? #FF5F56 : text-main;
+                                            font-size: 11px;
+                                            font-weight: item.is-dir ? 700 : 500;
+                                            overflow: elide;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+
+                                    // Size
+                                    Text {
+                                        text: item.size-str;
+                                        width: 100px;
+                                        color: text-muted;
+                                        font-size: 11px;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+
+                                    // Packed Size
+                                    Text {
+                                        text: item.packed-str;
+                                        width: 100px;
+                                        color: text-muted;
+                                        font-size: 11px;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+
+                                    // Ratio
+                                    Text {
+                                        text: item.ratio-str;
+                                        width: 90px;
+                                        color: accent-primary;
+                                        font-size: 11px;
+                                        font-weight: 600;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+
+                                    // Format
+                                    Text {
+                                        text: item.format-name;
+                                        width: 130px;
+                                        color: text-muted;
+                                        font-size: 11px;
+                                        vertical-alignment: center;
+                                    }
+
+                                    // Risk Level
+                                    HorizontalLayout {
+                                        horizontal-stretch: 1;
+                                        alignment: start;
+                                        spacing: 6px;
+
+                                        Rectangle {
+                                            height: 18px;
+                                            border-radius: 9px;
+                                            background: item.risk-level == "CLEAN" ? #0C2E1F : (item.risk-level == "QUARANTINE" ? #3E1015 : #2C2C2E);
+                                            border-width: 1px;
+                                            border-color: item.risk-level == "CLEAN" ? #30D158 : (item.risk-level == "QUARANTINE" ? #FF453A : #8E8E93);
+
+                                            HorizontalLayout {
+                                                padding-left: 8px;
+                                                padding-right: 8px;
+                                                alignment: center;
+
+                                                Text {
+                                                    text: item.risk-level;
+                                                    color: item.risk-level == "CLEAN" ? #30D158 : (item.risk-level == "QUARANTINE" ? #FF453A : #D1D1D6);
+                                                    font-size: 9px;
+                                                    font-weight: 700;
+                                                    vertical-alignment: center;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Status bar top divider
+        Rectangle { height: 1px; background: border-col; }
+
+        // =========================================================================
+        // 4. MACOS STATUS BAR (Bottom Metrics & System Telemetry)
+        // =========================================================================
+        Rectangle {
+            height: 28px;
+            background: bg-titlebar;
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 12px;
+                alignment: space-between;
+
+                // Status Text
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+
+                    Text {
+                        text: "●";
+                        color: #27C93F;
+                        font-size: 10px;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: root.status-message;
+                        color: text-main;
+                        font-size: 11px;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                    }
+                }
+
+                // Item Metrics
+                HorizontalLayout {
+                    spacing: 14px;
+                    alignment: end;
+
+                    Text { text: root.status-items; color: text-muted; font-size: 11px; vertical-alignment: center; }
+                    Text { text: root.status-size; color: text-muted; font-size: 11px; vertical-alignment: center; }
+                    Text { text: root.status-packed; color: text-muted; font-size: 11px; vertical-alignment: center; }
+                    Text { text: root.status-ratio; color: accent-primary; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                    Text { text: "Apple Silicon Metal • RS16 • BLAKE3"; color: text-muted; font-size: 10px; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // MODAL DIALOG OVERLAYS
+    // =========================================================================
+
+    // 1. NEW ARCHIVE DIALOG
+    if root.show-new-archive : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000088;
+
+        Rectangle {
+            width: 480px;
+            height: 380px;
+            x: (root.width - 480px) / 2;
+            y: (root.height - 380px) / 2;
+            background: bg-titlebar;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: border-col;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                Text {
+                    text: "📦 Create Next-Gen Archive";
+                    font-size: 15px;
+                    font-weight: 700;
+                    color: text-main;
+                }
+
+                Text { text: "Destination Archive Path:"; color: text-muted; font-size: 11px; }
+                Rectangle {
+                    height: 30px;
+                    border-radius: 6px;
+                    background: bg-sidebar;
+                    border-width: 1px;
+                    border-color: border-col;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        TextInput {
+                            text <=> root.new-arc-dest;
+                            color: text-main;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        spacing: 4px;
+                        Text { text: "Container Format:"; color: text-muted; font-size: 11px; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            MacToolbarButton {
+                                text: "ZUR (Next-Gen)";
+                                accent-color: root.new-arc-format == "zur" ? accent-primary : text-muted;
+                                clicked => { root.new-arc-format = "zur"; }
+                            }
+                            MacToolbarButton {
+                                text: "ZIP";
+                                accent-color: root.new-arc-format == "zip" ? accent-primary : text-muted;
+                                clicked => { root.new-arc-format = "zip"; }
+                            }
+                            MacToolbarButton {
+                                text: "TAR.GZ";
+                                accent-color: root.new-arc-format == "tar.gz" ? accent-primary : text-muted;
+                                clicked => { root.new-arc-format = "tar.gz"; }
+                            }
+                        }
+                    }
+                }
+
+                Text { text: "Encryption Passphrase (AES-GCM + Post-Quantum ML-KEM-1024):"; color: text-muted; font-size: 11px; }
+                Rectangle {
+                    height: 30px;
+                    border-radius: 6px;
+                    background: bg-sidebar;
+                    border-width: 1px;
+                    border-color: border-col;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        TextInput {
+                            text <=> root.new-arc-password;
+                            color: text-main;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: end;
+                    padding-top: 10px;
+
+                    MacToolbarButton {
+                        text: "Cancel";
+                        accent-color: text-muted;
+                        clicked => { root.show-new-archive = false; }
+                    }
+
+                    MacToolbarButton {
+                        text: "Create Archive (FastCDC)";
+                        accent-color: #27C93F;
+                        clicked => {
+                            root.create-archive-action(root.new-arc-dest, root.new-arc-format, root.new-arc-level, root.new-arc-password, root.new-arc-parity);
+                            root.show-new-archive = false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. EXTRACT ARCHIVE DIALOG
+    if root.show-extract-dialog : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000088;
+
+        Rectangle {
+            width: 480px;
+            height: 320px;
+            x: (root.width - 480px) / 2;
+            y: (root.height - 320px) / 2;
+            background: bg-titlebar;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: border-col;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                Text {
+                    text: "⬇️ Zero-Trust Extraction";
+                    font-size: 15px;
+                    font-weight: 700;
+                    color: text-main;
+                }
+
+                Text { text: "Extraction Destination Directory:"; color: text-muted; font-size: 11px; }
+                Rectangle {
+                    height: 30px;
+                    border-radius: 6px;
+                    background: bg-sidebar;
+                    border-width: 1px;
+                    border-color: border-col;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        TextInput {
+                            text <=> root.extract-dest-path;
+                            color: text-main;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                Text { text: "Decryption Password (if container is encrypted):"; color: text-muted; font-size: 11px; }
+                Rectangle {
+                    height: 30px;
+                    border-radius: 6px;
+                    background: bg-sidebar;
+                    border-width: 1px;
+                    border-color: border-col;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        TextInput {
+                            text <=> root.extract-password;
+                            color: text-main;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: end;
+                    padding-top: 10px;
+
+                    MacToolbarButton {
+                        text: "Cancel";
+                        accent-color: text-muted;
+                        clicked => { root.show-extract-dialog = false; }
+                    }
+
+                    MacToolbarButton {
+                        text: "Extract with APFS CoW";
+                        accent-color: #0A84FF;
+                        clicked => {
+                            root.extract-dialog();
+                            root.show-extract-dialog = false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. SPACELENS VISUAL STORAGE ANALYZER
+    if root.show-spacelens : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000088;
+
+        Rectangle {
+            width: 580px;
+            height: 440px;
+            x: (root.width - 580px) / 2;
+            y: (root.height - 440px) / 2;
+            background: bg-titlebar;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: border-col;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text { text: "📊 SpaceLens — Visual Storage Proportions"; font-size: 15px; font-weight: 700; color: text-main; }
+                    MacToolbarButton { text: "Close"; accent-color: text-muted; clicked => { root.show-spacelens = false; } }
+                }
+
+                Text { text: "Top storage consumers in current container / folder:"; color: text-muted; font-size: 11px; }
+
+                ScrollView {
+                    VerticalLayout {
+                        spacing: 8px;
+                        padding-right: 8px;
+
+                        for item in root.spacelens-items : Rectangle {
+                            height: 36px;
+                            border-radius: 6px;
+                            background: bg-sidebar;
+                            border-width: 1px;
+                            border-color: border-col;
+
+                            VerticalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                padding-top: 4px;
+                                spacing: 2px;
+
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    Text { text: (item.is-dir ? "📁 " : "📄 ") + item.name; color: text-main; font-size: 11px; font-weight: 600; }
+                                    Text { text: item.size-str + " (" + item.pct-str + ")"; color: accent-primary; font-size: 11px; font-weight: 700; }
+                                }
+
+                                Rectangle {
+                                    height: 4px;
+                                    border-radius: 2px;
+                                    background: #2C2C2E;
+
+                                    Rectangle {
+                                        width: parent.width * item.pct-val;
+                                        height: 100%;
+                                        border-radius: 2px;
+                                        background: accent-primary;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 4. HARDWARE SIMD BENCHMARK MODAL
+    if root.show-benchmark : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000088;
+
+        Rectangle {
+            width: 480px;
+            height: 340px;
+            x: (root.width - 480px) / 2;
+            y: (root.height - 340px) / 2;
+            background: bg-titlebar;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: border-col;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 14px;
+
+                Text { text: "⚡ Apple Silicon SIMD Hardware Benchmark"; font-size: 15px; font-weight: 700; color: text-main; }
+                Text { text: "Genuine multi-threaded hardware throughput test (NEON SIMD + FastCDC):"; color: text-muted; font-size: 11px; }
+
+                HorizontalLayout {
+                    spacing: 12px;
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: 90px;
+                        border-radius: 8px;
+                        background: bg-sidebar;
+                        border-width: 1px;
+                        border-color: border-col;
+
+                        VerticalLayout {
+                            padding: 12px;
+                            alignment: center;
+                            spacing: 4px;
+                            Text { text: "THROUGHPUT"; font-size: 10px; font-weight: 800; color: text-muted; }
+                            Text { text: root.benchmark-speed; font-size: 20px; font-weight: 800; color: accent-primary; }
+                        }
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: 90px;
+                        border-radius: 8px;
+                        background: bg-sidebar;
+                        border-width: 1px;
+                        border-color: border-col;
+
+                        VerticalLayout {
+                            padding: 12px;
+                            alignment: center;
+                            spacing: 4px;
+                            Text { text: "TIME ELAPSED"; font-size: 10px; font-weight: 800; color: text-muted; }
+                            Text { text: root.benchmark-duration; font-size: 20px; font-weight: 800; color: #27C93F; }
+                        }
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: 90px;
+                        border-radius: 8px;
+                        background: bg-sidebar;
+                        border-width: 1px;
+                        border-color: border-col;
+
+                        VerticalLayout {
+                            padding: 12px;
+                            alignment: center;
+                            spacing: 4px;
+                            Text { text: "MIPS SCORE"; font-size: 10px; font-weight: 800; color: text-muted; }
+                            Text { text: root.benchmark-score; font-size: 20px; font-weight: 800; color: #FF9F0A; }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: end;
+
+                    MacToolbarButton {
+                        text: "Re-Run Benchmark";
+                        accent-color: #FF375F;
+                        clicked => { root.run-benchmark(); }
+                    }
+
+                    MacToolbarButton {
+                        text: "Close";
+                        accent-color: text-muted;
+                        clicked => { root.show-benchmark = false; }
+                    }
+                }
+            }
+        }
+    }
+
+    // 5. ZERO-TRUST SECURITY AUDIT & DLP MODAL
+    if root.show-audit : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000088;
+
+        Rectangle {
+            width: 520px;
+            height: 380px;
+            x: (root.width - 520px) / 2;
+            y: (root.height - 380px) / 2;
+            background: bg-titlebar;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: border-col;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text { text: "🛡️ Zero-Trust Quarantine & DLP Audit"; font-size: 15px; font-weight: 700; color: text-main; }
+                    MacToolbarButton { text: "Close"; accent-color: text-muted; clicked => { root.show-audit = false; } }
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    MacBadge { text: "Files: " + root.audit-total; text-color: text-main; bg-color: bg-sidebar; border-col: border-col; }
+                    MacBadge { text: "Clean: " + root.audit-clean; text-color: #27C93F; bg-color: bg-sidebar; border-col: #27C93F; }
+                    MacBadge { text: "Threats: " + root.audit-threats; text-color: #FF5F56; bg-color: bg-sidebar; border-col: #FF5F56; }
+                    MacBadge { text: "Health: " + root.audit-health; text-color: accent-primary; bg-color: bg-sidebar; border-col: accent-primary; }
+                }
+
+                Text { text: "Audit Report Log:"; color: text-muted; font-size: 11px; }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 180px;
+                    border-radius: 6px;
+                    background: bg-sidebar;
+                    border-width: 1px;
+                    border-color: border-col;
+
+                    ScrollView {
+                        VerticalLayout {
+                            padding: 10px;
+                            Text {
+                                text: root.audit-details;
+                                color: text-main;
+                                font-size: 11px;
+                                font-family: "Menlo, Monaco, monospace";
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 6. VIRTUAL FILESYSTEM MOUNT MODAL
+    if root.show-mount : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000088;
+
+        Rectangle {
+            width: 480px;
+            height: 280px;
+            x: (root.width - 480px) / 2;
+            y: (root.height - 280px) / 2;
+            background: bg-titlebar;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: border-col;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                Text { text: "🗄️ macOS Virtual Volume Mount (VFS)"; font-size: 15px; font-weight: 700; color: text-main; }
+                Text { text: "Instant driverless archive mounting directly into Finder:"; color: text-muted; font-size: 11px; }
+
+                Text { text: "Mount Point:"; color: text-muted; font-size: 11px; }
+                Rectangle {
+                    height: 30px;
+                    border-radius: 6px;
+                    background: bg-sidebar;
+                    border-width: 1px;
+                    border-color: border-col;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        TextInput {
+                            text <=> root.mount-point-path;
+                            color: text-main;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                Text { text: "Status: " + root.mount-status-message; color: accent-primary; font-size: 11px; font-weight: 600; }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: end;
+                    padding-top: 10px;
+
+                    MacToolbarButton {
+                        text: "Cancel";
+                        accent-color: text-muted;
+                        clicked => { root.show-mount = false; }
+                    }
+
+                    MacToolbarButton {
+                        text: root.mount-is-active ? "Unmount Volume" : "Mount Archive to Finder";
+                        accent-color: root.mount-is-active ? #FF5F56 : #0A84FF;
+                        clicked => {
+                            root.toggle-mount-action();
+                            root.show-mount = false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 7. PREFERENCES & SETTINGS MODAL
+    if root.show-settings : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000088;
+
+        Rectangle {
+            width: 500px;
+            height: 360px;
+            x: (root.width - 500px) / 2;
+            y: (root.height - 360px) / 2;
+            background: bg-titlebar;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: border-col;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 14px;
+
+                Text { text: "⚙️ macOS System Preferences"; font-size: 15px; font-weight: 700; color: text-main; }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    Text { text: "Dynamic RAM Ceiling:"; color: text-muted; font-size: 11px; width: 160px; vertical-alignment: center; }
+                    MacBadge { text: root.settings-ram-limit; text-color: accent-primary; bg-color: bg-sidebar; border-col: border-col; }
+                }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    Text { text: "Default Archive Format:"; color: text-muted; font-size: 11px; width: 160px; vertical-alignment: center; }
+                    MacBadge { text: root.settings-default-format; text-color: #27C93F; bg-color: bg-sidebar; border-col: border-col; }
+                }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    Text { text: "SIMD Worker Threads:"; color: text-muted; font-size: 11px; width: 160px; vertical-alignment: center; }
+                    MacBadge { text: root.settings-threads; text-color: #FF9F0A; bg-color: bg-sidebar; border-col: border-col; }
+                }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    Text { text: "APFS CoW Reflink Cloning:"; color: text-muted; font-size: 11px; width: 160px; vertical-alignment: center; }
+                    MacBadge { text: "✅ Enabled (Zero-Disk Extract)"; text-color: #30D158; bg-color: bg-sidebar; border-col: border-col; }
+                }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                HorizontalLayout {
+                    alignment: end;
+                    MacToolbarButton {
+                        text: "Done";
+                        accent-color: accent-primary;
+                        clicked => { root.show-settings = false; }
+                    }
+                }
+            }
+        }
+    }
+
+    // 8. PROPERTIES & INFO MODAL
+    if root.show-info : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000088;
+
+        Rectangle {
+            width: 520px;
+            height: 380px;
+            x: (root.width - 520px) / 2;
+            y: (root.height - 380px) / 2;
+            background: bg-titlebar;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: border-col;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text { text: "ℹ️ Container Properties & Metadata"; font-size: 15px; font-weight: 700; color: text-main; }
+                    MacToolbarButton { text: "Close"; accent-color: text-muted; clicked => { root.show-info = false; } }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 260px;
+                    border-radius: 6px;
+                    background: bg-sidebar;
+                    border-width: 1px;
+                    border-color: border-col;
+
+                    ScrollView {
+                        VerticalLayout {
+                            padding: 12px;
+                            Text {
+                                text: root.info-text;
+                                color: text-main;
+                                font-size: 11px;
+                                font-family: "Menlo, Monaco, monospace";
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 9. ABOUT URU MODAL
+    if root.show-about : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000088;
+
+        Rectangle {
+            width: 440px;
+            height: 320px;
+            x: (root.width - 440px) / 2;
+            y: (root.height - 320px) / 2;
+            background: bg-titlebar;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: border-col;
+
+            VerticalLayout {
+                padding: 24px;
+                spacing: 10px;
+                alignment: center;
+
+                Text { text: ""; font-size: 32px; horizontal-alignment: center; }
+                Text { text: "Universal aRchiving Utility"; font-size: 16px; font-weight: 800; color: text-main; horizontal-alignment: center; }
+                Text { text: "Version 0.3.0 (macOS Apple Silicon & Intel Edition)"; font-size: 11px; color: text-muted; horizontal-alignment: center; }
+                Text { text: "Hardware-Saturating Multi-Engine Compression • FastCDC • RS16 • BLAKE3"; font-size: 10px; color: accent-primary; horizontal-alignment: center; }
+
+                Rectangle { height: 6px; }
+
+                Text { text: "Architect: Saleesh (github.com/saleesh4u)"; font-size: 11px; color: text-main; horizontal-alignment: center; }
+                Text { text: "Dual-Licensed: MIT & Apache-2.0"; font-size: 10px; color: text-muted; horizontal-alignment: center; }
+
+                Rectangle { height: 10px; }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    alignment: center;
+
+                    MacToolbarButton {
+                        text: "GitHub Repository";
+                        accent-color: accent-primary;
+                        clicked => { root.donate-clicked(); }
+                    }
+
+                    MacToolbarButton {
+                        text: "Close";
+                        accent-color: text-muted;
+                        clicked => { root.show-about = false; }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -15,6 +15,7 @@ members = [
     "crates/uru-sfx",
     "crates/uru-app-state",
     "crates/uru-gui-linux",
+    "crates/uru-gui-macos",
 ]
 
 [workspace.package]

@@ -197,8 +197,8 @@ All official production release packages are hosted on [GitHub Releases (v0.3.0)
 ### 🍏 macOS (Apple Silicon & Intel)
 | Target Platform | Package Artifact | Architecture | Quick Installation |
 |:---|:---|:---:|:---|
-| **macOS Apple Silicon** | [`uru-v0.3.0-macos-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-macos-arm64.tar.gz) | M1 / M2 / M3 / M4 (ARM64) | `tar -xzf uru-v0.3.0-macos-arm64.tar.gz && sudo ./uru-v0.3.0-macos-arm64/install.sh` |
-| **macOS Intel Silicon** | [`uru-v0.3.0-macos-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-macos-x86_64.tar.gz) | Intel Core / Xeon (x86_64) | `tar -xzf uru-v0.3.0-macos-x86_64.tar.gz && sudo ./uru-v0.3.0-macos-x86_64/install.sh` |
+| **macOS Apple Silicon** | [`uru-v0.3.0-macos-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-macos-arm64.tar.gz) | M1 / M2 / M3 / M4 (ARM64) • *Native macOS GUI (`Uru.app`) + CLI* | Extract & open `Uru.app` or run `install.sh` |
+| **macOS Intel Silicon** | [`uru-v0.3.0-macos-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-macos-x86_64.tar.gz) | Intel Core / Xeon (x86_64) • *Portable Tarball (CLI + SFX)* | `tar -xzf uru-v0.3.0-macos-x86_64.tar.gz && sudo ./uru-v0.3.0-macos-x86_64/install.sh` |
 
 ### 🐧 Linux (Debian, Arch, AppImage & ARM)
 | Target Platform | Package Artifact | Distro Support | Quick Installation |
@@ -230,7 +230,7 @@ curl -sLO https://github.com/saleesh4u/uru/releases/download/v0.3.0/SHA256SUMS.t
 9f3f56a692f85557cabf9639ddeeab3c0f9e50bb292f22dec37da982c8c7a066  uru-0.3.0-1-x86_64.pkg.tar.zst
 f9b904afc433f3475ef9ca8ffea0d2d2675e0603f500202f5f67fdf893f4901a  uru-v0.3.0-linux-arm64.tar.gz
 3ff5e5e73127b65b0f730912954663cf9ccc63d4fcd2664434ad207b9bfd71f4  uru-v0.3.0-linux-x86_64.tar.gz
-b1c965bdb4b1c758564dd32c760cf9098fb5403cc7c052491592461cdf7c6b20  uru-v0.3.0-macos-arm64.tar.gz
+d9f593ea22e4e2e501a679136eea7e40e93612f40f61f7db25af133469ddb823  uru-v0.3.0-macos-arm64.tar.gz
 65414f920747391e064a32446573965a6ad36bda2f5e360b1d01c36d4d8c9bf2  uru-v0.3.0-macos-x86_64.tar.gz
 c1865f4bf14047e4379bd349db45bbd6c0c88e59b760d07ac493013b131015bd  uru-v0.3.0-windows-arm64.zip
 0c74102544f25f54655ef349703c0aa4e50eca22058240c3438ceae490d4f018  uru-v0.3.0-windows-x86_64.zip

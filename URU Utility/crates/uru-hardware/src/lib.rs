@@ -156,6 +156,21 @@ impl HardwareTopology {
             }
         }
 
+        #[cfg(target_os = "macos")]
+        {
+            if let Ok(output) = std::process::Command::new("sysctl")
+                .args(["-n", "machdep.cpu.brand_string"])
+                .output()
+            {
+                if output.status.success() {
+                    let brand = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                    if !brand.is_empty() {
+                        return Some(brand);
+                    }
+                }
+            }
+        }
+
         None
     }
 

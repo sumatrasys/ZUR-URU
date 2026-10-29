@@ -1,0 +1,596 @@
+// Project Architect: Saleesh (https://github.com/saleesh4u)
+// Contact: https://github.com/saleesh4u
+// URU Archiving Suite - Native macOS Apple Silicon & Intel Desktop GUI
+
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use slint::{ComponentHandle, ModelRc, VecModel};
+use uru_app_state::{AppController, ThemeMode};
+
+slint::include_modules!();
+
+fn get_home_dir() -> PathBuf {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/"))
+}
+
+fn open_browser_url(url: &str) {
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(url).spawn();
+
+    #[cfg(target_os = "windows")]
+    let _ = std::process::Command::new("cmd").args(["/c", "start", url]).spawn();
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let app = AppWindow::new()?;
+    let controller = AppController::new();
+
+    // 1. Initial Hardware Telemetry for Apple Silicon & Intel
+    let hw = controller.get_hardware_status();
+    let is_apple_silicon = std::env::consts::ARCH == "aarch64" || hw.simd_badge.contains("NEON");
+    let simd_label = if is_apple_silicon {
+        "Apple Silicon NEON SIMD".to_string()
+    } else {
+        hw.simd_badge
+    };
+    app.set_simd_badge_text(simd_label.into());
+    app.set_ram_badge_text(hw.ram_governor_badge.into());
+
+    // Default mount path for macOS
+    let default_mount_path = if Path::new("/Volumes").exists() {
+        "/Volumes/UruMount".to_string()
+    } else {
+        "/tmp/uru_mount".to_string()
+    };
+    app.set_mount_point_path(default_mount_path.into());
+
+    // 2. View Refresh Handler (Dual-Mode File Explorer & Archive Browser)
+    let refresh_view = {
+        let app_weak = app.as_weak();
+        let controller = controller.clone();
+        move || {
+            let app = match app_weak.upgrade() {
+                Some(a) => a,
+                None => return,
+            };
+
+            let is_arc = controller.is_archive_mode();
+            app.set_is_archive_mode(is_arc);
+
+            let current_archive = controller.get_current_archive_path().unwrap_or_default();
+            let archive_filename = if !current_archive.is_empty() {
+                Path::new(&current_archive)
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or(&current_archive)
+                    .to_string()
+            } else {
+                "Macintosh HD — Local Explorer".to_string()
+            };
+            app.set_current_archive_name(archive_filename.into());
+
+            let display_path = controller.get_current_display_path();
+            app.set_current_path_display(display_path.into());
+
+            // Populate table entries
+            let raw_entries = controller.get_entries_in_current_dir();
+            let table_model = Rc::new(VecModel::default());
+
+            for e in raw_entries {
+                table_model.push(TableItem {
+                    name: e.name.into(),
+                    path: e.path.into(),
+                    is_dir: e.is_dir,
+                    size_str: e.size_str.into(),
+                    packed_str: e.packed_str.into(),
+                    ratio_str: e.ratio_str.into(),
+                    format_name: e.format_name.into(),
+                    risk_level: e.risk_level.into(),
+                    is_cloaked: e.is_cloaked,
+                });
+            }
+            app.set_entries(ModelRc::from(table_model));
+
+            // Populate folder tree
+            let raw_folders = controller.get_folder_tree();
+            let folder_model = Rc::new(VecModel::default());
+            for f in raw_folders {
+                folder_model.push(FolderItem {
+                    name: f.name.into(),
+                    path: f.path.into(),
+                    depth: f.depth as i32,
+                });
+            }
+            app.set_folders(ModelRc::from(folder_model));
+
+            // Populate status summary
+            let (count, uncomp, comp, ratio) = controller.get_status_summary();
+            app.set_status_items(format!("{} Items", count).into());
+            app.set_status_size(format!("Size: {}", uncomp).into());
+            app.set_status_packed(if is_arc { format!("Packed: {}", comp) } else { "Local APFS Volume".to_string() }.into());
+            app.set_status_ratio(if is_arc { format!("Savings: {}", ratio) } else { "Read/Write".to_string() }.into());
+
+            // Build Info Modal Text
+            let cur_arc_name = if !current_archive.is_empty() {
+                Path::new(&current_archive).file_name().and_then(|n| n.to_str()).unwrap_or("Archive").to_string()
+            } else {
+                "Macintosh HD Local Filesystem".to_string()
+            };
+            let cur_arc_path = if !current_archive.is_empty() {
+                current_archive.clone()
+            } else {
+                controller.get_current_local_dir().to_string_lossy().to_string()
+            };
+            let info = format!(
+                "Container: {}\nPath: {}\nMode: {}\nTotal Entries: {}\nUncompressed Volume: {}\nPacked Volume: {}\nSpace Savings: {}\nIntegrity Engine: Reed-Solomon GF(2^16) Cauchy + BLAKE3 Merkle\nFile System Acceleration: macOS APFS clonefile (FICLONE Copy-on-Write)\nPlatform: macOS Apple Silicon (M1-M4) & Intel x86_64",
+                cur_arc_name,
+                cur_arc_path,
+                if is_arc { "Next-Gen Archive Container (ZUR/ZIP/TAR)" } else { "Direct Local APFS Explorer" },
+                count,
+                uncomp,
+                comp,
+                ratio
+            );
+            app.set_info_text(info.into());
+        }
+    };
+
+    // 3. Command-line file argument support (e.g. `uru-gui dataset.zur` or macOS Finder "Open With")
+    if let Some(arg) = std::env::args().nth(1) {
+        let p = PathBuf::from(arg);
+        if p.exists() {
+            if p.is_dir() {
+                controller.open_local_directory(&p);
+            } else if let Ok(()) = controller.open_archive(&p) {
+                app.set_status_message(format!("Loaded: {}", p.display()).into());
+            }
+            refresh_view();
+        }
+    }
+
+    // 4. Connect Callbacks
+
+    // Quick Bookmarks in Sidebar
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        app.on_quick_bookmark(move |kind| {
+            let home = get_home_dir();
+            let target = match kind.as_str() {
+                "desktop" => home.join("Desktop"),
+                "documents" => home.join("Documents"),
+                "downloads" => home.join("Downloads"),
+                "volumes" => {
+                    if Path::new("/Volumes").exists() {
+                        PathBuf::from("/Volumes")
+                    } else if Path::new("/media").exists() {
+                        PathBuf::from("/media")
+                    } else {
+                        PathBuf::from("/mnt")
+                    }
+                }
+                _ => home,
+            };
+
+            if target.exists() {
+                controller.open_local_directory(&target);
+                refresh();
+            }
+        });
+    }
+
+    // Open Archive Dialog
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        let app_weak = app.as_weak();
+        app.on_open_archive_dialog(move || {
+            let file = rfd::FileDialog::new()
+                .set_title("Open Archive — URU macOS")
+                .add_filter(
+                    "All Supported Archives",
+                    &["zur", "zip", "tar", "gz", "tgz", "zst", "tzst", "7z", "rar", "iso", "dmg"],
+                )
+                .add_filter("Next-Gen ZUR Container (*.zur)", &["zur"])
+                .add_filter("Standard ZIP Archive (*.zip)", &["zip"])
+                .add_filter("Compressed Tarball (*.tar, *.tar.gz, *.tar.zst)", &["tar", "gz", "zst"])
+                .add_filter("7-Zip Archive (*.7z)", &["7z"])
+                .pick_file();
+
+            if let Some(path) = file {
+                if let Some(app) = app_weak.upgrade() {
+                    match controller.open_archive(&path) {
+                        Ok(()) => {
+                            app.set_status_message(format!("Loaded archive: {}", path.display()).into());
+                            refresh();
+                        }
+                        Err(e) => {
+                            app.set_status_message(format!("Error opening archive: {}", e).into());
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Open Local Directory Dialog
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        let app_weak = app.as_weak();
+        app.on_open_local_dir_dialog(move || {
+            let folder = rfd::FileDialog::new()
+                .set_title("Choose Directory — URU macOS")
+                .pick_folder();
+
+            if let Some(path) = folder {
+                controller.open_local_directory(&path);
+                if let Some(app) = app_weak.upgrade() {
+                    app.set_status_message(format!("Browsing directory: {}", path.display()).into());
+                }
+                refresh();
+            }
+        });
+    }
+
+    // Close Archive
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        let app_weak = app.as_weak();
+        app.on_close_archive_action(move || {
+            controller.close_archive();
+            if let Some(app) = app_weak.upgrade() {
+                app.set_status_message("Switched to Local Disk Explorer".into());
+            }
+            refresh();
+        });
+    }
+
+    // Extract Archive
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_extract_dialog(move || {
+            if let Some(app) = app_weak.upgrade() {
+                let dest_str = app.get_extract_dest_path().to_string();
+                let dest = if dest_str.starts_with("~/") {
+                    get_home_dir().join(&dest_str[2..])
+                } else {
+                    PathBuf::from(&dest_str)
+                };
+                let pwd_str = app.get_extract_password().to_string();
+                let pwd = if pwd_str.is_empty() { None } else { Some(pwd_str.as_str()) };
+
+                app.set_status_message(format!("Extracting to {}...", dest.display()).into());
+                match controller.extract_all(&dest, pwd) {
+                    Ok(()) => {
+                        app.set_status_message(format!("Successfully extracted to {}", dest.display()).into());
+                    }
+                    Err(e) => {
+                        app.set_status_message(format!("Extraction error: {}", e).into());
+                    }
+                }
+            }
+        });
+    }
+
+    // Create Archive Action
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        let app_weak = app.as_weak();
+        app.on_create_archive_action(move |dest_name, format, level, password, parity| {
+            if let Some(app) = app_weak.upgrade() {
+                let out_path = PathBuf::from(dest_name.as_str());
+                let cur_dir = controller.get_current_local_dir();
+                let pwd = if password.is_empty() { None } else { Some(password.as_str()) };
+
+                app.set_status_message(format!("Compressing into {} with FastCDC...", out_path.display()).into());
+                match controller.create_archive(&out_path, &[cur_dir], format.as_str(), level as u32, pwd, parity as u8) {
+                    Ok(()) => {
+                        app.set_status_message(format!("Archive created successfully: {}", out_path.display()).into());
+                        let _ = controller.open_archive(&out_path);
+                        refresh();
+                    }
+                    Err(e) => {
+                        app.set_status_message(format!("Archive creation error: {}", e).into());
+                    }
+                }
+            }
+        });
+    }
+
+    // Test Archive Integrity
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_test_archive(move || {
+            if let Some(app) = app_weak.upgrade() {
+                app.set_status_message("Verifying archive integrity with Reed-Solomon RS16 & BLAKE3...".into());
+                match controller.test_archive(None) {
+                    Ok(msg) => {
+                        app.set_status_message(msg.into());
+                    }
+                    Err(e) => {
+                        app.set_status_message(format!("Verification error: {}", e).into());
+                    }
+                }
+            }
+        });
+    }
+
+    // Run Checksum Inspector
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_run_checksum_action(move || {
+            if let Some(app) = app_weak.upgrade() {
+                let target_path = if let Some(arc) = controller.get_current_archive_path() {
+                    PathBuf::from(arc)
+                } else {
+                    let sel = app.get_selected_index();
+                    let entries = controller.get_entries_in_current_dir();
+                    if sel >= 0 && (sel as usize) < entries.len() {
+                        controller.get_current_local_dir().join(&entries[sel as usize].name)
+                    } else if let Some(first) = entries.iter().find(|e| !e.is_dir) {
+                        controller.get_current_local_dir().join(&first.name)
+                    } else {
+                        controller.get_current_local_dir()
+                    }
+                };
+
+                match controller.compute_checksums(&target_path) {
+                    Ok(res) => {
+                        app.set_checksum_file_name(Path::new(&res.path).file_name().unwrap_or_default().to_string_lossy().to_string().into());
+                        app.set_checksum_size(res.size_str.into());
+                        app.set_checksum_crc32(res.crc32.into());
+                        app.set_checksum_sha256(res.sha256.into());
+                        app.set_checksum_blake3(res.blake3.into());
+                        app.set_show_checksum_dialog(true);
+                        app.set_status_message("Cryptographic checksums verified single-pass".into());
+                    }
+                    Err(e) => {
+                        app.set_status_message(format!("Checksum error: {}", e).into());
+                    }
+                }
+            }
+        });
+    }
+
+    // SpaceLens Volume Breakdown
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_run_spacelens_action(move || {
+            if let Some(app) = app_weak.upgrade() {
+                let items = controller.compute_spacelens();
+                let sl_model = Rc::new(VecModel::default());
+                for it in items {
+                    let pct_f = it.pct_str.trim_end_matches('%').parse::<f32>().unwrap_or(0.0) / 100.0;
+                    sl_model.push(SpaceLensSlintItem {
+                        name: it.name.into(),
+                        size_str: it.size_str.into(),
+                        pct_str: it.pct_str.into(),
+                        pct_val: pct_f,
+                        is_dir: it.is_dir,
+                    });
+                }
+                app.set_spacelens_items(ModelRc::from(sl_model));
+                app.set_show_spacelens(true);
+            }
+        });
+    }
+
+    // Security & DLP Audit
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_run_audit_action(move || {
+            if let Some(app) = app_weak.upgrade() {
+                match controller.run_security_audit() {
+                    Ok(audit) => {
+                        app.set_audit_total(format!("{}", audit.total_files).into());
+                        app.set_audit_clean(format!("{}", audit.clean_files).into());
+                        app.set_audit_threats(format!("{}", audit.cloaked_threats).into());
+                        app.set_audit_details(audit.detail_report.into());
+                        app.set_show_audit(true);
+                    }
+                    Err(e) => {
+                        app.set_status_message(format!("Audit error: {}", e).into());
+                    }
+                }
+            }
+        });
+    }
+
+    // Shannon Byte-Entropy Visualizer
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_run_entropy_action(move || {
+            if let Some(app) = app_weak.upgrade() {
+                let target_path = if let Some(arc) = controller.get_current_archive_path() {
+                    PathBuf::from(arc)
+                } else {
+                    let sel = app.get_selected_index();
+                    let entries = controller.get_entries_in_current_dir();
+                    if sel >= 0 && (sel as usize) < entries.len() {
+                        controller.get_current_local_dir().join(&entries[sel as usize].name)
+                    } else if let Some(first) = entries.iter().find(|e| !e.is_dir) {
+                        controller.get_current_local_dir().join(&first.name)
+                    } else {
+                        controller.get_current_local_dir()
+                    }
+                };
+
+                match controller.compute_entropy(&target_path) {
+                    Ok(ent) => {
+                        app.set_entropy_file_name(Path::new(&target_path).file_name().unwrap_or_default().to_string_lossy().to_string().into());
+                        app.set_entropy_score_str(format!("{:.2} bits/byte", ent.overall_entropy).into());
+                        app.set_entropy_verdict(ent.verdict.into());
+                        let summary = ent.blocks.iter().map(|b| format!("{:.1}", b)).collect::<Vec<_>>().join("  •  ");
+                        app.set_entropy_blocks_summary(summary.into());
+                        app.set_show_entropy(true);
+                    }
+                    Err(e) => {
+                        app.set_status_message(format!("Entropy error: {}", e).into());
+                    }
+                }
+            }
+        });
+    }
+
+    // macOS VFS Mount Controller
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_toggle_mount_action(move || {
+            if let Some(app) = app_weak.upgrade() {
+                if let Some(arc) = controller.get_current_archive_path() {
+                    let mount_dir = PathBuf::from(app.get_mount_point_path().to_string());
+                    if app.get_mount_is_active() {
+                        let _ = controller.unmount_archive(&mount_dir);
+                        app.set_mount_is_active(false);
+                        app.set_mount_status_message("Unmounted volume successfully".into());
+                    } else {
+                        match controller.mount_archive(Path::new(&arc), &mount_dir) {
+                            Ok(()) => {
+                                app.set_mount_is_active(true);
+                                app.set_mount_status_message(format!("Mounted volume at {}", mount_dir.display()).into());
+                            }
+                            Err(e) => {
+                                app.set_mount_status_message(format!("Mount error: {}", e).into());
+                            }
+                        }
+                    }
+                } else {
+                    app.set_mount_status_message("Open an archive first before mounting".into());
+                }
+            }
+        });
+    }
+
+    // Theme Switcher Action
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_change_theme_action(move |theme_idx| {
+            if let Some(app) = app_weak.upgrade() {
+                app.set_active_theme(theme_idx);
+                let theme = match theme_idx {
+                    1 => ThemeMode::TitaniumSilver, // Light Silver
+                    2 => ThemeMode::ObsidianGold,
+                    3 => ThemeMode::MidnightEmerald,
+                    _ => ThemeMode::CyberpunkPurple, // Dark Graphite
+                };
+                controller.set_theme(theme);
+            }
+        });
+    }
+
+    // Run Hardware SIMD Benchmark
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_run_benchmark(move || {
+            if let Some(app) = app_weak.upgrade() {
+                app.set_status_message("Running Apple Silicon hardware SIMD benchmark...".into());
+                let res = controller.run_benchmark();
+                app.set_benchmark_speed(format!("{:.1} MB/s", res.throughput_mb_s).into());
+                app.set_benchmark_duration(format!("{} ms", res.duration_ms).into());
+                app.set_benchmark_score(format!("{}", res.score).into());
+                app.set_show_benchmark(true);
+                app.set_status_message("Benchmark complete".into());
+            }
+        });
+    }
+
+    // Directory Tree Navigation
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        app.on_navigate_folder(move |path| {
+            controller.navigate_to(path.as_str());
+            refresh();
+        });
+    }
+
+    // Navigate Up One Level
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        app.on_navigate_up(move || {
+            controller.navigate_up();
+            refresh();
+        });
+    }
+
+    // Live Search Filter
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        app.on_search_changed(move |query| {
+            controller.set_search_query(query.as_str());
+            refresh();
+        });
+    }
+
+    // Double-click Navigation & Smart Open
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        let app_weak = app.as_weak();
+        app.on_entry_double_clicked(move |idx| {
+            let entries = controller.get_entries_in_current_dir();
+            if let Some(item) = entries.get(idx as usize) {
+                if item.is_dir {
+                    controller.navigate_to(&item.path);
+                    refresh();
+                } else {
+                    let lower = item.name.to_lowercase();
+                    if lower.ends_with(".zur")
+                        || lower.ends_with(".zip")
+                        || lower.ends_with(".tar")
+                        || lower.ends_with(".gz")
+                        || lower.ends_with(".zst")
+                        || lower.ends_with(".7z")
+                        || lower.ends_with(".rar")
+                    {
+                        let arc_path = if !controller.is_archive_mode() {
+                            controller.get_current_local_dir().join(&item.name)
+                        } else {
+                            PathBuf::from(&item.path)
+                        };
+                        if let Ok(()) = controller.open_archive(&arc_path) {
+                            if let Some(app) = app_weak.upgrade() {
+                                app.set_status_message(format!("Opened archive: {}", arc_path.display()).into());
+                            }
+                            refresh();
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Visit Project GitHub Repository
+    app.on_donate_clicked(move || {
+        open_browser_url("https://github.com/saleesh4u/uru");
+    });
+
+    // Exit application
+    app.on_exit_app(move || {
+        std::process::exit(0);
+    });
+
+    // Initial load
+    refresh_view();
+    app.run()?;
+    Ok(())
+}

@@ -72,11 +72,29 @@ jobs:
             cross build --release --target ${{ matrix.target }} -p uru-cli
           else
             cargo build --release --target ${{ matrix.target }} -p uru-cli
+            if [[ "${{ matrix.os }}" == macos* ]]; then
+              cargo build --release --target ${{ matrix.target }} -p uru-gui-macos
+            fi
           fi
         shell: bash
 
-      - name: Package Release Assets (Unix)
-        if: matrix.archive_ext == 'tar.gz'
+      - name: Package Release Assets (macOS .app & .dmg)
+        if: startsWith(matrix.os, 'macos')
+        run: |
+          VERSION="${GITHUB_REF#refs/tags/}"
+          ARCH="${{ matrix.target == 'aarch64-apple-darwin' && 'arm64' || 'x86_64' }}"
+          chmod +x platforms/macos/package_macos.sh
+          ./platforms/macos/package_macos.sh "$ARCH"
+          cp dist/uru-*.tar.gz . || true
+          cp dist/Uru-*.dmg . || true
+          shasum -a 256 *.tar.gz > "uru-${VERSION}-${{ matrix.target }}.tar.gz.sha256" || true
+          if ls Uru-*.dmg 1> /dev/null 2>&1; then
+            shasum -a 256 Uru-*.dmg > "Uru-${VERSION}-macos-${ARCH}.dmg.sha256"
+          fi
+        shell: bash
+
+      - name: Package Release Assets (Linux)
+        if: matrix.os == 'ubuntu-latest' && matrix.archive_ext == 'tar.gz'
         run: |
           VERSION="${GITHUB_REF#refs/tags/}"
           STAGING_DIR="uru-${VERSION}-${{ matrix.target }}"
@@ -165,6 +183,7 @@ jobs:
           name: binary-${{ matrix.target }}
           path: |
             uru-*.*
+            Uru-*.*
             UruSetup-*.*
           retention-days: 2
 

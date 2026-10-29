@@ -1,0 +1,19 @@
+[package]
+name = "uru-gui-macos"
+version = "0.3.0"
+edition = "2021"
+authors = ["Saleesh <https://github.com/saleesh4u>"]
+license = "MIT OR Apache-2.0"
+description = "Universal aRchiving Utility (URU) - Native macOS Apple Silicon & Intel Desktop GUI"
+
+[[bin]]
+name = "uru-gui"
+path = "src/main.rs"
+
+[dependencies]
+uru-app-state = { path = "../uru-app-state" }
+slint = { version = "1.18", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg"] }
+rfd = "0.15"
+
+[build-dependencies]
+slint-build = "1.18"
