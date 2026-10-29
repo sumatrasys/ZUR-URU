@@ -142,7 +142,7 @@ mkdir -p "${TAR_STAGING}/bin" \
 cp -f "${DEB_ROOT}/usr/bin/"* "${TAR_STAGING}/bin/"
 cp -f "${DEB_ROOT}/usr/lib/x86_64-linux-gnu/"* "${TAR_STAGING}/lib/"
 cp -f "${DEB_ROOT}/usr/include/uru/"* "${TAR_STAGING}/include/"
-cp -rf "${DEB_ROOT}/usr/share/doc/uru/"* "${TAR_STAGING}/doc/"
+cp -rf "${DEB_ROOT}/usr/share" "${TAR_STAGING}/"
 cp -rf "${DEB_ROOT}/etc/uru/"* "${TAR_STAGING}/etc/"
 cp -f "${DEB_ROOT}/usr/share/bash-completion/completions/uru" "${TAR_STAGING}/completions/uru.bash"
 cp -f "${DEB_ROOT}/usr/share/zsh/site-functions/_uru" "${TAR_STAGING}/completions/_uru.zsh"
@@ -157,20 +157,30 @@ set -euo pipefail
 PREFIX="${1:-/usr/local}"
 echo "[*] Installing URU into ${PREFIX}..."
 
-mkdir -p "${PREFIX}/bin" "${PREFIX}/lib" "${PREFIX}/include/uru" "${PREFIX}/etc/uru"
+mkdir -p "${PREFIX}/bin" "${PREFIX}/lib" "${PREFIX}/include/uru" "${PREFIX}/etc/uru" "${PREFIX}/share"
 install -m 755 bin/* "${PREFIX}/bin/"
 install -m 755 lib/*.so "${PREFIX}/lib/" 2>/dev/null || true
 install -m 644 lib/*.a "${PREFIX}/lib/" 2>/dev/null || true
 install -m 644 include/* "${PREFIX}/include/uru/"
 install -m 644 etc/* "${PREFIX}/etc/uru/"
 
+# Install desktop entry, MIME types, right-click file manager extensions, and icons
+if [ -d "share" ]; then
+    cp -rf share/* "${PREFIX}/share/"
+fi
+
 # Install completions if available
 if [ -d "/etc/bash_completion.d" ]; then
     install -m 644 completions/uru.bash /etc/bash_completion.d/uru 2>/dev/null || true
 fi
 
+# Update system desktop & MIME databases
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "${PREFIX}/share/applications" 2>/dev/null || true
+command -v update-mime-database >/dev/null 2>&1 && update-mime-database "${PREFIX}/share/mime" 2>/dev/null || true
+command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -q "${PREFIX}/share/icons/hicolor" 2>/dev/null || true
+
 ldconfig 2>/dev/null || true
-echo "[✓] URU successfully installed! Type 'uru --help' to begin."
+echo "[✓] URU successfully installed! Type 'uru --help' or open URU from your application launcher."
 EOF
 chmod 755 "${TAR_STAGING}/install.sh"
 
@@ -186,7 +196,14 @@ rm -f "${PREFIX}/bin/uru" "${PREFIX}/bin/uru-sfx" "${PREFIX}/bin/uru-gui"
 rm -f "${PREFIX}/lib/liburu.so" "${PREFIX}/lib/libzur.so" "${PREFIX}/lib/libzur.a"
 rm -rf "${PREFIX}/include/uru"
 rm -rf "${PREFIX}/etc/uru"
+rm -f "${PREFIX}/share/applications/uru.desktop"
+rm -f "${PREFIX}/share/mime/packages/application-x-zur.xml"
+rm -f "${PREFIX}/share/kio/servicemenus/uru.desktop"
+rm -f "${PREFIX}/share/nautilus-python/extensions/uru_nautilus.py"
 rm -f /etc/bash_completion.d/uru 2>/dev/null || true
+
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "${PREFIX}/share/applications" 2>/dev/null || true
+command -v update-mime-database >/dev/null 2>&1 && update-mime-database "${PREFIX}/share/mime" 2>/dev/null || true
 
 ldconfig 2>/dev/null || true
 echo "[✓] URU successfully uninstalled."

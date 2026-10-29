@@ -183,9 +183,19 @@ if [ -d "/usr/share/fish/vendor_completions.d" ]; then
     install -m 644 completions/uru.fish /usr/share/fish/vendor_completions.d/uru.fish 2>/dev/null || true
 fi
 
+# Desktop Entry, MIME types, right-click file manager extensions, and icons
+if [ -d "share" ]; then
+    mkdir -p "${{PREFIX}}/share"
+    cp -rf share/* "${{PREFIX}}/share/" 2>/dev/null || true
+fi
+
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "${{PREFIX}}/share/applications" 2>/dev/null || true
+command -v update-mime-database >/dev/null 2>&1 && update-mime-database "${{PREFIX}}/share/mime" 2>/dev/null || true
+command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -q "${{PREFIX}}/share/icons/hicolor" 2>/dev/null || true
+
 ldconfig 2>/dev/null || true
 echo "=================================================================="
-echo "[✓] URU v{VERSION} successfully installed! Run 'uru --help' to verify."
+echo "[✓] URU v{VERSION} successfully installed! Run 'uru --help' or launch 'URU' from your desktop."
 echo "=================================================================="
 """
 
@@ -196,14 +206,21 @@ set -euo pipefail
 PREFIX="${{1:-{prefix_default}}}"
 echo "[*] Removing URU from: ${{PREFIX}}..."
 
-rm -f "${{PREFIX}}/bin/uru" "${{PREFIX}}/bin/uru-sfx"
+rm -f "${{PREFIX}}/bin/uru" "${{PREFIX}}/bin/uru-sfx" "${{PREFIX}}/bin/uru-gui"
 rm -f "${{PREFIX}}/lib/liburu."* "${{PREFIX}}/lib/libzur."*
 rm -rf "${{PREFIX}}/include/uru"
 rm -rf "${{PREFIX}}/etc/uru"
 rm -f "${{PREFIX}}/share/man/man1/uru.1.gz" "${{PREFIX}}/share/man/man1/uru.1"
+rm -f "${{PREFIX}}/share/applications/uru.desktop"
+rm -f "${{PREFIX}}/share/mime/packages/application-x-zur.xml"
+rm -f "${{PREFIX}}/share/kio/servicemenus/uru.desktop"
+rm -f "${{PREFIX}}/share/nautilus-python/extensions/uru_nautilus.py"
 rm -f /usr/share/bash-completion/completions/uru 2>/dev/null || true
 rm -f /usr/share/zsh/site-functions/_uru 2>/dev/null || true
 rm -f /usr/share/fish/vendor_completions.d/uru.fish 2>/dev/null || true
+
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "${{PREFIX}}/share/applications" 2>/dev/null || true
+command -v update-mime-database >/dev/null 2>&1 && update-mime-database "${{PREFIX}}/share/mime" 2>/dev/null || true
 
 ldconfig 2>/dev/null || true
 echo "[✓] URU v{VERSION} successfully uninstalled."
@@ -262,6 +279,9 @@ def build_macos(arch_name, target_triple, platform_num):
             shutil.copy2(REPO_ROOT / lic, staging / lic)
             
     # Installer scripts
+    # Desktop, icons, and shell integrations
+    shutil.copytree(DEB_ROOT / "usr/share", tar_staging / "share")
+
     install_sh, uninstall_sh = create_unix_installer_scripts(prefix_default="/usr/local")
     (staging / "install.sh").write_text(install_sh)
     (staging / "uninstall.sh").write_text(uninstall_sh)
@@ -526,6 +546,9 @@ def build_linux_arm():
         if (REPO_ROOT / lic).exists():
             shutil.copy2(REPO_ROOT / lic, tar_staging / lic)
             
+    # Desktop, icons, and shell integrations
+    shutil.copytree(DEB_ROOT / "usr/share", tar_staging / "share")
+
     install_sh, uninstall_sh = create_unix_installer_scripts(prefix_default="/usr/local")
     (tar_staging / "install.sh").write_text(install_sh)
     (tar_staging / "uninstall.sh").write_text(uninstall_sh)

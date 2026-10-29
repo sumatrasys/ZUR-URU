@@ -80,7 +80,65 @@ fi
 # 1. Package Portable macOS Tarball (.tar.gz)
 TARBALL_NAME="uru-v${VERSION}-macos-${ARCH_LABEL}.tar.gz"
 echo "[*] Creating portable macOS distribution: ${TARBALL_NAME}..."
-tar -C "${SCRIPT_DIR}" -czf "${DIST_DIR}/${TARBALL_NAME}" "Uru.app"
+
+MACOS_STAGING="$(mktemp -d /tmp/uru_macos_staging.XXXXXX)"
+cp -R "${APP_DIR}" "${MACOS_STAGING}/"
+
+cat << 'EOF' > "${MACOS_STAGING}/install.sh"
+#!/usr/bin/env bash
+# URU Archiving Suite — macOS Installer Script
+set -euo pipefail
+
+echo "======================================================================"
+echo "    URU Archiving Suite for macOS (Apple Silicon & Intel)"
+echo "======================================================================"
+
+INSTALL_DEST="/Applications/Uru.app"
+BIN_LINK="/usr/local/bin/uru"
+
+echo "[*] Installing Uru.app to /Applications..."
+rm -rf "${INSTALL_DEST}"
+cp -R "$(dirname "${BASH_SOURCE[0]}")/Uru.app" /Applications/
+
+# Command line symlink
+mkdir -p /usr/local/bin 2>/dev/null || true
+if [ -w /usr/local/bin ]; then
+    ln -sf "${INSTALL_DEST}/Contents/MacOS/uru" "${BIN_LINK}"
+    echo "[✓] Symlinked CLI tool to ${BIN_LINK}"
+elif sudo -n true 2>/dev/null; then
+    sudo ln -sf "${INSTALL_DEST}/Contents/MacOS/uru" "${BIN_LINK}"
+    echo "[✓] Symlinked CLI tool to ${BIN_LINK}"
+else
+    echo "[i] Run with sudo to link CLI to /usr/local/bin/uru: sudo ln -sf \"${INSTALL_DEST}/Contents/MacOS/uru\" /usr/local/bin/uru"
+fi
+
+# Reset LaunchServices cache for file associations
+if [ -f "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister" ]; then
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "${INSTALL_DEST}" 2>/dev/null || true
+fi
+
+echo "======================================================================"
+echo "[✓] URU installed successfully!"
+echo "    - GUI: Open Launchpad or Spotlight and launch 'URU'"
+echo "    - CLI: Type 'uru --help' in Terminal"
+echo "======================================================================"
+EOF
+chmod +x "${MACOS_STAGING}/install.sh"
+
+cat << 'EOF' > "${MACOS_STAGING}/uninstall.sh"
+#!/usr/bin/env bash
+# URU Archiving Suite — macOS Uninstaller Script
+set -euo pipefail
+
+echo "[*] Removing URU from macOS..."
+rm -rf /Applications/Uru.app
+rm -f /usr/local/bin/uru 2>/dev/null || sudo rm -f /usr/local/bin/uru 2>/dev/null || true
+echo "[✓] URU uninstalled successfully."
+EOF
+chmod +x "${MACOS_STAGING}/uninstall.sh"
+
+tar -C "${MACOS_STAGING}" -czf "${DIST_DIR}/${TARBALL_NAME}" "Uru.app" "install.sh" "uninstall.sh"
+rm -rf "${MACOS_STAGING}"
 echo "[✓] Generated: ${DIST_DIR}/${TARBALL_NAME} ($(du -h "${DIST_DIR}/${TARBALL_NAME}" | cut -f1))"
 
 # 2. Package Apple Disk Image (.dmg) if on macOS runner
