@@ -1238,9 +1238,14 @@ impl UruEngine {
                         let mut f = File::open(src)?;
                         std::io::copy(&mut f, &mut zip)?;
                     } else if src.is_dir() {
+                        let base_prefix = src.file_name().unwrap_or(src.as_os_str());
                         for entry in walk_dir(src)? {
                             let rel = entry.strip_prefix(src).unwrap();
-                            let rel_str = rel.to_string_lossy();
+                            let rel_str = if rel.as_os_str().is_empty() {
+                                base_prefix.to_string_lossy().to_string()
+                            } else {
+                                format!("{}/{}", base_prefix.to_string_lossy(), rel.to_string_lossy())
+                            };
                             if entry.is_file() {
                                 zip.start_file(rel_str, options)?;
                                 let mut f = File::open(&entry)?;
@@ -1308,11 +1313,12 @@ impl UruEngine {
                 // Map level to optimal Zstd level and solid block size for superior archival ratio
                 let (zstd_level, block_size_mb) = match effective_level {
                     0 => (0, 16),
-                    1 => (3, 16),       // Level 1 (Fastest): Zstd 3, 16 MB macro-block
-                    2..=3 => (9, 32),   // Level 2..3 (Balanced Default): Zstd 9, 32 MB macro-block
-                    4..=6 => (16, 64),  // Level 4..6 (Normal Archival): Zstd 16, 64 MB macro-block
-                    7..=12 => (19, 64), // Level 7..12 (Maximum): Zstd 19, 64 MB macro-block
-                    _ => (22, 128),     // Level 13..22 (Ultra / Extreme): Zstd 22, 128 MB macro-block
+                    1 => (1, 16),       // Level 1 (Fastest NVMe): Zstd 1, 16 MB macro-block
+                    2..=3 => (3, 32),   // Level 2..3 (Fast Profile): Zstd 3, 32 MB macro-block
+                    4..=6 => (6, 32),   // Level 4..6 (Balanced Default): Zstd 6, 32 MB macro-block
+                    7..=12 => (12, 64), // Level 7..12 (High Archival): Zstd 12, 64 MB macro-block
+                    13..=19 => (19, 64),// Level 13..19 (Ultra-Dense): Zstd 19, 64 MB macro-block
+                    _ => (22, 128),     // Level 20..22 (Extreme): Zstd 22, 128 MB macro-block
                 };
                 writer.set_solid_block_size(block_size_mb * 1024 * 1024);
                 writer.set_compression_level(zstd_level);

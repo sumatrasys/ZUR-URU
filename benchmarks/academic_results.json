@@ -6,7 +6,7 @@
     "cpu_count": 8,
     "python_version": "3.13.5",
     "uru_version": "0.4.2-beta",
-    "timestamp": "2026-11-04T15:34:44Z",
+    "timestamp": "2026-11-04T17:15:07Z",
     "cpu_model": "Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz",
     "mem_total_kb": 12183776,
     "mem_total_gb": 11.62
@@ -23,39 +23,39 @@
       "space_saving_pct": 73.92,
       "integrity_sha256": "PASS",
       "trials_measured": 3,
-      "temporal_asymmetry": 2.02,
+      "temporal_asymmetry": 1.49,
       "comp_time_s": {
-        "median": 0.4513,
-        "iqr": 0.1069,
-        "mean": 0.4808,
-        "std": 0.0592,
-        "ci95": 0.067
+        "median": 2.0808,
+        "iqr": 0.1999,
+        "mean": 2.0268,
+        "std": 0.1104,
+        "ci95": 0.1249
       },
       "decomp_time_s": {
-        "median": 0.2238,
-        "iqr": 0.0344,
-        "mean": 0.2179,
-        "std": 0.0179,
-        "ci95": 0.0203
+        "median": 1.3931,
+        "iqr": 0.4239,
+        "mean": 1.4113,
+        "std": 0.2125,
+        "ci95": 0.2405
       },
       "comp_speed_mb_s": {
-        "median": 5.9401,
-        "iqr": 1.1809,
-        "mean": 5.6288,
-        "std": 0.649,
-        "ci95": 0.7345
+        "median": 1.2882,
+        "iqr": 0.1344,
+        "mean": 1.3252,
+        "std": 0.0744,
+        "ci95": 0.0842
       },
       "decomp_speed_mb_s": {
-        "median": 11.98,
-        "iqr": 2.0085,
-        "mean": 12.3582,
-        "std": 1.0563,
-        "ci95": 1.1954
+        "median": 1.9242,
+        "iqr": 0.5761,
+        "mean": 1.9282,
+        "std": 0.2881,
+        "ci95": 0.326
       },
       "peak_rss_mb": {
-        "median": 18.88,
+        "median": 19.1,
         "iqr": 0.0,
-        "mean": 18.88,
+        "mean": 19.1,
         "std": 0.0,
         "ci95": 0.0
       }
@@ -71,39 +71,39 @@
       "space_saving_pct": 73.65,
       "integrity_sha256": "PASS",
       "trials_measured": 3,
-      "temporal_asymmetry": 2.33,
+      "temporal_asymmetry": 1.51,
       "comp_time_s": {
-        "median": 0.4845,
-        "iqr": 0.0551,
-        "mean": 0.5002,
-        "std": 0.0307,
-        "ci95": 0.0348
+        "median": 1.645,
+        "iqr": 0.3919,
+        "mean": 1.6757,
+        "std": 0.1977,
+        "ci95": 0.2238
       },
       "decomp_time_s": {
-        "median": 0.208,
-        "iqr": 0.0447,
-        "mean": 0.2151,
-        "std": 0.0232,
-        "ci95": 0.0262
+        "median": 1.0892,
+        "iqr": 0.7733,
+        "mean": 1.2136,
+        "std": 0.4014,
+        "ci95": 0.4543
       },
       "comp_speed_mb_s": {
-        "median": 5.5328,
-        "iqr": 0.5737,
-        "mean": 5.3716,
-        "std": 0.319,
-        "ci95": 0.361
+        "median": 1.6295,
+        "iqr": 0.3724,
+        "mean": 1.6144,
+        "std": 0.1867,
+        "ci95": 0.2112
       },
       "decomp_speed_mb_s": {
-        "median": 12.8878,
-        "iqr": 2.5369,
-        "mean": 12.5579,
-        "std": 1.3002,
-        "ci95": 1.4714
+        "median": 2.4611,
+        "iqr": 1.4022,
+        "mean": 2.3627,
+        "std": 0.7063,
+        "ci95": 0.7992
       },
       "peak_rss_mb": {
-        "median": 18.88,
+        "median": 19.1,
         "iqr": 0.0,
-        "mean": 18.88,
+        "mean": 19.1,
         "std": 0.0,
         "ci95": 0.0
       }
@@ -119,39 +119,39 @@
       "space_saving_pct": 77.48,
       "integrity_sha256": "PASS",
       "trials_measured": 3,
-      "temporal_asymmetry": 1.14,
+      "temporal_asymmetry": 1.16,
       "comp_time_s": {
-        "median": 0.2551,
-        "iqr": 0.1066,
-        "mean": 0.2888,
-        "std": 0.0608,
-        "ci95": 0.0688
+        "median": 1.1334,
+        "iqr": 0.0204,
+        "mean": 1.1399,
+        "std": 0.0117,
+        "ci95": 0.0132
       },
       "decomp_time_s": {
-        "median": 0.2233,
-        "iqr": 0.0527,
-        "mean": 0.2337,
-        "std": 0.0278,
-        "ci95": 0.0315
+        "median": 0.976,
+        "iqr": 0.5573,
+        "mean": 1.1115,
+        "std": 0.3024,
+        "ci95": 0.3422
       },
       "comp_speed_mb_s": {
-        "median": 10.5086,
-        "iqr": 3.1558,
-        "mean": 9.5334,
-        "std": 1.7897,
-        "ci95": 2.0252
+        "median": 2.3652,
+        "iqr": 0.0418,
+        "mean": 2.3517,
+        "std": 0.0239,
+        "ci95": 0.0271
       },
       "decomp_speed_mb_s": {
-        "median": 12.0018,
-        "iqr": 2.5072,
-        "mean": 11.5738,
-        "std": 1.3073,
-        "ci95": 1.4793
+        "median": 2.7465,
+        "iqr": 1.1378,
+        "mean": 2.5205,
+        "std": 0.6016,
+        "ci95": 0.6808
       },
       "peak_rss_mb": {
-        "median": 18.88,
+        "median": 19.1,
         "iqr": 0.0,
-        "mean": 18.88,
+        "mean": 19.1,
         "std": 0.0,
         "ci95": 0.0
       }
@@ -167,39 +167,39 @@
       "space_saving_pct": 78.57,
       "integrity_sha256": "PASS",
       "trials_measured": 3,
-      "temporal_asymmetry": 1.21,
+      "temporal_asymmetry": 0.71,
       "comp_time_s": {
-        "median": 0.3281,
-        "iqr": 0.0786,
-        "mean": 0.3363,
-        "std": 0.0399,
-        "ci95": 0.0452
+        "median": 1.0401,
+        "iqr": 0.8449,
+        "mean": 1.2694,
+        "std": 0.4668,
+        "ci95": 0.5282
       },
       "decomp_time_s": {
-        "median": 0.271,
-        "iqr": 0.0761,
-        "mean": 0.2605,
-        "std": 0.0391,
-        "ci95": 0.0443
+        "median": 1.4632,
+        "iqr": 1.6932,
+        "mean": 1.3687,
+        "std": 0.8506,
+        "ci95": 0.9625
       },
       "comp_speed_mb_s": {
-        "median": 8.1696,
-        "iqr": 1.8442,
-        "mean": 8.0448,
-        "std": 0.9284,
-        "ci95": 1.0506
+        "median": 2.5771,
+        "iqr": 1.3038,
+        "mean": 2.2829,
+        "std": 0.6999,
+        "ci95": 0.792
       },
       "decomp_speed_mb_s": {
-        "median": 9.8899,
-        "iqr": 3.2034,
-        "mean": 10.4593,
-        "std": 1.6759,
-        "ci95": 1.8965
+        "median": 1.832,
+        "iqr": 4.4085,
+        "mean": 2.9044,
+        "std": 2.3919,
+        "ci95": 2.7067
       },
       "peak_rss_mb": {
-        "median": 18.88,
+        "median": 19.1,
         "iqr": 0.0,
-        "mean": 18.88,
+        "mean": 19.1,
         "std": 0.0,
         "ci95": 0.0
       }
@@ -215,39 +215,135 @@
       "space_saving_pct": 82.66,
       "integrity_sha256": "PASS",
       "trials_measured": 3,
-      "temporal_asymmetry": 40.85,
+      "temporal_asymmetry": 56.27,
       "comp_time_s": {
-        "median": 2.3488,
-        "iqr": 0.8069,
-        "mean": 2.3763,
-        "std": 0.4042,
-        "ci95": 0.4574
+        "median": 8.3115,
+        "iqr": 2.2165,
+        "mean": 7.7175,
+        "std": 1.2218,
+        "ci95": 1.3826
       },
       "decomp_time_s": {
-        "median": 0.0575,
-        "iqr": 0.0423,
-        "mean": 0.0697,
-        "std": 0.0236,
-        "ci95": 0.0267
+        "median": 0.1477,
+        "iqr": 0.0962,
+        "mean": 0.1727,
+        "std": 0.0528,
+        "ci95": 0.0597
       },
       "comp_speed_mb_s": {
-        "median": 1.1413,
-        "iqr": 0.3897,
-        "mean": 1.15,
-        "std": 0.195,
-        "ci95": 0.2207
+        "median": 0.3225,
+        "iqr": 0.1104,
+        "mean": 0.3538,
+        "std": 0.0615,
+        "ci95": 0.0696
       },
       "decomp_speed_mb_s": {
-        "median": 46.5891,
-        "iqr": 21.391,
-        "mean": 41.1025,
-        "std": 11.7034,
-        "ci95": 13.2437
+        "median": 18.1514,
+        "iqr": 8.0608,
+        "mean": 16.3955,
+        "std": 4.3077,
+        "ci95": 4.8746
       },
       "peak_rss_mb": {
         "median": 46.25,
         "iqr": 0.0,
         "mean": 46.25,
+        "std": 0.0,
+        "ci95": 0.0
+      }
+    },
+    {
+      "corpus": "canterbury",
+      "format_id": "7z_lzma2_l9",
+      "display_name": "7-Zip (LZMA2 L9 Solid)",
+      "uncompressed_bytes": 2810784,
+      "compressed_bytes": 483854,
+      "compression_ratio": 5.809,
+      "bits_per_byte": 1.377,
+      "space_saving_pct": 82.79,
+      "integrity_sha256": "PASS",
+      "trials_measured": 3,
+      "temporal_asymmetry": 57.22,
+      "comp_time_s": {
+        "median": 6.6835,
+        "iqr": 1.8698,
+        "mean": 6.1615,
+        "std": 1.0384,
+        "ci95": 1.1751
+      },
+      "decomp_time_s": {
+        "median": 0.1168,
+        "iqr": 0.141,
+        "mean": 0.1511,
+        "std": 0.0765,
+        "ci95": 0.0866
+      },
+      "comp_speed_mb_s": {
+        "median": 0.4011,
+        "iqr": 0.1477,
+        "mean": 0.4444,
+        "std": 0.0828,
+        "ci95": 0.0937
+      },
+      "decomp_speed_mb_s": {
+        "median": 22.9556,
+        "iqr": 16.2005,
+        "mean": 20.5368,
+        "std": 8.3667,
+        "ci95": 9.4678
+      },
+      "peak_rss_mb": {
+        "median": 46.25,
+        "iqr": 0.0,
+        "mean": 46.25,
+        "std": 0.0,
+        "ci95": 0.0
+      }
+    },
+    {
+      "corpus": "canterbury",
+      "format_id": "rar5_m5",
+      "display_name": "WinRAR (RAR5 M5 Solid)",
+      "uncompressed_bytes": 2810784,
+      "compressed_bytes": 502970,
+      "compression_ratio": 5.588,
+      "bits_per_byte": 1.432,
+      "space_saving_pct": 82.11,
+      "integrity_sha256": "PASS",
+      "trials_measured": 3,
+      "temporal_asymmetry": 21.7,
+      "comp_time_s": {
+        "median": 3.9522,
+        "iqr": 0.738,
+        "mean": 3.8336,
+        "std": 0.383,
+        "ci95": 0.4334
+      },
+      "decomp_time_s": {
+        "median": 0.1821,
+        "iqr": 0.0125,
+        "mean": 0.1847,
+        "std": 0.0067,
+        "ci95": 0.0075
+      },
+      "comp_speed_mb_s": {
+        "median": 0.6783,
+        "iqr": 0.1402,
+        "mean": 0.7041,
+        "std": 0.0736,
+        "ci95": 0.0833
+      },
+      "decomp_speed_mb_s": {
+        "median": 14.7181,
+        "iqr": 0.9724,
+        "mean": 14.5216,
+        "std": 0.5151,
+        "ci95": 0.5829
+      },
+      "peak_rss_mb": {
+        "median": 147.5,
+        "iqr": 0.0,
+        "mean": 147.5,
         "std": 0.0,
         "ci95": 0.0
       }
@@ -257,45 +353,45 @@
       "format_id": "zur_fast",
       "display_name": "ZUR (Profile: Fast)",
       "uncompressed_bytes": 2810784,
-      "compressed_bytes": 606335,
-      "compression_ratio": 4.636,
-      "bits_per_byte": 1.726,
-      "space_saving_pct": 78.43,
+      "compressed_bytes": 643095,
+      "compression_ratio": 4.371,
+      "bits_per_byte": 1.83,
+      "space_saving_pct": 77.12,
       "integrity_sha256": "PASS",
       "trials_measured": 3,
-      "temporal_asymmetry": 1.79,
+      "temporal_asymmetry": 1.68,
       "comp_time_s": {
-        "median": 0.3303,
-        "iqr": 0.0139,
-        "mean": 0.3265,
-        "std": 0.0077,
-        "ci95": 0.0087
+        "median": 2.2225,
+        "iqr": 1.4129,
+        "mean": 1.8225,
+        "std": 0.7868,
+        "ci95": 0.8904
       },
       "decomp_time_s": {
-        "median": 0.1844,
-        "iqr": 0.0119,
-        "mean": 0.1873,
-        "std": 0.0065,
-        "ci95": 0.0073
+        "median": 1.3234,
+        "iqr": 1.308,
+        "mean": 1.2964,
+        "std": 0.6544,
+        "ci95": 0.7405
       },
       "comp_speed_mb_s": {
-        "median": 8.1167,
-        "iqr": 0.3535,
-        "mean": 8.2137,
-        "std": 0.1957,
-        "ci95": 0.2215
+        "median": 1.2061,
+        "iqr": 1.7752,
+        "mean": 1.7611,
+        "std": 1.0094,
+        "ci95": 1.1422
       },
       "decomp_speed_mb_s": {
-        "median": 14.5378,
-        "iqr": 0.8945,
-        "mean": 14.3228,
-        "std": 0.4845,
-        "ci95": 0.5482
+        "median": 2.0255,
+        "iqr": 2.8782,
+        "mean": 2.5572,
+        "std": 1.511,
+        "ci95": 1.7098
       },
       "peak_rss_mb": {
-        "median": 46.25,
+        "median": 147.5,
         "iqr": 0.0,
-        "mean": 46.25,
+        "mean": 147.5,
         "std": 0.0,
         "ci95": 0.0
       }
@@ -305,381 +401,573 @@
       "format_id": "zur_balanced",
       "display_name": "ZUR (Profile: Balanced)",
       "uncompressed_bytes": 2810784,
-      "compressed_bytes": 533275,
-      "compression_ratio": 5.271,
-      "bits_per_byte": 1.518,
-      "space_saving_pct": 81.03,
+      "compressed_bytes": 612203,
+      "compression_ratio": 4.591,
+      "bits_per_byte": 1.742,
+      "space_saving_pct": 78.22,
       "integrity_sha256": "PASS",
       "trials_measured": 3,
-      "temporal_asymmetry": 5.47,
+      "temporal_asymmetry": 1.17,
       "comp_time_s": {
-        "median": 1.1149,
-        "iqr": 0.2339,
-        "mean": 1.1577,
-        "std": 0.1227,
-        "ci95": 0.1388
+        "median": 1.6949,
+        "iqr": 1.0635,
+        "mean": 1.5245,
+        "std": 0.5518,
+        "ci95": 0.6245
       },
       "decomp_time_s": {
-        "median": 0.2038,
-        "iqr": 0.0586,
-        "mean": 0.21,
-        "std": 0.0298,
-        "ci95": 0.0337
+        "median": 1.4491,
+        "iqr": 0.6389,
+        "mean": 1.3281,
+        "std": 0.3362,
+        "ci95": 0.3805
       },
       "comp_speed_mb_s": {
-        "median": 2.4044,
-        "iqr": 0.4554,
-        "mean": 2.332,
-        "std": 0.2362,
-        "ci95": 0.2672
+        "median": 1.5816,
+        "iqr": 1.5937,
+        "mean": 1.9651,
+        "std": 0.8633,
+        "ci95": 0.9769
       },
       "decomp_speed_mb_s": {
-        "median": 13.1522,
-        "iqr": 3.5229,
-        "mean": 12.9303,
-        "std": 1.7719,
-        "ci95": 2.0051
+        "median": 1.8498,
+        "iqr": 1.1381,
+        "mean": 2.122,
+        "std": 0.6159,
+        "ci95": 0.697
       },
       "peak_rss_mb": {
-        "median": 46.25,
+        "median": 147.5,
         "iqr": 0.0,
-        "mean": 46.25,
+        "mean": 147.5,
         "std": 0.0,
         "ci95": 0.0
       }
     },
     {
-      "corpus": "silesia",
+      "corpus": "canterbury",
+      "format_id": "zur_ultra",
+      "display_name": "ZUR (Profile: Ultra-Dense)",
+      "uncompressed_bytes": 2810784,
+      "compressed_bytes": 530008,
+      "compression_ratio": 5.303,
+      "bits_per_byte": 1.508,
+      "space_saving_pct": 81.14,
+      "integrity_sha256": "PASS",
+      "trials_measured": 3,
+      "temporal_asymmetry": 8.73,
+      "comp_time_s": {
+        "median": 11.1494,
+        "iqr": 2.1973,
+        "mean": 10.6045,
+        "std": 1.1957,
+        "ci95": 1.3531
+      },
+      "decomp_time_s": {
+        "median": 1.277,
+        "iqr": 0.7881,
+        "mean": 1.1421,
+        "std": 0.411,
+        "ci95": 0.4651
+      },
+      "comp_speed_mb_s": {
+        "median": 0.2404,
+        "iqr": 0.0558,
+        "mean": 0.2551,
+        "std": 0.0307,
+        "ci95": 0.0347
+      },
+      "decomp_speed_mb_s": {
+        "median": 2.0992,
+        "iqr": 2.1132,
+        "mean": 2.6208,
+        "std": 1.1491,
+        "ci95": 1.3003
+      },
+      "peak_rss_mb": {
+        "median": 147.5,
+        "iqr": 0.0,
+        "mean": 147.5,
+        "std": 0.0,
+        "ci95": 0.0
+      }
+    },
+    {
+      "corpus": "workspace_versions",
       "format_id": "zip_deflate",
       "display_name": "ZIP (Deflate L6)",
-      "uncompressed_bytes": 211938580,
-      "compressed_bytes": 68099749,
-      "compression_ratio": 3.112,
-      "bits_per_byte": 2.571,
-      "space_saving_pct": 67.87,
+      "uncompressed_bytes": 3058449,
+      "compressed_bytes": 27691,
+      "compression_ratio": 110.449,
+      "bits_per_byte": 0.072,
+      "space_saving_pct": 99.09,
       "integrity_sha256": "PASS",
       "trials_measured": 3,
-      "temporal_asymmetry": 6.6,
+      "temporal_asymmetry": 0.91,
       "comp_time_s": {
-        "median": 16.0627,
-        "iqr": 0.7061,
-        "mean": 16.1454,
-        "std": 0.3602,
-        "ci95": 0.4076
+        "median": 1.2157,
+        "iqr": 1.0877,
+        "mean": 1.0739,
+        "std": 0.5576,
+        "ci95": 0.631
       },
       "decomp_time_s": {
-        "median": 2.4335,
-        "iqr": 1.3458,
-        "mean": 2.8282,
-        "std": 0.7547,
-        "ci95": 0.8541
+        "median": 1.3374,
+        "iqr": 1.2762,
+        "mean": 1.2378,
+        "std": 0.6439,
+        "ci95": 0.7286
       },
       "comp_speed_mb_s": {
-        "median": 12.5832,
-        "iqr": 0.5449,
-        "mean": 12.5229,
-        "std": 0.2774,
-        "ci95": 0.314
+        "median": 2.3993,
+        "iqr": 4.4681,
+        "mean": 3.5463,
+        "std": 2.4449,
+        "ci95": 2.7667
       },
       "decomp_speed_mb_s": {
-        "median": 83.0559,
-        "iqr": 31.2643,
-        "mean": 74.5404,
-        "std": 17.2843,
-        "ci95": 19.5591
+        "median": 2.1809,
+        "iqr": 3.7066,
+        "mean": 3.0273,
+        "std": 1.993,
+        "ci95": 2.2553
       },
       "peak_rss_mb": {
-        "median": 46.25,
+        "median": 147.5,
         "iqr": 0.0,
-        "mean": 46.25,
+        "mean": 147.5,
         "std": 0.0,
         "ci95": 0.0
       }
     },
     {
-      "corpus": "silesia",
+      "corpus": "workspace_versions",
       "format_id": "tar_gz",
       "display_name": "TAR.GZ (Gzip L6)",
-      "uncompressed_bytes": 211938580,
-      "compressed_bytes": 68112322,
-      "compression_ratio": 3.112,
-      "bits_per_byte": 2.571,
-      "space_saving_pct": 67.86,
+      "uncompressed_bytes": 3058449,
+      "compressed_bytes": 27282,
+      "compression_ratio": 112.105,
+      "bits_per_byte": 0.071,
+      "space_saving_pct": 99.11,
       "integrity_sha256": "PASS",
       "trials_measured": 3,
-      "temporal_asymmetry": 6.78,
+      "temporal_asymmetry": 1.28,
       "comp_time_s": {
-        "median": 16.2784,
-        "iqr": 0.3731,
-        "mean": 16.3606,
-        "std": 0.1997,
-        "ci95": 0.226
+        "median": 1.6007,
+        "iqr": 1.3326,
+        "mean": 1.2751,
+        "std": 0.7235,
+        "ci95": 0.8187
       },
       "decomp_time_s": {
-        "median": 2.4008,
-        "iqr": 0.1841,
-        "mean": 2.4039,
-        "std": 0.0921,
-        "ci95": 0.1042
+        "median": 1.2474,
+        "iqr": 0.8743,
+        "mean": 1.4841,
+        "std": 0.4829,
+        "ci95": 0.5464
       },
       "comp_speed_mb_s": {
-        "median": 12.4165,
-        "iqr": 0.2804,
-        "mean": 12.3553,
-        "std": 0.1499,
-        "ci95": 0.1696
+        "median": 1.8222,
+        "iqr": 4.8992,
+        "mean": 3.3337,
+        "std": 2.7775,
+        "ci95": 3.143
       },
       "decomp_speed_mb_s": {
-        "median": 84.1905,
-        "iqr": 6.4417,
-        "mean": 84.1631,
-        "std": 3.221,
-        "ci95": 3.6449
+        "median": 2.3383,
+        "iqr": 1.0729,
+        "mean": 2.0904,
+        "std": 0.5778,
+        "ci95": 0.6538
       },
       "peak_rss_mb": {
-        "median": 71.0,
-        "iqr": 0.38,
-        "mean": 70.8733,
-        "std": 0.2194,
-        "ci95": 0.2483
+        "median": 147.5,
+        "iqr": 0.0,
+        "mean": 147.5,
+        "std": 0.0,
+        "ci95": 0.0
       }
     },
     {
-      "corpus": "silesia",
+      "corpus": "workspace_versions",
       "format_id": "tar_zst_l3",
       "display_name": "TAR.ZST (Zstd L3)",
-      "uncompressed_bytes": 211938580,
-      "compressed_bytes": 66497959,
-      "compression_ratio": 3.187,
-      "bits_per_byte": 2.51,
-      "space_saving_pct": 68.62,
+      "uncompressed_bytes": 3058449,
+      "compressed_bytes": 2506,
+      "compression_ratio": 1220.451,
+      "bits_per_byte": 0.007,
+      "space_saving_pct": 99.92,
       "integrity_sha256": "PASS",
       "trials_measured": 3,
-      "temporal_asymmetry": 2.3,
+      "temporal_asymmetry": 1.21,
       "comp_time_s": {
-        "median": 4.1276,
-        "iqr": 1.0037,
-        "mean": 4.2885,
-        "std": 0.5209,
-        "ci95": 0.5894
+        "median": 1.4444,
+        "iqr": 0.1917,
+        "mean": 1.4476,
+        "std": 0.0959,
+        "ci95": 0.1085
       },
       "decomp_time_s": {
-        "median": 1.7966,
-        "iqr": 0.3883,
-        "mean": 1.84,
-        "std": 0.1977,
-        "ci95": 0.2238
+        "median": 1.198,
+        "iqr": 0.2162,
+        "mean": 1.1518,
+        "std": 0.1152,
+        "ci95": 0.1304
       },
       "comp_speed_mb_s": {
-        "median": 48.9675,
-        "iqr": 10.7706,
-        "mean": 47.5766,
-        "std": 5.5184,
-        "ci95": 6.2447
+        "median": 2.0194,
+        "iqr": 0.2674,
+        "mean": 2.0209,
+        "std": 0.1337,
+        "ci95": 0.1513
       },
       "decomp_speed_mb_s": {
-        "median": 112.4986,
-        "iqr": 22.8946,
-        "mean": 110.6761,
-        "std": 11.5556,
-        "ci95": 13.0764
+        "median": 2.4348,
+        "iqr": 0.4995,
+        "mean": 2.5504,
+        "std": 0.2691,
+        "ci95": 0.3045
       },
       "peak_rss_mb": {
-        "median": 72.0,
-        "iqr": 0.25,
-        "mean": 71.9167,
-        "std": 0.1443,
-        "ci95": 0.1633
+        "median": 147.5,
+        "iqr": 0.0,
+        "mean": 147.5,
+        "std": 0.0,
+        "ci95": 0.0
       }
     },
     {
-      "corpus": "silesia",
+      "corpus": "workspace_versions",
       "format_id": "tar_zst_l6",
       "display_name": "TAR.ZST (Zstd L6)",
-      "uncompressed_bytes": 211938580,
-      "compressed_bytes": 61404236,
-      "compression_ratio": 3.452,
-      "bits_per_byte": 2.318,
-      "space_saving_pct": 71.03,
+      "uncompressed_bytes": 3058449,
+      "compressed_bytes": 1512,
+      "compression_ratio": 2022.784,
+      "bits_per_byte": 0.004,
+      "space_saving_pct": 99.95,
       "integrity_sha256": "PASS",
       "trials_measured": 3,
-      "temporal_asymmetry": 4.02,
+      "temporal_asymmetry": 0.6,
       "comp_time_s": {
-        "median": 7.4267,
-        "iqr": 0.7309,
-        "mean": 7.6047,
-        "std": 0.3966,
-        "ci95": 0.4488
+        "median": 0.5087,
+        "iqr": 0.9313,
+        "mean": 0.729,
+        "std": 0.5032,
+        "ci95": 0.5694
       },
       "decomp_time_s": {
-        "median": 1.8475,
-        "iqr": 0.4431,
-        "mean": 1.8401,
-        "std": 0.2217,
-        "ci95": 0.2508
+        "median": 0.8498,
+        "iqr": 0.9334,
+        "mean": 1.0566,
+        "std": 0.4999,
+        "ci95": 0.5657
       },
       "comp_speed_mb_s": {
-        "median": 27.2153,
-        "iqr": 2.5013,
-        "mean": 26.6252,
-        "std": 1.351,
-        "ci95": 1.5288
+        "median": 5.7334,
+        "iqr": 5.5722,
+        "mean": 5.2588,
+        "std": 2.8163,
+        "ci95": 3.1869
       },
       "decomp_speed_mb_s": {
-        "median": 109.4044,
-        "iqr": 26.9501,
-        "mean": 110.9274,
-        "std": 13.5394,
-        "ci95": 15.3213
+        "median": 3.4321,
+        "iqr": 2.4143,
+        "mean": 3.1442,
+        "std": 1.2327,
+        "ci95": 1.3949
       },
       "peak_rss_mb": {
-        "median": 72.0,
+        "median": 147.5,
         "iqr": 0.0,
-        "mean": 72.0,
+        "mean": 147.5,
         "std": 0.0,
         "ci95": 0.0
       }
     },
     {
-      "corpus": "silesia",
+      "corpus": "workspace_versions",
       "format_id": "tar_xz",
       "display_name": "TAR.XZ (LZMA2 L6)",
-      "uncompressed_bytes": 211938580,
-      "compressed_bytes": 49612516,
-      "compression_ratio": 4.272,
-      "bits_per_byte": 1.873,
-      "space_saving_pct": 76.59,
+      "uncompressed_bytes": 3058449,
+      "compressed_bytes": 1728,
+      "compression_ratio": 1769.936,
+      "bits_per_byte": 0.005,
+      "space_saving_pct": 99.94,
       "integrity_sha256": "PASS",
       "trials_measured": 3,
-      "temporal_asymmetry": 41.89,
+      "temporal_asymmetry": 14.17,
       "comp_time_s": {
-        "median": 197.509,
-        "iqr": 10.2479,
-        "mean": 194.2112,
-        "std": 5.8661,
-        "ci95": 6.6381
+        "median": 1.3649,
+        "iqr": 0.0635,
+        "mean": 1.3572,
+        "std": 0.0324,
+        "ci95": 0.0367
       },
       "decomp_time_s": {
-        "median": 4.7148,
-        "iqr": 0.5771,
-        "mean": 4.8979,
-        "std": 0.3292,
-        "ci95": 0.3726
+        "median": 0.0963,
+        "iqr": 0.0068,
+        "mean": 0.0955,
+        "std": 0.0035,
+        "ci95": 0.004
       },
       "comp_speed_mb_s": {
-        "median": 1.0233,
-        "iqr": 0.0559,
-        "mean": 1.0414,
-        "std": 0.032,
-        "ci95": 0.0362
+        "median": 2.1371,
+        "iqr": 0.1012,
+        "mean": 2.15,
+        "std": 0.0518,
+        "ci95": 0.0586
       },
       "decomp_speed_mb_s": {
-        "median": 42.8692,
-        "iqr": 4.7009,
-        "mean": 41.3867,
-        "std": 2.6783,
-        "ci95": 3.0308
+        "median": 30.2738,
+        "iqr": 2.2088,
+        "mean": 30.5572,
+        "std": 1.1313,
+        "ci95": 1.2802
       },
       "peak_rss_mb": {
-        "median": 136.38,
+        "median": 147.5,
         "iqr": 0.0,
-        "mean": 136.38,
+        "mean": 147.5,
         "std": 0.0,
         "ci95": 0.0
       }
     },
     {
-      "corpus": "silesia",
+      "corpus": "workspace_versions",
+      "format_id": "7z_lzma2_l9",
+      "display_name": "7-Zip (LZMA2 L9 Solid)",
+      "uncompressed_bytes": 3058449,
+      "compressed_bytes": 1704,
+      "compression_ratio": 1794.864,
+      "bits_per_byte": 0.004,
+      "space_saving_pct": 99.94,
+      "integrity_sha256": "PASS",
+      "trials_measured": 3,
+      "temporal_asymmetry": 20.04,
+      "comp_time_s": {
+        "median": 1.5693,
+        "iqr": 0.2841,
+        "mean": 1.5413,
+        "std": 0.1441,
+        "ci95": 0.1631
+      },
+      "decomp_time_s": {
+        "median": 0.0783,
+        "iqr": 0.0275,
+        "mean": 0.0701,
+        "std": 0.0155,
+        "ci95": 0.0175
+      },
+      "comp_speed_mb_s": {
+        "median": 1.8587,
+        "iqr": 0.3584,
+        "mean": 1.9038,
+        "std": 0.1834,
+        "ci95": 0.2075
+      },
+      "decomp_speed_mb_s": {
+        "median": 37.2645,
+        "iqr": 19.2772,
+        "mean": 43.2338,
+        "std": 10.9374,
+        "ci95": 12.3768
+      },
+      "peak_rss_mb": {
+        "median": 147.5,
+        "iqr": 0.0,
+        "mean": 147.5,
+        "std": 0.0,
+        "ci95": 0.0
+      }
+    },
+    {
+      "corpus": "workspace_versions",
+      "format_id": "rar5_m5",
+      "display_name": "WinRAR (RAR5 M5 Solid)",
+      "uncompressed_bytes": 3058449,
+      "compressed_bytes": 2523,
+      "compression_ratio": 1212.227,
+      "bits_per_byte": 0.007,
+      "space_saving_pct": 99.92,
+      "integrity_sha256": "PASS",
+      "trials_measured": 3,
+      "temporal_asymmetry": 15.12,
+      "comp_time_s": {
+        "median": 1.8728,
+        "iqr": 0.1944,
+        "mean": 1.8703,
+        "std": 0.0972,
+        "ci95": 0.11
+      },
+      "decomp_time_s": {
+        "median": 0.1239,
+        "iqr": 0.0518,
+        "mean": 0.1115,
+        "std": 0.028,
+        "ci95": 0.0317
+      },
+      "comp_speed_mb_s": {
+        "median": 1.5575,
+        "iqr": 0.1627,
+        "mean": 1.5623,
+        "std": 0.0815,
+        "ci95": 0.0922
+      },
+      "decomp_speed_mb_s": {
+        "median": 23.5493,
+        "iqr": 14.4996,
+        "mean": 27.5075,
+        "std": 8.0193,
+        "ci95": 9.0747
+      },
+      "peak_rss_mb": {
+        "median": 147.5,
+        "iqr": 0.0,
+        "mean": 147.5,
+        "std": 0.0,
+        "ci95": 0.0
+      }
+    },
+    {
+      "corpus": "workspace_versions",
       "format_id": "zur_fast",
       "display_name": "ZUR (Profile: Fast)",
-      "uncompressed_bytes": 211938580,
-      "compressed_bytes": 59180396,
-      "compression_ratio": 3.581,
-      "bits_per_byte": 2.234,
-      "space_saving_pct": 72.08,
+      "uncompressed_bytes": 3058449,
+      "compressed_bytes": 9585,
+      "compression_ratio": 319.087,
+      "bits_per_byte": 0.025,
+      "space_saving_pct": 99.69,
       "integrity_sha256": "PASS",
       "trials_measured": 3,
-      "temporal_asymmetry": 7.49,
+      "temporal_asymmetry": 6.27,
       "comp_time_s": {
-        "median": 15.8159,
-        "iqr": 1.5294,
-        "mean": 15.6468,
-        "std": 0.7786,
-        "ci95": 0.8811
+        "median": 7.3334,
+        "iqr": 0.1533,
+        "mean": 7.2873,
+        "std": 0.0864,
+        "ci95": 0.0978
       },
       "decomp_time_s": {
-        "median": 2.1113,
-        "iqr": 0.9227,
-        "mean": 2.2863,
-        "std": 0.4856,
-        "ci95": 0.5495
+        "median": 1.1693,
+        "iqr": 0.255,
+        "mean": 1.1981,
+        "std": 0.1299,
+        "ci95": 0.147
       },
       "comp_speed_mb_s": {
-        "median": 12.7796,
-        "iqr": 1.2795,
-        "mean": 12.9394,
-        "std": 0.6545,
-        "ci95": 0.7407
+        "median": 0.3977,
+        "iqr": 0.0085,
+        "mean": 0.4003,
+        "std": 0.0048,
+        "ci95": 0.0054
       },
       "decomp_speed_mb_s": {
-        "median": 95.7332,
-        "iqr": 34.3919,
-        "mean": 90.9014,
-        "std": 17.6977,
-        "ci95": 20.0269
+        "median": 2.4945,
+        "iqr": 0.5115,
+        "mean": 2.4532,
+        "std": 0.2582,
+        "ci95": 0.2922
       },
       "peak_rss_mb": {
-        "median": 225.36,
+        "median": 147.5,
         "iqr": 0.0,
-        "mean": 225.36,
+        "mean": 147.5,
         "std": 0.0,
         "ci95": 0.0
       }
     },
     {
-      "corpus": "silesia",
+      "corpus": "workspace_versions",
       "format_id": "zur_balanced",
       "display_name": "ZUR (Profile: Balanced)",
-      "uncompressed_bytes": 211938580,
-      "compressed_bytes": 55198027,
-      "compression_ratio": 3.84,
-      "bits_per_byte": 2.084,
-      "space_saving_pct": 73.96,
+      "uncompressed_bytes": 3058449,
+      "compressed_bytes": 9342,
+      "compression_ratio": 327.387,
+      "bits_per_byte": 0.024,
+      "space_saving_pct": 99.69,
       "integrity_sha256": "PASS",
       "trials_measured": 3,
-      "temporal_asymmetry": 54.51,
+      "temporal_asymmetry": 6.5,
       "comp_time_s": {
-        "median": 97.2618,
-        "iqr": 14.0254,
-        "mean": 101.3716,
-        "std": 7.8642,
-        "ci95": 8.8992
+        "median": 7.7887,
+        "iqr": 1.427,
+        "mean": 8.1026,
+        "std": 0.7635,
+        "ci95": 0.864
       },
       "decomp_time_s": {
-        "median": 1.7843,
-        "iqr": 0.202,
-        "mean": 1.7991,
-        "std": 0.1018,
-        "ci95": 0.1152
+        "median": 1.1991,
+        "iqr": 0.1914,
+        "mean": 1.2266,
+        "std": 0.0986,
+        "ci95": 0.1116
       },
       "comp_speed_mb_s": {
-        "median": 2.0781,
-        "iqr": 0.2662,
-        "mean": 2.0015,
-        "std": 0.1487,
-        "ci95": 0.1683
+        "median": 0.3745,
+        "iqr": 0.0615,
+        "mean": 0.362,
+        "std": 0.0326,
+        "ci95": 0.0369
       },
       "decomp_speed_mb_s": {
-        "median": 113.2785,
-        "iqr": 12.5497,
-        "mean": 112.5859,
-        "std": 6.3035,
-        "ci95": 7.133
+        "median": 2.4324,
+        "iqr": 0.365,
+        "mean": 2.388,
+        "std": 0.1865,
+        "ci95": 0.2111
       },
       "peak_rss_mb": {
-        "median": 237.64,
+        "median": 147.5,
         "iqr": 0.0,
-        "mean": 237.64,
+        "mean": 147.5,
+        "std": 0.0,
+        "ci95": 0.0
+      }
+    },
+    {
+      "corpus": "workspace_versions",
+      "format_id": "zur_ultra",
+      "display_name": "ZUR (Profile: Ultra-Dense)",
+      "uncompressed_bytes": 3058449,
+      "compressed_bytes": 9350,
+      "compression_ratio": 327.107,
+      "bits_per_byte": 0.024,
+      "space_saving_pct": 99.69,
+      "integrity_sha256": "PASS",
+      "trials_measured": 3,
+      "temporal_asymmetry": 7.63,
+      "comp_time_s": {
+        "median": 8.0017,
+        "iqr": 0.8379,
+        "mean": 8.0773,
+        "std": 0.424,
+        "ci95": 0.4798
+      },
+      "decomp_time_s": {
+        "median": 1.0481,
+        "iqr": 0.7635,
+        "mean": 1.0061,
+        "std": 0.3835,
+        "ci95": 0.4339
+      },
+      "comp_speed_mb_s": {
+        "median": 0.3645,
+        "iqr": 0.0372,
+        "mean": 0.3618,
+        "std": 0.0188,
+        "ci95": 0.0212
+      },
+      "decomp_speed_mb_s": {
+        "median": 2.783,
+        "iqr": 2.7005,
+        "mean": 3.2505,
+        "std": 1.4096,
+        "ci95": 1.5952
+      },
+      "peak_rss_mb": {
+        "median": 147.5,
+        "iqr": 0.0,
+        "mean": 147.5,
         "std": 0.0,
         "ci95": 0.0
       }

@@ -6,7 +6,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use zur_spec::{codecs, frame_types, FrameInnerHeader, FrameOuterHeader};
 
 pub const DEFAULT_MAX_BLOCK_RAW: usize = 32 * 1024 * 1024; // 32 MiB solid macro-block
-pub const DEFAULT_COMPRESSION_LEVEL: i32 = 16; // Balanced archival compression
+pub const DEFAULT_COMPRESSION_LEVEL: i32 = 6; // Balanced archival compression
 
 /// Macro-block accumulator that packs FastCDC chunks and emits compressed BLOCK frames
 pub struct BlockAccumulator {

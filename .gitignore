@@ -73,3 +73,4 @@ benchmarks/scratch*/
 benchmarks/corpora/
 benchmarks/data/
 benchmarks/downloads/
+benchmarks/bin/

@@ -2,26 +2,32 @@
 
 **Host Architecture:** `Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz` (8 cores) | `Linux` `6.6.87.2-microsoft-standard-WSL2`
 **RAM:** `11.62 GB` | **RAM Disk Isolation:** Active (`/dev/shm`) | **CPU Pinning:** Core isolated
-**Benchmark Date:** `2026-11-04T15:34:44Z` | **Suite Version:** `v0.4.2-beta`
+**Benchmark Date:** `2026-11-04T17:15:07Z` | **Suite Version:** `v0.4.2-beta`
 
 ## Summary Results Table
 
 | Corpus | Method / Format | Compressed Size | CR | bpb | Comp Speed (MB/s) | Decomp Speed (MB/s) | Peak RSS | SHA256 Integrity |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :---: |
-| **canterbury** | ZIP (Deflate L6) | 733,033 B | **3.83x** | 2.09 | 5.9 ± 1.2 | 12.0 ± 2.0 | 18.9 MB | PASS |
-| **canterbury** | TAR.GZ (Gzip L6) | 740,736 B | **3.79x** | 2.11 | 5.5 ± 0.6 | 12.9 ± 2.5 | 18.9 MB | PASS |
-| **canterbury** | TAR.ZST (Zstd L3) | 632,855 B | **4.44x** | 1.80 | 10.5 ± 3.2 | 12.0 ± 2.5 | 18.9 MB | PASS |
-| **canterbury** | TAR.ZST (Zstd L6) | 602,242 B | **4.67x** | 1.71 | 8.2 ± 1.8 | 9.9 ± 3.2 | 18.9 MB | PASS |
-| **canterbury** | TAR.XZ (LZMA2 L6) | 487,368 B | **5.77x** | 1.39 | 1.1 ± 0.4 | 46.6 ± 21.4 | 46.2 MB | PASS |
-| **canterbury** | ZUR (Profile: Fast) | 606,335 B | **4.64x** | 1.73 | 8.1 ± 0.4 | 14.5 ± 0.9 | 46.2 MB | PASS |
-| **canterbury** | ZUR (Profile: Balanced) | 533,275 B | **5.27x** | 1.52 | 2.4 ± 0.5 | 13.2 ± 3.5 | 46.2 MB | PASS |
-| **silesia** | ZIP (Deflate L6) | 68,099,749 B | **3.11x** | 2.57 | 12.6 ± 0.5 | 83.1 ± 31.3 | 46.2 MB | PASS |
-| **silesia** | TAR.GZ (Gzip L6) | 68,112,322 B | **3.11x** | 2.57 | 12.4 ± 0.3 | 84.2 ± 6.4 | 71.0 MB | PASS |
-| **silesia** | TAR.ZST (Zstd L3) | 66,497,959 B | **3.19x** | 2.51 | 49.0 ± 10.8 | 112.5 ± 22.9 | 72.0 MB | PASS |
-| **silesia** | TAR.ZST (Zstd L6) | 61,404,236 B | **3.45x** | 2.32 | 27.2 ± 2.5 | 109.4 ± 27.0 | 72.0 MB | PASS |
-| **silesia** | TAR.XZ (LZMA2 L6) | 49,612,516 B | **4.27x** | 1.87 | 1.0 ± 0.1 | 42.9 ± 4.7 | 136.4 MB | PASS |
-| **silesia** | ZUR (Profile: Fast) | 59,180,396 B | **3.58x** | 2.23 | 12.8 ± 1.3 | 95.7 ± 34.4 | 225.4 MB | PASS |
-| **silesia** | ZUR (Profile: Balanced) | 55,198,027 B | **3.84x** | 2.08 | 2.1 ± 0.3 | 113.3 ± 12.5 | 237.6 MB | PASS |
+| **canterbury** | ZIP (Deflate L6) | 733,033 B | **3.83x** | 2.09 | 1.3 ± 0.1 | 1.9 ± 0.6 | 19.1 MB | PASS |
+| **canterbury** | TAR.GZ (Gzip L6) | 740,736 B | **3.79x** | 2.11 | 1.6 ± 0.4 | 2.5 ± 1.4 | 19.1 MB | PASS |
+| **canterbury** | TAR.ZST (Zstd L3) | 632,855 B | **4.44x** | 1.80 | 2.4 ± 0.0 | 2.7 ± 1.1 | 19.1 MB | PASS |
+| **canterbury** | TAR.ZST (Zstd L6) | 602,242 B | **4.67x** | 1.71 | 2.6 ± 1.3 | 1.8 ± 4.4 | 19.1 MB | PASS |
+| **canterbury** | TAR.XZ (LZMA2 L6) | 487,368 B | **5.77x** | 1.39 | 0.3 ± 0.1 | 18.2 ± 8.1 | 46.2 MB | PASS |
+| **canterbury** | 7-Zip (LZMA2 L9 Solid) | 483,854 B | **5.81x** | 1.38 | 0.4 ± 0.1 | 23.0 ± 16.2 | 46.2 MB | PASS |
+| **canterbury** | WinRAR (RAR5 M5 Solid) | 502,970 B | **5.59x** | 1.43 | 0.7 ± 0.1 | 14.7 ± 1.0 | 147.5 MB | PASS |
+| **canterbury** | ZUR (Profile: Fast) | 643,095 B | **4.37x** | 1.83 | 1.2 ± 1.8 | 2.0 ± 2.9 | 147.5 MB | PASS |
+| **canterbury** | ZUR (Profile: Balanced) | 612,203 B | **4.59x** | 1.74 | 1.6 ± 1.6 | 1.8 ± 1.1 | 147.5 MB | PASS |
+| **canterbury** | ZUR (Profile: Ultra-Dense) | 530,008 B | **5.30x** | 1.51 | 0.2 ± 0.1 | 2.1 ± 2.1 | 147.5 MB | PASS |
+| **workspace_versions** | ZIP (Deflate L6) | 27,691 B | **110.45x** | 0.07 | 2.4 ± 4.5 | 2.2 ± 3.7 | 147.5 MB | PASS |
+| **workspace_versions** | TAR.GZ (Gzip L6) | 27,282 B | **112.11x** | 0.07 | 1.8 ± 4.9 | 2.3 ± 1.1 | 147.5 MB | PASS |
+| **workspace_versions** | TAR.ZST (Zstd L3) | 2,506 B | **1220.45x** | 0.01 | 2.0 ± 0.3 | 2.4 ± 0.5 | 147.5 MB | PASS |
+| **workspace_versions** | TAR.ZST (Zstd L6) | 1,512 B | **2022.78x** | 0.00 | 5.7 ± 5.6 | 3.4 ± 2.4 | 147.5 MB | PASS |
+| **workspace_versions** | TAR.XZ (LZMA2 L6) | 1,728 B | **1769.94x** | 0.01 | 2.1 ± 0.1 | 30.3 ± 2.2 | 147.5 MB | PASS |
+| **workspace_versions** | 7-Zip (LZMA2 L9 Solid) | 1,704 B | **1794.86x** | 0.00 | 1.9 ± 0.4 | 37.3 ± 19.3 | 147.5 MB | PASS |
+| **workspace_versions** | WinRAR (RAR5 M5 Solid) | 2,523 B | **1212.23x** | 0.01 | 1.6 ± 0.2 | 23.5 ± 14.5 | 147.5 MB | PASS |
+| **workspace_versions** | ZUR (Profile: Fast) | 9,585 B | **319.09x** | 0.03 | 0.4 ± 0.0 | 2.5 ± 0.5 | 147.5 MB | PASS |
+| **workspace_versions** | ZUR (Profile: Balanced) | 9,342 B | **327.39x** | 0.02 | 0.4 ± 0.1 | 2.4 ± 0.4 | 147.5 MB | PASS |
+| **workspace_versions** | ZUR (Profile: Ultra-Dense) | 9,350 B | **327.11x** | 0.02 | 0.4 ± 0.0 | 2.8 ± 2.7 | 147.5 MB | PASS |
 
 ## Methodology Notes
 1. **Zero Disk Latency:** All compression operations, tempfiles, and decompressions occur exclusively within `/dev/shm` tmpfs RAM disk.

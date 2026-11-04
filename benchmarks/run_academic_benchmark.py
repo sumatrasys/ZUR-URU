@@ -3,8 +3,9 @@
 Academic Benchmarking & Global Reproducibility Framework for URU & ZUR
 -----------------------------------------------------------------------
 Executes controlled, statistically rigorous empirical benchmarks across
-canonical corpora (Canterbury, Silesia, Enwik8) comparing baseline formats
-(ZIP/Deflate, TAR.GZ, TAR.ZST, TAR.XZ/LZMA2) against URU / ZUR profiles.
+canonical corpora (Canterbury, Silesia, Enwik8, Workspace) comparing baseline
+formats (ZIP/Deflate, TAR.GZ, TAR.ZST, TAR.XZ/LZMA2, 7-Zip LZMA2, WinRAR RAR5)
+against URU / ZUR profiles.
 
 Methodological Controls:
   - Hardware isolation: taskset CPU pinning to isolated physical core
@@ -36,6 +37,9 @@ DEFAULT_RAMDISK = Path("/dev/shm/uru_bench")
 RESULTS_JSON = REPO_ROOT / "benchmarks" / "academic_results.json"
 RESULTS_CSV = REPO_ROOT / "benchmarks" / "academic_results.csv"
 
+BIN_7Z = REPO_ROOT / "benchmarks" / "bin" / "7zz"
+BIN_RAR = REPO_ROOT / "benchmarks" / "bin" / "rar"
+
 
 def check_prerequisites():
     if not URU_BIN.exists():
@@ -43,6 +47,9 @@ def check_prerequisites():
     if not CORPORA_DIR.exists():
         print(f"Warning: Corpora directory {CORPORA_DIR} does not exist. Fetching corpora...")
         subprocess.check_call(["bash", str(REPO_ROOT / "benchmarks" / "fetch_corpora.sh")])
+    if not BIN_7Z.exists() or not BIN_RAR.exists():
+        print("Notice: 7-Zip or RAR binaries not found in benchmarks/bin. Fetching...")
+        subprocess.check_call(["bash", str(REPO_ROOT / "benchmarks" / "fetch_tools.sh")])
 
 
 def get_system_metadata() -> Dict[str, Any]:
@@ -123,21 +130,25 @@ def calculate_stats(data: List[float]) -> Dict[str, float]:
     }
 
 
-def run_command_controlled(cmd: List[str], core_id: Optional[int] = None) -> tuple[int, float, float]:
+def run_command_controlled(cmd: List[str], core_id: Optional[int] = None, cwd: Optional[Path] = None) -> tuple[int, float, float]:
     """
-    Executes command with taskset core pinning and resource tracking.
+    Executes command with taskset core pinning, cwd support, and resource tracking.
     Returns (returncode, elapsed_seconds, peak_rss_mb).
     """
     if core_id is not None and shutil.which("taskset"):
         cmd = ["taskset", "-c", str(core_id)] + cmd
 
     start = time.perf_counter()
-    p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    p = subprocess.Popen(
+        cmd,
+        cwd=str(cwd) if cwd else None,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL
+    )
     p.communicate()
     elapsed = time.perf_counter() - start
     
     usage = resource.getrusage(resource.RUSAGE_CHILDREN)
-    # ru_maxrss is in KiB on Linux
     peak_rss_mb = round(usage.ru_maxrss / 1024.0, 2)
     return p.returncode, elapsed, peak_rss_mb
 
@@ -159,8 +170,10 @@ class BenchmarkSuite:
         comp_cmd_template: List[str],
         decomp_cmd_template: List[str],
         archive_suffix: str,
+        comp_cwd: Optional[Path] = None,
+        decomp_cwd: Optional[Path] = None,
     ):
-        print(f"\n[BENCH] Corpus: {corpus_name:<12} | Method: {display_name}")
+        print(f"\n[BENCH] Corpus: {corpus_name:<16} | Method: {display_name}")
         
         # 1. Compute ground truth hashes and uncompressed size
         ground_truth = compute_directory_sha256(corpus_dir)
@@ -179,6 +192,9 @@ class BenchmarkSuite:
 
         total_trials = self.iterations + 1  # 1 warm-up run + N measured runs
 
+        # Get entries inside corpus_dir
+        entries = [p.name for p in sorted(corpus_dir.iterdir())]
+
         for trial in range(total_trials):
             # Clean staging
             if archive_path.exists():
@@ -192,18 +208,20 @@ class BenchmarkSuite:
                 arg.replace("{ARCHIVE}", str(archive_path))
                    .replace("{INPUT_DIR}", str(corpus_dir))
                    .replace("{URU_BIN}", str(URU_BIN))
+                   .replace("{BIN_7Z}", str(BIN_7Z))
+                   .replace("{BIN_RAR}", str(BIN_RAR))
                 for arg in comp_cmd_template
             ]
 
-            # Replace {INPUT_FILES} if present
+            # Replace {INPUT_ENTRIES} if present
             expanded_comp = []
             for arg in cmd_comp:
-                if arg == "{INPUT_FILES}":
-                    expanded_comp.extend([str(p) for p in sorted(corpus_dir.glob("*")) if p.is_file()])
+                if arg == "{INPUT_ENTRIES}":
+                    expanded_comp.extend(entries)
                 else:
                     expanded_comp.append(arg)
 
-            ret_c, time_c, rss_c = run_command_controlled(expanded_comp, self.core_id)
+            ret_c, time_c, rss_c = run_command_controlled(expanded_comp, self.core_id, cwd=comp_cwd)
             if ret_c != 0 or not archive_path.exists():
                 print(f"  ❌ Compression failed on trial {trial} (rc={ret_c})")
                 return
@@ -215,10 +233,12 @@ class BenchmarkSuite:
                 arg.replace("{ARCHIVE}", str(archive_path))
                    .replace("{EXTRACT_DIR}", str(extract_dir))
                    .replace("{URU_BIN}", str(URU_BIN))
+                   .replace("{BIN_7Z}", str(BIN_7Z))
+                   .replace("{BIN_RAR}", str(BIN_RAR))
                 for arg in decomp_cmd_template
             ]
 
-            ret_d, time_d, rss_d = run_command_controlled(cmd_decomp, self.core_id)
+            ret_d, time_d, rss_d = run_command_controlled(cmd_decomp, self.core_id, cwd=decomp_cwd)
             if ret_d != 0:
                 print(f"  ❌ Decompression failed on trial {trial} (rc={ret_d})")
                 return
@@ -227,6 +247,7 @@ class BenchmarkSuite:
             extracted_hashes = compute_directory_sha256(extract_dir)
             if extracted_hashes != ground_truth:
                 print(f"  ❌ Hash verification FAILED on trial {trial}!")
+                print(f"     Expected {len(ground_truth)} files, got {len(extracted_hashes)}")
                 integrity_ok = False
                 break
 
@@ -289,17 +310,14 @@ class BenchmarkSuite:
 
 def main():
     parser = argparse.ArgumentParser(description="URU Academic Benchmarking Suite")
-    parser.add_argument("--corpora", nargs="+", default=["canterbury", "silesia"], help="Corpora to evaluate")
-    parser.add_argument("--iterations", type=int, default=5, help="Number of measured trials (excluding warm-up)")
+    parser.add_argument("--corpora", nargs="+", default=["canterbury", "workspace_versions"], help="Corpora to evaluate")
+    parser.add_argument("--iterations", type=int, default=3, help="Number of measured trials (excluding warm-up)")
     parser.add_argument("--core", type=int, default=2, help="CPU core ID for taskset pinning")
     parser.add_argument("--ramdisk", type=Path, default=DEFAULT_RAMDISK, help="Path to RAM disk tmpfs")
-    parser.add_argument("--quick", action="store_true", help="Quick mode (3 iterations, subset of methods)")
+    parser.add_argument("--quick", action="store_true", help="Quick mode (fewer formats/trials)")
     args = parser.parse_args()
 
     check_prerequisites()
-
-    if args.quick:
-        args.iterations = 3
 
     print("==================================================================")
     print("URU & ZUR Academic Empirical Benchmarking Framework")
@@ -327,9 +345,10 @@ def main():
             corpus_dir=corpus_path,
             format_id="zip_deflate",
             display_name="ZIP (Deflate L6)",
-            comp_cmd_template=["{URU_BIN}", "a", "-l", "6", "{ARCHIVE}", "{INPUT_FILES}"],
+            comp_cmd_template=["{URU_BIN}", "a", "-l", "6", "{ARCHIVE}", "{INPUT_ENTRIES}"],
             decomp_cmd_template=["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"],
             archive_suffix=".zip",
+            comp_cwd=corpus_path,
         )
 
         # 2. TAR.GZ (Gzip level 6)
@@ -338,9 +357,10 @@ def main():
             corpus_dir=corpus_path,
             format_id="tar_gz",
             display_name="TAR.GZ (Gzip L6)",
-            comp_cmd_template=["{URU_BIN}", "a", "-l", "6", "{ARCHIVE}", "{INPUT_FILES}"],
+            comp_cmd_template=["{URU_BIN}", "a", "-l", "6", "{ARCHIVE}", "{INPUT_ENTRIES}"],
             decomp_cmd_template=["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"],
             archive_suffix=".tar.gz",
+            comp_cwd=corpus_path,
         )
 
         # 3. TAR.ZST (Zstd level 3 - Fast)
@@ -349,9 +369,10 @@ def main():
             corpus_dir=corpus_path,
             format_id="tar_zst_l3",
             display_name="TAR.ZST (Zstd L3)",
-            comp_cmd_template=["{URU_BIN}", "a", "-l", "3", "{ARCHIVE}", "{INPUT_FILES}"],
+            comp_cmd_template=["{URU_BIN}", "a", "-l", "3", "{ARCHIVE}", "{INPUT_ENTRIES}"],
             decomp_cmd_template=["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"],
             archive_suffix=".tar.zst",
+            comp_cwd=corpus_path,
         )
 
         # 4. TAR.ZST (Zstd level 6 - Balanced)
@@ -360,9 +381,10 @@ def main():
             corpus_dir=corpus_path,
             format_id="tar_zst_l6",
             display_name="TAR.ZST (Zstd L6)",
-            comp_cmd_template=["{URU_BIN}", "a", "-l", "6", "{ARCHIVE}", "{INPUT_FILES}"],
+            comp_cmd_template=["{URU_BIN}", "a", "-l", "6", "{ARCHIVE}", "{INPUT_ENTRIES}"],
             decomp_cmd_template=["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"],
             archive_suffix=".tar.zst",
+            comp_cwd=corpus_path,
         )
 
         # 5. TAR.XZ (LZMA2 level 6)
@@ -376,38 +398,67 @@ def main():
             archive_suffix=".tar.xz",
         )
 
-        # 6. URU ZUR (Fast Profile)
+        # 6. Official 7-Zip (7zz LZMA2 Level 9 Solid)
+        if BIN_7Z.exists():
+            suite.benchmark_pipeline(
+                corpus_name=corpus,
+                corpus_dir=corpus_path,
+                format_id="7z_lzma2_l9",
+                display_name="7-Zip (LZMA2 L9 Solid)",
+                comp_cmd_template=["{BIN_7Z}", "a", "-mx=9", "-ms=on", "-r", "{ARCHIVE}", "{INPUT_ENTRIES}"],
+                decomp_cmd_template=["{BIN_7Z}", "x", "-y", "-o{EXTRACT_DIR}", "{ARCHIVE}"],
+                archive_suffix=".7z",
+                comp_cwd=corpus_path,
+            )
+
+        # 7. Official WinRAR / RAR (RAR 7.01 M5 Solid)
+        if BIN_RAR.exists():
+            suite.benchmark_pipeline(
+                corpus_name=corpus,
+                corpus_dir=corpus_path,
+                format_id="rar5_m5",
+                display_name="WinRAR (RAR5 M5 Solid)",
+                comp_cmd_template=["{BIN_RAR}", "a", "-m5", "-s", "-r", "-y", "{ARCHIVE}", "{INPUT_ENTRIES}"],
+                decomp_cmd_template=["{BIN_RAR}", "x", "-y", "{ARCHIVE}", "{EXTRACT_DIR}/"],
+                archive_suffix=".rar",
+                comp_cwd=corpus_path,
+            )
+
+        # 8. URU ZUR (Fast Profile - Zstd L3)
         suite.benchmark_pipeline(
             corpus_name=corpus,
             corpus_dir=corpus_path,
             format_id="zur_fast",
             display_name="ZUR (Profile: Fast)",
-            comp_cmd_template=["{URU_BIN}", "a", "--profile", "fast", "{ARCHIVE}", "{INPUT_FILES}"],
+            comp_cmd_template=["{URU_BIN}", "a", "--profile", "fast", "{ARCHIVE}", "{INPUT_ENTRIES}"],
             decomp_cmd_template=["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"],
             archive_suffix=".zur",
+            comp_cwd=corpus_path,
         )
 
-        # 7. URU ZUR (Balanced Profile)
+        # 9. URU ZUR (Balanced Profile - Zstd L6)
         suite.benchmark_pipeline(
             corpus_name=corpus,
             corpus_dir=corpus_path,
             format_id="zur_balanced",
             display_name="ZUR (Profile: Balanced)",
-            comp_cmd_template=["{URU_BIN}", "a", "--profile", "balanced", "{ARCHIVE}", "{INPUT_FILES}"],
+            comp_cmd_template=["{URU_BIN}", "a", "--profile", "balanced", "{ARCHIVE}", "{INPUT_ENTRIES}"],
             decomp_cmd_template=["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"],
             archive_suffix=".zur",
+            comp_cwd=corpus_path,
         )
 
         if not args.quick:
-            # 8. URU ZUR (Ultra-Dense Profile)
+            # 10. URU ZUR (Ultra-Dense Profile - Zstd L19)
             suite.benchmark_pipeline(
                 corpus_name=corpus,
                 corpus_dir=corpus_path,
                 format_id="zur_ultra",
                 display_name="ZUR (Profile: Ultra-Dense)",
-                comp_cmd_template=["{URU_BIN}", "a", "--profile", "ultra-dense", "{ARCHIVE}", "{INPUT_FILES}"],
+                comp_cmd_template=["{URU_BIN}", "a", "--profile", "ultra-dense", "{ARCHIVE}", "{INPUT_ENTRIES}"],
                 decomp_cmd_template=["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"],
                 archive_suffix=".zur",
+                comp_cwd=corpus_path,
             )
 
     # Save output artifacts
@@ -462,4 +513,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

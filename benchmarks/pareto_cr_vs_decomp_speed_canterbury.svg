@@ -4,45 +4,51 @@
 <line x1="80" y1="480.0" x2="640" y2="480.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
 <text x="70" y="484.0" text-anchor="end" font-size="11" fill="#64748b">3.23</text>
 <line x1="80" y1="396.0" x2="640" y2="396.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
-<text x="70" y="400.0" text-anchor="end" font-size="11" fill="#64748b">3.91</text>
+<text x="70" y="400.0" text-anchor="end" font-size="11" fill="#64748b">3.92</text>
 <line x1="80" y1="312.0" x2="640" y2="312.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
-<text x="70" y="316.0" text-anchor="end" font-size="11" fill="#64748b">4.59</text>
-<line x1="80" y1="228.0" x2="640" y2="228.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
-<text x="70" y="232.0" text-anchor="end" font-size="11" fill="#64748b">5.27</text>
-<line x1="80" y1="144.0" x2="640" y2="144.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
-<text x="70" y="148.0" text-anchor="end" font-size="11" fill="#64748b">5.95</text>
+<text x="70" y="316.0" text-anchor="end" font-size="11" fill="#64748b">4.61</text>
+<line x1="80" y1="227.99999999999991" x2="640" y2="227.99999999999991" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="70" y="231.99999999999991" text-anchor="end" font-size="11" fill="#64748b">5.30</text>
+<line x1="80" y1="143.99999999999994" x2="640" y2="143.99999999999994" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="70" y="147.99999999999994" text-anchor="end" font-size="11" fill="#64748b">5.99</text>
 <line x1="80" y1="60.0" x2="640" y2="60.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
-<text x="70" y="64.0" text-anchor="end" font-size="11" fill="#64748b">6.63</text>
+<text x="70" y="64.0" text-anchor="end" font-size="11" fill="#64748b">6.68</text>
 <line x1="80.0" y1="60" x2="80.0" y2="480" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
-<text x="80.0" y="500" text-anchor="middle" font-size="11" fill="#64748b">7.9</text>
-<line x1="191.99999999999997" y1="60" x2="191.99999999999997" y2="480" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
-<text x="191.99999999999997" y="500" text-anchor="middle" font-size="11" fill="#64748b">17.0</text>
+<text x="80.0" y="500" text-anchor="middle" font-size="11" fill="#64748b">1.5</text>
+<line x1="192.0" y1="60" x2="192.0" y2="480" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="192.0" y="500" text-anchor="middle" font-size="11" fill="#64748b">6.5</text>
 <line x1="304.0" y1="60" x2="304.0" y2="480" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
-<text x="304.0" y="500" text-anchor="middle" font-size="11" fill="#64748b">26.2</text>
-<line x1="415.99999999999994" y1="60" x2="415.99999999999994" y2="480" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
-<text x="415.99999999999994" y="500" text-anchor="middle" font-size="11" fill="#64748b">35.3</text>
+<text x="304.0" y="500" text-anchor="middle" font-size="11" fill="#64748b">11.4</text>
+<line x1="416.0" y1="60" x2="416.0" y2="480" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="416.0" y="500" text-anchor="middle" font-size="11" fill="#64748b">16.4</text>
 <line x1="528.0" y1="60" x2="528.0" y2="480" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
-<text x="528.0" y="500" text-anchor="middle" font-size="11" fill="#64748b">44.4</text>
+<text x="528.0" y="500" text-anchor="middle" font-size="11" fill="#64748b">21.4</text>
 <line x1="640.0" y1="60" x2="640.0" y2="480" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
-<text x="640.0" y="500" text-anchor="middle" font-size="11" fill="#64748b">53.6</text>
+<text x="640.0" y="500" text-anchor="middle" font-size="11" fill="#64748b">26.4</text>
 <line x1="80" y1="60" x2="80" y2="480" stroke="#334155" stroke-width="1.5" />
 <line x1="80" y1="480" x2="640" y2="480" stroke="#334155" stroke-width="1.5" />
 <text x="360.0" y="530" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">Decompression Throughput (MB/s) [Higher is Better]</text>
 <text transform="rotate(-90)" x="-270.0" y="25" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">Compression Ratio (Factor X:1) [Higher is Better]</text>
-<circle cx="129.8871698563983" cy="405.0022018025423" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
-<text x="137.8871698563983" y="408.0022018025423" font-size="10" font-weight="normal" fill="#334155">ZIP (Deflate L6)</text>
-<circle cx="141.0195892767731" cy="409.81093855503036" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
-<text x="149.0195892767731" y="412.81093855503036" font-size="10" font-weight="normal" fill="#334155">GZ (Gzip L6)</text>
-<circle cx="130.15450488984635" cy="330.15852978304906" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
-<text x="138.15450488984635" y="333.15852978304906" font-size="10" font-weight="normal" fill="#334155">ZST (Zstd L3)</text>
-<circle cx="104.25611694768999" cy="302.29251680709274" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
-<text x="112.25611694768999" y="305.29251680709274" font-size="10" font-weight="normal" fill="#334155">ZST (Zstd L6)</text>
-<circle cx="554.3011563751184" cy="166.6614801984557" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
-<text x="562.3011563751184" y="169.6614801984557" font-size="10" font-weight="normal" fill="#334155">XZ (LZMA2 L6)</text>
-<circle cx="161.25366290931163" cy="306.1148460206088" r="6" fill="#2563eb" stroke="#ffffff" stroke-width="1.5" />
-<text x="169.25366290931163" y="309.1148460206088" font-size="10" font-weight="bold" fill="#1d4ed8">ZUR (Fast)</text>
-<circle cx="144.2619462879508" cy="227.81874761471386" r="6" fill="#2563eb" stroke="#ffffff" stroke-width="1.5" />
-<text x="152.2619462879508" y="230.81874761471386" font-size="10" font-weight="bold" fill="#1d4ed8">ZUR (Balanced)</text>
+<circle cx="90.3001041978331" cy="406.05077288253335" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
+<text x="98.3001041978331" y="409.05077288253335" font-size="10" font-weight="normal" fill="#334155">ZIP (Deflate L6)</text>
+<circle cx="102.35881755111829" cy="410.7922769640479" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
+<text x="110.35881755111829" y="413.7922769640479" font-size="10" font-weight="normal" fill="#334155">GZ (Gzip L6)</text>
+<circle cx="108.76886931313655" cy="332.2535170497308" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
+<text x="116.76886931313655" y="335.2535170497308" font-size="10" font-weight="normal" fill="#334155">ZST (Zstd L3)</text>
+<circle cx="88.22930261248592" cy="304.7771087824929" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
+<text x="96.22930261248592" y="307.7771087824929" font-size="10" font-weight="normal" fill="#334155">ZST (Zstd L6)</text>
+<circle cx="454.76118321893495" cy="171.0423782782376" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
+<text x="462.76118321893495" y="174.0423782782376" font-size="10" font-weight="normal" fill="#334155">XZ (LZMA2 L6)</text>
+<circle cx="562.6629725500075" cy="165.93614311352974" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
+<text x="570.6629725500075" y="168.93614311352974" font-size="10" font-weight="normal" fill="#334155">7-Zip (LZMA2 L9 Solid)</text>
+<circle cx="377.6496530348521" cy="192.80466624211192" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
+<text x="385.6496530348521" y="195.80466624211192" font-size="10" font-weight="normal" fill="#334155">WinRAR (RAR5 M5 Solid)</text>
+<circle cx="92.57529075526985" cy="340.7639089909106" r="6" fill="#2563eb" stroke="#ffffff" stroke-width="1.5" />
+<text x="100.57529075526985" y="343.7639089909106" font-size="10" font-weight="bold" fill="#1d4ed8">ZUR (Fast)</text>
+<circle cx="88.62908860184797" cy="314.0169628900596" r="6" fill="#2563eb" stroke="#ffffff" stroke-width="1.5" />
+<text x="96.62908860184797" y="317.0169628900596" font-size="10" font-weight="bold" fill="#1d4ed8">ZUR (Balanced)</text>
+<circle cx="94.23058443032502" cy="227.45411914548714" r="6" fill="#2563eb" stroke="#ffffff" stroke-width="1.5" />
+<text x="102.23058443032502" y="230.45411914548714" font-size="10" font-weight="bold" fill="#1d4ed8">ZUR (Ultra-Dense)</text>
 <rect x="655" y="80" width="135" height="95" fill="#f8fafc" stroke="#e2e8f0" rx="4" />
 <circle cx="670" cy="102" r="5" fill="#2563eb" />
 <text x="683" y="106" font-size="11" font-weight="600" fill="#0f172a">URU / ZUR</text>
