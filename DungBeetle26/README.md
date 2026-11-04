@@ -92,3 +92,51 @@ Unlike legacy benchmarks that treat every file as an undifferentiated bag of byt
 
 All components in `DungBeetle26` originate from verified public domain, CC0, US Government Open Data, or permissive open-source licenses (Apache 2.0 / MIT). Upstream assets and their authoritative URLs are locked in [`manifest.sha256`](manifest.sha256).
 
+---
+
+## 6. Quickstart & Execution Automation
+
+The repository provides a single-command `Makefile` driving every stage of the benchmark pipeline:
+
+```bash
+# Stage and cryptographically audit the Compact (~60 MB) tier
+make compact
+make verify
+
+# Execute the complete empirical benchmark suite (ZIP, Gzip, Zstd, XZ, 7-Zip, WinRAR, ZUR)
+make benchmark
+
+# Stage and benchmark the full Canonical Academic Conference suite (~250 MB)
+make standard
+make benchmark-standard
+
+# Execute granular per-category stress analysis
+make benchmark-categories
+
+# Package frozen, content-addressed distribution archives
+make package
+```
+
+Outputs are automatically generated under `results/`:
+* `db26_<tier>_results.json`: Full machine-readable timing, throughput, and memory measurements.
+* `db26_<tier>_results.csv`: Standardized spreadsheet format for comparative plots.
+* `db26_<tier>_table.tex`: Publication-ready LaTeX booktabs table formatted for IEEE/ACM proceedings.
+* `db26_<tier>_pareto.svg`: Vector Pareto efficiency frontier charting compression ratio vs throughput.
+
+---
+
+## 7. Citation
+
+If you use `DungBeetle26` in academic research, benchmark evaluations, or systems development, please cite:
+
+```bibtex
+@misc{saleesh2026dungbeetle26,
+  author       = {Saleesh and Contributors},
+  title        = {{DungBeetle26: The Next-Generation Canonical Benchmark Corpus for Information Archiving and Storage Systems}},
+  year         = {2026},
+  publisher    = {GitHub},
+  journal      = {GitHub repository},
+  howpublished = {\url{https://github.com/saleesh4u/uru/tree/main/DungBeetle26}}
+}
+```
+

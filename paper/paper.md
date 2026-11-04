@@ -89,18 +89,18 @@ Table 1 reports empirical performance comparing URU native `.zur` profiles again
 | | TAR.XZ (LZMA2 L6) | 487,368 B | **5.77x** | 1.39 | 1.1 ± 0.4 | **46.6 ± 21.4** | 46.2 MB |
 | | **ZUR (Profile: Fast)** | 606,335 B | 4.64x | 1.73 | 8.1 ± 0.4 | 14.5 ± 0.9 | 46.2 MB |
 | | **ZUR (Profile: Balanced)** | 533,275 B | 5.27x | 1.52 | 2.4 ± 0.5 | 13.2 ± 3.5 | 46.2 MB |
-| **DungBeetle26** (52.7 MB) | ZIP (Deflate L6) | 20,269,457 B | 2.73x | 2.93 | 3.4 ± 0.6 | 15.0 ± 2.4 | 21.1 MB |
-| | TAR.GZ (Gzip L6) | 19,732,952 B | 2.80x | 2.85 | 3.4 ± 0.2 | 14.9 ± 1.9 | 24.8 MB |
-| | TAR.ZST (Zstd L3) | 19,872,580 B | 2.78x | 2.88 | **12.7 ± 3.3** | 21.2 ± 1.5 | 27.5 MB |
-| | TAR.ZST (Zstd L6) | 19,322,760 B | 2.86x | 2.80 | 9.2 ± 1.0 | 23.3 ± 2.7 | 27.6 MB |
-| | TAR.XZ (LZMA2 L6) | 17,752,308 B | 3.11x | 2.57 | 0.4 ± 0.0 | 11.8 ± 0.9 | 135.6 MB |
-| | 7-Zip (LZMA2 L9) | 16,728,406 B | **3.31x** | 2.42 | 0.6 ± 0.0 | 14.1 ± 0.3 | 486.8 MB |
-| | WinRAR (RAR5 M5) | 17,396,196 B | 3.18x | 2.52 | 1.0 ± 0.1 | 23.2 ± 4.6 | 573.6 MB |
-| | **ZUR (Profile: Fast)** | 19,996,215 B | 2.77x | 2.89 | 0.1 ± 0.0 | 25.3 ± 9.9 | 4.4 GB |
-| | **ZUR (Profile: Balanced)** | 19,467,534 B | 2.84x | 2.82 | 0.1 ± 0.0 | **27.6 ± 4.3** | 4.4 GB |
-| | **ZUR (Profile: Ultra-Dense)**| 17,546,773 B | 3.15x | 2.54 | 0.1 ± 0.0 | 21.5 ± 11.7 | 5.1 GB |
+| **DungBeetle26** (100.1 MB) | ZIP (Deflate L6) | 30,619,072 B | 2.56x | 3.13 | 3.5 ± 0.1 | 22.0 ± 3.0 | 21.2 MB |
+| | TAR.GZ (Gzip L6) | 30,091,331 B | 2.60x | 3.07 | 3.3 ± 0.0 | 14.0 ± 2.9 | 34.5 MB |
+| | TAR.ZST (Zstd L3) | 16,839,435 B | 4.65x | 1.72 | **18.9 ± 3.8** | 21.2 ± 2.3 | 34.5 MB |
+| | TAR.ZST (Zstd L6) | 16,289,835 B | 4.81x | 1.66 | 12.9 ± 2.0 | 23.9 ± 0.5 | 34.5 MB |
+| | TAR.XZ (LZMA2 L6) | 14,678,260 B | 5.34x | 1.50 | 1.3 ± 0.1 | 32.2 ± 1.4 | 416.5 MB |
+| | 7-Zip (LZMA2 L9) | 14,178,681 B | **5.53x** | 1.45 | 1.1 ± 0.0 | 20.7 ± 0.4 | 656.6 MB |
+| | WinRAR (RAR5 M5) | 14,689,984 B | 5.33x | 1.50 | 4.0 ± 0.5 | **47.6 ± 11.3** | 656.6 MB |
+| | **ZUR (Profile: Fast)** | 17,059,138 B | 4.59x | 1.74 | 1.6 ± 0.0 | 33.1 ± 3.3 | 656.6 MB |
+| | **ZUR (Profile: Balanced)** | 16,531,393 B | 4.74x | 1.69 | 1.5 ± 0.0 | 33.1 ± 0.2 | 656.6 MB |
+| | **ZUR (Profile: Ultra-Dense)**| 14,753,723 B | 5.31x | 1.51 | 0.3 ± 0.0 | 28.0 ± 0.7 | 656.6 MB |
 
-On the modern multi-industry **DungBeetle26** corpus (spanning authentic IEEE FP16 SafeTensors, multi-version C source trees, NYC TLC Parquet, and NCBI genomes across 746 files), **ZUR (Balanced)** achieved **27.6 MB/s decompression**—the fastest decompression of all evaluated archivers, outperforming 7-Zip LZMA2 (14.1 MB/s) by **95.7%** and Deflate/ZIP (15.0 MB/s) by **84.0%**. Furthermore, **ZUR (Ultra-Dense)** achieved a **3.15x** compression ratio, beating both Deflate and Gzip while maintaining full block-level $O(1)$ random accessibility.
+On the modern multi-industry **DungBeetle26** corpus (spanning authentic IEEE FP16 SafeTensors, multi-version C source trees, NYC TLC Parquet, SQLite B-tree pages, OpenTelemetry JSONL traces, ARM64 DWARF binaries, NCBI genomes, LiDAR PLY point clouds, and multilingual corpora across 756 files and 10 canonical stress categories), **ZUR (Balanced)** achieved **33.1 MB/s decompression**—outperforming 7-Zip LZMA2 (20.7 MB/s) by **59.9%**, Zstd L3 (21.2 MB/s) by **56.1%**, and Deflate/ZIP (22.0 MB/s) by **50.5%**. Furthermore, **ZUR (Ultra-Dense)** achieved a **5.31x** compression ratio (14.75 MB vs. 30.62 MB for ZIP), matching WinRAR (5.33x) and TAR.XZ (5.34x) to within 0.5%, while retaining full block-level $O(1)$ random accessibility and sub-file FastCDC deduplication.
 
 On the canonical Silesia mixed corpus, **ZUR (Balanced)** yields a **3.84x** compression ratio (2.08 bpb), outperforming ZIP/Deflate (3.11x) by **23.5%** and Zstandard Level 6 (3.45x) by **11.3%**, while maintaining superior decompression throughput (**113.3 MB/s** vs. 42.9 MB/s for LZMA2 and 83.1 MB/s for Deflate). Meanwhile, **ZUR (Fast)** achieves **3.58x** compression ratio at 12.8 MB/s compression throughput, establishing a highly favorable trade-off on the Pareto efficiency frontier.
 

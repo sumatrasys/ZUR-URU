@@ -2,77 +2,118 @@
   "corpus_name": "DungBeetle26",
   "version": "1.0.0",
   "provenance_standard": "ACM/IEEE Artifacts Available & Reusable",
-  "description": "Structural sidecar metadata defining tensor shapes, data types, and record boundaries for structure-aware evaluation",
+  "description": "Canonical structural sidecar metadata defining tensor layouts, data types, column schemas, and record boundaries for Structure-Aware (Track 2) evaluation",
   "categories": {
-    "field_structured_numerics": {
+    "01_ai_safetensors": {
+      "name": "Field-Structured Numerics",
       "format": "safetensors",
-      "dtype": "bfloat16/float16",
+      "dtype": "float16",
       "endianness": "little",
+      "checkpoint_pair": {
+        "base": "foundation_base_f16.safetensors",
+        "finetuned": "foundation_finetuned_f16.safetensors",
+        "shared_tensor_ratio": 0.85
+      },
       "tensor_names": [
         "model.layers.0.self_attn.q_proj.weight",
-        "model.layers.0.self_attn.k_proj.weight",
+        "model.layers.0.self_attn.o_proj.weight",
         "model.layers.0.mlp.gate_proj.weight"
       ],
-      "recommended_prefilter": "bitshuffle_avx2",
-      "stress_vector": "stream_splitting_delta_coding"
+      "recommended_prefilter": "bitshuffle_avx2_stream_split",
+      "stress_vector": "exponent_splitting_and_delta_coding"
     },
-    "long_range_deduplication": {
+    "02_multiversion_code": {
+      "name": "Long-Range Deduplication & Multi-Version Trees",
       "format": "multi_version_source_tree",
-      "languages": ["C", "Rust", "TypeScript"],
-      "redundancy_model": "consecutive_releases",
+      "directories": ["curl_v8.8.0", "curl_v8.9.0"],
+      "languages": ["C", "C_Header"],
+      "redundancy_model": "consecutive_software_releases",
       "expected_chunk_dedup_ratio": 0.75,
-      "recommended_prefilter": "fastcdc_vectorcdc",
-      "stress_vector": "content_defined_chunking"
+      "recommended_prefilter": "fastcdc_content_defined_chunking",
+      "stress_vector": "large_window_deduplication"
     },
-    "columnar_analytics": {
-      "format": "parquet",
-      "compression_inner": "uncompressed/snappy",
-      "schema_columns": [
+    "03_columnar_db": {
+      "name": "Columnar Analytics & Relational Database Pages",
+      "files": {
+        "parquet": "nyc_yellow_tripdata.parquet",
+        "sqlite": "enterprise_relational.db"
+      },
+      "sqlite_page_size": 4096,
+      "parquet_columns": [
+        {"name": "VendorID", "type": "INT32"},
         {"name": "tpep_pickup_datetime", "type": "TIMESTAMP_MICROS"},
         {"name": "trip_distance", "type": "DOUBLE"},
-        {"name": "fare_amount", "type": "DOUBLE"},
-        {"name": "PULocationID", "type": "INT32"}
+        {"name": "fare_amount", "type": "DOUBLE"}
       ],
-      "recommended_prefilter": "vortex_fsst_alp",
-      "stress_vector": "column_wise_entropy"
+      "recommended_prefilter": "column_entropy_routing_and_btree_delta",
+      "stress_vector": "column_wise_and_page_redundancy"
     },
-    "small_record_api": {
+    "04_small_records": {
+      "name": "Small-Record API Payloads",
       "format": "json_lines",
-      "record_count": 50000,
-      "avg_record_bytes": 480,
-      "recommended_prefilter": "zstd_dict_train",
-      "stress_vector": "dictionary_training"
+      "file": "opentelemetry_traces.jsonl",
+      "schema_type": "OpenTelemetry_v1_Trace",
+      "recommended_prefilter": "zstd_dictionary_training",
+      "stress_vector": "per_record_overhead_vs_dictionary"
     },
-    "modern_binaries": {
+    "05_modern_binaries": {
+      "name": "Modern ISAs & Binaries",
       "format": "elf_64",
-      "architectures": ["x86_64", "arm64", "riscv64"],
+      "files": {
+        "x86_64": "host_x86_64_tar",
+        "arm64": "arm64_aarch64_matrix_engine"
+      },
       "debug_format": "dwarf5",
-      "recommended_prefilter": "bcj_call_normalization",
-      "stress_vector": "instruction_streams"
+      "recommended_prefilter": "bcj_x86_arm64_call_normalization",
+      "stress_vector": "modern_64bit_instruction_streams"
     },
-    "genomics": {
-      "format": "fastq/fasta",
+    "06_genomics": {
+      "name": "Genomics & Bioinformatics",
+      "files": {
+        "fasta": "ecoli_k12_complete_genome.fna",
+        "fastq": "illumina_reads_phred33.fastq"
+      },
       "alphabet": ["A", "C", "G", "T", "N"],
-      "recommended_prefilter": "nucleotide_2bit_pack",
-      "stress_vector": "domain_bio_models"
+      "quality_encoding": "Phred+33",
+      "recommended_prefilter": "nucleotide_2bit_packing",
+      "stress_vector": "domain_bio_models_and_phred_scores"
     },
-    "spatial_3d": {
-      "format": "las/ply",
-      "channels": ["X", "Y", "Z", "Intensity", "Classification"],
-      "recommended_prefilter": "morton_z_order_curve",
-      "stress_vector": "spatial_coherence"
+    "07_geospatial_3d": {
+      "name": "Geospatial & Spatial 3D",
+      "format": "ply_binary_little_endian",
+      "file": "lidar_pointcloud_spatial3d.ply",
+      "channels": ["x", "y", "z", "intensity", "classification"],
+      "recommended_prefilter": "morton_z_order_spatial_curve",
+      "stress_vector": "spatial_coordinate_coherence"
     },
-    "already_compressed": {
-      "format": ["jpeg", "mp4", "docx"],
-      "recommended_prefilter": "payload_inflation_guard",
-      "stress_vector": "detection_speed_zero_expansion"
+    "08_web_docs": {
+      "name": "Web Assets & Multilingual Unicode",
+      "files": {
+        "javascript": "production_framework.min.js",
+        "css": "production_styles.min.css",
+        "markdown": "multilingual_unicode_corpus.md"
+      },
+      "languages": ["English", "Polish", "German", "Japanese", "Hindi", "Arabic"],
+      "recommended_prefilter": "utf8_token_dictionary",
+      "stress_vector": "non_ascii_and_minified_symbols"
     },
-    "adversarial_boundary": {
-      "format": "hybrid_json_aes",
-      "transition_offset_ratio": 0.5,
-      "recommended_prefilter": "entropy_early_exit",
-      "stress_vector": "worst_case_memory_governor"
+    "09_already_compressed": {
+      "name": "Already-Compressed Assets & Inflation Guard",
+      "files": {
+        "png": "sample_image.png",
+        "jpeg": "sample_photo.jpg",
+        "docx": "sample_document.docx"
+      },
+      "recommended_prefilter": "payload_inflation_bypass_guard",
+      "stress_vector": "detection_latency_and_zero_expansion"
+    },
+    "10_adversarial": {
+      "name": "Adversarial / Entropy Boundary Workload",
+      "file": "structured_to_aes_boundary.bin",
+      "format": "hybrid_json_random",
+      "transition_offset_ratio": 0.50,
+      "recommended_prefilter": "entropy_early_exit_governor",
+      "stress_vector": "worst_case_memory_governor_stress"
     }
   }
 }
-

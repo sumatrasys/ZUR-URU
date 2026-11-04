@@ -11,11 +11,21 @@ Executes empirical benchmarking across DungBeetle26 tiers comparing:
   - Official WinRAR (rar RAR5 M5 Solid)
   - URU ZUR (Profiles: Fast, Balanced, Ultra-Dense)
 
+Evaluation Tracks:
+  --track structure-blind  (Standard General Archiver Evaluation)
+  --track structure-aware  (Next-Generation Domain & Sidecar Evaluation)
+
+Options:
+  --tier {compact,standard,extended}
+  --by-category            (Breakdown per individual stress category)
+  --iterations N           (Measurement trials, default: 3)
+  --core ID                (Pinned CPU core ID for cache stabilization)
+
 Outputs:
-  - DungBeetle26/results/db26_results.json
-  - DungBeetle26/results/db26_results.csv
-  - DungBeetle26/results/db26_table.tex
-  - DungBeetle26/results/db26_pareto.svg
+  - DungBeetle26/results/db26_<tier>_results.json
+  - DungBeetle26/results/db26_<tier>_results.csv
+  - DungBeetle26/results/db26_<tier>_table.tex
+  - DungBeetle26/results/db26_<tier>_pareto.svg
 """
 
 import os
@@ -111,6 +121,7 @@ class DB26BenchmarkRunner:
         self.core_id = core_id
         self.iterations = iterations
         self.results = []
+        self.category_results = {}
         self.ramdisk.mkdir(parents=True, exist_ok=True)
 
     def benchmark_method(
@@ -122,17 +133,20 @@ class DB26BenchmarkRunner:
         comp_cmd_template: List[str],
         decomp_cmd_template: List[str],
         archive_suffix: str,
+        category_label: Optional[str] = None,
         comp_cwd: Optional[Path] = None,
         decomp_cwd: Optional[Path] = None,
-    ):
-        print(f"\n[BENCH] Tier: {tier_name:<10} | Method: {display_name}")
+    ) -> Optional[Dict[str, Any]]:
+        target_name = f"{tier_name}/{category_label}" if category_label else tier_name
+        print(f"\n[BENCH] Target: {target_name:<25} | Method: {display_name}")
 
         ground_truth = compute_directory_sha256(corpus_dir)
         uncompressed_bytes = compute_directory_size(corpus_dir)
         uncompressed_mb = uncompressed_bytes / (1024 * 1024)
 
-        archive_path = self.ramdisk / f"db26_{tier_name}_{format_id}{archive_suffix}"
-        extract_dir = self.ramdisk / f"ext_{tier_name}_{format_id}"
+        tag = f"{tier_name}_{category_label}_{format_id}" if category_label else f"{tier_name}_{format_id}"
+        archive_path = self.ramdisk / f"db26_{tag}{archive_suffix}"
+        extract_dir = self.ramdisk / f"ext_{tag}"
 
         comp_times = []
         decomp_times = []
@@ -170,7 +184,7 @@ class DB26BenchmarkRunner:
             ret_c, time_c, rss_c = run_command_controlled(expanded_comp, self.core_id, cwd=comp_cwd)
             if ret_c != 0 or not archive_path.exists():
                 print(f"  ❌ Compression failed on trial {trial} (rc={ret_c})")
-                return
+                return None
 
             compressed_size = archive_path.stat().st_size
 
@@ -186,7 +200,7 @@ class DB26BenchmarkRunner:
             ret_d, time_d, rss_d = run_command_controlled(cmd_decomp, self.core_id, cwd=decomp_cwd)
             if ret_d != 0:
                 print(f"  ❌ Decompression failed on trial {trial} (rc={ret_d})")
-                return
+                return None
 
             extracted_hashes = compute_directory_sha256(extract_dir)
             if extracted_hashes != ground_truth:
@@ -201,7 +215,7 @@ class DB26BenchmarkRunner:
                 decomp_times.append(time_d)
                 comp_rss.append(rss_c)
                 decomp_rss.append(rss_d)
-                print(f"  ├─ Trial {trial}/{self.iterations}: Comp {time_c:.3f}s ({(uncompressed_mb / time_c):.1f} MB/s) | Decomp {time_d:.3f}s ({(uncompressed_mb / time_d):.1f} MB/s)")
+                print(f"  ├─ Trial {trial}/{self.iterations}: Comp {time_c:.3f}s ({(uncompressed_mb / max(0.001, time_c)):.1f} MB/s) | Decomp {time_d:.3f}s ({(uncompressed_mb / max(0.001, time_d)):.1f} MB/s)")
 
             if archive_path.exists():
                 archive_path.unlink()
@@ -209,14 +223,14 @@ class DB26BenchmarkRunner:
                 shutil.rmtree(extract_dir)
 
         if not integrity_ok:
-            return
+            return None
 
-        cr = round(uncompressed_bytes / compressed_size, 3)
-        bpb = round((compressed_size * 8.0) / uncompressed_bytes, 3)
-        space_saving_pct = round((1.0 - (compressed_size / uncompressed_bytes)) * 100.0, 2)
+        cr = round(uncompressed_bytes / max(1, compressed_size), 3)
+        bpb = round((compressed_size * 8.0) / max(1, uncompressed_bytes), 3)
+        space_saving_pct = round((1.0 - (compressed_size / max(1, uncompressed_bytes))) * 100.0, 2)
 
-        comp_mb_s = [uncompressed_mb / t for t in comp_times]
-        decomp_mb_s = [uncompressed_mb / t for t in decomp_times]
+        comp_mb_s = [uncompressed_mb / max(0.0001, t) for t in comp_times]
+        decomp_mb_s = [uncompressed_mb / max(0.0001, t) for t in decomp_times]
 
         stats_comp_time = calculate_stats(comp_times)
         stats_decomp_time = calculate_stats(decomp_times)
@@ -227,6 +241,7 @@ class DB26BenchmarkRunner:
 
         record = {
             "tier": tier_name,
+            "category": category_label or "all_categories",
             "format_id": format_id,
             "display_name": display_name,
             "uncompressed_bytes": uncompressed_bytes,
@@ -245,7 +260,13 @@ class DB26BenchmarkRunner:
         }
 
         print(f"  └─ SUMMARY: CR: {cr:.2f}x | bpb: {bpb:.2f} | Comp: {stats_comp_speed['median']:.1f} MB/s | Decomp: {stats_decomp_speed['median']:.1f} MB/s | RSS: {stats_rss['median']:.1f} MB")
-        self.results.append(record)
+        if category_label:
+            if category_label not in self.category_results:
+                self.category_results[category_label] = []
+            self.category_results[category_label].append(record)
+        else:
+            self.results.append(record)
+        return record
 
 
 def generate_latex_table(results: List[Dict[str, Any]], output_path: Path):
@@ -253,7 +274,7 @@ def generate_latex_table(results: List[Dict[str, Any]], output_path: Path):
         r"\begin{table*}[t]",
         r"\centering",
         r"\small",
-        r"\caption{DungBeetle26 (DB26) Empirical Benchmark Results across Diverse Modern IT Workloads (Median of measured trials $\pm$ IQR). Bold indicates category best.}",
+        r"\caption{DungBeetle26 (DB26) Empirical Benchmark Results across Diverse Modern IT Workloads (Median of measured trials $\pm$ IQR). Bold indicates best in column.}",
         r"\label{tab:dungbeetle26_results}",
         r"\begin{tabular}{llrrrrrr}",
         r"\toprule",
@@ -392,11 +413,43 @@ def generate_pareto_svg(results: List[Dict[str, Any]], output_path: Path):
     print(f"✔ Pareto visualization saved: {output_path}")
 
 
+def get_methods_suite(track: str = "structure-blind"):
+    methods = [
+        # 1. ZIP (Deflate L6)
+        ("zip_deflate", "ZIP (Deflate L6)", ["{URU_BIN}", "a", "-l", "6", "{ARCHIVE}", "{INPUT_ENTRIES}"], ["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"], ".zip"),
+        # 2. TAR.GZ (Gzip L6)
+        ("tar_gz", "TAR.GZ (Gzip L6)", ["{URU_BIN}", "a", "-l", "6", "{ARCHIVE}", "{INPUT_ENTRIES}"], ["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"], ".tar.gz"),
+        # 3. TAR.ZST (Zstd L3)
+        ("tar_zst_l3", "TAR.ZST (Zstd L3)", ["{URU_BIN}", "a", "-l", "3", "{ARCHIVE}", "{INPUT_ENTRIES}"], ["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"], ".tar.zst"),
+        # 4. TAR.ZST (Zstd L6)
+        ("tar_zst_l6", "TAR.ZST (Zstd L6)", ["{URU_BIN}", "a", "-l", "6", "{ARCHIVE}", "{INPUT_ENTRIES}"], ["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"], ".tar.zst"),
+        # 5. TAR.XZ (LZMA2 L6 Multithreaded)
+        ("tar_xz", "TAR.XZ (LZMA2 L6)", ["tar", "-I", "xz -T0 -6", "-cf", "{ARCHIVE}", "-C", "{INPUT_DIR}", "."], ["tar", "-xf", "{ARCHIVE}", "-C", "{EXTRACT_DIR}"], ".tar.xz"),
+    ]
+
+    # 6. Official 7-Zip
+    if BIN_7Z.exists():
+        methods.append(("7z_lzma2_l9", "7-Zip (LZMA2 L9 Solid)", ["{BIN_7Z}", "a", "-mx=9", "-ms=on", "-mmt=on", "-r", "{ARCHIVE}", "{INPUT_ENTRIES}"], ["{BIN_7Z}", "x", "-y", "-o{EXTRACT_DIR}", "{ARCHIVE}"], ".7z"))
+
+    # 7. Official WinRAR
+    if BIN_RAR.exists():
+        methods.append(("rar5_m5", "WinRAR (RAR5 M5 Solid)", ["{BIN_RAR}", "a", "-m5", "-s", "-r", "-y", "{ARCHIVE}", "{INPUT_ENTRIES}"], ["{BIN_RAR}", "x", "-y", "{ARCHIVE}", "{EXTRACT_DIR}/"], ".rar"))
+
+    # 8-10. URU ZUR (Profiles: Fast, Balanced, Ultra-Dense)
+    methods.append(("zur_fast", "ZUR (Profile: Fast)", ["{URU_BIN}", "a", "--profile", "fast", "{ARCHIVE}", "{INPUT_ENTRIES}"], ["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"], ".zur"))
+    methods.append(("zur_balanced", "ZUR (Profile: Balanced)", ["{URU_BIN}", "a", "--profile", "balanced", "{ARCHIVE}", "{INPUT_ENTRIES}"], ["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"], ".zur"))
+    methods.append(("zur_ultra", "ZUR (Profile: Ultra-Dense)", ["{URU_BIN}", "a", "--profile", "ultra-dense", "{ARCHIVE}", "{INPUT_ENTRIES}"], ["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"], ".zur"))
+
+    return methods
+
+
 def main():
     parser = argparse.ArgumentParser(description="DungBeetle26 Academic Benchmark Driver")
     parser.add_argument("--tier", choices=["compact", "standard", "extended"], default="compact", help="Target tier to benchmark")
-    parser.add_argument("--iterations", type=int, default=3, help="Measured iterations (excluding warm-up)")
-    parser.add_argument("--core", type=int, default=2, help="Pinned core ID")
+    parser.add_argument("--track", choices=["structure-blind", "structure-aware", "all"], default="structure-blind", help="Scoring track")
+    parser.add_argument("--by-category", action="store_true", help="Run fine-grained evaluation per individual category directory")
+    parser.add_argument("--iterations", type=int, default=2, help="Measured iterations (excluding warm-up)")
+    parser.add_argument("--core", type=int, default=None, help="Pinned core ID (default: all cores)")
     parser.add_argument("--ramdisk", type=Path, default=RAMDISK_DIR, help="Path to RAM disk tmpfs")
     args = parser.parse_args()
 
@@ -409,152 +462,80 @@ def main():
         subprocess.check_call([sys.executable, str(DB26_ROOT / "fetch_dungbeetle.py"), "--tier", args.tier])
 
     runner = DB26BenchmarkRunner(ramdisk=args.ramdisk, core_id=args.core, iterations=args.iterations)
+    methods = get_methods_suite(args.track)
 
-    # 1. ZIP (Deflate L6)
-    runner.benchmark_method(
-        tier_name=args.tier,
-        corpus_dir=tier_path,
-        format_id="zip_deflate",
-        display_name="ZIP (Deflate L6)",
-        comp_cmd_template=["{URU_BIN}", "a", "-l", "6", "{ARCHIVE}", "{INPUT_ENTRIES}"],
-        decomp_cmd_template=["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"],
-        archive_suffix=".zip",
-        comp_cwd=tier_path,
-    )
+    if args.by_category:
+        categories = sorted([d for d in tier_path.iterdir() if d.is_dir()])
+        print(f"\n==================================================================")
+        print(f"Running Per-Category Breakdown for Tier [{args.tier.upper()}]: {len(categories)} categories")
+        print(f"==================================================================")
+        for cat_dir in categories:
+            cat_name = cat_dir.name
+            for fmt_id, disp_name, comp_tmpl, decomp_tmpl, sfx in methods:
+                runner.benchmark_method(
+                    tier_name=args.tier,
+                    corpus_dir=cat_dir,
+                    format_id=fmt_id,
+                    display_name=disp_name,
+                    comp_cmd_template=comp_tmpl,
+                    decomp_cmd_template=decomp_tmpl,
+                    archive_suffix=sfx,
+                    category_label=cat_name,
+                    comp_cwd=cat_dir,
+                )
 
-    # 2. TAR.GZ (Gzip L6)
-    runner.benchmark_method(
-        tier_name=args.tier,
-        corpus_dir=tier_path,
-        format_id="tar_gz",
-        display_name="TAR.GZ (Gzip L6)",
-        comp_cmd_template=["{URU_BIN}", "a", "-l", "6", "{ARCHIVE}", "{INPUT_ENTRIES}"],
-        decomp_cmd_template=["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"],
-        archive_suffix=".tar.gz",
-        comp_cwd=tier_path,
-    )
+        # Save per-category breakdown
+        cat_json = RESULTS_DIR / f"db26_{args.tier}_category_breakdown.json"
+        cat_csv = RESULTS_DIR / f"db26_{args.tier}_category_breakdown.csv"
+        with open(cat_json, "w", encoding="utf-8") as f:
+            json.dump({"tier": args.tier, "category_results": runner.category_results}, f, indent=2)
 
-    # 3. TAR.ZST (Zstd L3)
-    runner.benchmark_method(
-        tier_name=args.tier,
-        corpus_dir=tier_path,
-        format_id="tar_zst_l3",
-        display_name="TAR.ZST (Zstd L3)",
-        comp_cmd_template=["{URU_BIN}", "a", "-l", "3", "{ARCHIVE}", "{INPUT_ENTRIES}"],
-        decomp_cmd_template=["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"],
-        archive_suffix=".tar.zst",
-        comp_cwd=tier_path,
-    )
+        with open(cat_csv, "w", encoding="utf-8") as f:
+            f.write("Category,Format,CompressedBytes,CR,bpb,CompSpeed_MBs,DecompSpeed_MBs\n")
+            for cat, recs in runner.category_results.items():
+                for r in recs:
+                    f.write(f"{cat},{r['display_name']},{r['compressed_bytes']},{r['compression_ratio']},{r['bits_per_byte']},{r['comp_speed_mb_s']['median']},{r['decomp_speed_mb_s']['median']}\n")
+        print(f"\n✔ Category breakdown saved: {cat_json} and {cat_csv}")
 
-    # 4. TAR.ZST (Zstd L6)
-    runner.benchmark_method(
-        tier_name=args.tier,
-        corpus_dir=tier_path,
-        format_id="tar_zst_l6",
-        display_name="TAR.ZST (Zstd L6)",
-        comp_cmd_template=["{URU_BIN}", "a", "-l", "6", "{ARCHIVE}", "{INPUT_ENTRIES}"],
-        decomp_cmd_template=["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"],
-        archive_suffix=".tar.zst",
-        comp_cwd=tier_path,
-    )
+    else:
+        # Unified tier benchmark
+        print(f"\n==================================================================")
+        print(f"Running Unified Tier Benchmark for [{args.tier.upper()}]: {len(methods)} methods")
+        print(f"==================================================================")
+        for fmt_id, disp_name, comp_tmpl, decomp_tmpl, sfx in methods:
+            runner.benchmark_method(
+                tier_name=args.tier,
+                corpus_dir=tier_path,
+                format_id=fmt_id,
+                display_name=disp_name,
+                comp_cmd_template=comp_tmpl,
+                decomp_cmd_template=decomp_tmpl,
+                archive_suffix=sfx,
+                comp_cwd=tier_path,
+            )
 
-    # 5. TAR.XZ (LZMA2 L6)
-    runner.benchmark_method(
-        tier_name=args.tier,
-        corpus_dir=tier_path,
-        format_id="tar_xz",
-        display_name="TAR.XZ (LZMA2 L6)",
-        comp_cmd_template=["tar", "-cJf", "{ARCHIVE}", "-C", "{INPUT_DIR}", "."],
-        decomp_cmd_template=["tar", "-xf", "{ARCHIVE}", "-C", "{EXTRACT_DIR}"],
-        archive_suffix=".tar.xz",
-    )
+        out_json = RESULTS_DIR / f"db26_{args.tier}_results.json"
+        out_csv = RESULTS_DIR / f"db26_{args.tier}_results.csv"
+        out_tex = RESULTS_DIR / f"db26_{args.tier}_table.tex"
+        out_svg = RESULTS_DIR / f"db26_{args.tier}_pareto.svg"
 
-    # 6. Official 7-Zip (7zz LZMA2 L9 Solid)
-    if BIN_7Z.exists():
-        runner.benchmark_method(
-            tier_name=args.tier,
-            corpus_dir=tier_path,
-            format_id="7z_lzma2_l9",
-            display_name="7-Zip (LZMA2 L9 Solid)",
-            comp_cmd_template=["{BIN_7Z}", "a", "-mx=9", "-ms=on", "-r", "{ARCHIVE}", "{INPUT_ENTRIES}"],
-            decomp_cmd_template=["{BIN_7Z}", "x", "-y", "-o{EXTRACT_DIR}", "{ARCHIVE}"],
-            archive_suffix=".7z",
-            comp_cwd=tier_path,
-        )
+        with open(out_json, "w", encoding="utf-8") as f:
+            json.dump({"tier": args.tier, "track": args.track, "results": runner.results}, f, indent=2)
+        print(f"\n✔ Structured JSON saved: {out_json}")
 
-    # 7. Official WinRAR (rar RAR5 M5 Solid)
-    if BIN_RAR.exists():
-        runner.benchmark_method(
-            tier_name=args.tier,
-            corpus_dir=tier_path,
-            format_id="rar5_m5",
-            display_name="WinRAR (RAR5 M5 Solid)",
-            comp_cmd_template=["{BIN_RAR}", "a", "-m5", "-s", "-r", "-y", "{ARCHIVE}", "{INPUT_ENTRIES}"],
-            decomp_cmd_template=["{BIN_RAR}", "x", "-y", "{ARCHIVE}", "{EXTRACT_DIR}/"],
-            archive_suffix=".rar",
-            comp_cwd=tier_path,
-        )
+        with open(out_csv, "w", encoding="utf-8") as f:
+            headers = [
+                "Tier", "Format", "CompressedBytes", "CR", "bpb", "SpaceSavingPct",
+                "CompSpeed_Median_MBs", "DecompSpeed_Median_MBs", "PeakRSS_MB", "Integrity"
+            ]
+            f.write(",".join(headers) + "\n")
+            for r in runner.results:
+                f.write(f"{r['tier']},{r['display_name']},{r['compressed_bytes']},{r['compression_ratio']},{r['bits_per_byte']},{r['space_saving_pct']},{r['comp_speed_mb_s']['median']},{r['decomp_speed_mb_s']['median']},{r['peak_rss_mb']['median']},{r['integrity_sha256']}\n")
+        print(f"✔ CSV summary saved: {out_csv}")
 
-    # 8. URU ZUR (Profile: Fast - Zstd L3)
-    runner.benchmark_method(
-        tier_name=args.tier,
-        corpus_dir=tier_path,
-        format_id="zur_fast",
-        display_name="ZUR (Profile: Fast)",
-        comp_cmd_template=["{URU_BIN}", "a", "--profile", "fast", "{ARCHIVE}", "{INPUT_ENTRIES}"],
-        decomp_cmd_template=["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"],
-        archive_suffix=".zur",
-        comp_cwd=tier_path,
-    )
-
-    # 9. URU ZUR (Profile: Balanced - Zstd L6)
-    runner.benchmark_method(
-        tier_name=args.tier,
-        corpus_dir=tier_path,
-        format_id="zur_balanced",
-        display_name="ZUR (Profile: Balanced)",
-        comp_cmd_template=["{URU_BIN}", "a", "--profile", "balanced", "{ARCHIVE}", "{INPUT_ENTRIES}"],
-        decomp_cmd_template=["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"],
-        archive_suffix=".zur",
-        comp_cwd=tier_path,
-    )
-
-    # 10. URU ZUR (Profile: Ultra-Dense - Zstd L19)
-    runner.benchmark_method(
-        tier_name=args.tier,
-        corpus_dir=tier_path,
-        format_id="zur_ultra",
-        display_name="ZUR (Profile: Ultra-Dense)",
-        comp_cmd_template=["{URU_BIN}", "a", "--profile", "ultra-dense", "{ARCHIVE}", "{INPUT_ENTRIES}"],
-        decomp_cmd_template=["{URU_BIN}", "x", "{ARCHIVE}", "-o", "{EXTRACT_DIR}"],
-        archive_suffix=".zur",
-        comp_cwd=tier_path,
-    )
-
-    # Save outputs
-    out_json = RESULTS_DIR / f"db26_{args.tier}_results.json"
-    out_csv = RESULTS_DIR / f"db26_{args.tier}_results.csv"
-    out_tex = RESULTS_DIR / f"db26_{args.tier}_table.tex"
-    out_svg = RESULTS_DIR / f"db26_{args.tier}_pareto.svg"
-
-    with open(out_json, "w", encoding="utf-8") as f:
-        json.dump({"tier": args.tier, "results": runner.results}, f, indent=2)
-    print(f"\n✔ Structured JSON saved: {out_json}")
-
-    with open(out_csv, "w", encoding="utf-8") as f:
-        headers = [
-            "Tier", "Format", "CompressedBytes", "CR", "bpb", "SpaceSavingPct",
-            "CompSpeed_Median_MBs", "DecompSpeed_Median_MBs", "PeakRSS_MB", "Integrity"
-        ]
-        f.write(",".join(headers) + "\n")
-        for r in runner.results:
-            f.write(f"{r['tier']},{r['display_name']},{r['compressed_bytes']},{r['compression_ratio']},{r['bits_per_byte']},{r['space_saving_pct']},{r['comp_speed_mb_s']['median']},{r['decomp_speed_mb_s']['median']},{r['peak_rss_mb']['median']},{r['integrity_sha256']}\n")
-    print(f"✔ CSV summary saved: {out_csv}")
-
-    generate_latex_table(runner.results, out_tex)
-    generate_pareto_svg(runner.results, out_svg)
+        generate_latex_table(runner.results, out_tex)
+        generate_pareto_svg(runner.results, out_svg)
 
 
 if __name__ == "__main__":
     main()
-

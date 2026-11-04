@@ -1,26 +1,36 @@
-# DungBeetle26 (DB26) Unified Academic Benchmark Suite Makefile
-.PHONY: all compact standard extended verify benchmark clean
+.PHONY: all compact standard extended verify benchmark benchmark-standard benchmark-categories package clean
 
-all: compact
+PYTHON ?= python3
+
+all: compact verify
 
 compact:
-	python3 fetch_dungbeetle.py --tier compact
-	python3 verify_dungbeetle.py
+	$(PYTHON) fetch_dungbeetle.py --tier compact
 
 standard:
-	python3 fetch_dungbeetle.py --tier standard
-	python3 verify_dungbeetle.py
+	$(PYTHON) fetch_dungbeetle.py --tier standard
 
 extended:
-	python3 fetch_dungbeetle.py --tier extended
-	python3 verify_dungbeetle.py
+	$(PYTHON) fetch_dungbeetle.py --tier extended
 
 verify:
-	python3 verify_dungbeetle.py
+	$(PYTHON) verify_dungbeetle.py
 
 benchmark:
-	python3 benchmark_db26.py --tier compact --iterations 3
+	$(PYTHON) benchmark_db26.py --tier compact --iterations 3
+
+benchmark-standard:
+	$(PYTHON) benchmark_db26.py --tier standard --iterations 3
+
+benchmark-categories:
+	$(PYTHON) benchmark_db26.py --tier compact --by-category --iterations 2
+
+package:
+	$(PYTHON) package_dungbeetle.py --tier compact
+
+package-standard:
+	$(PYTHON) package_dungbeetle.py --tier standard
 
 clean:
-	rm -rf tiers downloads results scratch /dev/shm/db26_bench
-
+	rm -rf /dev/shm/db26_bench
+	rm -rf packages/*.tmp

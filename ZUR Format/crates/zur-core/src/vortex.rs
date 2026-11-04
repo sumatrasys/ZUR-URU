@@ -42,6 +42,12 @@ impl FsstTable {
     /// Builds a static symbol table from a sample of text data.
     pub fn build(sample: &[u8], max_symbols: usize) -> Self {
         let max_sym = max_symbols.min(254); // Reserve 0xFF for escape
+        // Sample at most 32 KiB for dictionary training as standard in FSST
+        let sample = if sample.len() > 32 * 1024 {
+            &sample[..32 * 1024]
+        } else {
+            sample
+        };
         let mut ngram_counts: HashMap<Vec<u8>, usize> = HashMap::new();
 
         // Count 2 to 8-gram frequency
@@ -237,23 +243,38 @@ pub struct VortexCodec;
 impl VortexCodec {
     /// Detects if data is likely CSV/TSV tabular data (contains multiple lines with consistent commas/tabs)
     pub fn is_tabular_candidate(data: &[u8]) -> bool {
-        if data.len() < 32 {
+        if data.len() < 128 {
             return false;
         }
 
         let sample_len = data.len().min(4096);
         let sample = &data[..sample_len];
 
-        let line_count = sample.iter().filter(|&&b| b == b'\n').count();
-        if line_count < 2 {
+        // Check if sample is valid UTF-8 or ASCII text
+        if std::str::from_utf8(sample).is_err() {
             return false;
         }
 
-        let comma_count = sample.iter().filter(|&&b| b == b',').count();
-        let tab_count = sample.iter().filter(|&&b| b == b'\t').count();
+        let lines: Vec<&[u8]> = sample.split(|&b| b == b'\n').filter(|l| !l.is_empty()).collect();
+        if lines.len() < 4 {
+            return false;
+        }
 
-        // Check if there are consistent delimiters per line
-        comma_count >= line_count * 2 || tab_count >= line_count * 2
+        // Check consistent comma count across all lines
+        let commas_per_line: Vec<usize> = lines.iter().map(|l| l.iter().filter(|&&b| b == b',').count()).collect();
+        let first_comma = commas_per_line[0];
+        if first_comma >= 2 && commas_per_line.iter().all(|&c| c == first_comma) {
+            return true;
+        }
+
+        // Check consistent tab count across all lines
+        let tabs_per_line: Vec<usize> = lines.iter().map(|l| l.iter().filter(|&&b| b == b'\t').count()).collect();
+        let first_tab = tabs_per_line[0];
+        if first_tab >= 2 && tabs_per_line.iter().all(|&t| t == first_tab) {
+            return true;
+        }
+
+        false
     }
 
     /// Compresses tabular data with Vortex columnar transformations
