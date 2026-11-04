@@ -18,11 +18,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 pub mod cloud;
+pub mod composefs;
 pub mod distributed;
 pub mod projfs;
 pub mod winfsp;
 
 pub use cloud::{HttpRangeReader, CloudArchiveSummary, CloudEntrySummary};
+pub use composefs::{ComposefsDescriptor, ComposefsEntry};
 pub use distributed::{
     BlockPublishReport, ChunkLocation, ClusterNode, ClusterTelemetry, DistributedChunkProvider,
     MockClusterMeshProvider, TieredVfsBlockCache, TransportType,
