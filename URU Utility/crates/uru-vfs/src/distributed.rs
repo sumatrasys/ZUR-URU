@@ -339,6 +339,70 @@ impl TieredVfsBlockCache {
     }
 }
 
+pub const SWARM_MAGIC: &[u8; 4] = b"URUS"; // URU Swarm Protocol v1
+
+/// P2P Cluster Swarm Protocol Message for inter-node communication
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum SwarmMessage {
+    Ping { sender_node_id: u64 },
+    Pong { responder_node_id: u64, is_healthy: bool },
+    LocateChunk { chunk_id: [u8; 32] },
+    ChunkLocationReport { chunk_id: [u8; 32], location: ChunkLocation },
+    FetchBlockRequest { block_hash: [u8; 32], offset: u64, length: u32 },
+    FetchBlockResponse { block_hash: [u8; 32], data: Vec<u8> },
+}
+
+/// Serializer and validator for P2P Swarm wire frames
+pub struct SwarmPacketCodec;
+
+impl SwarmPacketCodec {
+    /// Encodes a SwarmMessage into a framed byte packet:
+    /// [MAGIC: 4B][PAYLOAD_LEN: 4B LE][JSON_PAYLOAD][CRC32: 4B LE]
+    pub fn encode_packet(msg: &SwarmMessage) -> Result<Vec<u8>, VfsError> {
+        let payload = serde_json::to_vec(msg)
+            .map_err(|e| VfsError::Format(format!("Swarm serialization failure: {}", e)))?;
+        let len = payload.len() as u32;
+
+        let mut out = Vec::with_capacity(4 + 4 + payload.len() + 4);
+        out.extend_from_slice(SWARM_MAGIC);
+        out.extend_from_slice(&len.to_le_bytes());
+        out.extend_from_slice(&payload);
+
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(&payload);
+        let checksum = u32::from_le_bytes(hasher.finalize().as_bytes()[0..4].try_into().unwrap());
+        out.extend_from_slice(&checksum.to_le_bytes());
+
+        Ok(out)
+    }
+
+    /// Decodes a framed byte packet back into a SwarmMessage
+    pub fn decode_packet(bytes: &[u8]) -> Result<SwarmMessage, VfsError> {
+        if bytes.len() < 12 || &bytes[0..4] != SWARM_MAGIC {
+            return Err(VfsError::Format("Invalid Swarm packet magic".into()));
+        }
+
+        let len = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+        if bytes.len() < 8 + len + 4 {
+            return Err(VfsError::Format("Truncated Swarm packet".into()));
+        }
+
+        let payload = &bytes[8..8 + len];
+        let expected_crc = u32::from_le_bytes(bytes[8 + len..8 + len + 4].try_into().unwrap());
+
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(payload);
+        let actual_crc = u32::from_le_bytes(hasher.finalize().as_bytes()[0..4].try_into().unwrap());
+
+        if expected_crc != actual_crc {
+            return Err(VfsError::Format("Swarm packet checksum mismatch".into()));
+        }
+
+        serde_json::from_slice(payload)
+            .map_err(|e| VfsError::Format(format!("Swarm deserialization failure: {}", e)))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -446,5 +510,24 @@ mod tests {
         let unknown_chunk = [0x99u8; 32];
         let loc = provider.locate_chunk(&unknown_chunk).unwrap();
         assert_eq!(loc, ChunkLocation::NotFound);
+    }
+
+    #[test]
+    fn test_swarm_packet_codec_roundtrip() {
+        let msg = SwarmMessage::LocateChunk {
+            chunk_id: [0x55u8; 32],
+        };
+
+        let packet = SwarmPacketCodec::encode_packet(&msg).expect("encode packet");
+        assert!(packet.starts_with(SWARM_MAGIC));
+
+        let decoded = SwarmPacketCodec::decode_packet(&packet).expect("decode packet");
+        assert_eq!(decoded, msg);
+
+        // Tamper with checksum
+        let mut tampered = packet.clone();
+        let last = tampered.len() - 1;
+        tampered[last] ^= 0x01;
+        assert!(SwarmPacketCodec::decode_packet(&tampered).is_err());
     }
 }

@@ -6,10 +6,12 @@ use flate2::Compression;
 use std::io::Read;
 use thiserror::Error;
 
+pub mod gdeflate;
 pub mod numeric;
 pub mod prefilter;
 pub mod tensor;
 
+pub use gdeflate::GDeflateEngine;
 pub use prefilter::{detect_executable_arch, prefilter_decode, prefilter_encode, PrefilterArch};
 
 #[derive(Error, Debug)]

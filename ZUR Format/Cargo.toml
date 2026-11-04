@@ -33,6 +33,8 @@ x25519-dalek = { version = "2.0", features = ["static_secrets"] }
 
 [profile.dev]
 debug = 1
+incremental = false
 
 [profile.test]
 debug = 1
+incremental = false

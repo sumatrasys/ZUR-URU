@@ -27,7 +27,7 @@ pub use cloud::{HttpRangeReader, CloudArchiveSummary, CloudEntrySummary};
 pub use composefs::{ComposefsDescriptor, ComposefsEntry};
 pub use distributed::{
     BlockPublishReport, ChunkLocation, ClusterNode, ClusterTelemetry, DistributedChunkProvider,
-    MockClusterMeshProvider, TieredVfsBlockCache, TransportType,
+    MockClusterMeshProvider, SwarmMessage, SwarmPacketCodec, TieredVfsBlockCache, TransportType,
 };
 pub use projfs::{ProjFsGhostMount, ProjFsMountConfig, ProjFsSession};
 pub use winfsp::{WinFspGhostMount, WinFspMountConfig};
