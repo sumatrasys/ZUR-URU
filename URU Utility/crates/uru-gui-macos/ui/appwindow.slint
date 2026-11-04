@@ -14,6 +14,65 @@ export struct TableItem {
     format_name: string,
     risk_level: string,
     is_cloaked: bool,
+    modified_str: string,
+}
+
+component MacDropdownItem inherits Rectangle {
+    in property <string> icon-text: "";
+    in property <string> text;
+    in property <string> shortcut: "";
+    in property <bool> is-checked: false;
+    in property <color> text-color: #FFFFFF;
+    in property <color> hover-bg: #0A84FF;
+    in property <color> accent-color: #0A84FF;
+    callback clicked();
+
+    height: 28px;
+    border-radius: 5px;
+    background: touch.has-hover ? hover-bg : transparent;
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 12px;
+        spacing: 8px;
+        alignment: space-between;
+
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+
+            Text {
+                text: root.icon-text != "" ? root.icon-text : (root.is-checked ? "✓" : " ");
+                color: touch.has-hover ? #FFFFFF : root.accent-color;
+                font-size: 11px;
+                width: 16px;
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: root.text;
+                color: touch.has-hover ? #FFFFFF : root.text-color;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+        }
+
+        if root.shortcut != "": Text {
+            text: root.shortcut;
+            color: touch.has-hover ? #E0E0E0 : #8E8E93;
+            font-size: 11px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component MacDropdownSeparator inherits Rectangle {
+    height: 1px;
+    background: #3A3A3C;
 }
 
 export struct FolderItem {
@@ -208,7 +267,10 @@ export component AppWindow inherits Window {
     in-out property <[FolderItem]> folders: [];
     in-out property <int> selected-index: -1;
 
-    // Modals Control
+    // Modals & Menu Control
+    in-out property <int> active-menu: -1; // -1=Closed, 0=File, 1=Edit, 2=View, 3=Tools, 4=Help
+    in-out property <int> sort-column: 0; // 0=Name, 1=Size, 2=Packed, 3=Ratio, 4=Format, 5=Modified
+    in-out property <bool> sort-ascending: true;
     in-out property <bool> show-about: false;
     in-out property <bool> show-benchmark: false;
     in-out property <bool> show-new-archive: false;
@@ -219,6 +281,7 @@ export component AppWindow inherits Window {
     in-out property <bool> show-entropy: false;
     in-out property <bool> show-mount: false;
     in-out property <bool> show-settings: false;
+    in-out property <bool> show-knowledge: false;
     in-out property <bool> show-info: false;
 
     // Benchmark Modal Data
@@ -297,6 +360,11 @@ export component AppWindow inherits Window {
     callback entry-double-clicked(int);
     callback exit-app();
     callback quick-bookmark(string); // "home", "desktop", "documents", "downloads", "volumes"
+    callback select-all-action();
+    callback deselect-all-action();
+    callback copy-path-action();
+    callback delete-entry-action(int);
+    callback sort-by-action(int);
 
     VerticalLayout {
         spacing: 0px;
@@ -314,30 +382,124 @@ export component AppWindow inherits Window {
                 spacing: 12px;
                 alignment: space-between;
 
-                // Left: macOS Traffic Light Control Dots
+                // Left: Traffic Lights + Menubar Strip (macOS Apple HIG Parity)
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: 12px;
                     alignment: start;
-                    width: 70px;
-                    y: 13px;
 
-                    TrafficLightDot {
-                        base-color: #FF5F56;
-                        hover-color: #E0443E;
-                        symbol: "×";
-                        clicked => { root.exit-app(); }
+                    // macOS Traffic Light Control Dots
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        width: 70px;
+                        y: 13px;
+
+                        TrafficLightDot {
+                            base-color: #FF5F56;
+                            hover-color: #E0443E;
+                            symbol: "×";
+                            clicked => { root.exit-app(); }
+                        }
+                        TrafficLightDot {
+                            base-color: #FFBD2E;
+                            hover-color: #DEA123;
+                            symbol: "−";
+                            clicked => { /* minimize */ }
+                        }
+                        TrafficLightDot {
+                            base-color: #27C93F;
+                            hover-color: #1AAB29;
+                            symbol: "+";
+                            clicked => { /* zoom */ }
+                        }
                     }
-                    TrafficLightDot {
-                        base-color: #FFBD2E;
-                        hover-color: #DEA123;
-                        symbol: "−";
-                        clicked => { /* minimize */ }
-                    }
-                    TrafficLightDot {
-                        base-color: #27C93F;
-                        hover-color: #1AAB29;
-                        symbol: "+";
-                        clicked => { /* zoom */ }
+
+                    // macOS Menubar Strip
+                    HorizontalLayout {
+                        spacing: 3px;
+                        alignment: start;
+                        y: 7px;
+
+                        // File
+                        Rectangle {
+                            width: 44px;
+                            height: 24px;
+                            border-radius: 5px;
+                            background: root.active-menu == 0 ? border-col : (mac-m-file.has-hover ? border-col : transparent);
+                            mac-m-file := TouchArea { clicked => { root.active-menu = root.active-menu == 0 ? -1 : 0; } }
+                            Text {
+                                text: "File";
+                                color: root.active-menu == 0 ? accent-primary : text-main;
+                                font-size: 12px;
+                                font-weight: root.active-menu == 0 ? 700 : 500;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        // Edit
+                        Rectangle {
+                            width: 44px;
+                            height: 24px;
+                            border-radius: 5px;
+                            background: root.active-menu == 1 ? border-col : (mac-m-edit.has-hover ? border-col : transparent);
+                            mac-m-edit := TouchArea { clicked => { root.active-menu = root.active-menu == 1 ? -1 : 1; } }
+                            Text {
+                                text: "Edit";
+                                color: root.active-menu == 1 ? accent-primary : text-main;
+                                font-size: 12px;
+                                font-weight: root.active-menu == 1 ? 700 : 500;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        // View
+                        Rectangle {
+                            width: 46px;
+                            height: 24px;
+                            border-radius: 5px;
+                            background: root.active-menu == 2 ? border-col : (mac-m-view.has-hover ? border-col : transparent);
+                            mac-m-view := TouchArea { clicked => { root.active-menu = root.active-menu == 2 ? -1 : 2; } }
+                            Text {
+                                text: "View";
+                                color: root.active-menu == 2 ? accent-primary : text-main;
+                                font-size: 12px;
+                                font-weight: root.active-menu == 2 ? 700 : 500;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        // Tools
+                        Rectangle {
+                            width: 48px;
+                            height: 24px;
+                            border-radius: 5px;
+                            background: root.active-menu == 3 ? border-col : (mac-m-tools.has-hover ? border-col : transparent);
+                            mac-m-tools := TouchArea { clicked => { root.active-menu = root.active-menu == 3 ? -1 : 3; } }
+                            Text {
+                                text: "Tools";
+                                color: root.active-menu == 3 ? accent-primary : text-main;
+                                font-size: 12px;
+                                font-weight: root.active-menu == 3 ? 700 : 500;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        // Help
+                        Rectangle {
+                            width: 44px;
+                            height: 24px;
+                            border-radius: 5px;
+                            background: root.active-menu == 4 ? border-col : (mac-m-help.has-hover ? border-col : transparent);
+                            mac-m-help := TouchArea { clicked => { root.active-menu = root.active-menu == 4 ? -1 : 4; } }
+                            Text {
+                                text: "Help";
+                                color: root.active-menu == 4 ? accent-primary : text-main;
+                                font-size: 12px;
+                                font-weight: root.active-menu == 4 ? 700 : 500;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
                     }
                 }
 
@@ -813,7 +975,7 @@ export component AppWindow inherits Window {
                     }
                 }
 
-                // Table Header Row
+                // Table Header Row (Click-to-Sort Parity)
                 Rectangle {
                     height: 28px;
                     background: active-theme == 0 ? #222224 : (active-theme == 1 ? #E8E8EA : #11131A);
@@ -823,12 +985,80 @@ export component AppWindow inherits Window {
                         padding-right: 12px;
                         spacing: 8px;
 
-                        Text { text: "Name"; width: 340px; color: text-muted; font-size: 11px; font-weight: 700; vertical-alignment: center; }
-                        Text { text: "Size"; width: 100px; color: text-muted; font-size: 11px; font-weight: 700; vertical-alignment: center; horizontal-alignment: right; }
-                        Text { text: "Packed"; width: 100px; color: text-muted; font-size: 11px; font-weight: 700; vertical-alignment: center; horizontal-alignment: right; }
-                        Text { text: "Savings"; width: 90px; color: text-muted; font-size: 11px; font-weight: 700; vertical-alignment: center; horizontal-alignment: right; }
-                        Text { text: "Kind / Format"; width: 130px; color: text-muted; font-size: 11px; font-weight: 700; vertical-alignment: center; }
-                        Text { text: "Zero-Trust Risk"; horizontal-stretch: 1; color: text-muted; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        Rectangle {
+                            width: 340px;
+                            background: transparent;
+                            th-m-name := TouchArea { clicked => { root.sort-by-action(0); } }
+                            Text {
+                                text: "Name" + (root.sort-column == 0 ? (root.sort-ascending ? " ▲" : " ▼") : "");
+                                color: root.sort-column == 0 ? accent-primary : (th-m-name.has-hover ? text-main : text-muted);
+                                font-size: 11px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Rectangle {
+                            width: 100px;
+                            background: transparent;
+                            th-m-size := TouchArea { clicked => { root.sort-by-action(1); } }
+                            Text {
+                                text: "Size" + (root.sort-column == 1 ? (root.sort-ascending ? " ▲" : " ▼") : "");
+                                color: root.sort-column == 1 ? accent-primary : (th-m-size.has-hover ? text-main : text-muted);
+                                font-size: 11px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                                horizontal-alignment: right;
+                            }
+                        }
+                        Rectangle {
+                            width: 100px;
+                            background: transparent;
+                            th-m-packed := TouchArea { clicked => { root.sort-by-action(2); } }
+                            Text {
+                                text: "Packed" + (root.sort-column == 2 ? (root.sort-ascending ? " ▲" : " ▼") : "");
+                                color: root.sort-column == 2 ? accent-primary : (th-m-packed.has-hover ? text-main : text-muted);
+                                font-size: 11px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                                horizontal-alignment: right;
+                            }
+                        }
+                        Rectangle {
+                            width: 90px;
+                            background: transparent;
+                            th-m-sav := TouchArea { clicked => { root.sort-by-action(3); } }
+                            Text {
+                                text: (root.is-archive-mode ? "Savings" : "Modified") + (root.sort-column == 3 ? (root.sort-ascending ? " ▲" : " ▼") : "");
+                                color: root.sort-column == 3 ? accent-primary : (th-m-sav.has-hover ? text-main : text-muted);
+                                font-size: 11px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                                horizontal-alignment: right;
+                            }
+                        }
+                        Rectangle {
+                            width: 130px;
+                            background: transparent;
+                            th-m-fmt := TouchArea { clicked => { root.sort-by-action(4); } }
+                            Text {
+                                text: "Kind / Format" + (root.sort-column == 4 ? (root.sort-ascending ? " ▲" : " ▼") : "");
+                                color: root.sort-column == 4 ? accent-primary : (th-m-fmt.has-hover ? text-main : text-muted);
+                                font-size: 11px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            background: transparent;
+                            Text {
+                                text: "Zero-Trust Risk";
+                                color: text-muted;
+                                font-size: 11px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                        }
                     }
                 }
 
@@ -905,11 +1135,11 @@ export component AppWindow inherits Window {
                                         vertical-alignment: center;
                                     }
 
-                                    // Ratio
+                                    // Ratio / Modified
                                     Text {
-                                        text: item.ratio-str;
+                                        text: root.is-archive-mode ? item.ratio-str : item.modified-str;
                                         width: 90px;
-                                        color: accent-primary;
+                                        color: root.is-archive-mode ? accent-primary : text-muted;
                                         font-size: 11px;
                                         font-weight: 600;
                                         horizontal-alignment: right;
@@ -1008,6 +1238,518 @@ export component AppWindow inherits Window {
                     Text { text: root.status-packed; color: text-muted; font-size: 11px; vertical-alignment: center; }
                     Text { text: root.status-ratio; color: accent-primary; font-size: 11px; font-weight: 700; vertical-alignment: center; }
                     Text { text: "Apple Silicon Metal • RS16 • BLAKE3"; color: text-muted; font-size: 10px; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // FLOATING MACOS DROPDOWN MENUS (APPLE HIG PARITY)
+    // =========================================================================
+    if root.active-menu >= 0: TouchArea {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 100%;
+        z: 50;
+        clicked => { root.active-menu = -1; }
+    }
+
+    // --- 1. FILE DROPDOWN MENU ---
+    if root.active-menu == 0: Rectangle {
+        x: 82px;
+        y: 38px;
+        width: 250px;
+        height: 295px;
+        z: 60;
+        background: bg-titlebar;
+        border-width: 1px;
+        border-color: border-col;
+        border-radius: 6px;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: #00000088;
+
+        VerticalLayout {
+            padding: 5px;
+            spacing: 2px;
+
+            MacDropdownItem {
+                icon-text: "➕";
+                text: "New Archive...";
+                shortcut: "⌘N";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: accent-primary;
+                clicked => {
+                    root.active-menu = -1;
+                    root.show-new-archive = true;
+                }
+            }
+            MacDropdownItem {
+                icon-text: "📂";
+                text: "Open Archive...";
+                shortcut: "⌘O";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: accent-primary;
+                clicked => {
+                    root.active-menu = -1;
+                    root.open-archive-dialog();
+                }
+            }
+            MacDropdownItem {
+                icon-text: "📁";
+                text: "Open Local Folder...";
+                shortcut: "⇧⌘O";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: accent-primary;
+                clicked => {
+                    root.active-menu = -1;
+                    root.open-local-dir-dialog();
+                }
+            }
+            if root.is-archive-mode: MacDropdownItem {
+                icon-text: "✕";
+                text: "Close Archive";
+                shortcut: "⌘W";
+                text-color: #FF453A;
+                hover-bg: #FF453A;
+                accent-color: #FF453A;
+                clicked => {
+                    root.active-menu = -1;
+                    root.close-archive-action();
+                }
+            }
+            MacDropdownSeparator { background: border-col; }
+            MacDropdownItem {
+                icon-text: "⚡";
+                text: "Extract All Files...";
+                shortcut: "⌘E";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: #30D158;
+                clicked => {
+                    root.active-menu = -1;
+                    root.show-extract-dialog = true;
+                }
+            }
+            MacDropdownItem {
+                icon-text: "🧪";
+                text: "Test Integrity (RS16)";
+                shortcut: "⌘T";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: accent-primary;
+                clicked => {
+                    root.active-menu = -1;
+                    root.test-archive();
+                }
+            }
+            MacDropdownSeparator { background: border-col; }
+            MacDropdownItem {
+                icon-text: "ℹ";
+                text: "Container Properties";
+                shortcut: "⌘I";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: text-muted;
+                clicked => {
+                    root.active-menu = -1;
+                    root.show-info = true;
+                }
+            }
+            MacDropdownSeparator { background: border-col; }
+            MacDropdownItem {
+                icon-text: "🚪";
+                text: "Quit URU";
+                shortcut: "⌘Q";
+                text-color: #FF453A;
+                hover-bg: #FF453A;
+                accent-color: #FF453A;
+                clicked => {
+                    root.active-menu = -1;
+                    root.exit-app();
+                }
+            }
+        }
+    }
+
+    // --- 2. EDIT DROPDOWN MENU ---
+    if root.active-menu == 1: Rectangle {
+        x: 126px;
+        y: 38px;
+        width: 230px;
+        height: 195px;
+        z: 60;
+        background: bg-titlebar;
+        border-width: 1px;
+        border-color: border-col;
+        border-radius: 6px;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: #00000088;
+
+        VerticalLayout {
+            padding: 5px;
+            spacing: 2px;
+
+            MacDropdownItem {
+                icon-text: "☑";
+                text: "Select All";
+                shortcut: "⌘A";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: accent-primary;
+                clicked => {
+                    root.active-menu = -1;
+                    root.select-all-action();
+                }
+            }
+            MacDropdownItem {
+                icon-text: "☒";
+                text: "Deselect All";
+                shortcut: "Esc";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: text-muted;
+                clicked => {
+                    root.active-menu = -1;
+                    root.deselect-all-action();
+                }
+            }
+            MacDropdownSeparator { background: border-col; }
+            MacDropdownItem {
+                icon-text: "📋";
+                text: "Copy Selected Path";
+                shortcut: "⌘C";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: accent-primary;
+                clicked => {
+                    root.active-menu = -1;
+                    root.copy-path-action();
+                }
+            }
+            MacDropdownItem {
+                icon-text: "⬇";
+                text: "Extract Selected to...";
+                shortcut: "⌥⌘E";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: #30D158;
+                clicked => {
+                    root.active-menu = -1;
+                    root.show-extract-dialog = true;
+                }
+            }
+            MacDropdownSeparator { background: border-col; }
+            MacDropdownItem {
+                icon-text: "🗑";
+                text: "Delete Selected Entry";
+                shortcut: "⌫";
+                text-color: #FF453A;
+                hover-bg: #FF453A;
+                accent-color: #FF453A;
+                clicked => {
+                    root.active-menu = -1;
+                    root.delete-entry-action(root.selected-index);
+                }
+            }
+        }
+    }
+
+    // --- 3. VIEW DROPDOWN MENU ---
+    if root.active-menu == 2: Rectangle {
+        x: 168px;
+        y: 38px;
+        width: 260px;
+        height: 310px;
+        z: 60;
+        background: bg-titlebar;
+        border-width: 1px;
+        border-color: border-col;
+        border-radius: 6px;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: #00000088;
+
+        VerticalLayout {
+            padding: 5px;
+            spacing: 2px;
+
+            MacDropdownItem {
+                icon-text: "🔄";
+                text: "Refresh View";
+                shortcut: "⌘R";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: accent-primary;
+                clicked => {
+                    root.active-menu = -1;
+                    root.navigate-folder(root.current-path-display);
+                }
+            }
+            MacDropdownSeparator { background: border-col; }
+            MacDropdownItem {
+                icon-text: "🔤";
+                text: "Sort by Name";
+                is-checked: root.sort-column == 0;
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: accent-primary;
+                clicked => {
+                    root.active-menu = -1;
+                    root.sort-by-action(0);
+                }
+            }
+            MacDropdownItem {
+                icon-text: "📏";
+                text: "Sort by Size";
+                is-checked: root.sort-column == 1;
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: accent-primary;
+                clicked => {
+                    root.active-menu = -1;
+                    root.sort-by-action(1);
+                }
+            }
+            MacDropdownItem {
+                icon-text: "🏷️";
+                text: "Sort by Packed / Ratio";
+                is-checked: root.sort-column == 2;
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: accent-primary;
+                clicked => {
+                    root.active-menu = -1;
+                    root.sort-by-action(2);
+                }
+            }
+            MacDropdownItem {
+                icon-text: "📅";
+                text: "Sort by Date Modified";
+                is-checked: root.sort-column == 3;
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: accent-primary;
+                clicked => {
+                    root.active-menu = -1;
+                    root.sort-by-action(3);
+                }
+            }
+            MacDropdownSeparator { background: border-col; }
+            MacDropdownItem {
+                icon-text: "🌓";
+                text: "Theme: Dark Graphite";
+                is-checked: root.active-theme == 0;
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: #0A84FF;
+                clicked => {
+                    root.active-menu = -1;
+                    root.active-theme = 0;
+                    root.change-theme-action(0);
+                }
+            }
+            MacDropdownItem {
+                icon-text: "☀️";
+                text: "Theme: Light Silver";
+                is-checked: root.active-theme == 1;
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: #007AFF;
+                clicked => {
+                    root.active-menu = -1;
+                    root.active-theme = 1;
+                    root.change-theme-action(1);
+                }
+            }
+            MacDropdownItem {
+                icon-text: "🔶";
+                text: "Theme: Obsidian Gold";
+                is-checked: root.active-theme == 2;
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: #F59E0B;
+                clicked => {
+                    root.active-menu = -1;
+                    root.active-theme = 2;
+                    root.change-theme-action(2);
+                }
+            }
+            MacDropdownItem {
+                icon-text: "🟢";
+                text: "Theme: Midnight Emerald";
+                is-checked: root.active-theme == 3;
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: #10B981;
+                clicked => {
+                    root.active-menu = -1;
+                    root.active-theme = 3;
+                    root.change-theme-action(3);
+                }
+            }
+        }
+    }
+
+    // --- 4. TOOLS DROPDOWN MENU ---
+    if root.active-menu == 3: Rectangle {
+        x: 216px;
+        y: 38px;
+        width: 270px;
+        height: 265px;
+        z: 60;
+        background: bg-titlebar;
+        border-width: 1px;
+        border-color: border-col;
+        border-radius: 6px;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: #00000088;
+
+        VerticalLayout {
+            padding: 5px;
+            spacing: 2px;
+
+            MacDropdownItem {
+                icon-text: "📊";
+                text: "Hardware Benchmark...";
+                shortcut: "⌘B";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: accent-primary;
+                clicked => {
+                    root.active-menu = -1;
+                    root.run-benchmark();
+                }
+            }
+            MacDropdownItem {
+                icon-text: "🔒";
+                text: "Calculate Checksums...";
+                shortcut: "⌘K";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: #BF5AF2;
+                clicked => {
+                    root.active-menu = -1;
+                    root.run-checksum-action();
+                }
+            }
+            MacDropdownItem {
+                icon-text: "🌌";
+                text: "SpaceLens Treemap...";
+                shortcut: "⌘L";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: #FF9F0A;
+                clicked => {
+                    root.active-menu = -1;
+                    root.run-spacelens-action();
+                }
+            }
+            MacDropdownItem {
+                icon-text: "🛡️";
+                text: "Security & DLP Audit...";
+                shortcut: "⇧⌘A";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: #30D158;
+                clicked => {
+                    root.active-menu = -1;
+                    root.run-audit-action();
+                }
+            }
+            MacDropdownItem {
+                icon-text: "📈";
+                text: "Shannon Entropy Scanner...";
+                shortcut: "⇧⌘E";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: #FF453A;
+                clicked => {
+                    root.active-menu = -1;
+                    root.run-entropy-action();
+                }
+            }
+            MacDropdownItem {
+                icon-text: "💾";
+                text: "Instant VFS Mount (APFS/FUSE)...";
+                shortcut: "⌘M";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: #0A84FF;
+                clicked => {
+                    root.active-menu = -1;
+                    root.show-mount = true;
+                }
+            }
+            MacDropdownSeparator { background: border-col; }
+            MacDropdownItem {
+                icon-text: "⚙️";
+                text: "Preferences...";
+                shortcut: "⌘,";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: text-muted;
+                clicked => {
+                    root.active-menu = -1;
+                    root.show-settings = true;
+                }
+            }
+        }
+    }
+
+    // --- 5. HELP DROPDOWN MENU ---
+    if root.active-menu == 4: Rectangle {
+        x: 266px;
+        y: 38px;
+        width: 250px;
+        height: 155px;
+        z: 60;
+        background: bg-titlebar;
+        border-width: 1px;
+        border-color: border-col;
+        border-radius: 6px;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: #00000088;
+
+        VerticalLayout {
+            padding: 5px;
+            spacing: 2px;
+
+            MacDropdownItem {
+                icon-text: "📖";
+                text: "Compression Knowledge...";
+                shortcut: "F1";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: accent-primary;
+                clicked => {
+                    root.active-menu = -1;
+                    root.show-knowledge = true;
+                }
+            }
+            MacDropdownItem {
+                icon-text: "ℹ";
+                text: "About URU Archiver...";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: accent-primary;
+                clicked => {
+                    root.active-menu = -1;
+                    root.show-about = true;
+                }
+            }
+            MacDropdownSeparator { background: border-col; }
+            MacDropdownItem {
+                icon-text: "❤️";
+                text: "Support & Sponsors...";
+                text-color: text-main;
+                hover-bg: accent-primary;
+                accent-color: #FF375F;
+                clicked => {
+                    root.active-menu = -1;
+                    root.donate-clicked();
                 }
             }
         }
@@ -1676,6 +2418,186 @@ export component AppWindow inherits Window {
                         text: "Close";
                         accent-color: text-muted;
                         clicked => { root.show-about = false; }
+                    }
+                }
+            }
+        }
+    }
+
+    // 10. CHECKSUM INSPECTOR MODAL
+    if root.show-checksum-dialog : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000088;
+
+        Rectangle {
+            width: 520px;
+            height: 340px;
+            x: (root.width - 520px) / 2;
+            y: (root.height - 340px) / 2;
+            background: bg-titlebar;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: #BF5AF2;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                alignment: space-between;
+
+                Text { text: "🔒 Single-Pass Multi-Hash Inspector"; color: #BF5AF2; font-size: 15px; font-weight: 800; }
+
+                VerticalLayout {
+                    spacing: 8px;
+                    Text { text: "Target: " + root.checksum-file-name + " (" + root.checksum-size + ")"; color: text-main; font-size: 12px; font-weight: 700; }
+
+                    Rectangle {
+                        height: 30px; border-radius: 6px; background: bg-sidebar; border-width: 1px; border-color: border-col;
+                        HorizontalLayout {
+                            padding-left: 10px; padding-right: 10px;
+                            Text { text: "CRC-32:  " + root.checksum-crc32; color: #30D158; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        }
+                    }
+
+                    Rectangle {
+                        height: 30px; border-radius: 6px; background: bg-sidebar; border-width: 1px; border-color: border-col;
+                        HorizontalLayout {
+                            padding-left: 10px; padding-right: 10px;
+                            Text { text: "SHA-256: " + root.checksum-sha256; color: #0A84FF; font-size: 10px; font-weight: 700; vertical-alignment: center; overflow: elide; }
+                        }
+                    }
+
+                    Rectangle {
+                        height: 30px; border-radius: 6px; background: bg-sidebar; border-width: 1px; border-color: border-col;
+                        HorizontalLayout {
+                            padding-left: 10px; padding-right: 10px;
+                            Text { text: "BLAKE3:  " + root.checksum-blake3; color: #FF9F0A; font-size: 10px; font-weight: 700; vertical-alignment: center; overflow: elide; }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    MacToolbarButton {
+                        text: "Close";
+                        accent-color: #BF5AF2;
+                        clicked => { root.show-checksum-dialog = false; }
+                    }
+                }
+            }
+        }
+    }
+
+    // 11. SHANNON BYTE ENTROPY MODAL
+    if root.show-entropy : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000088;
+
+        Rectangle {
+            width: 500px;
+            height: 340px;
+            x: (root.width - 500px) / 2;
+            y: (root.height - 340px) / 2;
+            background: bg-titlebar;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: #FF453A;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                alignment: space-between;
+
+                Text { text: "📈 Shannon Byte-Entropy Distribution"; color: #FF453A; font-size: 15px; font-weight: 800; }
+
+                VerticalLayout {
+                    spacing: 8px;
+                    Text { text: "Target: " + root.entropy-file-name; color: text-main; font-size: 12px; font-weight: 700; }
+                    Text { text: "Overall Entropy: " + root.entropy-score-str; color: #FF453A; font-size: 14px; font-weight: 800; }
+                    Text { text: root.entropy-verdict; color: text-muted; font-size: 11px; }
+
+                    Rectangle {
+                        height: 40px; background: bg-sidebar; border-radius: 6px; border-width: 1px; border-color: border-col;
+                        HorizontalLayout {
+                            padding-left: 10px; padding-right: 10px; alignment: center;
+                            Text { text: "Blocks: " + root.entropy-blocks-summary; color: #0A84FF; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    MacToolbarButton {
+                        text: "Dismiss";
+                        accent-color: #FF453A;
+                        clicked => { root.show-entropy = false; }
+                    }
+                }
+            }
+        }
+    }
+
+    // 12. COMPRESSION KNOWLEDGE CENTER
+    if root.show-knowledge : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000088;
+
+        Rectangle {
+            width: 560px;
+            height: 450px;
+            x: (root.width - 560px) / 2;
+            y: (root.height - 450px) / 2;
+            background: bg-titlebar;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: accent-primary;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                alignment: space-between;
+
+                Text { text: "📖 URU Compression & Format Knowledge Center"; color: accent-primary; font-size: 15px; font-weight: 800; }
+
+                ScrollView {
+                    VerticalLayout {
+                        spacing: 10px;
+
+                        Text {
+                            text: "• ZUR Container: 64-bit chunk-indexed archive with FastCDC content-defined deduplication, zero-copy memory mapping, and cryptographic Merkle integrity.";
+                            color: text-main; font-size: 11px; wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: "• Reed-Solomon GF(2^16): Auto-corrects bit-rot and hardware cosmic ray flips up to 30% corrupted bytes without re-downloading.";
+                            color: text-main; font-size: 11px; wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: "• Post-Quantum Cryptography: AES-256-GCM / ChaCha20-Poly1305 with ML-KEM Key Encapsulation (FIPS 203) for quantum-resistant long-term archive safety.";
+                            color: text-main; font-size: 11px; wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: "• PRONOM Identification: Automatically identifies file types against the UK National Archives database and detects cloaked malware disguised as innocent formats.";
+                            color: text-main; font-size: 11px; wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: "• RAM Governor: Dynamically throttles dictionary sizes to never exceed physical memory or trigger kernel freeze.";
+                            color: text-main; font-size: 11px; wrap: word-wrap;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    MacToolbarButton {
+                        text: "Close Knowledge Center";
+                        accent-color: accent-primary;
+                        clicked => { root.show-knowledge = false; }
                     }
                 }
             }

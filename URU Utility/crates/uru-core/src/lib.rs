@@ -10,22 +10,24 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 use tracing::{info, warn};
 
-pub use uru_codec::{Algorithm, CodecParams};
+pub use uru_codec::{detect_executable_arch, prefilter_decode, prefilter_encode, Algorithm, CodecParams, PrefilterArch};
 pub use uru_crypto::{HashBundle, SimdMultiHashTee};
-pub use uru_hardware::{HardwareTopology, MemoryGovernor};
+pub use uru_hardware::{HardwareTopology, MemoryGovernor, PowerGovernor, PowerSource, ThermalStatus};
 pub use uru_policy::{CanonicalPath, ExtractionPolicy, PolicyError};
 
 pub mod io;
 pub use io::{AlignedBuffer, BatchIoWriter, IoEngineConfig};
 pub use zur_core;
 pub use zur_core::{AppIdentityRecord, Ed25519Keypair};
+pub use zur_core::vectorcdc::{VectorCdc, VectorCdcArch};
+pub use zur_core::vortex::{VortexCodec, FsstTable, AlpFloatColumn, VortexError};
 pub use uru_pronom;
 
 pub mod seal;
 pub use seal::{RepairReport, SealReport, UruSealer};
 
 pub mod lsh;
-pub use lsh::{FileClusterItem, LshClusterer, LshFingerprint, NearDuplicatePair};
+pub use lsh::{FileClusterItem, LshClusterer, LshFingerprint, NearDuplicatePair, OdessSuperFeatureIndex};
 
 pub mod patch;
 pub use patch::{PatchApplyReport, PatchManifest, PatchReport, UruPatcher, PATCH_MAGIC};
@@ -661,10 +663,23 @@ impl UruEngine {
                         if let Some(parent) = target_path.parent() {
                             std::fs::create_dir_all(parent)?;
                         }
+
+                        let prefilter_arch = entry.attributes.iter().find(|(k, _)| k == "filter.arch").and_then(|(_, v)| {
+                            match v.as_slice() {
+                                b"x86_64" => Some(uru_codec::PrefilterArch::X86_64),
+                                b"arm64" => Some(uru_codec::PrefilterArch::Arm64),
+                                b"riscv" => Some(uru_codec::PrefilterArch::RiscV),
+                                _ => None,
+                            }
+                        });
+
                         if policy.sanitize_documents {
                             let mut buf = Vec::new();
                             reader.read_entry(entry, &mut buf)
                                 .map_err(|e| CoreError::Corruption(format!("Failed to extract entry: {}", e)))?;
+                            if let Some(arch) = prefilter_arch {
+                                uru_codec::prefilter_decode(arch, &mut buf);
+                            }
                             let file_name = target_path.file_name().unwrap_or_default().to_string_lossy();
                             let (clean_bytes, report) = uru_policy::CdrSanitizer::sanitize_document(&file_name, &buf)
                                 .unwrap_or_else(|_| (buf, uru_policy::CdrReport {
@@ -686,11 +701,24 @@ impl UruEngine {
                             files_extracted += 1;
                         } else if let Some(ref writer) = batch_writer {
                             let mut buf = Vec::new();
-                            let bytes = reader
+                            let _bytes = reader
                                 .read_entry(entry, &mut buf)
                                 .map_err(|e| CoreError::Corruption(format!("Failed to extract entry: {}", e)))?;
+                            if let Some(arch) = prefilter_arch {
+                                uru_codec::prefilter_decode(arch, &mut buf);
+                            }
                             writer.write_file(&target_path, &buf)?;
-                            bytes_extracted += bytes;
+                            bytes_extracted += buf.len() as u64;
+                            files_extracted += 1;
+                        } else if let Some(arch) = prefilter_arch {
+                            let mut buf = Vec::new();
+                            let _bytes = reader
+                                .read_entry(entry, &mut buf)
+                                .map_err(|e| CoreError::Corruption(format!("Failed to extract entry: {}", e)))?;
+                            uru_codec::prefilter_decode(arch, &mut buf);
+                            let mut out_file = File::create(&target_path)?;
+                            out_file.write_all(&buf)?;
+                            bytes_extracted += buf.len() as u64;
                             files_extracted += 1;
                         } else {
                             let mut out_file = File::create(&target_path)?;
@@ -1264,8 +1292,21 @@ impl UruEngine {
                     app_identity,
                 ).map_err(|e| CoreError::Corruption(format!("Failed to initialize ZurWriter: {}", e)))?;
 
+                // Thermal & Power Governor dynamic dispatch (Green Computing standard)
+                let power_gov = uru_hardware::PowerGovernor::probe(true);
+                let effective_level = power_gov.dispatch_compression_level(level);
+                if effective_level != level {
+                    info!(
+                        "Thermal & Power Governor: throttled compression level from {} to {} (power: {:?}, battery: {:?})",
+                        level,
+                        effective_level,
+                        power_gov.power_source,
+                        power_gov.battery_percent
+                    );
+                }
+
                 // Map level to optimal Zstd level and solid block size for superior archival ratio
-                let (zstd_level, block_size_mb) = match level {
+                let (zstd_level, block_size_mb) = match effective_level {
                     0 => (0, 16),
                     1 => (3, 16),       // Level 1 (Fastest): Zstd 3, 16 MB macro-block
                     2..=3 => (9, 32),   // Level 2..3 (Balanced Default): Zstd 9, 32 MB macro-block
@@ -1310,7 +1351,22 @@ impl UruEngine {
                             let tags_str = pronom_info.compliance_tags.iter().map(|t| format!("{:?}", t)).collect::<Vec<_>>().join(",");
                             attrs.push(("compliance.tags".to_string(), tags_str.into_bytes()));
                         }
-                        writer.add_file_with_attributes(0, &name, mode, 0, &mut f, attrs)
+
+                        let mut file_bytes = Vec::new();
+                        f.read_to_end(&mut file_bytes)?;
+
+                        // Executable instruction pre-filtering (BCJ / ARM64 / RISC-V)
+                        if let Some(arch) = uru_codec::detect_executable_arch(&file_bytes) {
+                            let arch_str = match arch {
+                                uru_codec::PrefilterArch::X86_64 => "x86_64",
+                                uru_codec::PrefilterArch::Arm64 => "arm64",
+                                uru_codec::PrefilterArch::RiscV => "riscv",
+                            };
+                            uru_codec::prefilter_encode(arch, &mut file_bytes);
+                            attrs.push(("filter.arch".to_string(), arch_str.as_bytes().to_vec()));
+                        }
+
+                        writer.add_file_with_attributes(0, &name, mode, 0, &mut std::io::Cursor::new(file_bytes), attrs)
                             .map_err(|e| CoreError::Corruption(e.to_string()))?;
                     } else if src.is_dir() {
                         Self::add_dir_pronom(&mut writer, src, 0)?;
@@ -1709,8 +1765,22 @@ impl UruEngine {
                 let tags_str = pronom_info.compliance_tags.iter().map(|t| format!("{:?}", t)).collect::<Vec<_>>().join(",");
                 attrs.push(("compliance.tags".to_string(), tags_str.into_bytes()));
             }
+            let mut file_bytes = Vec::new();
+            f.read_to_end(&mut file_bytes)?;
+
+            // Executable instruction pre-filtering (BCJ / ARM64 / RISC-V)
+            if let Some(arch) = uru_codec::detect_executable_arch(&file_bytes) {
+                let arch_str = match arch {
+                    uru_codec::PrefilterArch::X86_64 => "x86_64",
+                    uru_codec::PrefilterArch::Arm64 => "arm64",
+                    uru_codec::PrefilterArch::RiscV => "riscv",
+                };
+                uru_codec::prefilter_encode(arch, &mut file_bytes);
+                attrs.push(("filter.arch".to_string(), arch_str.as_bytes().to_vec()));
+            }
+
             writer
-                .add_file_with_attributes(dir_id, &file_name, mode, 0, &mut f, attrs)
+                .add_file_with_attributes(dir_id, &file_name, mode, 0, &mut std::io::Cursor::new(file_bytes), attrs)
                 .map_err(|e| CoreError::Corruption(e.to_string()))?;
         }
 
@@ -2593,6 +2663,100 @@ mod tests {
         assert!(err_msg.contains("RAR archive creation is proprietary to WinRAR"));
 
         let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_executable_prefilter_arch_detection_and_bit_exact_extraction() {
+        let temp_dir = std::env::temp_dir().join(format!("uru_test_prefilter_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        std::fs::create_dir_all(&temp_dir).unwrap();
+
+        // 1. Synthesize a valid Linux ELF x86_64 binary header + code payload
+        let mut binary_data = vec![0u8; 4096];
+        // ELF Magic: \x7f E L F
+        binary_data[0..4].copy_from_slice(b"\x7fELF");
+        binary_data[4] = 2; // 64-bit ELF
+        binary_data[5] = 1; // Little-endian
+        binary_data[6] = 1; // Version
+        // e_machine: x86_64 = 62 (0x003E) at offset 18
+        binary_data[18] = 62;
+        binary_data[19] = 0;
+
+        // Populate realistic relative call instructions (0xE8) targeting a fixed virtual routine
+        // When normalized to absolute addresses, repetitive call sites yield identical bytes.
+        let target_func = 0x10000u32;
+        for i in (128..2048).step_by(16) {
+            binary_data[i] = 0xE8; // CALL opcode
+            let rel = target_func.wrapping_sub((i as u32).wrapping_add(5));
+            binary_data[i + 1..i + 5].copy_from_slice(&rel.to_le_bytes());
+        }
+
+        let original_data = binary_data.clone();
+        let src_binary_path = temp_dir.join("application.elf");
+        std::fs::write(&src_binary_path, &binary_data).unwrap();
+
+        // 2. Archive using UruEngine with ZUR format
+        let archive_path = temp_dir.join("app.zur");
+        let hash = UruEngine::create(
+            &archive_path,
+            &[src_binary_path.clone()],
+            ArchiveFormat::Zur,
+            3,
+        ).unwrap();
+        assert!(!hash.blake3.is_empty());
+
+        // 3. Inspect archive entries to verify "filter.arch" attribute was attached
+        let zur_file = File::open(&archive_path).unwrap();
+        let reader = zur_core::ZurReader::open(zur_file).unwrap();
+        let entry = reader.find_by_path("application.elf").expect("Entry must exist");
+        let filter_arch_attr = entry.attributes.iter().find(|(k, _)| k == "filter.arch");
+        assert!(filter_arch_attr.is_some(), "filter.arch attribute must be present");
+        assert_eq!(filter_arch_attr.unwrap().1, b"x86_64".to_vec());
+
+        // 4. Extract archive and verify 100% bit-exact restoration
+        let extract_dir = temp_dir.join("extracted_app");
+        let report = UruEngine::extract(
+            &archive_path,
+            &extract_dir,
+            &ExtractionPolicy::default(),
+        ).unwrap();
+        assert_eq!(report.files_extracted, 1);
+
+        let extracted_data = std::fs::read(extract_dir.join("application.elf")).unwrap();
+        assert_eq!(
+            extracted_data, original_data,
+            "Prefilter forward/reverse transformation must be 100% bit-exact"
+        );
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_power_governor_dynamic_throttling_integration() {
+        let ac_gov = PowerGovernor {
+            power_source: PowerSource::AcPower,
+            battery_percent: None,
+            thermal_status: ThermalStatus::Nominal,
+            dynamic_throttling_enabled: true,
+        };
+        assert_eq!(ac_gov.dispatch_compression_level(19), 19);
+
+        let battery_gov = PowerGovernor {
+            power_source: PowerSource::Battery,
+            battery_percent: Some(50),
+            thermal_status: ThermalStatus::Nominal,
+            dynamic_throttling_enabled: true,
+        };
+        assert_eq!(battery_gov.dispatch_compression_level(19), 3);
+        assert_eq!(battery_gov.dispatch_compression_level(1), 1);
+
+        let throttled_gov = PowerGovernor {
+            power_source: PowerSource::AcPower,
+            battery_percent: None,
+            thermal_status: ThermalStatus::Throttled,
+            dynamic_throttling_enabled: true,
+        };
+        assert_eq!(throttled_gov.dispatch_compression_level(19), 3);
     }
 }
 

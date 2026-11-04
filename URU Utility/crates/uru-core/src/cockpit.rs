@@ -122,6 +122,25 @@ fn handle_client(mut stream: TcpStream, initial_archive: Arc<Option<String>>) ->
                     send_json(&mut stream, &serde_json::json!({ "error": "Missing or empty 'path' parameter" }))?;
                 }
             }
+        } else if uri.starts_with("/api/cbom") {
+            let target_path = parse_query_param(uri, "path");
+            match target_path {
+                Some(ref p) if !p.is_empty() => {
+                    let path = Path::new(p);
+                    if let Ok(file) = std::fs::File::open(path) {
+                        if let Ok(mut reader) = zur_core::ZurReader::open(file) {
+                            if let Ok(cbom) = reader.cbom() {
+                                send_json(&mut stream, &cbom)?;
+                                return Ok(());
+                            }
+                        }
+                    }
+                    send_json(&mut stream, &serde_json::json!({ "error": "Not a valid .zur container or CBOM unavailable" }))?;
+                }
+                _ => {
+                    send_json(&mut stream, &serde_json::json!({ "error": "Missing path parameter" }))?;
+                }
+            }
         } else if uri.starts_with("/api/entropy") {
             let target_path = parse_query_param(uri, "path");
             match target_path {

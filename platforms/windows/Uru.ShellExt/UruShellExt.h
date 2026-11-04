@@ -20,6 +20,7 @@
 #include <shlwapi.h>
 #include <string>
 #include <vector>
+#include <map>
 
 // Unique CLSID for URU Explorer Command & Shell Extension: {C57E88F0-24B6-4E87-9B3B-094DE70C15F6}
 inline const CLSID CLSID_UruShellExt = 
@@ -81,6 +82,7 @@ private:
     std::vector<std::wstring> m_targetPaths;
     bool m_isArchive;
     HBITMAP m_hMenuBmp;
+    std::map<UINT, UINT> m_addedCmdMap;
 
     void InitIconBitmap();
     std::vector<std::wstring> GetPathsFromItemArray(IShellItemArray* psiItemArray);

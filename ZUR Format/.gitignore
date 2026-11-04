@@ -1,4 +1,5 @@
 target/
 libzur-minimal/bin/
 libzur-minimal/*.a
+libzur-minimal/*.so
 libzur-minimal/src/*.o

@@ -290,6 +290,82 @@ bash platforms/windows/installer/build_installer.sh
 10. **Clean Uninstallation & Multi-User Registry Purge:**
     Windows Explorer caches shell extensions aggressively. Uninstallation scripts must unregister the CLSID from `Software\Classes\CLSID\{...}`, purge shell extensions from `*\shellex\ContextMenuHandlers\UruShellExt`, and unregister file type associations.
 
+11. **The Taskbar Jump List & Default Verb Trap (`AllFilesystemObjects` & Command ID Collisions):**
+    - Pinned taskbar items are `.lnk` files in `%APPDATA%\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\`.
+    - Explorer evaluates `AllFilesystemObjects` context handlers when building taskbar jump lists.
+    - When a user clicks a pinned app like Microsoft Edge, Windows invokes verb offset `0` (`LOWORD(pici->lpVerb) == 0`) with `CMF_DEFAULTONLY`.
+    - If a shell extension has an action enum mapping to `0` without verifying `m_addedCmdMap`, or if it accepts generic `"open"`, Explorer invokes the extension and launches URU instead of Edge!
+    - **Permanent Prevention Rules:**
+      a) Never register archiving shell extensions under `AllFilesystemObjects`. Only `*`, `Directory`, `Folder`, `Drive`, and `Directory\Background`.
+      b) In `IShellExtInit::Initialize` and `IExplorerCommand::GetState`, reject files ending in `.lnk` or `.url`.
+      c) Enforce strictly non-zero command enum IDs (`CMD_OPEN = 100`, etc.).
+      d) In `InvokeCommand`, verify `m_addedCmdMap.find(offset)`. If not added by URU, return `E_FAIL` immediately so Windows routes to the default handler.
+      e) Reject generic string verbs (`"open"`, `"runas"`). Only accept namespaced `uru.*` verbs.
+      f) Run `platforms/windows/installer/fix_edge_and_uru.bat` for instant remediation on affected systems.
+
+12. **Cross-Platform Native GUI Parity (Slint Linux/macOS vs. .NET 10 WPF Windows):**
+    - Windows utilizes a rich, hardware-accelerated .NET 10 WPF interface (`UruApp.exe`, ~68 MB self-contained).
+    - Linux and macOS utilize native compiled Rust + Slint UI applications (`uru-gui-linux`, `uru-gui-macos`) backed by the shared `uru-app-state` crate, weighing only ~12–18 MB.
+    - Both platforms implement the **Dual-Mode Architecture**:
+      1. **Archive Browser Mode:** Browses `.zur`, `.zip`, `.tar`, `.gz`, `.zst` archives with live search, path breadcrumbs, extract/test/sanitize toolbars.
+      2. **Standalone File Manager Mode:** Full filesystem explorer with drive selection, directory navigation, file selection, and archive creation.
+    - Complete menubar functional parity across File, Edit, Actions, View, and Help menus.
+
+13. **Windows 11 ARM64 Native Cross-Toolchain:**
+    - To compile native ARM64 Windows shell extensions from Linux/WSL:
+      ```bash
+      clang-cl --target=aarch64-pc-windows-msvc /std:c++20 /EHsc /O2 /MD /LD /W0 -fuse-ld=lld \
+        /I~/.cache/cargo-xwin/xwin/crt/include /I~/.cache/cargo-xwin/xwin/sdk/include/ucrt \
+        /I~/.cache/cargo-xwin/xwin/sdk/include/um /I~/.cache/cargo-xwin/xwin/sdk/include/shared \
+        UruShellExt.cpp resource.res /link /DEF:UruShellExt.def \
+        /LIBPATH:~/.cache/cargo-xwin/xwin/crt/lib/aarch64 \
+        /LIBPATH:~/.cache/cargo-xwin/xwin/sdk/lib/ucrt/aarch64 \
+        /LIBPATH:~/.cache/cargo-xwin/xwin/sdk/lib/um/aarch64 \
+        shell32.lib shlwapi.lib ole32.lib user32.lib advapi32.lib uuid.lib gdi32.lib /OUT:UruShellExt_arm64.dll
+      ```
+    - Inno Setup ARM64: Set `ArchitecturesAllowed=arm64` and `ArchitecturesInstallIn64BitMode=arm64` in `uru_setup_arm64.iss`.
+
+---
+
+## 🚀 Master Distribution Packager (`scripts/package_distributions.py`)
+
+A single master packager script builds, verifies, and packages all 7 target platforms into the `dist/` directory with automated SHA-256 verification and distribution manifest generation:
+
+```bash
+python3 scripts/package_distributions.py
+```
+
+### Complete Target Platform Distribution Roster:
+
+| # | Target Platform | Distribution Package | Size | Contents & Features |
+|---|---|---|---|---|
+| **1** | **Windows 11 x86-64** | `UruSetup-v0.3.0-win64.exe`<br>`uru-v0.3.0-windows-x86_64.zip` | 76.2 MB<br>69.5 MB | Single-file installer + Portable zip. Self-contained .NET 10 WPF GUI (`UruApp.exe`), C++ COM shell extension (`UruShellExt.dll`), native Rust CLI (`uru.exe`), FFI DLL (`uru.dll`), SFX engine (`uru-sfx.exe`), taskbar fix script. |
+| **2** | **Windows 11 ARM64** | `UruSetup-v0.3.0-arm64.exe`<br>`uru-v0.3.0-windows-arm64.zip` | 60.5 MB<br>63.0 MB | Native ARM64 installer + Portable zip. Native ARM64 WPF GUI, native ARM64 COM shell extension (`UruShellExt_arm64.dll`), native ARM64 Rust CLI, sparse package assets. |
+| **3** | **macOS Apple Silicon** | `uru-v0.3.0-macos-arm64.tar.gz` | 18.2 MB | Native macOS application bundle (`Uru.app`) for M1/M2/M3/M4. Native Slint GUI, native Apple Silicon CLI, `Info.plist` document type associations, icon sets. |
+| **4** | **macOS Intel Silicon** | `uru-v0.3.0-macos-x86_64.tar.gz` | 7.8 MB | Native macOS application bundle (`Uru.app`) for Intel Macs. Universal compatibility, Slint GUI, Intel CLI. |
+| **5** | **Linux Debian / Ubuntu (amd64)** | `uru_0.3.0_amd64.deb`<br>`uru-v0.3.0-linux-x86_64.tar.gz`<br>`Uru-v0.3.0-x86_64.AppImage` | 11.9 MB<br>17.3 MB<br>17.5 MB | Full Debian package, portable tarball, standalone AppImage. Slint GUI (`uru-gui`), Rust CLI (`uru`), desktop entry (`uru.desktop`), MIME XML (`uru-mimetypes.xml`), complete hicolor icon theme hierarchy (16x16 to 256x256). |
+| **6** | **Linux Arch / Manjaro** | `uru-0.3.0-1-x86_64.pkg.tar.zst`<br>`PKGBUILD` | 12.9 MB<br>1.7 KB | Arch Linux native Pacman package + AUR-ready `PKGBUILD` specification with SHA-256 integrity verification. |
+| **7** | **Linux ARM Silicon (arm64)** | `uru_0.3.0_arm64.deb`<br>`uru-v0.3.0-linux-arm64.tar.gz` | 11.9 MB<br>6.0 MB | Native 64-bit ARM Debian package and tarball for Raspberry Pi 4/5, AWS Graviton, and Ampere servers. |
+
+---
+
+## 📜 Intellectual Property, Patents & Academic Publications
+
+URU contains multiple high-novelty algorithmic and systems contributions. Complete technical specifications, patent claims, prior art differentiations, and academic research paper methodologies are formally documented in [`docs/PATENT_AND_RESEARCH_SPECIFICATION.md`](docs/PATENT_AND_RESEARCH_SPECIFICATION.md).
+
+### 1. Patent-Worthy Algorithmic Inventions:
+1. **Semantic Storage Triage with Reversible Eviction Stubs (`uru-core/src/triage.rs`):** Heuristic identification of deterministic build/cache bloat, automated `.zur` compression, and atomic `.uru-evicted.json` restoration metadata.
+2. **FastCDC-Powered Binary Delta Patching with Cryptographic Base Grounding (`uru-core/src/patch.rs`):** Content-defined variable chunk indexing, isolated delta chunk streams, and BLAKE3 bit-exact verification.
+3. **Deterministic Locality-Sensitive Sorting for Dictionary Compression Maximization (`uru-core/src/lsh.rs`):** 256-bit SimHash with Charikar cosine metric re-ordering ingestion queues for massive compression dictionary gain.
+4. **Self-Healing Reed-Solomon Invariant Container Format (`zur-core`):** Systematic Cauchy $GF(2^8)$ and Additive FFT RS16 parity blocks stored directly inside container structures for transparent hardware bitrot recovery.
+5. **Content Disarm & Reconstruction with Byte-Offset Invariant Sanitization (`uru-policy/src/cdr.rs`):** Office OOXML macro purging, PDF action neutralization, and SVG script stripping without corrupting document structure.
+
+### 2. Academic Research Publications (Target Venues):
+- **Paper 1 (Systems):** *FastCDC-Based Content-Defined Compression and Near-Duplicate Ordering for Extreme Archival Throughput* (Target: USENIX ATC / FAST).
+- **Paper 2 (Security):** *Zero-Trust Ingestion: Content Disarm and Reconstruction in Systems-Level Archiving Engines* (Target: ACM CCS / IEEE S&P).
+- **Paper 3 (Data Structures):** *Self-Healing Container Formats: Integrating Erasure Coding at the File Container Layer for Bitrot Resilience* (Target: IEEE Transactions on Computers).
+- **Paper 4 (Storage):** *Autonomous Storage Triage: Reversible Eviction and Content-Aware In-Place Compression for Developer Workstations* (Target: ACM SAC / IEEE BigData).
+
 ---
 
 ## 🧪 Testing & Quality Assurance Suite

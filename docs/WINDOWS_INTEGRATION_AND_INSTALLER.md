@@ -355,3 +355,66 @@ cp /mnt/c/URU/build_tmp/out/Uru.App.exe ../../../release_windows/UruApp.exe
 cd "/home/saleeshwsl2/VirtualSSD/Projects/PC/URU/platforms/windows/installer"
 bash build_installer.sh
 ```
+
+---
+
+## 🛡️ Critical Post-Release Fix: Taskbar Jump List & Default Verb Safety
+
+### 1. The Incident: Microsoft Edge Taskbar Jump List Hijacking
+During field testing on Windows 11, users reported that right-clicking the **Microsoft Edge** icon pinned to the Windows taskbar and selecting "Microsoft Edge" from the Tasks jump list opened URU instead of Edge.
+
+### 2. Root Cause Analysis (RCA)
+This critical shell bug was traced to three interacting factors:
+1. **`AllFilesystemObjects` Registration:** The shell extension was registered under `Software\Classes\AllFilesystemObjects\shellex\ContextMenuHandlers\UruShellExt`. In Windows, pinned taskbar items are `.lnk` shortcut files located at `%APPDATA%\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\`. Explorer evaluates `AllFilesystemObjects` handlers for these shortcuts.
+2. **Jump List Default Verb Query:** When the taskbar jump list is displayed, Explorer queries context handlers with `CMF_DEFAULTONLY` and executes the default launch verb passing command offset `0` (`LOWORD(pici->lpVerb) == 0`) or the string `"open"`.
+3. **Enum Collision & Unchecked Execution:** In early versions of `UruShellExt.cpp`:
+   - `CMD_OPEN_FOLDER` had enum value `0`.
+   - `InvokeCommand` assumed that any non-archive item receiving command offset `0` should launch URU to open the folder (`case CMD_OPEN_FOLDER: LaunchProcess(...)`).
+   - `InvokeCommand` did not verify whether command index `0` was actually added by URU during `QueryContextMenu`.
+   - The handler also accepted the generic string verb `"open"`, hijacking Windows Explorer's standard execution path.
+
+### 3. Concrete Hardening Implemented
+To permanently eliminate this vulnerability and ensure zero shell collisions:
+
+1. **Strict Prohibition of `AllFilesystemObjects`:**
+   Archiving shell extensions must **never** register under `AllFilesystemObjects`. URU is now strictly registered only on:
+   - `*` (standard files)
+   - `Directory` and `Folder` (file system directories)
+   - `Drive` (logical drives)
+   - `Directory\Background` (Explorer white space)
+   `DllRegisterServer`, `DllUnregisterServer`, and installer scripts actively purge legacy `AllFilesystemObjects` keys from both HKCU and HKLM.
+2. **Explicit `.lnk` and `.url` Shortcut Guards:**
+   In both `IShellExtInit::Initialize` and `IExplorerCommand::GetState`, target paths are scanned. If any path ends with `.lnk` or `.url`, the extension immediately bails out with `E_FAIL` / `ECS_HIDDEN`.
+3. **Consolidated Non-Zero Command Enums:**
+   Command IDs are assigned non-zero, distinct integers (`CMD_OPEN = 100`, `CMD_EXTRACT_DIALOG = 101`, `CMD_OPEN_FOLDER = 200`, etc.). Command index `0` is never valid.
+4. **Command Offset Verification Map (`m_addedCmdMap`):**
+   In `QueryContextMenu`, every menu item successfully inserted into Explorer's menu records its relative offset in `std::map<UINT, UINT> m_addedCmdMap`. In `InvokeCommand`, if `HIWORD(pici->lpVerb) == 0`:
+   ```cpp
+   UINT offset = LOWORD(pici->lpVerb);
+   auto it = m_addedCmdMap.find(offset);
+   if (it == m_addedCmdMap.end()) {
+       // Not a command ID added by URU — immediately pass through to Windows default handler!
+       return E_FAIL;
+   }
+   ```
+5. **Namespaced String Verbs Only:**
+   Generic `"open"` and `"runas"` are rejected. Only explicit `uru.*` verbs (`"uru.open"`, `"uru.extract"`, etc.) are recognized.
+6. **Automated Hotfix Script (`fix_edge_and_uru.bat`):**
+   A standalone elevation batch script located in `platforms/windows/installer/fix_edge_and_uru.bat` that wipes stray `AllFilesystemObjects` keys, hot-patches `UruShellExt.dll` in `C:\Program Files\URU`, and restarts `explorer.exe` in under two seconds.
+
+---
+
+## ⚡ Windows 11 ARM64 Native Architecture
+
+URU features 100% native execution on Windows 11 ARM64 devices (such as Snapdragon X Elite/Plus PCs):
+
+1. **Native ARM64 .NET 10 WPF Application:**
+   Published self-contained targeting `win-arm64`:
+   ```bash
+   dotnet.exe publish UruApp.csproj -c Release -r win-arm64 --self-contained true \
+       -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o "C:\Temp\UruSelfContainedArm64"
+   ```
+2. **Native ARM64 Shell Extension (`UruShellExt_arm64.dll`):**
+   Cross-compiled with `clang-cl` targeting `aarch64-pc-windows-msvc` and linked against MSVC ARM64 CRT/SDK libraries.
+3. **ARM64 Inno Setup Installer (`UruSetup-v0.3.0-arm64.exe`):**
+   Compiled via `platforms/windows/installer/uru_setup_arm64.iss` with `ArchitecturesAllowed=arm64` and `ArchitecturesInstallIn64BitMode=arm64`, providing true native 64-bit registry and filesystem staging.

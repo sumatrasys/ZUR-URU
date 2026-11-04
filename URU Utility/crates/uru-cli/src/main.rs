@@ -15,7 +15,7 @@ mod view;
 #[command(
     name = "uru",
     author = "Saleesh (https://github.com/saleesh4u) and URU Project Contributors",
-    version = "0.3.0",
+    version = "0.4.2-beta",
     about = "Universal aRchiving Utility",
     long_about = "Universal aRchiving Utility (URU) is an ultra-modern systems utility built in Rust.\nFeatures hardware-saturating asynchronous I/O, SIMD multi-hashing, and zero-trust sandboxing.\n\nSupport Open-Source Development: https://github.com/sponsors/saleesh4u",
     after_help = "SUPPORT & DONATIONS:\n  URU (Universal aRchiving Utility) is free and open-source software built for high-performance systems.\n  If URU saves you time, hardware bandwidth, or storage, please support ongoing development:\n  👉 https://github.com/sponsors/saleesh4u\n\n  Run 'uru donate' to open the donation page directly."
@@ -234,6 +234,78 @@ enum Commands {
         /// Reed-Solomon parity redundancy percentage (default: 10%)
         #[arg(short = 'p', long = "parity", default_value = "10")]
         parity: u8,
+
+        /// Verify embedded or sidecar LtHash16_1024 homomorphic seal
+        #[arg(long = "verify", default_value = "false")]
+        verify: bool,
+    },
+
+    /// Salvage stream recovery: rescue files from truncated, severed, or damaged .zur archives
+    #[command(name = "salvage")]
+    Salvage {
+        /// Damaged or truncated .zur archive to salvage
+        archive: PathBuf,
+
+        /// Destination directory for recovered files (defaults to current directory)
+        #[arg(short = 'o', long = "out")]
+        out_dir: Option<PathBuf>,
+    },
+
+    /// Searchable Symmetric Encryption (Blind Index): query encrypted archives in constant time without disclosing plaintext
+    #[command(name = "search-blind", alias = "blind-search")]
+    SearchBlind {
+        /// Encrypted .zur archive to query
+        archive: PathBuf,
+
+        /// Query keyword or token (e.g. file name, directory, extension, tag)
+        keyword: String,
+
+        /// Container password (if client has decryption authorization)
+        #[arg(long = "password")]
+        password: Option<String>,
+
+        /// 32-byte hexadecimal search trapdoor key (for delegated untrusted queries without master password)
+        #[arg(long = "search-key")]
+        search_key: Option<String>,
+    },
+
+    /// Generate and inspect Cryptographic Bill of Materials (CBOM) per NIST SP 800-218
+    #[command(name = "cbom")]
+    Cbom {
+        /// .zur archive to inspect
+        archive: PathBuf,
+    },
+
+    /// Inspect remote cloud archive metadata (S3, GCS, Azure, HTTPS) without full container download
+    #[command(name = "cloud-inspect", alias = "inspect-cloud")]
+    CloudInspect {
+        /// Remote cloud container URL (s3://bucket/key, gs://bucket/key, az://acc/cont/blob, https://...)
+        url: String,
+    },
+
+    /// List directory hierarchy and files from a remote cloud container via HTTP Range requests
+    #[command(name = "cloud-ls", alias = "ls-cloud")]
+    CloudLs {
+        /// Remote cloud container URL
+        url: String,
+    },
+
+    /// Extract a single file directly from a remote cloud container via HTTP Range streaming
+    #[command(name = "cloud-cat", alias = "cat-cloud")]
+    CloudCat {
+        /// Remote cloud container URL
+        url: String,
+
+        /// Path of the file inside the remote archive
+        path: String,
+
+        /// Optional decryption password
+        #[arg(long = "password")]
+        password: Option<String>,
+
+        /// Output destination file (defaults to stdout if omitted)
+        #[arg(short = 'o', long = "out")]
+        out: Option<PathBuf>,
     },
 
     /// Audit and repair damaged sectors in-place using a detached sidecar container
@@ -1164,7 +1236,34 @@ fn main() -> anyhow::Result<()> {
             target,
             out,
             parity,
+            verify,
         } => {
+            if verify {
+                println!("🛡 [URU] Verifying LtHash16_1024 homomorphic seal on '{}'...", target.display());
+                let file = std::fs::File::open(&target)?;
+                let reader = match uru_core::zur_core::ZurReader::open(file) {
+                    Ok(r) => r,
+                    Err(e) => {
+                        eprintln!("✖ Failed to open as .zur container: {}", e);
+                        return Ok(());
+                    }
+                };
+
+                if let Some(seal) = reader.lthash_seal() {
+                    println!("✔ LtHash16_1024 Homomorphic Seal Detected:");
+                    println!("  ├─ Fingerprint: {}", seal.to_hex());
+                    let is_valid = reader.verify_lthash().unwrap_or(false);
+                    if is_valid {
+                        println!("  └─ Verification: 100% BIT-FOR-BIT INTACT (Lattice Verified)");
+                    } else {
+                        eprintln!("  └─ Verification: FAILED (Container Tampered or Corrupted)");
+                    }
+                } else {
+                    println!("ℹ No embedded LtHash16_1024 seal found in this archive.");
+                }
+                return Ok(());
+            }
+
             println!("🛡 [URU] Sealing '{}' with {}% Reed-Solomon redundancy...", target.display(), parity);
             let start = Instant::now();
             let report = UruSealer::seal(&target, out.as_deref(), parity)?;
@@ -1954,6 +2053,141 @@ fn main() -> anyhow::Result<()> {
                 println!("✔ CDR Scan Complete: 0 active macros, ActiveX, or script threats detected across {} file(s) ({:.2}s).", total_files, start.elapsed().as_secs_f64());
             } else {
                 println!("✔ CDR Complete: Neutralized \x1b[1;32m{}\x1b[0m malicious/active threat(s) across {} document(s) ({:.2}s).", total_threats, total_files, start.elapsed().as_secs_f64());
+            }
+        }
+        Commands::Salvage { archive, out_dir } => {
+            println!("🚨 [URU] Engaging dual-anchor stream salvage on '{}'...", archive.display());
+            let start = Instant::now();
+            let file = std::fs::File::open(&archive)?;
+            let mut salvage_reader = uru_core::zur_core::ZurReader::open_salvage(file)?;
+            let destination = out_dir.clone().unwrap_or_else(|| PathBuf::from("."));
+            std::fs::create_dir_all(&destination)?;
+
+            let mut recovered_count = 0usize;
+            let mut recovered_bytes = 0u64;
+
+            for entry in salvage_reader.entries().to_vec() {
+                if entry.entry_type == 0 { // FILE
+                    let rel_path = salvage_reader.get_path(entry.entry_id).unwrap_or(&entry.name).to_string();
+                    let target_path = destination.join(&rel_path);
+                    if let Some(parent) = target_path.parent() {
+                        let _ = std::fs::create_dir_all(parent);
+                    }
+                    let mut data = Vec::new();
+                    if salvage_reader.read_entry(&entry, &mut data).is_ok() {
+                        if std::fs::write(&target_path, &data).is_ok() {
+                            recovered_count += 1;
+                            recovered_bytes += data.len() as u64;
+                            println!("  ✔ Recovered: {} ({:.1} KB)", rel_path, data.len() as f64 / 1024.0);
+                        }
+                    }
+                }
+            }
+
+            let elapsed = start.elapsed();
+            println!("\n✔ Stream salvage completed in {:.3}s", elapsed.as_secs_f64());
+            println!("  ├─ Rescued Files: {}", recovered_count);
+            println!("  ├─ Total Payload: {:.2} MB ({} bytes)", recovered_bytes as f64 / (1024.0 * 1024.0), recovered_bytes);
+            println!("  └─ Destination:   {}", destination.display());
+        }
+        Commands::SearchBlind {
+            archive,
+            keyword,
+            password,
+            search_key,
+        } => {
+            println!("🔍 [SSE] Executing Blind Index search on '{}'...", archive.display());
+            let start = Instant::now();
+            let file = std::fs::File::open(&archive)?;
+            let reader = if let Some(ref pwd) = password {
+                uru_core::zur_core::ZurReader::open_with_password(file, pwd)?
+            } else {
+                uru_core::zur_core::ZurReader::open(file)?
+            };
+
+            let matching_ids = if let Some(ref hex_key) = search_key {
+                let clean = hex_key.trim();
+                if clean.len() != 64 {
+                    return Err(anyhow::anyhow!("Search key must be exactly 64 hex characters (32 bytes)"));
+                }
+                let mut key = [0u8; 32];
+                for i in 0..32 {
+                    key[i] = u8::from_str_radix(&clean[i * 2..i * 2 + 2], 16)
+                        .map_err(|e| anyhow::anyhow!("Invalid hex digit in search key: {}", e))?;
+                }
+                reader.query_blind_index(&key, &keyword)
+            } else {
+                reader.search_blind(&keyword)
+            };
+
+            let elapsed = start.elapsed();
+            println!("✔ Search completed in {:.3} ms (Matched {} entries):", elapsed.as_secs_f64() * 1000.0, matching_ids.len());
+
+            for id in matching_ids {
+                if let Some(entry) = reader.get_entry(id) {
+                    let rel_path = reader.get_path(id).unwrap_or(&entry.name);
+                    println!("  ├─ Entry #{}: {} ({:.1} KB)", id, rel_path, entry.file_size as f64 / 1024.0);
+                } else {
+                    println!("  ├─ Entry #{} (Encrypted)", id);
+                }
+            }
+        }
+        Commands::Cbom { archive } => {
+            let file = std::fs::File::open(&archive)?;
+            let mut reader = uru_core::zur_core::ZurReader::open(file)?;
+            let cbom = reader.cbom()?;
+            let json = serde_json::to_string_pretty(&cbom)?;
+            println!("{}", json);
+        }
+        Commands::CloudInspect { url } => {
+            println!("🌐 [Cloud Direct] Connecting to remote endpoint: {}", url);
+            let start = Instant::now();
+            let mut reader = uru_vfs::HttpRangeReader::connect(&url)?;
+            let summary = reader.inspect_archive()?;
+            let elapsed = start.elapsed();
+
+            println!("✔ Remote Archive Inspected in {:.2} ms (Transferred only metadata):", elapsed.as_secs_f64() * 1000.0);
+            println!("  ├─ Endpoint: {}", summary.url);
+            println!("  ├─ Remote Size: {:.2} MB ({} bytes)", summary.total_size as f64 / (1024.0 * 1024.0), summary.total_size);
+            println!("  ├─ Total Entries: {}", summary.entry_count);
+            println!("  ├─ Uncompressed Content: {:.2} MB", summary.total_raw_bytes as f64 / (1024.0 * 1024.0));
+            println!("  ├─ Chunking Engine: {}", summary.cdc_profile);
+            println!("  ├─ Encrypted: {}", if summary.encrypted { "YES (XChaCha20-Poly1305 / ML-KEM)" } else { "NO (Plaintext blocks)" });
+            println!("  ├─ Homomorphic Seal (LtHash16): {}", if summary.has_lthash { "Present (O(1) verified)" } else { "None" });
+            println!("  ├─ Blind Index (SSE): {}", if summary.has_blind_index { "Active (Searchable)" } else { "None" });
+            println!("  └─ Vortex Columnar (FSST/ALP): {}", if summary.has_vortex_columnar { "Enabled (Transcoded)" } else { "None" });
+        }
+        Commands::CloudLs { url } => {
+            println!("🌐 [Cloud Direct] Hydrating remote index for: {}", url);
+            let mut reader = uru_vfs::HttpRangeReader::connect(&url)?;
+            let summary = reader.inspect_archive()?;
+
+            println!("Index of {}:", summary.url);
+            println!("{:<8} {:<12} {}", "TYPE", "SIZE", "PATH");
+            println!("{:-<8} {:-<12} {:-<40}", "", "", "");
+            for e in summary.entries {
+                let kind = if e.is_dir { "DIR" } else { "FILE" };
+                let sz_str = if e.is_dir { "-".to_string() } else { format!("{:.1} KB", e.size as f64 / 1024.0) };
+                println!("{:<8} {:<12} {}", kind, sz_str, e.path);
+            }
+        }
+        Commands::CloudCat { url, path, password, out } => {
+            println!("🌐 [Cloud Direct] Streaming file '{}' from: {}", path, url);
+            let start = Instant::now();
+            let mut reader = uru_vfs::HttpRangeReader::connect(&url)?;
+            let data = reader.fetch_file(&path, password.as_deref())?;
+            let elapsed = start.elapsed();
+
+            println!("✔ Retrieved {} bytes in {:.2} ms with zero full-archive download!", data.len(), elapsed.as_secs_f64() * 1000.0);
+            if let Some(out_path) = out {
+                std::fs::write(&out_path, &data)?;
+                println!("✔ Saved to: {}", out_path.display());
+            } else {
+                if let Ok(text) = std::str::from_utf8(&data) {
+                    println!("{}", text);
+                } else {
+                    println!("Binary data ({} bytes). Specify -o <out_file> to save.", data.len());
+                }
             }
         }
         Commands::View { target, entry, lines, all, cols } => {

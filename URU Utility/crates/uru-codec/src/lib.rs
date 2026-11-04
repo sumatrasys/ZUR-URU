@@ -10,6 +10,8 @@ pub mod numeric;
 pub mod prefilter;
 pub mod tensor;
 
+pub use prefilter::{detect_executable_arch, prefilter_decode, prefilter_encode, PrefilterArch};
+
 #[derive(Error, Debug)]
 pub enum CodecError {
     #[error("I/O error during compression/decompression: {0}")]

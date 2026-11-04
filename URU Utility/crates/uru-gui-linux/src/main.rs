@@ -61,6 +61,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     format_name: e.format_name.into(),
                     risk_level: e.risk_level.into(),
                     is_cloaked: e.is_cloaked,
+                    modified_str: e.modified_str.into(),
                 });
             }
             app.set_entries(ModelRc::from(table_model));
@@ -512,6 +513,139 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         }
                     }
                 }
+            }
+        });
+    }
+
+    // Select All
+    {
+        let app_weak = app.as_weak();
+        app.on_select_all_action(move || {
+            if let Some(app) = app_weak.upgrade() {
+                app.set_selected_index(0);
+                app.set_status_message("Item selected. Use arrow keys to navigate.".into());
+            }
+        });
+    }
+
+    // Deselect All
+    {
+        let app_weak = app.as_weak();
+        app.on_deselect_all_action(move || {
+            if let Some(app) = app_weak.upgrade() {
+                app.set_selected_index(-1);
+                app.set_status_message("Deselected.".into());
+            }
+        });
+    }
+
+    // Copy Path to Clipboard
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_copy_path_action(move || {
+            if let Some(app) = app_weak.upgrade() {
+                let idx = app.get_selected_index();
+                if idx >= 0 {
+                    let entries = controller.get_entries_in_current_dir();
+                    if let Some(item) = entries.get(idx as usize) {
+                        let path_to_copy = if !controller.is_archive_mode() {
+                            item.path.clone()
+                        } else {
+                            format!("{}:/{}", controller.get_current_archive_path().unwrap_or_default(), item.path)
+                        };
+
+                        if let Ok(mut cb) = arboard::Clipboard::new() {
+                            let _ = cb.set_text(&path_to_copy);
+                            app.set_status_message(format!("Copied to clipboard: {}", path_to_copy).into());
+                        } else {
+                            app.set_status_message(format!("Selected: {}", path_to_copy).into());
+                        }
+                    }
+                } else {
+                    let cur = controller.get_current_display_path();
+                    if let Ok(mut cb) = arboard::Clipboard::new() {
+                        let _ = cb.set_text(&cur);
+                        app.set_status_message(format!("Copied folder to clipboard: {}", cur).into());
+                    }
+                }
+            }
+        });
+    }
+
+    // Delete Selected Entry
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        let app_weak = app.as_weak();
+        app.on_delete_entry_action(move |idx| {
+            if let Some(app) = app_weak.upgrade() {
+                if idx >= 0 {
+                    let entries = controller.get_entries_in_current_dir();
+                    if let Some(item) = entries.get(idx as usize) {
+                        match controller.delete_entry(&item.path) {
+                            Ok(()) => {
+                                app.set_status_message(format!("Deleted: {}", item.name).into());
+                                app.set_selected_index(-1);
+                                refresh();
+                            }
+                            Err(e) => {
+                                app.set_status_message(format!("Delete error: {}", e).into());
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Column Sort Action
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        let app_weak = app.as_weak();
+        app.on_sort_by_action(move |col_id| {
+            let sort_col = match col_id {
+                1 => uru_app_state::SortColumn::Size,
+                2 => uru_app_state::SortColumn::Packed,
+                3 => uru_app_state::SortColumn::Modified,
+                4 => uru_app_state::SortColumn::Format,
+                _ => uru_app_state::SortColumn::Name,
+            };
+            controller.set_sort(sort_col);
+            let (_col, asc) = controller.get_sort();
+            if let Some(app) = app_weak.upgrade() {
+                app.set_sort_column(col_id);
+                app.set_sort_ascending(asc);
+                app.set_status_message(format!("Sorted by column {}.", col_id).into());
+            }
+            refresh();
+        });
+    }
+
+    // Quick Bookmarks Navigation
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        let app_weak = app.as_weak();
+        app.on_quick_bookmark(move |bm| {
+            let target_path = match bm.as_str() {
+                "home" => std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/")),
+                "desktop" => std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Desktop")).unwrap_or_else(|| PathBuf::from("/")),
+                "documents" => std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Documents")).unwrap_or_else(|| PathBuf::from("/")),
+                "downloads" => std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Downloads")).unwrap_or_else(|| PathBuf::from("/")),
+                _ => PathBuf::from("/"),
+            };
+
+            if target_path.exists() {
+                if controller.is_archive_mode() {
+                    controller.close_archive();
+                }
+                controller.open_local_directory(&target_path);
+                if let Some(app) = app_weak.upgrade() {
+                    app.set_status_message(format!("Navigated to {}", target_path.display()).into());
+                }
+                refresh();
             }
         });
     }

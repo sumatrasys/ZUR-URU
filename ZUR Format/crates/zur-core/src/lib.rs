@@ -6,17 +6,28 @@ pub mod crypto;
 pub mod error;
 pub mod erasure;
 pub mod fastcdc;
+pub mod vectorcdc;
+pub mod vortex;
 pub mod index;
+pub mod lthash;
+pub mod blind_index;
 pub mod reader;
 pub mod tensor;
 pub mod writer;
 
 pub use block::{BlockAccumulator, DEFAULT_MAX_BLOCK_RAW};
-pub use crypto::{derive_frame_nonce, derive_kek_argon2id, Ed25519Keypair, KeyslotsFrame, verify_signature_record};
+pub use crypto::{
+    derive_frame_nonce, derive_kek_argon2id, generate_cbom, Ed25519Keypair, HybridKeypair,
+    KeyslotsFrame, verify_signature_record,
+};
 pub use error::ZurError;
 pub use erasure::{AdditiveFftReedSolomon16, CauchyReedSolomon, CauchyReedSolomon16, GaloisField, GaloisField16};
-pub use fastcdc::{FastCdc, UltraCdc};
+pub use fastcdc::{FastCdc, UltraCdc, KeyedGearTable, GEAR_TABLE};
+pub use vectorcdc::{VectorCdc, VectorCdcArch};
+pub use vortex::{VortexCodec, FsstTable, AlpFloatColumn, VortexError};
 pub use index::ArchiveIndex;
+pub use lthash::LtHash16_1024;
+pub use blind_index::BlindIndex;
 pub use reader::ZurReader;
 pub use writer::ZurWriter;
 pub use zur_spec::AppIdentityRecord;
@@ -420,6 +431,285 @@ mod tests {
         assert_eq!(entry.attributes[0].1, vec![0]);
         assert_eq!(entry.attributes[1].0, "mesh.vertex_format");
         assert_eq!(entry.attributes[1].1, b"pos3_norm3_uv2".to_vec());
+    }
+
+    #[test]
+    fn test_zur_keyed_fastcdc_encrypted_archives_boundary_variation() {
+        // Generate a 512 KiB buffer using a full-period 64-bit LCG
+        let mut test_payload = Vec::with_capacity(512 * 1024);
+        let mut state = 0x123456789abcdef0u64;
+        for _ in 0..(512 * 1024) {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+            test_payload.push((state >> 33) as u8);
+        }
+
+        // Archive A encrypted with key A
+        let mut buf_a = Cursor::new(Vec::new());
+        {
+            let mut writer = ZurWriter::with_password(&mut buf_a, "VaultPassphrase-A-2026").unwrap();
+            writer.add_file(0, "blob.bin", 0o644, 0, &mut Cursor::new(&test_payload)).unwrap();
+            writer.finalize().unwrap();
+        }
+
+        // Archive B encrypted with key B
+        let mut buf_b = Cursor::new(Vec::new());
+        {
+            let mut writer = ZurWriter::with_password(&mut buf_b, "VaultPassphrase-B-9999").unwrap();
+            writer.add_file(0, "blob.bin", 0o644, 0, &mut Cursor::new(&test_payload)).unwrap();
+            writer.finalize().unwrap();
+        }
+
+        // Read and verify bit-exact decryption for both archives
+        let raw_a = buf_a.into_inner();
+        let mut reader_a = ZurReader::open(Cursor::new(&raw_a)).unwrap();
+        reader_a.unlock_with_password("VaultPassphrase-A-2026").unwrap();
+        let entry_a = reader_a.find_by_path("blob.bin").unwrap();
+        let mut restored_a = Vec::new();
+        reader_a.read_entry(&entry_a, &mut restored_a).unwrap();
+        assert_eq!(restored_a, test_payload);
+
+        let raw_b = buf_b.into_inner();
+        let mut reader_b = ZurReader::open(Cursor::new(&raw_b)).unwrap();
+        reader_b.unlock_with_password("VaultPassphrase-B-9999").unwrap();
+        let entry_b = reader_b.find_by_path("blob.bin").unwrap();
+        let mut restored_b = Vec::new();
+        reader_b.read_entry(&entry_b, &mut restored_b).unwrap();
+        assert_eq!(restored_b, test_payload);
+
+        // Verify that chunk lengths or partition extents differ between Archive A and Archive B
+        // due to distinct KeyedGearTables derived from their respective master keys
+        let chunk_lens_a: Vec<u32> = entry_a.extents.iter().map(|ext| match ext {
+            zur_spec::ExtentMapping::Chunk(desc) => desc.chunk_len,
+            _ => 0,
+        }).collect();
+        let chunk_lens_b: Vec<u32> = entry_b.extents.iter().map(|ext| match ext {
+            zur_spec::ExtentMapping::Chunk(desc) => desc.chunk_len,
+            _ => 0,
+        }).collect();
+
+        assert_ne!(
+            chunk_lens_a, chunk_lens_b,
+            "Encrypted archives under distinct keys must produce randomized chunk boundaries"
+        );
+    }
+
+    #[test]
+    fn test_zur_lthash_seal_verification_and_o1_mutation() {
+        let mut buffer = Cursor::new(Vec::new());
+
+        let doc1 = b"Scientific report draft #1 on homomorphic integrity seals.";
+        let doc2 = b"Hardware telemetry logs: thermal nominal, battery 98%.";
+        let doc3 = b"Post-quantum hybrid signature public key bundle.";
+
+        // 1. Create archive with LtHash homomorphic seal
+        {
+            let mut writer = ZurWriter::new(&mut buffer).unwrap();
+            let docs_id = writer.add_directory(0, "research", 0o755, 0).unwrap();
+            writer.add_file(docs_id, "paper.txt", 0o644, 0, &mut Cursor::new(doc1)).unwrap();
+            writer.add_file(docs_id, "telemetry.log", 0o644, 0, &mut Cursor::new(doc2)).unwrap();
+            writer.add_file(0, "root_key.bin", 0o644, 0, &mut Cursor::new(doc3)).unwrap();
+            writer.finalize().unwrap();
+        }
+
+        // 2. Open and verify LtHash seal
+        let raw = buffer.into_inner();
+        let reader = ZurReader::open(Cursor::new(&raw)).unwrap();
+        assert!(reader.lthash_seal().is_some(), "LtHash seal must be present in archive");
+        assert!(reader.verify_lthash().unwrap(), "LtHash seal must verify against indexed entries");
+
+        // 3. Demonstrate O(1) Homomorphic Mutation:
+        // Removing doc2 ("research/telemetry.log") and adding updated_doc2 ("research/telemetry.log")
+        // updates the seal without rehashing paper.txt or root_key.bin!
+        let updated_doc2 = b"Hardware telemetry logs: thermal THROTTLED, battery 45% (switched to AC).";
+        let doc2_hash = *blake3::hash(doc2).as_bytes();
+        let updated_doc2_hash = *blake3::hash(updated_doc2).as_bytes();
+
+        let mut mutated_seal = *reader.lthash_seal().unwrap();
+        // Remove old file element in O(1)
+        mutated_seal.remove_file_element("research/telemetry.log", doc2.len() as u64, &doc2_hash);
+        // Add updated file element in O(1)
+        mutated_seal.add_file_element("research/telemetry.log", updated_doc2.len() as u64, &updated_doc2_hash);
+
+        // Compute ground truth by computing independent LtHash over the new file set
+        let mut ground_truth = LtHash16_1024::new();
+        ground_truth.add_file_element("research/paper.txt", doc1.len() as u64, blake3::hash(doc1).as_bytes());
+        ground_truth.add_file_element("research/telemetry.log", updated_doc2.len() as u64, &updated_doc2_hash);
+        ground_truth.add_file_element("root_key.bin", doc3.len() as u64, blake3::hash(doc3).as_bytes());
+
+        assert_eq!(
+            mutated_seal, ground_truth,
+            "O(1) homomorphic subtraction and addition must match ground-truth full hash"
+        );
+        assert_eq!(mutated_seal.to_hex(), ground_truth.to_hex());
+    }
+
+    #[test]
+    fn test_zur_dual_anchor_salvage_recovery() {
+        let mut buffer = Cursor::new(Vec::new());
+
+        let file1_data = b"Ultra-reliable stream block 1: payload mission telemetry.";
+        let file2_data = b"Ultra-reliable stream block 2: geospatial coordinates.";
+
+        // 1. Create archive with dual anchor enabled
+        {
+            let mut writer = ZurWriter::new(&mut buffer)
+                .unwrap()
+                .with_dual_anchor(true);
+
+            writer.add_file(0, "mission.dat", 0o644, 0, &mut Cursor::new(file1_data)).unwrap();
+            writer.add_file(0, "coords.dat", 0o644, 0, &mut Cursor::new(file2_data)).unwrap();
+            writer.finalize().unwrap();
+        }
+
+        let raw = buffer.into_inner();
+        let total_size = raw.len();
+
+        // 2. Simulate catastrophic truncation: chop off the trailing 512 bytes
+        // (which destroys the 128-byte ZurFooter, index page table, and index pages)
+        let truncated_len = total_size.saturating_sub(512);
+        let truncated = &raw[..truncated_len];
+
+        // 3. Standard ZurReader::open must fail because the 128-byte footer is missing
+        let standard_open_res = ZurReader::open(Cursor::new(truncated));
+        assert!(standard_open_res.is_err(), "Standard open must fail on truncated footer");
+
+        // 4. ZurReader::open_salvage must successfully recover entries from journal stream
+        let mut salvage_reader = ZurReader::open_salvage(Cursor::new(truncated)).unwrap();
+        assert!(salvage_reader.find_by_path("mission.dat").is_some());
+        assert!(salvage_reader.find_by_path("coords.dat").is_some());
+
+        // 5. Extract and verify data integrity of recovered entries
+        let mission_entry = salvage_reader.find_by_path("mission.dat").unwrap();
+        let mut recovered_mission = Vec::new();
+        salvage_reader.read_entry(&mission_entry, &mut recovered_mission).unwrap();
+        assert_eq!(recovered_mission, file1_data);
+
+        let coords_entry = salvage_reader.find_by_path("coords.dat").unwrap();
+        let mut recovered_coords = Vec::new();
+        salvage_reader.read_entry(&coords_entry, &mut recovered_coords).unwrap();
+        assert_eq!(recovered_coords, file2_data);
+    }
+
+    #[test]
+    fn test_zur_blind_index_encrypted_search_and_cbom() {
+        let mut buffer = Cursor::new(Vec::new());
+        let password = "UltraSecureVaultPassword!2026";
+
+        let doc1 = b"Q3 corporate financial balance sheet and forecast model.";
+        let doc2 = b"Confidential employment agreement and non-disclosure terms.";
+        let doc3 = b"NIST FIPS 203 Post-Quantum ML-KEM cryptographic key engine.";
+
+        // 1. Create encrypted container with Blind Index enabled
+        {
+            let mut writer = ZurWriter::with_password(&mut buffer, password).unwrap();
+            let docs_id = writer.add_directory(0, "docs", 0o755, 0).unwrap();
+            let fin_id = writer.add_directory(docs_id, "financial", 0o755, 0).unwrap();
+            let legal_id = writer.add_directory(docs_id, "legal", 0o755, 0).unwrap();
+            let src_id = writer.add_directory(0, "src", 0o755, 0).unwrap();
+
+            writer.add_file(fin_id, "q3_forecast.xlsx", 0o644, 0, &mut Cursor::new(doc1)).unwrap();
+            writer.add_file(legal_id, "employment_agreement.pdf", 0o644, 0, &mut Cursor::new(doc2)).unwrap();
+            writer.add_file(src_id, "mlkem_engine.rs", 0o644, 0, &mut Cursor::new(doc3)).unwrap();
+            writer.finalize().unwrap();
+        }
+
+        let raw = buffer.into_inner();
+
+        // 2. Client unlocks archive and performs search
+        let mut reader = ZurReader::open_with_password(Cursor::new(&raw), password).unwrap();
+        assert!(reader.blind_index().is_some(), "Blind index record must be present");
+
+        // Query token "forecast" matches specific file
+        let res_forecast = reader.search_blind("forecast");
+        assert_eq!(res_forecast.len(), 1);
+        let fin_entry = reader.get_entry(res_forecast[0]).unwrap();
+        assert_eq!(fin_entry.name, "q3_forecast.xlsx");
+
+        // Query token "financial" matches both directory and child file
+        let res_fin = reader.search_blind("financial");
+        assert_eq!(res_fin.len(), 2);
+        assert!(res_fin.contains(&fin_entry.entry_id));
+
+        let res_legal = reader.search_blind("agreement");
+        assert_eq!(res_legal.len(), 1);
+        let legal_entry = reader.get_entry(res_legal[0]).unwrap();
+        assert_eq!(legal_entry.name, "employment_agreement.pdf");
+
+        let res_mlkem = reader.search_blind("mlkem");
+        assert_eq!(res_mlkem.len(), 1);
+        let mlkem_entry = reader.get_entry(res_mlkem[0]).unwrap();
+        assert_eq!(mlkem_entry.name, "mlkem_engine.rs");
+
+        // 3. Untrusted Delegated Search without Password:
+        // A cloud worker given ONLY the 32-byte search trapdoor key can query matching entries
+        // without obtaining master password or payload decryption capability.
+        let search_key = reader.derive_search_key().unwrap();
+        let unauthenticated_reader = ZurReader::open(Cursor::new(&raw)).unwrap();
+        let delegated_matches = unauthenticated_reader.query_blind_index(&search_key, "agreement");
+        assert_eq!(delegated_matches.len(), 1);
+        assert_eq!(delegated_matches[0], legal_entry.entry_id);
+
+        // 4. Verify Cryptographic Bill of Materials (CBOM)
+        let cbom = reader.cbom().unwrap();
+        assert_eq!(cbom.spec_version, "ZUR-0.4.2");
+        assert!(cbom.blind_index_enabled);
+        assert!(cbom.homomorphic_seal.is_some());
+        assert!(cbom.symmetric_cipher.contains("XChaCha20-Poly1305"));
+    }
+
+    #[test]
+    fn test_zur_vectorcdc_simd_archive_roundtrip() {
+        let mut buffer = Cursor::new(Vec::new());
+
+        // Create archive with VectorCDC profile
+        let mut writer = ZurWriter::new(&mut buffer)
+            .unwrap()
+            .with_cdc_profile(zur_spec::cdc_profiles::VECTORCDC_SIMD);
+
+        assert_eq!(writer.cdc_profile(), zur_spec::cdc_profiles::VECTORCDC_SIMD);
+
+        let data1 = b"VectorCDC Stream SIMD Chunking: High-performance 25-40 GB/s NVMe ingestion!".repeat(100);
+        let data2 = b"VectorCDC Stream SIMD Chunking: High-performance 25-40 GB/s NVMe ingestion!".repeat(100);
+
+        writer.add_file(0, "vec1.bin", 0o644, 0, &mut Cursor::new(&data1)).unwrap();
+        writer.add_file(0, "vec2.bin", 0o644, 0, &mut Cursor::new(&data2)).unwrap();
+        writer.finalize().unwrap();
+
+        let raw = buffer.into_inner();
+        let mut reader = ZurReader::open(Cursor::new(&raw)).unwrap();
+        assert_eq!(reader.cdc_profile(), zur_spec::cdc_profiles::VECTORCDC_SIMD);
+
+        // Verify deduplication occurred
+        assert_eq!(reader.index().chunk_cache.len(), 1);
+
+        let mut out1 = Vec::new();
+        let entry1 = reader.find_by_path("vec1.bin").unwrap();
+        reader.read_entry(&entry1, &mut out1).unwrap();
+        assert_eq!(out1, data1);
+    }
+
+    #[test]
+    fn test_zur_vortex_columnar_tabular_roundtrip() {
+        let mut buffer = Cursor::new(Vec::new());
+
+        let mut writer = ZurWriter::new(&mut buffer)
+            .unwrap()
+            .with_vortex_columnar(true);
+
+        let csv_data = b"id,dept,salary,bonus,hire_date\n101,Engineering,150000.50,15000.25,2021-01-15\n102,Engineering,165000.00,16500.00,2021-03-20\n103,Marketing,110000.75,11000.50,2022-05-10\n104,Engineering,180000.00,18000.00,2020-11-01\n".repeat(50);
+
+        writer.add_file(0, "payroll.csv", 0o644, 0, &mut Cursor::new(&csv_data)).unwrap();
+        writer.finalize().unwrap();
+
+        let raw = buffer.into_inner();
+        let mut reader = ZurReader::open(Cursor::new(&raw)).unwrap();
+
+        let entry = reader.find_by_path("payroll.csv").unwrap();
+        let mut extracted = Vec::new();
+        let bytes_read = reader.read_entry(&entry, &mut extracted).unwrap();
+
+        assert_eq!(bytes_read, csv_data.len() as u64);
+        assert_eq!(extracted, csv_data);
     }
 }
 

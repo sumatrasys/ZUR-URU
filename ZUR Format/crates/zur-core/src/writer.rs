@@ -3,18 +3,21 @@
 
 use crate::block::BlockAccumulator;
 use crate::error::ZurError;
-use crate::fastcdc::FastCdc;
+use crate::fastcdc::{FastCdc, KeyedGearTable};
+use crate::vectorcdc::VectorCdc;
 use crate::index::ArchiveIndex;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, Write};
 use std::path::Path;
 use zur_spec::{
-    entry_types, frame_types, AppIdentityRecord, ChunkDescriptor, EntryRecord, ExtentMapping, FrameInnerHeader,
-    FrameOuterHeader, ZurFooter, ZurHeader, FOOTER_MAGIC,
+    entry_types, frame_types, AppIdentityRecord, CheckpointRecord, ChunkDescriptor, EntryRecord, ExtentMapping,
+    FrameInnerHeader, FrameOuterHeader, ZurFooter, ZurHeader, FOOTER_MAGIC,
 };
 
 use crate::erasure::{AdditiveFftReedSolomon16, CauchyReedSolomon};
+use crate::lthash::LtHash16_1024;
+use crate::blind_index::BlindIndex;
 
 enum PendingExtent {
     Resolved(ChunkDescriptor),
@@ -47,7 +50,16 @@ pub struct ZurWriter<W: Write + Seek> {
     parity_group_blocks: Vec<(u64, Vec<u8>)>,
     current_group_id: u32,
     master_key: Option<[u8; 32]>,
+    gear_table: Option<KeyedGearTable>,
     signing_key: Option<ed25519_dalek::SigningKey>,
+    header: ZurHeader,
+    lthash: Option<LtHash16_1024>,
+    dir_paths: HashMap<u64, String>,
+    entry_paths: Vec<(u64, String)>,
+    blind_index: bool,
+    dual_anchor: bool,
+    last_block_offset: u64,
+    checkpoint_seq: u64,
 }
 
 impl<W: Write + Seek> ZurWriter<W> {
@@ -116,6 +128,9 @@ impl<W: Write + Seek> ZurWriter<W> {
         } else {
             None
         };
+
+        // Enable LtHash incremental homomorphic seal and Blind Index by default in v0.4.0+
+        header.optional_features |= zur_spec::features::FEAT_LTHASH_SEAL | zur_spec::features::FEAT_BLIND_INDEX;
 
         header.write_to(&mut writer)?;
         let mut seq = 1u64;
@@ -193,6 +208,9 @@ impl<W: Write + Seek> ZurWriter<W> {
             writer.write_all(&blake3_hash)?;
         }
 
+        let mut dir_paths = HashMap::new();
+        dir_paths.insert(0u64, String::new());
+
         Ok(Self {
             writer,
             seq,
@@ -205,8 +223,17 @@ impl<W: Write + Seek> ZurWriter<W> {
             parity_percent,
             parity_group_blocks: Vec::new(),
             current_group_id: 1,
+            gear_table: master_key.as_ref().map(KeyedGearTable::from_key),
             master_key,
             signing_key: None,
+            header,
+            lthash: Some(LtHash16_1024::new()),
+            dir_paths,
+            entry_paths: Vec::new(),
+            blind_index: true,
+            dual_anchor: false,
+            last_block_offset: 0,
+            checkpoint_seq: 0,
         })
     }
 
@@ -220,6 +247,142 @@ impl<W: Write + Seek> ZurWriter<W> {
 
     pub fn set_tensor_hint(&mut self, elem_size: Option<usize>) {
         self.accumulator.set_tensor_hint(elem_size);
+    }
+
+    pub fn with_lthash_seal(mut self, enabled: bool) -> Self {
+        self.set_lthash_seal(enabled);
+        self
+    }
+
+    pub fn set_lthash_seal(&mut self, enabled: bool) {
+        if enabled {
+            self.header.optional_features |= zur_spec::features::FEAT_LTHASH_SEAL;
+            if self.lthash.is_none() {
+                self.lthash = Some(LtHash16_1024::new());
+            }
+        } else {
+            self.header.optional_features &= !zur_spec::features::FEAT_LTHASH_SEAL;
+            self.lthash = None;
+        }
+        let _ = self.rewrite_header();
+    }
+
+    pub fn with_blind_index(mut self, enabled: bool) -> Self {
+        self.set_blind_index(enabled);
+        self
+    }
+
+    pub fn set_blind_index(&mut self, enabled: bool) {
+        self.blind_index = enabled;
+        if enabled {
+            self.header.optional_features |= zur_spec::features::FEAT_BLIND_INDEX;
+        } else {
+            self.header.optional_features &= !zur_spec::features::FEAT_BLIND_INDEX;
+        }
+        let _ = self.rewrite_header();
+    }
+
+    pub fn with_cdc_profile(mut self, profile: u8) -> Self {
+        self.set_cdc_profile(profile);
+        self
+    }
+
+    pub fn set_cdc_profile(&mut self, profile: u8) {
+        self.header.cdc_params = profile;
+        let _ = self.rewrite_header();
+    }
+
+    pub fn cdc_profile(&self) -> u8 {
+        self.header.cdc_params
+    }
+
+    pub fn with_dual_anchor(mut self, enabled: bool) -> Self {
+        self.set_dual_anchor(enabled);
+        self
+    }
+
+    pub fn set_dual_anchor(&mut self, enabled: bool) {
+        self.dual_anchor = enabled;
+        if enabled {
+            self.header.optional_features |= zur_spec::features::FEAT_DUAL_ANCHOR;
+        } else {
+            self.header.optional_features &= !zur_spec::features::FEAT_DUAL_ANCHOR;
+        }
+        let _ = self.rewrite_header();
+    }
+
+    pub fn with_vortex_columnar(mut self, enabled: bool) -> Self {
+        self.set_vortex_columnar(enabled);
+        self
+    }
+
+    pub fn set_vortex_columnar(&mut self, enabled: bool) {
+        if enabled {
+            self.header.optional_features |= zur_spec::features::FEAT_VORTEX_COLUMNAR;
+        } else {
+            self.header.optional_features &= !zur_spec::features::FEAT_VORTEX_COLUMNAR;
+        }
+        let _ = self.rewrite_header();
+    }
+
+    fn rewrite_header(&mut self) -> Result<(), ZurError> {
+        let cur_pos = self.writer.stream_position()?;
+        self.writer.seek(std::io::SeekFrom::Start(0))?;
+        self.header.write_to(&mut self.writer)?;
+        self.writer.seek(std::io::SeekFrom::Start(cur_pos))?;
+        Ok(())
+    }
+
+    /// Emits a self-synchronizing CHECKPOINT_SYNC frame (0x0A) for dual-anchor stream recovery
+    pub fn emit_checkpoint(&mut self) -> Result<(), ZurError> {
+        let lthash_digest = if let Some(ref lt) = self.lthash {
+            *blake3::hash(&lt.to_bytes()).as_bytes()
+        } else {
+            [0u8; 32]
+        };
+
+        let cp = CheckpointRecord {
+            checkpoint_seq: self.checkpoint_seq,
+            entry_count: self.index.entries.len() as u64 + self.pending_entries.len() as u64,
+            total_raw_bytes: self.total_raw_bytes,
+            last_block_offset: self.last_block_offset,
+            lthash_digest,
+            timestamp_sec: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0),
+        };
+        self.checkpoint_seq += 1;
+
+        let mut payload = Vec::with_capacity(72);
+        cp.write_to(&mut payload)?;
+
+        let inner = FrameInnerHeader {
+            frame_type: frame_types::CHECKPOINT_SYNC,
+            flags: 0,
+            codec: zur_spec::codecs::STORE,
+            raw_len: payload.len() as u32,
+            aux: self.checkpoint_seq as u32,
+            reserved: 0,
+        };
+        let mut inner_bytes = Vec::with_capacity(16);
+        inner.write_to(&mut inner_bytes)?;
+
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(&inner_bytes);
+        hasher.update(&payload);
+        let blake3_hash = *hasher.finalize().as_bytes();
+
+        let stored_len = (inner_bytes.len() + payload.len() + blake3_hash.len()) as u32;
+        let outer = FrameOuterHeader::new(stored_len, self.seq);
+        self.seq += 1;
+
+        outer.write_to(&mut self.writer)?;
+        self.writer.write_all(&inner_bytes)?;
+        self.writer.write_all(&payload)?;
+        self.writer.write_all(&blake3_hash)?;
+
+        Ok(())
     }
 
     pub fn with_signing_key(mut self, key: ed25519_dalek::SigningKey) -> Self {
@@ -240,6 +403,13 @@ impl<W: Write + Seek> ZurWriter<W> {
         mtime_nanos: i64,
     ) -> Result<u64, ZurError> {
         let entry_id = self.index.allocate_id();
+        let full_path = match self.dir_paths.get(&parent_id) {
+            Some(p) if !p.is_empty() => format!("{}/{}", p, name),
+            _ => name.to_string(),
+        };
+        self.dir_paths.insert(entry_id, full_path.clone());
+        self.entry_paths.push((entry_id, full_path));
+
         let entry = EntryRecord {
             entry_id,
             parent_id,
@@ -287,10 +457,28 @@ impl<W: Write + Seek> ZurWriter<W> {
         let file_size = content.len() as u64;
         let file_blake3 = *blake3::hash(&content).as_bytes();
 
+        let full_path = match self.dir_paths.get(&parent_id) {
+            Some(p) if !p.is_empty() => format!("{}/{}", p, name),
+            _ => name.to_string(),
+        };
+        if let Some(ref mut lt) = self.lthash {
+            lt.add_file_element(&full_path, file_size, &file_blake3);
+        }
+
         let mut extents = Vec::new();
 
         if !content.is_empty() {
-            let chunks: Vec<_> = FastCdc::new(&content).collect();
+            let chunks: Vec<_> = if self.header.cdc_params == zur_spec::cdc_profiles::VECTORCDC_SIMD {
+                match &self.gear_table {
+                    Some(gt) => VectorCdc::chunk_all_keyed(&content, gt),
+                    None => VectorCdc::chunk_all(&content),
+                }
+            } else {
+                match &self.gear_table {
+                    Some(gt) => FastCdc::with_gear_table(&content, gt.as_ref()).collect(),
+                    None => FastCdc::new(&content).collect(),
+                }
+            };
             for c in chunks {
                 let chunk_data = &content[c.offset..c.offset + c.length];
                 let chunk_id = *blake3::hash(chunk_data).as_bytes();
@@ -320,6 +508,7 @@ impl<W: Write + Seek> ZurWriter<W> {
         }
 
         let entry_id = self.index.allocate_id();
+        self.entry_paths.push((entry_id, full_path));
         self.pending_entries.push(PendingEntry {
             entry_id,
             parent_id,
@@ -407,6 +596,11 @@ impl<W: Write + Seek> ZurWriter<W> {
                 if self.parity_group_blocks.len() >= 8 {
                     self.emit_parity_shards()?;
                 }
+            }
+
+            self.last_block_offset = frame_offset;
+            if self.dual_anchor {
+                self.emit_checkpoint()?;
             }
         }
 
@@ -576,6 +770,79 @@ impl<W: Write + Seek> ZurWriter<W> {
         root_hasher.update(&self.total_raw_bytes.to_le_bytes());
         root_hasher.update(&(self.index.entries.len() as u64).to_le_bytes());
         let root_hash = *root_hasher.finalize().as_bytes();
+
+        if self.dual_anchor {
+            self.emit_checkpoint()?;
+        }
+
+        if let Some(ref lt) = self.lthash {
+            let payload = lt.to_bytes();
+            let inner = FrameInnerHeader {
+                frame_type: frame_types::LTHASH_SEAL,
+                flags: 0,
+                codec: zur_spec::codecs::STORE,
+                raw_len: payload.len() as u32,
+                aux: 0,
+                reserved: 0,
+            };
+            let mut inner_bytes = Vec::with_capacity(16);
+            inner.write_to(&mut inner_bytes)?;
+
+            let mut hasher = blake3::Hasher::new();
+            hasher.update(&inner_bytes);
+            hasher.update(&payload);
+            let blake3_hash = *hasher.finalize().as_bytes();
+
+            let stored_len = (inner_bytes.len() + payload.len() + blake3_hash.len()) as u32;
+            let outer = FrameOuterHeader::new(stored_len, self.seq);
+            self.seq += 1;
+
+            outer.write_to(&mut self.writer)?;
+            self.writer.write_all(&inner_bytes)?;
+            self.writer.write_all(&payload)?;
+            self.writer.write_all(&blake3_hash)?;
+        }
+
+        if self.blind_index && !self.entry_paths.is_empty() {
+            let search_key = match &self.master_key {
+                Some(mk) => BlindIndex::derive_search_key(mk),
+                None => BlindIndex::derive_search_key(&[0u8; 32]),
+            };
+            let salt: [u8; 16] = rand::random();
+            let entry_refs: Vec<(u64, &str)> = self
+                .entry_paths
+                .iter()
+                .map(|(id, p)| (*id, p.as_str()))
+                .collect();
+            let blind_record = BlindIndex::build_record(&entry_refs, &search_key, salt);
+            let mut payload = Vec::new();
+            blind_record.write_to(&mut payload)?;
+
+            let inner = FrameInnerHeader {
+                frame_type: frame_types::BLIND_INDEX,
+                flags: 0,
+                codec: zur_spec::codecs::STORE,
+                raw_len: payload.len() as u32,
+                aux: 0,
+                reserved: 0,
+            };
+            let mut inner_bytes = Vec::with_capacity(16);
+            inner.write_to(&mut inner_bytes)?;
+
+            let mut hasher = blake3::Hasher::new();
+            hasher.update(&inner_bytes);
+            hasher.update(&payload);
+            let blake3_hash = *hasher.finalize().as_bytes();
+
+            let stored_len = (inner_bytes.len() + payload.len() + blake3_hash.len()) as u32;
+            let outer = FrameOuterHeader::new(stored_len, self.seq);
+            self.seq += 1;
+
+            outer.write_to(&mut self.writer)?;
+            self.writer.write_all(&inner_bytes)?;
+            self.writer.write_all(&payload)?;
+            self.writer.write_all(&blake3_hash)?;
+        }
 
         if let Some(ref sk) = self.signing_key {
             let keypair = crate::crypto::Ed25519Keypair {

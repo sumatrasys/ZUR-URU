@@ -31,7 +31,7 @@ Legacy archive formats—**ZIP** (1989), **TAR** (1979), and **7z** (1999)—wer
 The **`.zur`** container bridges high-density compression with cloud-native random access, mathematical resilience, and zero-trust security:
 1. **Stream-Writeable & Range-Readable:** Single-pass streaming writers never need to seek backwards. Cloud clients can mount and query remote multi-terabyte archives using two HTTP range requests (footer, then index pages).
 2. **Decoupled Chunking & Compression:** Decouples the **deduplication unit** (FastCDC variable chunks, 16–64 KiB) from the **compression unit** (macro-blocks, default 4 MiB) to achieve maximal dictionary match rates without sacrificing random access.
-3. **Deterministic Verification:** Every frame carries a 256-bit BLAKE3 hash. The tail footer anchors the root of a Merkle tree over all data frames, providing cryptographic immutability.
+3. **Deterministic Verification:** Frame transport integrity is verified via Castagnoli CRC32-C in the outer header (`FrameOuterHeader`), while individual chunk and macro-block cryptographic integrity is authenticated via 256-bit BLAKE3 digests indexed in the `PAGE_TABLE` (Frame Type `0x06`) and anchored by the Merkle root in the tail footer (`ZurFooter`).
 4. **Systematic Forward Error Correction:** Cauchy Reed-Solomon parity shards allow exact recovery of missing or bitrot-damaged chunks directly in place.
 
 ---
@@ -171,8 +171,8 @@ To achieve deduplication across files without solid block extraction penalties, 
 graph LR
     Input[Input Data Stream] --> Rolling[Gear Hash Rolling Window]
     Rolling --> CheckSmall{Offset < 48 KiB?}
-    CheckSmall -->|Yes| MaskSmall[Evaluate MASK_SMALL: 15-bit]
-    CheckSmall -->|No| MaskLarge[Evaluate MASK_LARGE: 17-bit]
+    CheckSmall -->|Yes| MaskSmall[Evaluate MASK_SMALL: 17-bit Strict]
+    CheckSmall -->|No| MaskLarge[Evaluate MASK_LARGE: 15-bit Relaxed]
     MaskSmall --> Match{Hash matches mask?}
     MaskLarge --> Match
     Match -->|Yes or Reached 1 MiB| Cut[Emit Chunk Boundary]
@@ -184,13 +184,17 @@ graph LR
     Dedup -->|No| Pack[Pack Chunk into Macro-Block]
 ```
 
-### FastCDC Parameters
+### FastCDC Parameters & Normalization
+According to the FastCDC specification (Xia et al., USENIX ATC '16), normalized chunking applies asymmetric boundary masks:
+1. **Sub-average region (`MIN_CHUNK_SIZE` .. `AVG_CHUNK_SIZE`):** Evaluates a stricter mask (`MASK_SMALL`, 17 bits) with cut probability $1/2^{17}$, suppressing premature chunk fragmentation.
+2. **Post-average region (`AVG_CHUNK_SIZE` .. `MAX_CHUNK_SIZE`):** Evaluates a relaxed mask (`MASK_LARGE`, 15 bits) with cut probability $1/2^{15}$, encouraging boundaries to form before hitting the hard 1 MiB ceiling.
+
 * **`MIN_CHUNK_SIZE`:** 16,384 bytes (16 KiB). No boundary can occur before this threshold.
 * **`AVG_CHUNK_SIZE`:** 65,536 bytes (64 KiB). Statistical target chunk size.
 * **`MAX_CHUNK_SIZE`:** 1,048,576 bytes (1 MiB). Forced boundary if no pattern matches.
-* **`MASK_SMALL`:** `0x0000_7FFF` (15 bits, target $2^{15} = 32$ KiB).
-* **`MASK_LARGE`:** `0x0001_FFFF` (17 bits, target $2^{17} = 128$ KiB).
-* **Gear Table:** 256 pre-computed 64-bit pseudo-random values.
+* **`MASK_SMALL` (Strict / Sub-average):** `0x0001_FFFF` (17 bits, cut probability $1/2^{17}$).
+* **`MASK_LARGE` (Relaxed / Post-average):** `0x0000_7FFF` (15 bits, cut probability $1/2^{15}$).
+* **Gear Table:** 256 pre-computed 64-bit pseudo-random values (keyed via BLAKE3-KDF when archive encryption is enabled to prevent chunk boundary leakage).
 
 ---
 

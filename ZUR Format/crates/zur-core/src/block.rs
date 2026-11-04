@@ -106,6 +106,18 @@ impl BlockAccumulator {
             }
         }
 
+        // If columnar/tabular candidate is detected, test Vortex Columnar + Zstd
+        if crate::vortex::VortexCodec::is_tabular_candidate(&self.raw_buffer) {
+            if let Ok(transformed) = crate::vortex::VortexCodec::compress_tabular(&self.raw_buffer) {
+                if let Ok(vortex_zstd) = zstd::encode_all(&transformed[..], self.compression_level) {
+                    if vortex_zstd.len() < best_compressed.len() {
+                        best_compressed = vortex_zstd;
+                        best_codec = codecs::VORTEX_COLUMNAR;
+                    }
+                }
+            }
+        }
+
         let (codec, mut payload) = if best_compressed.len() < self.raw_buffer.len() {
             (best_codec, best_compressed)
         } else {
@@ -222,6 +234,12 @@ pub fn decompress_block_body_with_key(
             .map_err(|e| ZurError::Codec(format!("Zstd decompression failed: {}", e)))?,
         codecs::FLOAT_SPLIT => crate::tensor::decompress_floats_split_zstd(payload, inner.raw_len as usize)?,
         codecs::BITSHUFFLE_ZSTD => crate::tensor::decompress_bitshuffle_zstd(payload, inner.raw_len as usize)?,
+        codecs::VORTEX_COLUMNAR => {
+            let zstd_decoded = zstd::decode_all(payload)
+                .map_err(|e| ZurError::Codec(format!("Vortex Zstd decompress failed: {}", e)))?;
+            crate::vortex::VortexCodec::decompress_tabular(&zstd_decoded)
+                .map_err(|e| ZurError::Codec(format!("Vortex columnar decompress failed: {}", e)))?
+        }
         other => {
             return Err(ZurError::Codec(format!("Unsupported codec ID: {}", other)));
         }

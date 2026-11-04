@@ -343,6 +343,10 @@ namespace UruApp.Models
                 catch { }
             }
 
+            // Explicitly purge AllFilesystemObjects handlers so .lnk shortcuts and taskbar jump lists are never intercepted
+            try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\AllFilesystemObjects\shellex\ContextMenuHandlers\UruShellExt", false); } catch { }
+            try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\AllFilesystemObjects\shellex\ContextMenuHandlers\URU", false); } catch { }
+
             if (!IntegrateShell)
             {
                 // Unregister COM In-Process Shell Extension

@@ -1053,7 +1053,7 @@ mod tests {
     fn test_uru_version() {
         let v = uru_version();
         let s = unsafe { CStr::from_ptr(v).to_str().unwrap() };
-        assert_eq!(s, "0.3.0");
+        assert_eq!(s, env!("CARGO_PKG_VERSION"));
     }
 
     #[test]

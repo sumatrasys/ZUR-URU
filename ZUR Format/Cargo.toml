@@ -6,7 +6,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.2-beta"
 edition = "2021"
 # Project Architect & Contact: https://github.com/saleesh4u
 authors = ["Saleesh <https://github.com/saleesh4u>"]
@@ -28,4 +28,11 @@ argon2 = "0.5"
 ed25519-dalek = { version = "2.1", features = ["rand_core", "serde"] }
 rand = "0.8"
 ml-kem = "0.3"
+ml-dsa = "0.1.2"
 x25519-dalek = { version = "2.0", features = ["static_secrets"] }
+
+[profile.dev]
+debug = 1
+
+[profile.test]
+debug = 1

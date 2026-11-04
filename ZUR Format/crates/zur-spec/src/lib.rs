@@ -394,7 +394,17 @@ pub mod frame_types {
     pub const CHECKPOINT_SYNC: u8 = 0x0A;
     /// Incremental Homomorphic Seal Frame (LtHash16_1024)
     pub const LTHASH_SEAL: u8 = 0x0B;
+    /// Searchable Symmetric Encryption (Blind Index) Frame
+    pub const BLIND_INDEX: u8 = 0x0C;
+    /// Vortex Columnar Tabular Stream Frame (FSST / ALP)
+    pub const VORTEX_COLUMNAR: u8 = 0x0D;
     pub const PAD: u8 = 0x7F;
+}
+
+pub mod cdc_profiles {
+    pub const FASTCDC_STANDARD: u8 = 0x01;
+    pub const VECTORCDC_SIMD: u8 = 0x02; // USENIX FAST 2025 VectorCDC SIMD engine (25-40 GB/s)
+    pub const ULTRACDC_JUMPING: u8 = 0x03; // UltraCDC zero-run jumping
 }
 
 /// Dynamic Brand / Application Identity Record
@@ -526,6 +536,7 @@ pub mod features {
     pub const FEAT_CHECKPOINTS: u64 = 1 << 6; // Periodic self-synchronizing checkpoint frames
     pub const FEAT_VORTEX_COLUMNAR: u64 = 1 << 7; // Vortex (FSST / ALP) columnar tabular streams
     pub const FEAT_INSTRUCTION_PREFILTER: u64 = 1 << 8; // Executable instruction normalization pre-filter
+    pub const FEAT_BLIND_INDEX: u64 = 1 << 9; // Searchable Symmetric Encryption (Blind Index)
 }
 
 pub mod enc_suites {
@@ -576,6 +587,111 @@ impl SignatureRecord {
     }
 }
 
+/// Checkpoint synchronization record for dual-anchor stream recovery (USENIX FAST spec)
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct CheckpointRecord {
+    pub checkpoint_seq: u64,
+    pub entry_count: u64,
+    pub total_raw_bytes: u64,
+    pub last_block_offset: u64,
+    pub lthash_digest: [u8; 32],
+    pub timestamp_sec: u64,
+}
+
+impl CheckpointRecord {
+    pub fn write_to<W: Write>(&self, w: &mut W) -> Result<(), SpecError> {
+        w.write_u64::<LittleEndian>(self.checkpoint_seq)?;
+        w.write_u64::<LittleEndian>(self.entry_count)?;
+        w.write_u64::<LittleEndian>(self.total_raw_bytes)?;
+        w.write_u64::<LittleEndian>(self.last_block_offset)?;
+        w.write_all(&self.lthash_digest)?;
+        w.write_u64::<LittleEndian>(self.timestamp_sec)?;
+        Ok(())
+    }
+
+    pub fn read_from<R: Read>(r: &mut R) -> Result<Self, SpecError> {
+        let checkpoint_seq = r.read_u64::<LittleEndian>()?;
+        let entry_count = r.read_u64::<LittleEndian>()?;
+        let total_raw_bytes = r.read_u64::<LittleEndian>()?;
+        let last_block_offset = r.read_u64::<LittleEndian>()?;
+        let mut lthash_digest = [0u8; 32];
+        r.read_exact(&mut lthash_digest)?;
+        let timestamp_sec = r.read_u64::<LittleEndian>()?;
+        Ok(Self {
+            checkpoint_seq,
+            entry_count,
+            total_raw_bytes,
+            last_block_offset,
+            lthash_digest,
+            timestamp_sec,
+        })
+    }
+}
+
+/// Individual Bloom filter entry in the Searchable Symmetric Encryption (Blind Index) frame
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct BlindIndexEntry {
+    pub entry_id: u64,
+    /// 256-bit Bloom filter representing tokenized path and metadata keywords
+    pub bloom_filter: [u64; 4],
+}
+
+/// Searchable Symmetric Encryption (Blind Index) Record
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct BlindIndexRecord {
+    pub salt: [u8; 16],
+    pub entries: Vec<BlindIndexEntry>,
+}
+
+impl BlindIndexRecord {
+    pub fn write_to<W: Write>(&self, w: &mut W) -> Result<(), SpecError> {
+        w.write_all(&self.salt)?;
+        w.write_u32::<LittleEndian>(self.entries.len() as u32)?;
+        for e in &self.entries {
+            w.write_u64::<LittleEndian>(e.entry_id)?;
+            w.write_u64::<LittleEndian>(e.bloom_filter[0])?;
+            w.write_u64::<LittleEndian>(e.bloom_filter[1])?;
+            w.write_u64::<LittleEndian>(e.bloom_filter[2])?;
+            w.write_u64::<LittleEndian>(e.bloom_filter[3])?;
+        }
+        Ok(())
+    }
+
+    pub fn read_from<R: Read>(r: &mut R) -> Result<Self, SpecError> {
+        let mut salt = [0u8; 16];
+        r.read_exact(&mut salt)?;
+        let count = r.read_u32::<LittleEndian>()? as usize;
+        let mut entries = Vec::with_capacity(count);
+        for _ in 0..count {
+            let entry_id = r.read_u64::<LittleEndian>()?;
+            let b0 = r.read_u64::<LittleEndian>()?;
+            let b1 = r.read_u64::<LittleEndian>()?;
+            let b2 = r.read_u64::<LittleEndian>()?;
+            let b3 = r.read_u64::<LittleEndian>()?;
+            entries.push(BlindIndexEntry {
+                entry_id,
+                bloom_filter: [b0, b1, b2, b3],
+            });
+        }
+        Ok(Self { salt, entries })
+    }
+}
+
+/// Cryptographic Bill of Materials (CBOM) record (NIST SP 800-218 / CycloneDX compliant)
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct CryptographicBillOfMaterials {
+    pub spec_version: String,
+    pub container_uuid: String,
+    pub symmetric_cipher: String,
+    pub key_encapsulation: String,
+    pub signature_algorithms: Vec<String>,
+    pub hashing_algorithms: Vec<String>,
+    pub homomorphic_seal: Option<String>,
+    pub post_quantum_ready: bool,
+    pub quantum_security_bits: u16,
+    pub blind_index_enabled: bool,
+}
+
 pub mod codecs {
     pub const STORE: u16 = 0x00;
     pub const ZSTD: u16 = 0x01;
@@ -584,6 +700,7 @@ pub mod codecs {
     pub const LZMA2: u16 = 0x04;
     pub const FLOAT_SPLIT: u16 = 0x05;
     pub const BITSHUFFLE_ZSTD: u16 = 0x06;
+    pub const VORTEX_COLUMNAR: u16 = 0x07; // FSST / ALP columnar tabular codec
 }
 
 pub mod entry_types {

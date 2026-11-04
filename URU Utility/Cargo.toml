@@ -19,7 +19,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.2-beta"
 edition = "2021"
 # Project Architect & Contact: https://github.com/saleesh4u
 authors = ["Saleesh <https://github.com/saleesh4u>"]
@@ -78,3 +78,9 @@ uru-plugin-abi = { path = "crates/uru-plugin-abi" }
 uru-manifest = { path = "crates/uru-manifest" }
 uru-pronom = { path = "crates/uru-pronom" }
 zur-core = { path = "../ZUR Format/crates/zur-core" }
+
+[profile.dev]
+debug = 1
+
+[profile.test]
+debug = 1

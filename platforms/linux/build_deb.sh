@@ -8,7 +8,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 DEB_ROOT="${SCRIPT_DIR}/debian"
-DIST_DIR="${REPO_ROOT}/dist_linux"
+DIST_DIR="${REPO_ROOT}/dist"
+VERSION="0.4.2"
 
 echo "======================================================================"
 echo "    URU Archiving Suite — Debian Linux Package (.deb) Builder        "
@@ -123,14 +124,14 @@ chmod 644 "${DEB_ROOT}/DEBIAN/md5sums"
 
 # 7. Build Debian Binary Package with dpkg-deb
 echo "[*] 7/7: Packaging Debian binary archive with dpkg-deb..."
-DEB_PACKAGE="${DIST_DIR}/uru_0.3.0_amd64.deb"
+DEB_PACKAGE="${DIST_DIR}/uru_${VERSION}_amd64.deb"
 dpkg-deb --root-owner-group --build "${DEB_ROOT}" "${DEB_PACKAGE}"
 
 echo "[✓] Debian package built: ${DEB_PACKAGE} ($(du -h "${DEB_PACKAGE}" | cut -f1))"
 
 # 8. Also build Standalone Portable Linux Tarball (.tar.gz)
-echo "[*] Packaging portable release tarball (uru-v0.3.0-linux-x86_64.tar.gz)..."
-TAR_STAGING="${DIST_DIR}/uru-v0.3.0-linux-x86_64"
+echo "[*] Packaging portable release tarball (uru-v${VERSION}-linux-x86_64.tar.gz)..."
+TAR_STAGING="${DIST_DIR}/uru-v${VERSION}-linux-x86_64"
 rm -rf "${TAR_STAGING}"
 mkdir -p "${TAR_STAGING}/bin" \
          "${TAR_STAGING}/lib" \
@@ -210,8 +211,8 @@ echo "[✓] URU successfully uninstalled."
 EOF
 chmod 755 "${TAR_STAGING}/uninstall.sh"
 
-TARBALL="${DIST_DIR}/uru-v0.3.0-linux-x86_64.tar.gz"
-tar -czf "${TARBALL}" -C "${DIST_DIR}" "uru-v0.3.0-linux-x86_64"
+TARBALL="${DIST_DIR}/uru-v${VERSION}-linux-x86_64.tar.gz"
+tar -czf "${TARBALL}" -C "${DIST_DIR}" "uru-v${VERSION}-linux-x86_64"
 rm -rf "${TAR_STAGING}"
 
 echo "[✓] Portable tarball built: ${TARBALL} ($(du -h "${TARBALL}" | cut -f1))"

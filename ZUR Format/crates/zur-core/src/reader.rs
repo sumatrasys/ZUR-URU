@@ -10,9 +10,11 @@ use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use zur_spec::{
-    entry_types, frame_types, AppIdentityRecord, EntryRecord, ExtentMapping, FrameInnerHeader, FrameOuterHeader,
+    entry_types, frame_types, AppIdentityRecord, BlindIndexRecord, EntryRecord, ExtentMapping, FrameInnerHeader, FrameOuterHeader,
     ZurFooter, ZurHeader,
 };
+use crate::lthash::{LtHash16_1024, LTHASH_SIZE_BYTES};
+use crate::blind_index::BlindIndex;
 
 pub struct ZurReader<R: Read + Seek> {
     reader: R,
@@ -24,6 +26,8 @@ pub struct ZurReader<R: Read + Seek> {
     block_cache: HashMap<u64, Vec<u8>>,
     master_key: Option<[u8; 32]>,
     app_identity: Option<AppIdentityRecord>,
+    lthash_seal: Option<LtHash16_1024>,
+    blind_index: Option<BlindIndexRecord>,
 }
 
 impl<R: Read + Seek> ZurReader<R> {
@@ -109,6 +113,108 @@ impl<R: Read + Seek> ZurReader<R> {
             cur_offset += frame_len;
         }
 
+        // Scan for LTHASH_SEAL and BLIND_INDEX frames in trailer or archive
+        let mut lthash_seal = None;
+        let mut blind_index = None;
+        let trailer_start = footer.index_offset + footer.index_length;
+        let trailer_end = total_size.saturating_sub(128);
+        if trailer_start < trailer_end {
+            let mut off = trailer_start;
+            while off + 24 <= trailer_end {
+                if reader.seek(SeekFrom::Start(off)).is_err() { break; }
+                let outer = match FrameOuterHeader::read_from(&mut reader) {
+                    Ok(o) => o,
+                    Err(_) => { off += 1; continue; }
+                };
+                let frame_len = 24 + outer.stored_len as u64;
+                if off + frame_len > trailer_end { break; }
+                if outer.stored_len >= 16 + 32 {
+                    let mut inner_bytes = [0u8; 16];
+                    if reader.read_exact(&mut inner_bytes).is_ok() {
+                        let mut cur = &inner_bytes[..];
+                        if let Ok(inner) = FrameInnerHeader::read_from(&mut cur) {
+                            if inner.frame_type == frame_types::LTHASH_SEAL {
+                                let payload_len = outer.stored_len as usize - 16 - 32;
+                                if payload_len == LTHASH_SIZE_BYTES {
+                                    let mut payload = [0u8; LTHASH_SIZE_BYTES];
+                                    if reader.read_exact(&mut payload).is_ok() {
+                                        let mut blake3_expected = [0u8; 32];
+                                        if reader.read_exact(&mut blake3_expected).is_ok() {
+                                            let mut hasher = blake3::Hasher::new();
+                                            hasher.update(&inner_bytes);
+                                            hasher.update(&payload);
+                                            if hasher.finalize().as_bytes() == &blake3_expected {
+                                                lthash_seal = Some(LtHash16_1024::from_bytes(&payload));
+                                            }
+                                        }
+                                    }
+                                }
+                            } else if inner.frame_type == frame_types::BLIND_INDEX {
+                                let payload_len = outer.stored_len as usize - 16 - 32;
+                                let mut payload = vec![0u8; payload_len];
+                                if reader.read_exact(&mut payload).is_ok() {
+                                    let mut blake3_expected = [0u8; 32];
+                                    if reader.read_exact(&mut blake3_expected).is_ok() {
+                                        let mut hasher = blake3::Hasher::new();
+                                        hasher.update(&inner_bytes);
+                                        hasher.update(&payload);
+                                        if hasher.finalize().as_bytes() == &blake3_expected {
+                                            if let Ok(rec) = BlindIndexRecord::read_from(&mut &payload[..]) {
+                                                blind_index = Some(rec);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                off += frame_len;
+            }
+        }
+
+        // If not found in trailer but flags are enabled, scan whole container
+        if (lthash_seal.is_none() && (header.optional_features & zur_spec::features::FEAT_LTHASH_SEAL != 0))
+            || (blind_index.is_none() && (header.optional_features & zur_spec::features::FEAT_BLIND_INDEX != 0))
+        {
+            let mut off = 64u64;
+            while off + 24 <= total_size.saturating_sub(128) {
+                if reader.seek(SeekFrom::Start(off)).is_err() { break; }
+                let outer = match FrameOuterHeader::read_from(&mut reader) {
+                    Ok(o) => o,
+                    Err(_) => { off += 1; continue; }
+                };
+                let frame_len = 24 + outer.stored_len as u64;
+                if off + frame_len > total_size { break; }
+                if outer.stored_len >= 16 + 32 {
+                    let mut inner_bytes = [0u8; 16];
+                    if reader.read_exact(&mut inner_bytes).is_ok() {
+                        let mut cur = &inner_bytes[..];
+                        if let Ok(inner) = FrameInnerHeader::read_from(&mut cur) {
+                            if inner.frame_type == frame_types::LTHASH_SEAL && lthash_seal.is_none() {
+                                let payload_len = outer.stored_len as usize - 16 - 32;
+                                if payload_len == LTHASH_SIZE_BYTES {
+                                    let mut payload = [0u8; LTHASH_SIZE_BYTES];
+                                    if reader.read_exact(&mut payload).is_ok() {
+                                        lthash_seal = Some(LtHash16_1024::from_bytes(&payload));
+                                    }
+                                }
+                            } else if inner.frame_type == frame_types::BLIND_INDEX && blind_index.is_none() {
+                                let payload_len = outer.stored_len as usize - 16 - 32;
+                                let mut payload = vec![0u8; payload_len];
+                                if reader.read_exact(&mut payload).is_ok() {
+                                    if let Ok(rec) = BlindIndexRecord::read_from(&mut &payload[..]) {
+                                        blind_index = Some(rec);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                off += frame_len;
+            }
+        }
+
         Ok(Self {
             reader,
             header,
@@ -119,11 +225,213 @@ impl<R: Read + Seek> ZurReader<R> {
             block_cache: HashMap::new(),
             master_key,
             app_identity,
+            lthash_seal,
+            blind_index,
         })
     }
 
     pub fn app_identity(&self) -> Option<&AppIdentityRecord> {
         self.app_identity.as_ref()
+    }
+
+    pub fn lthash_seal(&self) -> Option<&LtHash16_1024> {
+        self.lthash_seal.as_ref()
+    }
+
+    pub fn blind_index(&self) -> Option<&BlindIndexRecord> {
+        self.blind_index.as_ref()
+    }
+
+    /// Derives the 32-byte blind index search trapdoor key from the unlocked master key
+    pub fn derive_search_key(&self) -> Option<[u8; 32]> {
+        self.master_key.as_ref().map(BlindIndex::derive_search_key)
+    }
+
+    /// Queries the Searchable Symmetric Encryption blind index using a search key
+    pub fn query_blind_index(&self, search_key: &[u8; 32], keyword: &str) -> Vec<u64> {
+        if let Some(ref record) = self.blind_index {
+            BlindIndex::query(record, search_key, keyword)
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Queries the blind index using the master key (or default unencrypted key)
+    pub fn search_blind(&self, keyword: &str) -> Vec<u64> {
+        let search_key = match &self.master_key {
+            Some(mk) => BlindIndex::derive_search_key(mk),
+            None => BlindIndex::derive_search_key(&[0u8; 32]),
+        };
+        self.query_blind_index(&search_key, keyword)
+    }
+
+    /// Generates a Cryptographic Bill of Materials (CBOM) per NIST SP 800-218 for this container
+    pub fn cbom(&mut self) -> Result<zur_spec::CryptographicBillOfMaterials, ZurError> {
+        let signatures = self.read_signatures().unwrap_or_default();
+        Ok(crate::crypto::generate_cbom(
+            &self.header,
+            &signatures,
+            self.lthash_seal.is_some(),
+            self.blind_index.is_some(),
+        ))
+    }
+
+    pub fn get_entry(&self, entry_id: u64) -> Option<&EntryRecord> {
+        self.index.entries.iter().find(|e| e.entry_id == entry_id)
+    }
+
+    pub fn cdc_profile(&self) -> u8 {
+        self.header.cdc_params
+    }
+
+    /// Computes the LtHash16_1024 homomorphic lattice checksum over all file entries in the index.
+    pub fn compute_lthash(&self) -> LtHash16_1024 {
+        let mut lt = LtHash16_1024::new();
+        for entry in &self.index.entries {
+            if entry.entry_type == entry_types::FILE {
+                let full_path = self.get_path(entry.entry_id).unwrap_or(&entry.name);
+                lt.add_file_element(full_path, entry.file_size, &entry.file_blake3);
+            }
+        }
+        lt
+    }
+
+    /// Verifies the archive's incremental homomorphic seal.
+    pub fn verify_lthash(&self) -> Result<bool, ZurError> {
+        match &self.lthash_seal {
+            Some(expected) => {
+                let computed = self.compute_lthash();
+                Ok(&computed == expected)
+            }
+            None => Ok(false),
+        }
+    }
+
+    /// Salvage mode: Recovers archive entries and data blocks from a truncated or
+    /// partially-written container where the 128-byte footer was severed or damaged.
+    pub fn open_salvage(mut reader: R) -> Result<Self, ZurError> {
+        let total_size = reader.seek(SeekFrom::End(0))?;
+        if total_size < 64 {
+            return Err(ZurError::CorruptFrame(format!(
+                "Archive file size {} bytes is smaller than 64-byte master header",
+                total_size
+            )));
+        }
+
+        // Read 64-byte header at offset 0
+        reader.seek(SeekFrom::Start(0))?;
+        let header = ZurHeader::read_from(&mut reader)?;
+
+        let mut index = ArchiveIndex::new();
+        let mut app_identity = None;
+        let mut lthash_seal = None;
+        let recovered_blocks: HashMap<u64, Vec<u8>> = HashMap::new();
+        let mut total_raw_bytes = 0u64;
+
+        let mut offset = 64u64;
+        while offset + 24 <= total_size {
+            if reader.seek(SeekFrom::Start(offset)).is_err() {
+                break;
+            }
+            let outer = match FrameOuterHeader::read_from(&mut reader) {
+                Ok(o) => o,
+                Err(_) => {
+                    offset += 1;
+                    continue;
+                }
+            };
+
+            let frame_len = 24 + outer.stored_len as u64;
+            if offset + frame_len > total_size {
+                // Truncated trailing frame - stop salvage here
+                break;
+            }
+
+            if outer.stored_len >= 16 + 32 {
+                let mut inner_bytes = [0u8; 16];
+                if reader.read_exact(&mut inner_bytes).is_ok() {
+                    let mut cur = &inner_bytes[..];
+                    if let Ok(inner) = FrameInnerHeader::read_from(&mut cur) {
+                        let payload_len = outer.stored_len as usize - 16 - 32;
+                        let mut payload = vec![0u8; payload_len];
+                        if reader.read_exact(&mut payload).is_ok() {
+                            let mut blake3_expected = [0u8; 32];
+                            if reader.read_exact(&mut blake3_expected).is_ok() {
+                                let mut hasher = blake3::Hasher::new();
+                                hasher.update(&inner_bytes);
+                                hasher.update(&payload);
+                                if hasher.finalize().as_bytes() == &blake3_expected {
+                                    match inner.frame_type {
+                                        frame_types::ENTRY => {
+                                            if let Ok(entry) = EntryRecord::read_from(&mut &payload[..]) {
+                                                total_raw_bytes += entry.file_size;
+                                                for ext in &entry.extents {
+                                                    if let ExtentMapping::Chunk(desc) = ext {
+                                                        index.register_chunk(desc.clone());
+                                                    }
+                                                }
+                                                index.insert_entry(entry);
+                                            }
+                                        }
+                                        frame_types::APP_IDENTITY => {
+                                            if let Ok(app_id) = AppIdentityRecord::read_from(&mut &payload[..]) {
+                                                app_identity = Some(app_id);
+                                            }
+                                        }
+                                        frame_types::LTHASH_SEAL => {
+                                            if payload.len() == LTHASH_SIZE_BYTES {
+                                                let mut state_bytes = [0u8; LTHASH_SIZE_BYTES];
+                                                state_bytes.copy_from_slice(&payload);
+                                                lthash_seal = Some(LtHash16_1024::from_bytes(&state_bytes));
+                                            }
+                                        }
+                                        frame_types::BLOCK => {
+                                            // Blocks are read and cached on demand during read_entry
+                                        }
+                                        _ => {}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            offset += frame_len;
+        }
+
+        let path_map = index.build_path_map();
+        let mut path_to_id = HashMap::new();
+        for (id, p) in &path_map {
+            path_to_id.insert(p.clone(), *id);
+        }
+
+        let footer = ZurFooter {
+            footer_magic: zur_spec::FOOTER_MAGIC,
+            generation: 1,
+            index_offset: offset,
+            index_length: 0,
+            index_hash: [0u8; 32],
+            root_hash: [0u8; 32],
+            prev_footer_offset: 0,
+            total_raw_bytes,
+            entry_count: index.entries.len() as u64,
+            reserved: 0,
+            footer_crc32: 0,
+        };
+
+        Ok(Self {
+            reader,
+            header,
+            footer,
+            index,
+            path_map,
+            path_to_id,
+            block_cache: recovered_blocks,
+            master_key: None,
+            app_identity,
+            lthash_seal,
+            blind_index: None,
+        })
     }
 
     pub fn unlock_with_password(&mut self, password: &str) -> Result<(), ZurError> {
@@ -230,8 +538,24 @@ impl<R: Read + Seek> ZurReader<R> {
             || self.header.enc_suite == zur_spec::enc_suites::HYBRID_PQ_MLKEM768_X25519
     }
 
+    pub fn into_inner(self) -> R {
+        self.reader
+    }
+
+    pub fn get_ref(&self) -> &R {
+        &self.reader
+    }
+
+    pub fn get_mut(&mut self) -> &mut R {
+        &mut self.reader
+    }
+
     pub fn footer(&self) -> &ZurFooter {
         &self.footer
+    }
+
+    pub fn index(&self) -> &ArchiveIndex {
+        &self.index
     }
 
     pub fn entries(&self) -> &[EntryRecord] {
@@ -682,6 +1006,8 @@ impl<R: Read + Seek> ZurReader<R> {
             block_cache: HashMap::new(),
             master_key: None,
             app_identity: None,
+            lthash_seal: None,
+            blind_index: None,
         })
     }
 

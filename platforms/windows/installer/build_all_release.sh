@@ -12,6 +12,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
+VERSION="0.4.2"
 
 echo "================================================================================"
 echo "          URU ARCHIVING SUITE: ZERO-TOLERANCE FULL RELEASE PIPELINE"
@@ -146,7 +147,7 @@ mkdir -p "${REPO_ROOT}/dist_installer"
 
 "${ISCC_WIN_PATH}" "${ISS_WIN_PATH}" </dev/null
 
-SETUP_EXE="${REPO_ROOT}/dist_installer/UruSetup-v0.3.0-win64.exe"
+SETUP_EXE="${REPO_ROOT}/dist_installer/UruSetup-v${VERSION}-win64.exe"
 if [ ! -f "${SETUP_EXE}" ]; then
     echo "[-] FATAL: Installer output ${SETUP_EXE} was not created!" >&2
     exit 1

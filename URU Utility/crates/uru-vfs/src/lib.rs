@@ -22,7 +22,7 @@ pub mod distributed;
 pub mod projfs;
 pub mod winfsp;
 
-pub use cloud::HttpRangeReader;
+pub use cloud::{HttpRangeReader, CloudArchiveSummary, CloudEntrySummary};
 pub use distributed::{
     BlockPublishReport, ChunkLocation, ClusterNode, ClusterTelemetry, DistributedChunkProvider,
     MockClusterMeshProvider, TieredVfsBlockCache, TransportType,

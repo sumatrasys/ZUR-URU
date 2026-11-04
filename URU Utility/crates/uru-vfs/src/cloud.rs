@@ -3,6 +3,30 @@
 
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
+use serde::{Deserialize, Serialize};
+use zur_core::zur_spec;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CloudArchiveSummary {
+    pub url: String,
+    pub total_size: u64,
+    pub entry_count: u64,
+    pub total_raw_bytes: u64,
+    pub cdc_profile: String,
+    pub encrypted: bool,
+    pub has_lthash: bool,
+    pub has_blind_index: bool,
+    pub has_vortex_columnar: bool,
+    pub entries: Vec<CloudEntrySummary>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CloudEntrySummary {
+    pub entry_id: u64,
+    pub path: String,
+    pub size: u64,
+    pub is_dir: bool,
+}
 
 /// Seekable cloud stream reader backed by HTTP Range requests with LRU caching
 pub struct HttpRangeReader {
@@ -27,10 +51,34 @@ impl HttpRangeReader {
         }
     }
 
+    /// Resolves cloud URIs (s3://, gs://, az://) to standardized HTTPS endpoints
+    pub fn resolve_cloud_url(url: &str) -> String {
+        let trimmed = url.trim();
+        if let Some(rest) = trimmed.strip_prefix("s3://") {
+            if let Some((bucket, key)) = rest.split_once('/') {
+                format!("https://{}.s3.amazonaws.com/{}", bucket, key)
+            } else {
+                format!("https://{}.s3.amazonaws.com", rest)
+            }
+        } else if let Some(rest) = trimmed.strip_prefix("gs://") {
+            format!("https://storage.googleapis.com/{}", rest)
+        } else if let Some(rest) = trimmed.strip_prefix("az://") {
+            let parts: Vec<&str> = rest.splitn(3, '/').collect();
+            if parts.len() == 3 {
+                format!("https://{}.blob.core.windows.net/{}/{}", parts[0], parts[1], parts[2])
+            } else {
+                trimmed.to_string()
+            }
+        } else {
+            trimmed.to_string()
+        }
+    }
+
     /// Auto-connects to a remote URL by probing Content-Length
     pub fn connect(url: &str) -> Result<Self, std::io::Error> {
-        let total_size = Self::probe_content_length(url)?;
-        Ok(Self::new(url.to_string(), total_size))
+        let resolved = Self::resolve_cloud_url(url);
+        let total_size = Self::probe_content_length(&resolved)?;
+        Ok(Self::new(resolved, total_size))
     }
 
     /// Probe remote file size via HTTP HEAD Content-Length
@@ -143,6 +191,90 @@ impl HttpRangeReader {
             format!("Cloud range request failed for '{}' ({}-{}): {}", self.url, start, end, String::from_utf8_lossy(&output.stderr)),
         ))
     }
+
+    /// Inspects remote cloud archive, reading only metadata pages with zero full download
+    pub fn inspect_archive(&mut self) -> Result<CloudArchiveSummary, std::io::Error> {
+        let dummy = HttpRangeReader::new(self.url.clone(), self.total_size);
+        let active = std::mem::replace(self, dummy);
+        let reader = zur_core::ZurReader::open(active).map_err(|e| {
+            std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string())
+        })?;
+
+        let header = reader.header().clone();
+        let footer = reader.footer().clone();
+
+        let cdc_profile = match reader.cdc_profile() {
+            zur_spec::cdc_profiles::VECTORCDC_SIMD => "VectorCDC (SIMD 25-40 GB/s)".to_string(),
+            zur_spec::cdc_profiles::ULTRACDC_JUMPING => "UltraCDC (Zero-run Jumping)".to_string(),
+            _ => "FastCDC (Default Normalized)".to_string(),
+        };
+
+        let encrypted = (header.critical_features & zur_spec::features::CRITICAL_ENCRYPTED) != 0;
+        let has_lthash = reader.lthash_seal().is_some();
+        let has_blind_index = reader.blind_index().is_some();
+        let has_vortex_columnar = (header.optional_features & zur_spec::features::FEAT_VORTEX_COLUMNAR) != 0;
+
+        let mut entries = Vec::new();
+        for entry in reader.entries() {
+            let path = reader.get_path(entry.entry_id).unwrap_or(&entry.name).to_string();
+            entries.push(CloudEntrySummary {
+                entry_id: entry.entry_id,
+                path,
+                size: entry.file_size,
+                is_dir: entry.entry_type == zur_spec::entry_types::DIRECTORY,
+            });
+        }
+
+        let summary = CloudArchiveSummary {
+            url: reader.get_ref().url.clone(),
+            total_size: footer.total_raw_bytes,
+            entry_count: footer.entry_count,
+            total_raw_bytes: footer.total_raw_bytes,
+            cdc_profile,
+            encrypted,
+            has_lthash,
+            has_blind_index,
+            has_vortex_columnar,
+            entries,
+        };
+
+        *self = reader.into_inner();
+        Ok(summary)
+    }
+
+    /// Fetches and decrypts a single file directly from cloud range without full download
+    pub fn fetch_file(
+        &mut self,
+        file_path: &str,
+        password: Option<&str>,
+    ) -> Result<Vec<u8>, std::io::Error> {
+        let dummy = HttpRangeReader::new(self.url.clone(), self.total_size);
+        let active = std::mem::replace(self, dummy);
+        let mut reader = zur_core::ZurReader::open(active).map_err(|e| {
+            std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string())
+        })?;
+
+        if let Some(pwd) = password {
+            reader.unlock_with_password(pwd).map_err(|e| {
+                std::io::Error::new(std::io::ErrorKind::PermissionDenied, e.to_string())
+            })?;
+        }
+
+        let entry = reader.find_by_path(file_path).ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("File '{}' not found in cloud archive", file_path),
+            )
+        })?;
+
+        let mut out = Vec::with_capacity(entry.file_size as usize);
+        reader.read_entry(&entry, &mut out).map_err(|e| {
+            std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string())
+        })?;
+
+        *self = reader.into_inner();
+        Ok(out)
+    }
 }
 
 impl Read for HttpRangeReader {
@@ -220,5 +352,34 @@ mod tests {
         let bytes_read = remote_zur.read_entry(&entry, &mut downloaded).unwrap();
         assert_eq!(bytes_read, file_content.len() as u64);
         assert_eq!(&downloaded[..], file_content);
+    }
+
+    #[test]
+    fn test_cloud_inspect_and_selective_fetch() {
+        let mut buffer = Cursor::new(Vec::new());
+        let payload = b"Deep Cloud Ingestion Payload: Direct HTTP Range without full archive hydration!";
+        {
+            let mut writer = ZurWriter::new(&mut buffer)
+                .unwrap()
+                .with_cdc_profile(zur_spec::cdc_profiles::VECTORCDC_SIMD);
+            writer
+                .add_file(0, "cloud_doc.txt", 0o644, 0, &mut Cursor::new(payload))
+                .unwrap();
+            writer.finalize().unwrap();
+        }
+
+        let raw = buffer.into_inner();
+        let mut reader = HttpRangeReader::new_mock(
+            "s3://my-enterprise-bucket/datasets/deep_archive.zur".to_string(),
+            raw,
+        );
+
+        let summary = reader.inspect_archive().unwrap();
+        assert_eq!(summary.entry_count, 1);
+        assert!(summary.cdc_profile.contains("VectorCDC"));
+        assert_eq!(summary.entries[0].path, "cloud_doc.txt");
+
+        let fetched = reader.fetch_file("cloud_doc.txt", None).unwrap();
+        assert_eq!(fetched, payload);
     }
 }

@@ -5,13 +5,17 @@ Windows Registry Editor Version 5.00
 ; Project Architect: Saleesh (https://github.com/saleesh4u)
 ; ==============================================================================
 
-; --- Clean up any static shell\URU keys that create duplicate iconless entries ---
+; --- Clean up any static shell\URU keys and AllFilesystemObjects handlers ---
+; NOTE: AllFilesystemObjects must NEVER be registered for shell extensions because it intercepts
+; shortcuts (.lnk/.url) and taskbar jump lists (e.g., Microsoft Edge pinned item)!
 [-HKEY_CURRENT_USER\Software\Classes\*\shell\URU]
 [-HKEY_CURRENT_USER\Software\Classes\Directory\shell\URU]
 [-HKEY_CURRENT_USER\Software\Classes\Folder\shell\URU]
 [-HKEY_CURRENT_USER\Software\Classes\Drive\shell\URU]
 [-HKEY_CURRENT_USER\Software\Classes\Directory\Background\shell\URU]
 [-HKEY_CURRENT_USER\Software\Classes\AllFilesystemObjects\shell\URU]
+[-HKEY_CURRENT_USER\Software\Classes\AllFilesystemObjects\shellex\ContextMenuHandlers\UruShellExt]
+[-HKEY_CURRENT_USER\Software\Classes\AllFilesystemObjects\shellex\ContextMenuHandlers\URU]
 
 ; --- COM In-Process Server Registration ---
 [HKEY_CURRENT_USER\Software\Classes\CLSID\{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}]
@@ -38,8 +42,6 @@ Windows Registry Editor Version 5.00
 [HKEY_CURRENT_USER\Software\Classes\Directory\Background\shellex\ContextMenuHandlers\UruShellExt]
 @="{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}"
 
-[HKEY_CURRENT_USER\Software\Classes\AllFilesystemObjects\shellex\ContextMenuHandlers\UruShellExt]
-@="{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}"
 
 ; --- Windows App Paths Registration ---
 [HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\App Paths\UruApp.exe]

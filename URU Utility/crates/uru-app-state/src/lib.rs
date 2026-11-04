@@ -19,6 +19,16 @@ pub enum BrowsingMode {
     Archive,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum SortColumn {
+    Name,
+    Size,
+    Packed,
+    Ratio,
+    Format,
+    Modified,
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct GuiEntry {
     pub name: String,
@@ -56,6 +66,7 @@ pub enum ThemeMode {
 pub struct HardwareStatus {
     pub simd_badge: String,
     pub ram_governor_badge: String,
+    pub power_governor_badge: String,
     pub cpu_cores: usize,
     pub total_ram_gb: f32,
     pub available_ram_gb: f32,
@@ -141,6 +152,8 @@ pub struct AppState {
     pub total_compressed_bytes: u64,
     pub hardware_status: HardwareStatus,
     pub mounted_endpoints: Vec<(PathBuf, PathBuf)>, // (archive_path, mount_point)
+    pub sort_column: SortColumn,
+    pub sort_ascending: bool,
 }
 
 impl Default for AppState {
@@ -174,11 +187,17 @@ impl Default for AppState {
             hardware_status: HardwareStatus {
                 simd_badge: format!("{} • FASTCDC", simd_badge),
                 ram_governor_badge: "RAM GOVERNOR: ACTIVE".to_string(),
+                power_governor_badge: {
+                    let gov = uru_hardware::PowerGovernor::probe(true);
+                    gov.display_badge()
+                },
                 cpu_cores: topo.logical_cores,
                 total_ram_gb: ram_total_gb,
                 available_ram_gb: ram_avail_gb,
             },
             mounted_endpoints: Vec::new(),
+            sort_column: SortColumn::Name,
+            sort_ascending: true,
         }
     }
 }
@@ -368,6 +387,37 @@ impl AppController {
         lock.search_query = q.to_string();
     }
 
+    pub fn set_sort(&self, col: SortColumn) {
+        let mut lock = self.state.lock().unwrap();
+        if lock.sort_column == col {
+            lock.sort_ascending = !lock.sort_ascending;
+        } else {
+            lock.sort_column = col;
+            lock.sort_ascending = true;
+        }
+    }
+
+    pub fn get_sort(&self) -> (SortColumn, bool) {
+        let lock = self.state.lock().unwrap();
+        (lock.sort_column, lock.sort_ascending)
+    }
+
+    pub fn delete_entry(&self, path_str: &str) -> Result<(), String> {
+        let lock = self.state.lock().unwrap();
+        if lock.mode == BrowsingMode::LocalFilesystem {
+            let path = PathBuf::from(path_str);
+            if path.is_dir() {
+                fs::remove_dir_all(&path).map_err(|e| format!("Failed to delete directory: {}", e))
+            } else if path.is_file() {
+                fs::remove_file(&path).map_err(|e| format!("Failed to delete file: {}", e))
+            } else {
+                Err("Selected target does not exist on disk".to_string())
+            }
+        } else {
+            Err("In-place deletion inside compressed read-only containers is not supported without re-encoding".to_string())
+        }
+    }
+
     // --- FULL FL-EDGED FILE EXPLORER & ARCHIVE TABLE ---
     pub fn get_entries_in_current_dir(&self) -> Vec<GuiEntry> {
         let lock = self.state.lock().unwrap();
@@ -418,11 +468,21 @@ impl AppController {
                     }
                 }
 
+                let col = lock.sort_column;
+                let asc = lock.sort_ascending;
                 results.sort_by(|a, b| {
                     if a.is_dir != b.is_dir {
                         b.is_dir.cmp(&a.is_dir)
                     } else {
-                        a.name.to_lowercase().cmp(&b.name.to_lowercase())
+                        let ord = match col {
+                            SortColumn::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+                            SortColumn::Size => a.uncompressed_size.cmp(&b.uncompressed_size),
+                            SortColumn::Packed => a.compressed_size.cmp(&b.compressed_size),
+                            SortColumn::Ratio => a.ratio_str.cmp(&b.ratio_str),
+                            SortColumn::Format => a.format_name.to_lowercase().cmp(&b.format_name.to_lowercase()),
+                            SortColumn::Modified => a.modified_str.cmp(&b.modified_str),
+                        };
+                        if asc { ord } else { ord.reverse() }
                     }
                 });
 
@@ -556,11 +616,21 @@ impl AppController {
                     }
                 }
 
+                let col = lock.sort_column;
+                let asc = lock.sort_ascending;
                 results.sort_by(|a, b| {
                     if a.is_dir != b.is_dir {
                         b.is_dir.cmp(&a.is_dir)
                     } else {
-                        a.name.to_lowercase().cmp(&b.name.to_lowercase())
+                        let ord = match col {
+                            SortColumn::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+                            SortColumn::Size => a.uncompressed_size.cmp(&b.uncompressed_size),
+                            SortColumn::Packed => a.compressed_size.cmp(&b.compressed_size),
+                            SortColumn::Ratio => a.ratio_str.cmp(&b.ratio_str),
+                            SortColumn::Format => a.format_name.to_lowercase().cmp(&b.format_name.to_lowercase()),
+                            SortColumn::Modified => a.modified_str.cmp(&b.modified_str),
+                        };
+                        if asc { ord } else { ord.reverse() }
                     }
                 });
 
@@ -860,14 +930,35 @@ impl AppController {
             }
         }
 
-        let verdict = if entropy > 7.9 {
-            format!("{:.2} bits/byte — High Density (Encrypted or Maximum Compressed)", entropy)
-        } else if entropy > 7.0 {
-            format!("{:.2} bits/byte — Compressed Stream / Media", entropy)
-        } else if entropy > 5.0 {
-            format!("{:.2} bits/byte — Structured Binary or Document", entropy)
+        // Fast trial compression probe (Zstandard Level 1 on 64 KiB initial buffer)
+        // Solves the order-0 entropy trap where repeated high-entropy patterns are misclassified as uncompressible
+        let trial_ratio = if total_read > 0 {
+            let sample_len = (total_read as usize).min(65536);
+            if let Ok(compressed) = zstd::encode_all(&buf[..sample_len], 1) {
+                if !compressed.is_empty() {
+                    sample_len as f64 / compressed.len() as f64
+                } else {
+                    1.0
+                }
+            } else {
+                1.0
+            }
         } else {
-            format!("{:.2} bits/byte — Low Density (Plaintext or Highly Repetitive)", entropy)
+            1.0
+        };
+
+        let verdict = if entropy > 7.85 && trial_ratio < 1.05 {
+            format!("{:.2} bits/byte (Trial: {:.2}x) — High Entropy (Encrypted or Incompressible)", entropy, trial_ratio)
+        } else if entropy > 7.0 && trial_ratio >= 1.25 {
+            format!("{:.2} bits/byte (Trial: {:.2}x) — Repetitive High-Entropy (Compressible with Dict)", entropy, trial_ratio)
+        } else if entropy < 1.0 {
+            format!("{:.2} bits/byte (Trial: {:.2}x) — Sparse / Low Density Stream", entropy, trial_ratio)
+        } else if trial_ratio >= 1.50 {
+            format!("{:.2} bits/byte (Trial: {:.2}x) — High Compressibility Stream", entropy, trial_ratio)
+        } else if entropy > 5.0 {
+            format!("{:.2} bits/byte (Trial: {:.2}x) — Structured Binary or Document", entropy, trial_ratio)
+        } else {
+            format!("{:.2} bits/byte (Trial: {:.2}x) — Standard Stream", entropy, trial_ratio)
         };
 
         Ok(EntropyReport {
@@ -1058,6 +1149,114 @@ impl AppController {
             ratio_pct: ratio,
             score,
         }
+    }
+
+    /// Salvages files from a truncated or damaged .zur archive
+    pub fn salvage_stream_archive(
+        &self,
+        archive_path: &Path,
+        out_dir: Option<&Path>,
+        password: Option<&str>,
+    ) -> Result<usize, String> {
+        let file = File::open(archive_path).map_err(|e| format!("Failed to open file: {}", e))?;
+        let mut salvage_reader = uru_core::zur_core::ZurReader::open_salvage(file)
+            .map_err(|e| format!("Stream salvage error: {:?}", e))?;
+
+        if let Some(pwd) = password {
+            let _ = salvage_reader.unlock_with_password(pwd);
+        }
+
+        let dest = out_dir
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| PathBuf::from("."));
+        fs::create_dir_all(&dest).map_err(|e| format!("Failed to create out_dir: {}", e))?;
+
+        let mut rescued = 0usize;
+        for entry in salvage_reader.entries().to_vec() {
+            if entry.entry_type == 0 {
+                let rel_path = salvage_reader
+                    .get_path(entry.entry_id)
+                    .unwrap_or(&entry.name)
+                    .to_string();
+                let target = dest.join(&rel_path);
+                if let Some(parent) = target.parent() {
+                    let _ = fs::create_dir_all(parent);
+                }
+                let mut data = Vec::new();
+                if salvage_reader.read_entry(&entry, &mut data).is_ok() {
+                    if fs::write(&target, &data).is_ok() {
+                        rescued += 1;
+                    }
+                }
+            }
+        }
+
+        Ok(rescued)
+    }
+
+    /// Queries Searchable Symmetric Encryption (Blind Index) in constant time
+    pub fn search_blind_index(
+        &self,
+        archive_path: &Path,
+        keyword: &str,
+        password: Option<&str>,
+        search_key: Option<&[u8; 32]>,
+    ) -> Result<Vec<(u64, String, u64)>, String> {
+        let file = File::open(archive_path).map_err(|e| format!("Failed to open file: {}", e))?;
+        let reader = if let Some(pwd) = password {
+            uru_core::zur_core::ZurReader::open_with_password(file, pwd)
+                .map_err(|e| format!("Unlock error: {:?}", e))?
+        } else {
+            uru_core::zur_core::ZurReader::open(file)
+                .map_err(|e| format!("Archive open error: {:?}", e))?
+        };
+
+        let ids = if let Some(sk) = search_key {
+            reader.query_blind_index(sk, keyword)
+        } else {
+            reader.search_blind(keyword)
+        };
+
+        let mut results = Vec::new();
+        for id in ids {
+            if let Some(entry) = reader.get_entry(id) {
+                let rel_path = reader.get_path(id).unwrap_or(&entry.name).to_string();
+                results.push((id, rel_path, entry.file_size));
+            } else {
+                results.push((id, format!("entry_{}", id), 0));
+            }
+        }
+
+        Ok(results)
+    }
+
+    /// Exports Cryptographic Bill of Materials (CBOM) as formatted JSON
+    pub fn export_cbom(&self, archive_path: &Path) -> Result<String, String> {
+        let file = File::open(archive_path).map_err(|e| format!("Failed to open file: {}", e))?;
+        let mut reader = uru_core::zur_core::ZurReader::open(file)
+            .map_err(|e| format!("Archive open error: {:?}", e))?;
+        let cbom = reader.cbom().map_err(|e| format!("CBOM generation error: {:?}", e))?;
+        serde_json::to_string_pretty(&cbom)
+            .map_err(|e| format!("JSON serialization error: {}", e))
+    }
+
+    /// Inspects remote cloud archive metadata (S3, GCS, Azure, HTTPS) without full download
+    pub fn inspect_cloud_archive(&self, url: &str) -> Result<uru_vfs::CloudArchiveSummary, String> {
+        let mut reader = uru_vfs::HttpRangeReader::connect(url)
+            .map_err(|e| format!("Cloud connection error: {}", e))?;
+        reader.inspect_archive().map_err(|e| format!("Cloud inspect error: {}", e))
+    }
+
+    /// Fetches a single file from remote cloud archive via HTTP Range requests with zero full download
+    pub fn fetch_cloud_file(
+        &self,
+        url: &str,
+        file_path: &str,
+        password: Option<&str>,
+    ) -> Result<Vec<u8>, String> {
+        let mut reader = uru_vfs::HttpRangeReader::connect(url)
+            .map_err(|e| format!("Cloud connection error: {}", e))?;
+        reader.fetch_file(file_path, password).map_err(|e| format!("Cloud fetch error: {}", e))
     }
 }
 

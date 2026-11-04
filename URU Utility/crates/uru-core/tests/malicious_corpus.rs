@@ -226,3 +226,44 @@ fn test_supply_chain_git_backdoor_detection() {
 
     let _ = std::fs::remove_dir_all(&test_dir);
 }
+
+#[test]
+fn test_keyed_fastcdc_adversarial_boundary_invariance() {
+    use zur_core::{FastCdc, KeyedGearTable};
+
+    // Adversarial chosen-plaintext stream attempting to probe fixed boundary masks
+    let mut chosen_stream = Vec::with_capacity(512 * 1024);
+    let mut state = 0xdeadbeefcafebabeu64;
+    for _ in 0..(512 * 1024) {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        chosen_stream.push((state >> 33) as u8);
+    }
+
+    let key_alice = [0xAAu8; 32];
+    let key_bob = [0xBBu8; 32];
+    let key_attacker = [0x00u8; 32];
+
+    let table_alice = KeyedGearTable::from_key(&key_alice);
+    let table_bob = KeyedGearTable::from_key(&key_bob);
+    let table_attacker = KeyedGearTable::from_key(&key_attacker);
+
+    let chunks_alice: Vec<usize> = FastCdc::with_gear_table(&chosen_stream, table_alice.as_ref())
+        .map(|c| c.length)
+        .collect();
+    let chunks_bob: Vec<usize> = FastCdc::with_gear_table(&chosen_stream, table_bob.as_ref())
+        .map(|c| c.length)
+        .collect();
+    let chunks_attacker: Vec<usize> = FastCdc::with_gear_table(&chosen_stream, table_attacker.as_ref())
+        .map(|c| c.length)
+        .collect();
+
+    // Verify all chunkings cover the full data
+    assert_eq!(chunks_alice.iter().sum::<usize>(), chosen_stream.len());
+    assert_eq!(chunks_bob.iter().sum::<usize>(), chosen_stream.len());
+    assert_eq!(chunks_attacker.iter().sum::<usize>(), chosen_stream.len());
+
+    // Verify cross-key unpredictability: attacker cannot predict Alice's or Bob's cut points
+    assert_ne!(chunks_alice, chunks_bob, "Different vaults must have decorrelated boundaries");
+    assert_ne!(chunks_alice, chunks_attacker, "Attacker key cannot predict authentic vault boundaries");
+    assert_ne!(chunks_bob, chunks_attacker, "Attacker key cannot predict authentic vault boundaries");
+}

@@ -1,0 +1,67 @@
+{
+  "system": {
+    "os": "Linux",
+    "release": "6.6.87.2-microsoft-standard-WSL2",
+    "arch": "x86_64",
+    "cpu_count": 8,
+    "python": "3.13.5",
+    "cpu_model": "Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz",
+    "total_ram_gb": 11.62
+  },
+  "results": [
+    {
+      "workload": "10 MB Mixed Corpus",
+      "action": "Compress to .ZUR",
+      "elapsed_sec": 4.4409,
+      "throughput_mbps": 2.26,
+      "ratio": 34.68,
+      "packed_bytes": 302905,
+      "peak_rss_mb": 61.8
+    },
+    {
+      "workload": "10 MB Mixed Corpus",
+      "action": "Test .ZUR Integrity",
+      "elapsed_sec": 0.0739,
+      "throughput_mbps": 135.65,
+      "ratio": 34.68,
+      "packed_bytes": 302905,
+      "peak_rss_mb": 61.8
+    },
+    {
+      "workload": "10 MB Mixed Corpus",
+      "action": "Extract .ZUR",
+      "elapsed_sec": 0.2647,
+      "throughput_mbps": 37.84,
+      "ratio": 1.0,
+      "packed_bytes": 10504685,
+      "peak_rss_mb": 61.8
+    },
+    {
+      "workload": "10 MB Mixed Corpus",
+      "action": "Compress to .tar.zst",
+      "elapsed_sec": 0.3723,
+      "throughput_mbps": 26.91,
+      "ratio": 23.07,
+      "packed_bytes": 455374,
+      "peak_rss_mb": 61.8
+    },
+    {
+      "workload": "10 MB Mixed Corpus",
+      "action": "Compress to .zip",
+      "elapsed_sec": 0.5566,
+      "throughput_mbps": 18.0,
+      "ratio": 27.01,
+      "packed_bytes": 388925,
+      "peak_rss_mb": 61.8
+    },
+    {
+      "workload": "1,000 Small Files",
+      "action": "Compress to .ZUR (FastCDC)",
+      "elapsed_sec": 0.4982,
+      "throughput_mbps": 0.17,
+      "ratio": 0.23,
+      "packed_bytes": 379403,
+      "peak_rss_mb": 61.8
+    }
+  ]
+}

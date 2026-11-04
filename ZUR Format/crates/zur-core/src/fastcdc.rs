@@ -9,9 +9,66 @@ pub const AVG_CHUNK_SIZE: usize = 64 * 1024;    // 64 KiB
 pub const MAX_CHUNK_SIZE: usize = 1024 * 1024;  // 1 MiB
 
 // Masks for normalized chunk distribution
-// For 64 KiB average (2^16), we use 15-bit mask for small region and 17-bit mask for large region.
-pub const MASK_SMALL: u64 = 0x0000_7FFF; // 15 bits
-pub const MASK_LARGE: u64 = 0x0001_FFFF; // 17 bits
+// According to FastCDC (Xia et al., USENIX ATC '16), normalized chunking applies:
+// 1) A stricter mask (more 1-bits) in the sub-average region (min_size..avg_size) to suppress premature cuts.
+// 2) A more relaxed mask (fewer 1-bits) in the post-average region (avg_size..max_size) to encourage cuts before max_size.
+// For 64 KiB average (2^16), we use a 17-bit mask for the small/sub-average region and a 15-bit mask for the large/post-average region.
+// Note: Masks are shifted left by 1 bit to test bits 1..=n, avoiding bit 0 which possesses fixed parity when gear constants are odd.
+pub const MASK_SMALL: u64 = 0x0003_FFFE; // 17 bits (strict mask in sub-average region for 64 KiB avg)
+pub const MASK_LARGE: u64 = 0x0000_FFFE; // 15 bits (relaxed mask in post-average region for 64 KiB avg)
+pub const MASK_STRICT: u64 = MASK_SMALL;
+pub const MASK_RELAXED: u64 = MASK_LARGE;
+
+/// Computes normalized masks (strict sub-average mask, relaxed post-average mask)
+/// dynamically for any target average chunk size as defined in FastCDC (Xia et al., USENIX ATC '16).
+/// Masks are shifted left by 1 bit to avoid bit 0 parity trapping.
+#[inline]
+pub fn normalized_masks(avg_size: usize) -> (u64, u64) {
+    let bits = (usize::BITS - avg_size.leading_zeros()).saturating_sub(1).clamp(8, 30);
+    let mask_small = ((1u64 << (bits + 1)) - 1) << 1;
+    let mask_large = ((1u64 << bits.saturating_sub(1)) - 1) << 1;
+    (mask_small, mask_large)
+}
+
+/// Dynamic Keyed Gear Table
+/// Eliminates deduplication boundary leakage and chosen-plaintext boundary probing
+/// attacks across encrypted archives by deriving 256 pseudorandom 64-bit gear constants
+/// from a 256-bit secret key using BLAKE3 in keyed mode with XOF expansion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyedGearTable {
+    table: [u64; 256],
+}
+
+impl KeyedGearTable {
+    /// Derive a 256-element keyed gear table from a 256-bit secret key.
+    /// Uses BLAKE3 keyed hashing with domain separator `b"ZUR-KEYED-GEAR-TABLE-v1"`
+    /// and XOF expansion to generate 2048 pseudorandom bytes (256 * 8-byte u64 LE values).
+    pub fn from_key(key: &[u8; 32]) -> Self {
+        let mut hasher = blake3::Hasher::new_keyed(key);
+        hasher.update(b"ZUR-KEYED-GEAR-TABLE-v1");
+        let mut xof = hasher.finalize_xof();
+        let mut raw = [0u8; 2048];
+        xof.fill(&mut raw);
+        let mut table = [0u64; 256];
+        for (i, chunk) in raw.chunks_exact(8).enumerate() {
+            table[i] = u64::from_le_bytes(chunk.try_into().unwrap());
+        }
+        Self { table }
+    }
+
+    /// Returns a reference to the 256 64-bit gear constants.
+    #[inline]
+    pub fn table(&self) -> &[u64; 256] {
+        &self.table
+    }
+}
+
+impl AsRef<[u64; 256]> for KeyedGearTable {
+    #[inline]
+    fn as_ref(&self) -> &[u64; 256] {
+        &self.table
+    }
+}
 
 /// Standard Gear Table: 256 pseudo-random 64-bit constants
 pub const GEAR_TABLE: [u64; 256] = [
@@ -93,6 +150,9 @@ pub struct FastCdc<'a> {
     min_size: usize,
     avg_size: usize,
     max_size: usize,
+    mask_small: u64,
+    mask_large: u64,
+    gear_table: &'a [u64; 256],
 }
 
 impl<'a> FastCdc<'a> {
@@ -101,12 +161,30 @@ impl<'a> FastCdc<'a> {
     }
 
     pub fn with_sizes(data: &'a [u8], min_size: usize, avg_size: usize, max_size: usize) -> Self {
+        Self::with_all(data, min_size, avg_size, max_size, &GEAR_TABLE)
+    }
+
+    pub fn with_gear_table(data: &'a [u8], gear_table: &'a [u64; 256]) -> Self {
+        Self::with_all(data, MIN_CHUNK_SIZE, AVG_CHUNK_SIZE, MAX_CHUNK_SIZE, gear_table)
+    }
+
+    pub fn with_all(
+        data: &'a [u8],
+        min_size: usize,
+        avg_size: usize,
+        max_size: usize,
+        gear_table: &'a [u64; 256],
+    ) -> Self {
+        let (mask_small, mask_large) = normalized_masks(avg_size);
         Self {
             data,
             offset: 0,
             min_size,
             avg_size,
             max_size,
+            mask_small,
+            mask_large,
+            gear_table,
         }
     }
 }
@@ -140,8 +218,8 @@ impl<'a> Iterator for FastCdc<'a> {
         // Phase 1: Small mask between min_size and avg_size
         while n < mid_n {
             let b = self.data[chunk_start + n];
-            fp = (fp << 1).wrapping_add(GEAR_TABLE[b as usize]);
-            if (fp & MASK_SMALL) == 0 {
+            fp = (fp << 1).wrapping_add(self.gear_table[b as usize]);
+            if (fp & self.mask_small) == 0 {
                 let chunk_len = n + 1;
                 self.offset += chunk_len;
                 return Some(ChunkInfo {
@@ -155,8 +233,8 @@ impl<'a> Iterator for FastCdc<'a> {
         // Phase 2: Large mask between avg_size and max_size
         while n < max_n {
             let b = self.data[chunk_start + n];
-            fp = (fp << 1).wrapping_add(GEAR_TABLE[b as usize]);
-            if (fp & MASK_LARGE) == 0 {
+            fp = (fp << 1).wrapping_add(self.gear_table[b as usize]);
+            if (fp & self.mask_large) == 0 {
                 let chunk_len = n + 1;
                 self.offset += chunk_len;
                 return Some(ChunkInfo {
@@ -186,6 +264,9 @@ pub struct UltraCdc<'a> {
     min_size: usize,
     avg_size: usize,
     max_size: usize,
+    mask_small: u64,
+    mask_large: u64,
+    gear_table: &'a [u64; 256],
 }
 
 impl<'a> UltraCdc<'a> {
@@ -194,12 +275,30 @@ impl<'a> UltraCdc<'a> {
     }
 
     pub fn with_sizes(data: &'a [u8], min_size: usize, avg_size: usize, max_size: usize) -> Self {
+        Self::with_all(data, min_size, avg_size, max_size, &GEAR_TABLE)
+    }
+
+    pub fn with_gear_table(data: &'a [u8], gear_table: &'a [u64; 256]) -> Self {
+        Self::with_all(data, MIN_CHUNK_SIZE, AVG_CHUNK_SIZE, MAX_CHUNK_SIZE, gear_table)
+    }
+
+    pub fn with_all(
+        data: &'a [u8],
+        min_size: usize,
+        avg_size: usize,
+        max_size: usize,
+        gear_table: &'a [u64; 256],
+    ) -> Self {
+        let (mask_small, mask_large) = normalized_masks(avg_size);
         Self {
             data,
             offset: 0,
             min_size,
             avg_size,
             max_size,
+            mask_small,
+            mask_large,
+            gear_table,
         }
     }
 }
@@ -239,14 +338,14 @@ impl<'a> Iterator for UltraCdc<'a> {
                         jump += 8;
                     }
                     n = jump;
-                    fp = GEAR_TABLE[lead as usize];
+                    fp = self.gear_table[lead as usize];
                     continue;
                 }
             }
 
             let b = self.data[chunk_start + n];
-            fp = (fp << 1).wrapping_add(GEAR_TABLE[b as usize]);
-            if (fp & MASK_SMALL) == 0 {
+            fp = (fp << 1).wrapping_add(self.gear_table[b as usize]);
+            if (fp & self.mask_small) == 0 {
                 let chunk_len = n + 1;
                 self.offset += chunk_len;
                 return Some(ChunkInfo {
@@ -267,14 +366,14 @@ impl<'a> Iterator for UltraCdc<'a> {
                         jump += 8;
                     }
                     n = jump;
-                    fp = GEAR_TABLE[lead as usize];
+                    fp = self.gear_table[lead as usize];
                     continue;
                 }
             }
 
             let b = self.data[chunk_start + n];
-            fp = (fp << 1).wrapping_add(GEAR_TABLE[b as usize]);
-            if (fp & MASK_LARGE) == 0 {
+            fp = (fp << 1).wrapping_add(self.gear_table[b as usize]);
+            if (fp & self.mask_large) == 0 {
                 let chunk_len = n + 1;
                 self.offset += chunk_len;
                 return Some(ChunkInfo {
@@ -319,7 +418,7 @@ mod tests {
     fn test_fastcdc_large_partition() {
         // 512 KiB buffer of pseudo-random pattern
         let mut data = Vec::with_capacity(512 * 1024);
-        for i in 0..(512 * 1024) {
+        for i in 0usize..(512 * 1024) {
             data.push(((i * 31) ^ (i >> 5)) as u8);
         }
 
@@ -358,6 +457,84 @@ mod tests {
         for c in &chunks {
             assert!(c.length >= 4 * 1024 || total + c.length == data.len());
             assert!(c.length <= 64 * 1024);
+            assert_eq!(c.offset, total);
+            total += c.length;
+        }
+        assert_eq!(total, data.len());
+    }
+
+    #[test]
+    fn test_keyed_gear_table_derivation() {
+        let key1 = [0x42u8; 32];
+        let key2 = [0x43u8; 32];
+
+        let table1 = KeyedGearTable::from_key(&key1);
+        let table1_clone = KeyedGearTable::from_key(&key1);
+        let table2 = KeyedGearTable::from_key(&key2);
+
+        // Deterministic derivation for identical key
+        assert_eq!(table1, table1_clone);
+
+        // Divergent derivation for different keys
+        assert_ne!(table1, table2);
+
+        // Divergent from static unkeyed GEAR_TABLE
+        assert_ne!(table1.table(), &GEAR_TABLE);
+        assert_ne!(table2.table(), &GEAR_TABLE);
+    }
+
+    #[test]
+    fn test_keyed_gear_table_chunking_variation() {
+        // 512 KiB buffer
+        let mut data = Vec::with_capacity(512 * 1024);
+        for i in 0usize..(512 * 1024) {
+            data.push(((i.wrapping_mul(37)) ^ (i >> 3) ^ (i.wrapping_mul(i))) as u8);
+        }
+
+        let key_a = [0x11u8; 32];
+        let key_b = [0x22u8; 32];
+
+        let table_a = KeyedGearTable::from_key(&key_a);
+        let table_b = KeyedGearTable::from_key(&key_b);
+
+        let chunks_default: Vec<_> = FastCdc::with_sizes(&data, 4 * 1024, 16 * 1024, 64 * 1024).collect();
+        let chunks_a: Vec<_> = FastCdc::with_all(&data, 4 * 1024, 16 * 1024, 64 * 1024, table_a.as_ref()).collect();
+        let chunks_b: Vec<_> = FastCdc::with_all(&data, 4 * 1024, 16 * 1024, 64 * 1024, table_b.as_ref()).collect();
+
+        // Verify valid contiguous partitions for all
+        for chunks in [&chunks_default, &chunks_a, &chunks_b] {
+            let mut total = 0;
+            for c in chunks {
+                assert!(c.length >= 4 * 1024 || total + c.length == data.len());
+                assert!(c.length <= 64 * 1024);
+                assert_eq!(c.offset, total);
+                total += c.length;
+            }
+            assert_eq!(total, data.len());
+        }
+
+        // Boundary cuts must differ across keys, proving boundary obfuscation
+        let cuts_a: Vec<usize> = chunks_a.iter().map(|c| c.offset).collect();
+        let cuts_b: Vec<usize> = chunks_b.iter().map(|c| c.offset).collect();
+        let cuts_default: Vec<usize> = chunks_default.iter().map(|c| c.offset).collect();
+
+        assert_ne!(cuts_a, cuts_b, "Keyed CDC must produce divergent boundaries across different keys");
+        assert_ne!(cuts_a, cuts_default, "Keyed CDC must diverge from default gear table");
+    }
+
+    #[test]
+    fn test_ultracdc_keyed_table() {
+        let mut data = vec![0u8; 256 * 1024];
+        for i in (1000..5000).step_by(2) {
+            data[i] = (i & 0xFF) as u8;
+        }
+
+        let key = [0x77u8; 32];
+        let table = KeyedGearTable::from_key(&key);
+
+        let chunks: Vec<_> = UltraCdc::with_all(&data, 4 * 1024, 16 * 1024, 64 * 1024, table.as_ref()).collect();
+        let mut total = 0;
+        for c in &chunks {
             assert_eq!(c.offset, total);
             total += c.length;
         }

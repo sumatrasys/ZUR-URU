@@ -1,0 +1,151 @@
+# Project Architect: Saleesh (https://github.com/saleesh4u)
+# Contact: https://github.com/saleesh4u
+
+name: CI — Test Suite
+
+on:
+  push:
+    branches: ["main", "dev", "feature/**"]
+  pull_request:
+    branches: ["main"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  test-uru-utility:
+    name: URU Utility — cargo test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Rust dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            URU Utility/target
+          key: ${{ runner.os }}-cargo-uru-utility-${{ hashFiles('URU Utility/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-uru-utility-
+
+      - name: Install Linux FUSE dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libfuse-dev pkg-config
+
+      - name: cargo check (all targets)
+        working-directory: "URU Utility"
+        run: cargo check --workspace --all-targets
+
+      - name: cargo test (all workspace crates)
+        working-directory: "URU Utility"
+        run: cargo test --workspace
+
+      - name: cargo clippy (no warnings)
+        working-directory: "URU Utility"
+        run: cargo clippy --workspace --all-targets -- -D warnings
+        continue-on-error: true  # Advisory only for now; harden to -D warnings once clean
+
+  test-zur-format:
+    name: ZUR Format — cargo test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ZUR Format/target
+          key: ${{ runner.os }}-cargo-zur-format-${{ hashFiles('ZUR Format/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-zur-format-
+
+      - name: cargo test (all workspace crates)
+        working-directory: "ZUR Format"
+        run: cargo test --workspace
+
+  test-c99-reader:
+    name: C99 libzur-minimal (gcc -std=c99)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile C99 minimal reader
+        working-directory: "ZUR Format/libzur-minimal"
+        run: |
+          gcc -std=c99 -Wall -Wextra -pedantic \
+              -Iinclude \
+              -c src/libzur.c \
+              -o /tmp/libzur.o
+          echo "C99 compilation: PASSED"
+
+  license-check:
+    name: License & Dependency Audit (cargo-deny)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run cargo-deny (URU Utility)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: "URU Utility/Cargo.toml"
+          command: check licenses advisories
+          arguments: --workspace
+
+      - name: Run cargo-deny (ZUR Format)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: "ZUR Format/Cargo.toml"
+          command: check licenses advisories
+          arguments: --workspace
+
+  summary:
+    name: CI Summary
+    needs: [test-uru-utility, test-zur-format, test-c99-reader, license-check]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Report status
+        run: |
+          echo "URU Utility tests: ${{ needs.test-uru-utility.result }}"
+          echo "ZUR Format tests:  ${{ needs.test-zur-format.result }}"
+          echo "C99 reader:        ${{ needs.test-c99-reader.result }}"
+          if [[ "${{ needs.test-uru-utility.result }}" != "success" || \
+                "${{ needs.test-zur-format.result }}" != "success" || \
+                "${{ needs.test-c99-reader.result }}" != "success" || \
+                "${{ needs.license-check.result }}" != "success" ]]; then
+            echo "One or more CI jobs FAILED."
+            exit 1
+          fi
+          echo "All CI jobs PASSED. 🎉"

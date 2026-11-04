@@ -23,9 +23,9 @@ import subprocess
 import time
 from pathlib import Path
 
-REPO_ROOT = Path("/home/saleeshwsl2/VirtualSSD/Projects/PC/URU").resolve()
+REPO_ROOT = Path(__file__).resolve().parent.parent
 DIST_DIR = REPO_ROOT / "dist"
-VERSION = "0.3.0"
+VERSION = "0.4.2"
 DEB_ROOT = REPO_ROOT / "platforms/linux/debian"
 
 def sha256_file(filepath: Path) -> str:
@@ -40,13 +40,8 @@ def make_executable(filepath: Path):
 
 def build_windows_x86_64():
     print("[*] 1/7: Packaging Windows 11 x86-64 distribution...")
-    zip_dest = DIST_DIR / f"uru-v{VERSION}-windows-x86_64.zip"
-    installer_dest = DIST_DIR / f"UruSetup-v{VERSION}-win64.exe"
-    if zip_dest.exists() and zip_dest.stat().st_size > 10_000_000 and installer_dest.exists():
-        print(f"    [✓] Reusing verified Windows x86-64 distribution ({zip_dest.stat().st_size // (1024*1024)} MB)")
-        return
     # 1. Copy Installer
-    installer_src = REPO_ROOT / "dist_installer/UruSetup-v0.3.0-win64.exe"
+    installer_src = REPO_ROOT / f"dist_installer/UruSetup-v{VERSION}-win64.exe"
     installer_dest = DIST_DIR / f"UruSetup-v{VERSION}-win64.exe"
     if installer_src.exists():
         shutil.copy2(installer_src, installer_dest)
@@ -68,7 +63,7 @@ def build_windows_x86_64():
         # Scripts
         for s in ["register_shell.bat", "unregister_shell.bat", "register_shell.reg",
                   "register_sparse_package.ps1", "unregister_sparse_package.ps1",
-                  "clean_uru_residues.bat", "install.bat", "AppxManifest.xml"]:
+                  "clean_uru_residues.bat", "fix_edge_and_uru.bat", "install.bat", "AppxManifest.xml"]:
             p = win_dir / s
             if p.exists():
                 zf.write(p, arcname=f"uru-v{VERSION}-windows-x86_64/{s}")
@@ -89,7 +84,7 @@ def build_windows_x86_64():
 
 def build_windows_arm64():
     print("[*] 2/7: Packaging Windows 11 ARM64 distribution (100% Native ARM64 GUI & Shell Extensions)...")
-    installer_src = REPO_ROOT / "dist_installer/UruSetup-v0.3.0-arm64.exe"
+    installer_src = REPO_ROOT / f"dist_installer/UruSetup-v{VERSION}-arm64.exe"
     installer_dest = DIST_DIR / f"UruSetup-v{VERSION}-arm64.exe"
     if installer_src.exists():
         shutil.copy2(installer_src, installer_dest)
@@ -98,10 +93,6 @@ def build_windows_arm64():
         print(f"    [!] Warning: ARM64 installer {installer_src} not found")
 
     zip_path = DIST_DIR / f"uru-v{VERSION}-windows-arm64.zip"
-    if zip_path.exists() and zip_path.stat().st_size > 50_000_000 and installer_dest.exists():
-        print(f"    [✓] Reusing verified Windows ARM64 distribution ({zip_path.stat().st_size // (1024*1024)} MB)")
-        return
-        
     arm_dir = REPO_ROOT / "release_windows_arm64"
     if not arm_dir.exists():
         arm_dir.mkdir(parents=True, exist_ok=True)
@@ -116,7 +107,7 @@ def build_windows_arm64():
         # 2. Windows Shell, Context Menu, and Sparse Package Scripts
         for s in ["register_shell.bat", "unregister_shell.bat", "register_shell.reg",
                   "register_sparse_package.ps1", "unregister_sparse_package.ps1",
-                  "clean_uru_residues.bat", "install.bat", "AppxManifest.xml"]:
+                  "clean_uru_residues.bat", "fix_edge_and_uru.bat", "install.bat", "AppxManifest.xml"]:
             p = arm_dir / s
             if p.exists():
                 zf.write(p, arcname=f"uru-v{VERSION}-windows-arm64/{s}")
@@ -314,7 +305,7 @@ def build_linux_debian():
     print(f"    [✓] Portable tarball staged: {tar_dest.name}")
 
 def build_linux_appimage():
-    print("[*] 5b/7: Packaging Standalone Linux AppImage (Uru-v0.3.0-x86_64.AppImage)...")
+    print(f"[*] 5b/7: Packaging Standalone Linux AppImage (Uru-v{VERSION}-x86_64.AppImage)...")
     appimage_dest = DIST_DIR / f"Uru-v{VERSION}-x86_64.AppImage"
     if appimage_dest.exists() and appimage_dest.stat().st_size > 10_000_000:
         print(f"    [✓] Reusing verified AppImage ({appimage_dest.stat().st_size // (1024*1024)} MB)")
@@ -591,19 +582,19 @@ All 7 production target distributions are staged in this single folder (`dist/`)
 
 | # | Platform | Target Architecture | Distribution Artifact | Type | Size | SHA-256 Checksum |
 |---|---|---|---|---|---|---|
-| 1 | **Windows 11** | x86-64 | [`UruSetup-v0.3.0-win64.exe`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/UruSetup-v0.3.0-win64.exe) | Inno Setup Installer | ~77 MB | See SHA256SUMS.txt |
-| 1 | **Windows 11** | x86-64 | [`uru-v0.3.0-windows-x86_64.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-windows-x86_64.zip) | Portable Zip | ~70 MB | See SHA256SUMS.txt |
-| 2 | **Windows 11** | ARM (ARM64) | [`UruSetup-v0.3.0-arm64.exe`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/UruSetup-v0.3.0-arm64.exe) | Inno Setup Installer | ~61 MB | See SHA256SUMS.txt |
-| 2 | **Windows 11** | ARM (ARM64) | [`uru-v0.3.0-windows-arm64.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-windows-arm64.zip) | Portable Zip | ~63 MB | See SHA256SUMS.txt |
-| 3 | **macOS** | M Silicon (M1/M2/M3/M4) | [`uru-v0.3.0-macos-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-macos-arm64.tar.gz) | Universal Tarball | ~7 MB | See SHA256SUMS.txt |
-| 4 | **macOS** | Intel Silicon (x86_64) | [`uru-v0.3.0-macos-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-macos-x86_64.tar.gz) | Universal Tarball | ~8 MB | See SHA256SUMS.txt |
-| 5 | **Linux** | Universal (All Distros x86_64) | [`Uru-v0.3.0-x86_64.AppImage`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/Uru-v0.3.0-x86_64.AppImage) | Standalone AppImage (GUI + CLI) | ~18 MB | See SHA256SUMS.txt |
-| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru_0.3.0_amd64.deb`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru_0.3.0_amd64.deb) | Debian Package (.deb) | ~12 MB | See SHA256SUMS.txt |
-| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru-v0.3.0-linux-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-linux-x86_64.tar.gz) | Portable Release Tarball | ~17 MB | See SHA256SUMS.txt |
-| 6 | **Linux** | Arch Linux / Manjaro (x86_64) | [`uru-0.3.0-1-x86_64.pkg.tar.zst`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-0.3.0-1-x86_64.pkg.tar.zst) | Pacman Native Package | ~13 MB | See SHA256SUMS.txt |
+| 1 | **Windows 11** | x86-64 | [`UruSetup-v{VERSION}-win64.exe`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/UruSetup-v{VERSION}-win64.exe) | Inno Setup Installer | ~77 MB | See SHA256SUMS.txt |
+| 1 | **Windows 11** | x86-64 | [`uru-v{VERSION}-windows-x86_64.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-windows-x86_64.zip) | Portable Zip | ~70 MB | See SHA256SUMS.txt |
+| 2 | **Windows 11** | ARM (ARM64) | [`UruSetup-v{VERSION}-arm64.exe`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/UruSetup-v{VERSION}-arm64.exe) | Inno Setup Installer | ~61 MB | See SHA256SUMS.txt |
+| 2 | **Windows 11** | ARM (ARM64) | [`uru-v{VERSION}-windows-arm64.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-windows-arm64.zip) | Portable Zip | ~63 MB | See SHA256SUMS.txt |
+| 3 | **macOS** | M Silicon (M1/M2/M3/M4) | [`uru-v{VERSION}-macos-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-macos-arm64.tar.gz) | Universal Tarball | ~7 MB | See SHA256SUMS.txt |
+| 4 | **macOS** | Intel Silicon (x86_64) | [`uru-v{VERSION}-macos-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-macos-x86_64.tar.gz) | Universal Tarball | ~8 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Universal (All Distros x86_64) | [`Uru-v{VERSION}-x86_64.AppImage`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/Uru-v{VERSION}-x86_64.AppImage) | Standalone AppImage (GUI + CLI) | ~18 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru_{VERSION}_amd64.deb`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru_{VERSION}_amd64.deb) | Debian Package (.deb) | ~12 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru-v{VERSION}-linux-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-linux-x86_64.tar.gz) | Portable Release Tarball | ~17 MB | See SHA256SUMS.txt |
+| 6 | **Linux** | Arch Linux / Manjaro (x86_64) | [`uru-{VERSION}-1-x86_64.pkg.tar.zst`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-{VERSION}-1-x86_64.pkg.tar.zst) | Pacman Native Package | ~13 MB | See SHA256SUMS.txt |
 | 6 | **Linux** | Arch Linux (AUR Recipe) | [`PKGBUILD`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/PKGBUILD) | Arch Build Recipe | ~2 KB | Source Recipe |
-| 7 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru_0.3.0_arm64.deb`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru_0.3.0_arm64.deb) | Debian Package (.deb) | ~3 MB | See SHA256SUMS.txt |
-| 7 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru-v0.3.0-linux-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v0.3.0-linux-arm64.tar.gz) | Portable Release Tarball | ~6 MB | See SHA256SUMS.txt |
+| 7 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru_{VERSION}_arm64.deb`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru_{VERSION}_arm64.deb) | Debian Package (.deb) | ~3 MB | See SHA256SUMS.txt |
+| 7 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru-v{VERSION}-linux-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-linux-arm64.tar.gz) | Portable Release Tarball | ~6 MB | See SHA256SUMS.txt |
 
 ---
 
@@ -612,7 +603,7 @@ All 7 production target distributions are staged in this single folder (`dist/`)
 ```
 """
     manifest_md += "\n".join(checksums_lines)
-    manifest_md += """
+    manifest_md += f"""
 ```
 
 ---
@@ -620,25 +611,25 @@ All 7 production target distributions are staged in this single folder (`dist/`)
 ## Quickstart & Installation Instructions
 
 ### 1. Windows 11 (x86-64)
-- **Installer**: Run `UruSetup-v0.3.0-win64.exe`. Follow the modern wizard to install the GUI, Windows 11 Explorer Context Menu extension, CLI, and SFX runtime.
-- **Portable**: Extract `uru-v0.3.0-windows-x86_64.zip`. Run `install.bat` or run `uru.exe` directly.
+- **Installer**: Run `UruSetup-v{VERSION}-win64.exe`. Follow the modern wizard to install the GUI, Windows 11 Explorer Context Menu extension, CLI, and SFX runtime.
+- **Portable**: Extract `uru-v{VERSION}-windows-x86_64.zip`. Run `install.bat` or run `uru.exe` directly.
 
 ### 2. Windows 11 (ARM64)
-- **Installer**: Run `UruSetup-v0.3.0-arm64.exe`. Follow the wizard to install the native ARM64 WPF GUI, Windows 11 Explorer Context Menu extension (`UruShellExt.dll`), Windows 11 Sparse Package, CLI, and SFX runtime.
-- **Portable**: Extract `uru-v0.3.0-windows-arm64.zip`. Run `install.bat` or run `UruApp.exe` directly.
+- **Installer**: Run `UruSetup-v{VERSION}-arm64.exe`. Follow the wizard to install the native ARM64 WPF GUI, Windows 11 Explorer Context Menu extension (`UruShellExt.dll`), Windows 11 Sparse Package, CLI, and SFX runtime.
+- **Portable**: Extract `uru-v{VERSION}-windows-arm64.zip`. Run `install.bat` or run `UruApp.exe` directly.
 - Verify in PowerShell or Terminal: `uru --version`
 
 ### 3. macOS (Apple Silicon M1/M2/M3/M4 & Intel Silicon)
 - **Apple Silicon**:
   ```bash
-  tar -xzf uru-v0.3.0-macos-arm64.tar.gz
-  cd uru-v0.3.0-macos-arm64
+  tar -xzf uru-v{VERSION}-macos-arm64.tar.gz
+  cd uru-v{VERSION}-macos-arm64
   sudo ./install.sh
   ```
 - **Intel Silicon**:
   ```bash
-  tar -xzf uru-v0.3.0-macos-x86_64.tar.gz
-  cd uru-v0.3.0-macos-x86_64
+  tar -xzf uru-v{VERSION}-macos-x86_64.tar.gz
+  cd uru-v{VERSION}-macos-x86_64
   sudo ./install.sh
   ```
 
@@ -646,17 +637,17 @@ All 7 production target distributions are staged in this single folder (`dist/`)
 - **Debian Package Installation**:
   ```bash
   # x86-64
-  sudo dpkg -i uru_0.3.0_amd64.deb
+  sudo dpkg -i uru_{VERSION}_amd64.deb
   sudo apt-get install -f # Fix any missing dependencies
 
   # ARM64 (Raspberry Pi, AWS Graviton, Ampere)
-  sudo dpkg -i uru_0.3.0_arm64.deb
+  sudo dpkg -i uru_{VERSION}_arm64.deb
   ```
 
 ### 5. Linux — Arch Linux / Manjaro / EndeavourOS
 - **Direct Pacman Installation**:
   ```bash
-  sudo pacman -U uru-0.3.0-1-x86_64.pkg.tar.zst
+  sudo pacman -U uru-{VERSION}-1-x86_64.pkg.tar.zst
   ```
 - **AUR / Makepkg Build**:
   ```bash
@@ -666,14 +657,14 @@ All 7 production target distributions are staged in this single folder (`dist/`)
 ### 6. Linux — Generic Portable Tarball (Any Linux Distribution)
 - **x86-64**:
   ```bash
-  tar -xzf uru-v0.3.0-linux-x86_64.tar.gz
-  cd uru-v0.3.0-linux-x86_64
+  tar -xzf uru-v{VERSION}-linux-x86_64.tar.gz
+  cd uru-v{VERSION}-linux-x86_64
   sudo ./install.sh
   ```
 - **ARM64**:
   ```bash
-  tar -xzf uru-v0.3.0-linux-arm64.tar.gz
-  cd uru-v0.3.0-linux-arm64
+  tar -xzf uru-v{VERSION}-linux-arm64.tar.gz
+  cd uru-v{VERSION}-linux-arm64
   sudo ./install.sh
   ```
 

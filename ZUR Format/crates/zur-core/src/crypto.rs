@@ -483,34 +483,232 @@ impl Ed25519Keypair {
     }
 }
 
+/// Post-Quantum Hybrid Keypair combining classical Ed25519 and NIST FIPS 204 ML-DSA-87
+pub struct HybridKeypair {
+    pub ed25519: Ed25519Keypair,
+    pub ml_dsa_seed: [u8; 32],
+}
+
+impl HybridKeypair {
+    pub fn generate() -> Self {
+        use rand::Rng;
+        let ed25519 = Ed25519Keypair::generate();
+        let mut ml_dsa_seed = [0u8; 32];
+        rand::thread_rng().fill(&mut ml_dsa_seed);
+        Self {
+            ed25519,
+            ml_dsa_seed,
+        }
+    }
+
+    pub fn from_seeds(ed_seed: &[u8; 32], ml_dsa_seed: &[u8; 32]) -> Self {
+        let ed25519 = Ed25519Keypair::from_bytes(ed_seed);
+        Self {
+            ed25519,
+            ml_dsa_seed: *ml_dsa_seed,
+        }
+    }
+
+    pub fn public_key_bytes(&self) -> [u8; 32] {
+        self.ed25519.public_key_bytes()
+    }
+
+    pub fn sign_root_hash(&self, root_hash: &[u8; 32]) -> zur_spec::SignatureRecord {
+        use ed25519_dalek::Signer;
+        use ml_dsa::{Keypair, MlDsa87};
+        use ml_dsa::signature::Signer as PqSigner;
+
+        let ed_sig = self.ed25519.signing_key.sign(root_hash);
+
+        let ml_dsa_sk = ml_dsa::SigningKey::<MlDsa87>::from_seed(&self.ml_dsa_seed.into());
+        let ml_dsa_vk = ml_dsa_sk.verifying_key();
+        let enc_vk = ml_dsa_vk.encode();
+
+        let ml_dsa_sig = ml_dsa_sk.sign(root_hash);
+        let enc_sig = ml_dsa_sig.encode();
+
+        // Wire layout for hybrid signature_bytes:
+        // [ed25519_sig (64 bytes)] || [ml_dsa_vk_len (u32 LE, 4 bytes)] || [ml_dsa_vk bytes] || [ml_dsa_sig bytes]
+        let mut sig_bytes = Vec::with_capacity(64 + 4 + enc_vk.len() + enc_sig.len());
+        sig_bytes.extend_from_slice(&ed_sig.to_bytes());
+        sig_bytes.extend_from_slice(&(enc_vk.len() as u32).to_le_bytes());
+        sig_bytes.extend_from_slice(enc_vk.as_slice());
+        sig_bytes.extend_from_slice(enc_sig.as_slice());
+
+        let timestamp_sec = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+
+        zur_spec::SignatureRecord {
+            sig_alg: zur_spec::sig_algs::HYBRID_ED25519_ML_DSA,
+            key_id: self.ed25519.public_key_bytes(),
+            timestamp_sec,
+            signature_bytes: sig_bytes,
+        }
+    }
+}
+
 pub fn verify_signature_record(
     record: &zur_spec::SignatureRecord,
     root_hash: &[u8; 32],
 ) -> Result<bool, ZurError> {
     use ed25519_dalek::{Signature, Verifier, VerifyingKey};
-    if record.sig_alg != zur_spec::sig_algs::ED25519 {
-        return Err(ZurError::CorruptFrame(format!(
+    use ml_dsa::MlDsa87;
+    use ml_dsa::signature::Verifier as PqVerifier;
+
+    match record.sig_alg {
+        zur_spec::sig_algs::ED25519 => {
+            let verifying_key = VerifyingKey::from_bytes(&record.key_id)
+                .map_err(|e| ZurError::CorruptFrame(format!("Invalid Ed25519 public key ID: {}", e)))?;
+
+            if record.signature_bytes.len() != 64 {
+                return Err(ZurError::CorruptFrame(
+                    "Ed25519 signature must be exactly 64 bytes".to_string(),
+                ));
+            }
+
+            let mut sig_arr = [0u8; 64];
+            sig_arr.copy_from_slice(&record.signature_bytes);
+            let signature = Signature::from_bytes(&sig_arr);
+
+            match verifying_key.verify(root_hash, &signature) {
+                Ok(_) => Ok(true),
+                Err(_) => Ok(false),
+            }
+        }
+        zur_spec::sig_algs::HYBRID_ED25519_ML_DSA => {
+            if record.signature_bytes.len() < 64 + 4 {
+                return Err(ZurError::CorruptFrame(
+                    "Hybrid signature header truncated".to_string(),
+                ));
+            }
+
+            // 1. Verify Classical Ed25519
+            let verifying_key = VerifyingKey::from_bytes(&record.key_id)
+                .map_err(|e| ZurError::CorruptFrame(format!("Invalid Ed25519 public key ID: {}", e)))?;
+
+            let mut ed_sig_arr = [0u8; 64];
+            ed_sig_arr.copy_from_slice(&record.signature_bytes[0..64]);
+            let ed_sig = Signature::from_bytes(&ed_sig_arr);
+            if verifying_key.verify(root_hash, &ed_sig).is_err() {
+                return Ok(false);
+            }
+
+            // 2. Verify Post-Quantum ML-DSA-87
+            let vk_len = u32::from_le_bytes(
+                record.signature_bytes[64..68]
+                    .try_into()
+                    .map_err(|_| ZurError::CorruptFrame("Invalid slice for vk_len".to_string()))?,
+            ) as usize;
+
+            if record.signature_bytes.len() < 68 + vk_len {
+                return Err(ZurError::CorruptFrame("Hybrid ML-DSA public key truncated".to_string()));
+            }
+
+            let vk_bytes = &record.signature_bytes[68..68 + vk_len];
+            let sig_bytes = &record.signature_bytes[68 + vk_len..];
+
+            let enc_vk = ml_dsa::EncodedVerifyingKey::<MlDsa87>::try_from(vk_bytes)
+                .map_err(|_| ZurError::CorruptFrame("Invalid ML-DSA-87 verifying key length".to_string()))?;
+            let ml_dsa_vk = ml_dsa::VerifyingKey::<MlDsa87>::decode(&enc_vk);
+
+            let enc_sig = ml_dsa::EncodedSignature::<MlDsa87>::try_from(sig_bytes)
+                .map_err(|_| ZurError::CorruptFrame("Invalid ML-DSA-87 signature length".to_string()))?;
+            let ml_dsa_sig = match ml_dsa::Signature::<MlDsa87>::decode(&enc_sig) {
+                Some(s) => s,
+                None => return Ok(false),
+            };
+
+            match ml_dsa_vk.verify(root_hash, &ml_dsa_sig) {
+                Ok(_) => Ok(true),
+                Err(_) => Ok(false),
+            }
+        }
+        other => Err(ZurError::CorruptFrame(format!(
             "Unsupported signature algorithm ID: {}",
-            record.sig_alg
-        )));
+            other
+        ))),
+    }
+}
+
+/// Generates a Cryptographic Bill of Materials (CBOM) per NIST SP 800-218 and CycloneDX standards
+pub fn generate_cbom(
+    header: &zur_spec::ZurHeader,
+    signatures: &[zur_spec::SignatureRecord],
+    lthash_present: bool,
+    blind_index_present: bool,
+) -> zur_spec::CryptographicBillOfMaterials {
+    let symmetric_cipher = match header.enc_suite {
+        zur_spec::enc_suites::NONE => "None".to_string(),
+        zur_spec::enc_suites::XCHACHA20_POLY1305_ARGON2ID => "XChaCha20-Poly1305 (256-bit AEAD)".to_string(),
+        zur_spec::enc_suites::HYBRID_PQ_MLKEM768_X25519 => "XChaCha20-Poly1305 (256-bit AEAD)".to_string(),
+        _ => "Unknown".to_string(),
+    };
+
+    let key_encapsulation = if header.critical_features & zur_spec::features::CRITICAL_POST_QUANTUM != 0 {
+        "ML-KEM-768 + X25519 (Hybrid NIST FIPS 203)".to_string()
+    } else if header.critical_features & zur_spec::features::CRITICAL_ENCRYPTED != 0 {
+        "Argon2id (RFC 9106, 16MB/2-lane memory-hard KDF)".to_string()
+    } else {
+        "None".to_string()
+    };
+
+    let mut sig_algs = Vec::new();
+    for s in signatures {
+        let name = match s.sig_alg {
+            zur_spec::sig_algs::ED25519 => "Ed25519 (RFC 8032)".to_string(),
+            zur_spec::sig_algs::ML_DSA => "ML-DSA-87 (NIST FIPS 204)".to_string(),
+            zur_spec::sig_algs::SLH_DSA => "SLH-DSA (NIST FIPS 205)".to_string(),
+            zur_spec::sig_algs::HYBRID_ED25519_ML_DSA => "Hybrid Ed25519 + ML-DSA-87 (Dual Classical & Post-Quantum)".to_string(),
+            _ => format!("Algorithm-0x{:02x}", s.sig_alg),
+        };
+        if !sig_algs.contains(&name) {
+            sig_algs.push(name);
+        }
+    }
+    if sig_algs.is_empty() {
+        sig_algs.push("None".to_string());
     }
 
-    let verifying_key = VerifyingKey::from_bytes(&record.key_id)
-        .map_err(|e| ZurError::CorruptFrame(format!("Invalid Ed25519 public key ID: {}", e)))?;
+    let hashing_algorithms = vec![
+        "BLAKE3 (256-bit tree hash)".to_string(),
+        "CRC32-Castagnoli (Outer frame integrity)".to_string(),
+    ];
 
-    if record.signature_bytes.len() != 64 {
-        return Err(ZurError::CorruptFrame(
-            "Ed25519 signature must be exactly 64 bytes".to_string(),
-        ));
-    }
+    let homomorphic_seal = if lthash_present || (header.optional_features & zur_spec::features::FEAT_LTHASH_SEAL != 0) {
+        Some("LtHash16_1024 (Lattice-based Homomorphic Set Hash)".to_string())
+    } else {
+        None
+    };
 
-    let mut sig_arr = [0u8; 64];
-    sig_arr.copy_from_slice(&record.signature_bytes);
-    let signature = Signature::from_bytes(&sig_arr);
+    let post_quantum_ready = (header.critical_features & zur_spec::features::CRITICAL_POST_QUANTUM != 0)
+        || signatures.iter().any(|s| {
+            s.sig_alg == zur_spec::sig_algs::ML_DSA
+                || s.sig_alg == zur_spec::sig_algs::HYBRID_ED25519_ML_DSA
+        });
 
-    match verifying_key.verify(root_hash, &signature) {
-        Ok(_) => Ok(true),
-        Err(_) => Ok(false),
+    let quantum_security_bits = if post_quantum_ready { 192 } else { 0 };
+
+    let blind_index_enabled = blind_index_present
+        || (header.optional_features & zur_spec::features::FEAT_BLIND_INDEX != 0);
+
+    let container_uuid = format!(
+        "{:016x}-{:016x}",
+        header.optional_features, header.critical_features
+    );
+
+    zur_spec::CryptographicBillOfMaterials {
+        spec_version: "ZUR-0.4.2".to_string(),
+        container_uuid,
+        symmetric_cipher,
+        key_encapsulation,
+        signature_algorithms: sig_algs,
+        hashing_algorithms,
+        homomorphic_seal,
+        post_quantum_ready,
+        quantum_security_bits,
+        blind_index_enabled,
     }
 }
 
@@ -660,5 +858,71 @@ mod tests {
         let mut tampered = frame.clone();
         tampered.slots[0].wrapped_key[50] ^= 0xFF;
         assert!(tampered.unlock_with_password(password).is_err());
+    }
+
+    #[test]
+    fn test_ml_dsa_api() {
+        use ml_dsa::{MlDsa87, Keypair};
+        use ml_dsa::signature::{Signer, Verifier};
+
+        let seed = [0x42u8; 32];
+        let signing_key = ml_dsa::SigningKey::<MlDsa87>::from_seed(&seed.into());
+        let verifying_key = signing_key.verifying_key();
+        let enc_vk = verifying_key.encode();
+
+        let msg = b"Testing NIST FIPS 204 ML-DSA-87 digital signature";
+        let sig = signing_key.sign(msg);
+        let enc_sig = sig.encode();
+
+        let vk_recovered = ml_dsa::VerifyingKey::<MlDsa87>::decode(&enc_vk);
+        let sig_recovered = ml_dsa::Signature::<MlDsa87>::decode(&enc_sig).unwrap();
+
+        assert!(vk_recovered.verify(msg, &sig_recovered).is_ok());
+    }
+
+    #[test]
+    fn test_hybrid_ed25519_ml_dsa_sign_verify_and_cbom() {
+        let keypair = HybridKeypair::generate();
+        let root_hash = [0x7Eu8; 32];
+
+        // 1. Sign root hash with Hybrid (Ed25519 + ML-DSA-87)
+        let record = keypair.sign_root_hash(&root_hash);
+        assert_eq!(record.sig_alg, zur_spec::sig_algs::HYBRID_ED25519_ML_DSA);
+        assert_eq!(record.key_id, keypair.public_key_bytes());
+        assert!(record.signature_bytes.len() > 100);
+
+        // 2. Verification succeeds
+        let valid = verify_signature_record(&record, &root_hash).unwrap();
+        assert!(valid, "Hybrid signature verification must succeed");
+
+        // 3. Verification fails on tampered root hash
+        let corrupted_hash = [0x7Fu8; 32];
+        let invalid = verify_signature_record(&record, &corrupted_hash).unwrap();
+        assert!(!invalid, "Hybrid signature must fail on tampered root hash");
+
+        // 4. Verification fails on corrupted signature byte
+        let mut corrupted_record = record.clone();
+        corrupted_record.signature_bytes[10] ^= 0xFF;
+        let corrupted_res = verify_signature_record(&corrupted_record, &root_hash).unwrap();
+        assert!(!corrupted_res, "Corrupted hybrid signature must fail verification");
+
+        // 5. Generate and verify Cryptographic Bill of Materials (CBOM)
+        let mut header = zur_spec::ZurHeader::default();
+        header.critical_features |= zur_spec::features::CRITICAL_POST_QUANTUM | zur_spec::features::CRITICAL_ENCRYPTED;
+        header.optional_features |= zur_spec::features::FEAT_LTHASH_SEAL | zur_spec::features::FEAT_BLIND_INDEX;
+        header.enc_suite = zur_spec::enc_suites::HYBRID_PQ_MLKEM768_X25519;
+
+        let cbom = generate_cbom(&header, &[record], true, true);
+        assert_eq!(cbom.spec_version, "ZUR-0.4.2");
+        assert!(cbom.post_quantum_ready);
+        assert_eq!(cbom.quantum_security_bits, 192);
+        assert!(cbom.blind_index_enabled);
+        assert!(cbom.homomorphic_seal.is_some());
+        assert!(cbom.signature_algorithms[0].contains("ML-DSA-87"));
+
+        // Verify JSON serialization roundtrip
+        let json_cbom = serde_json::to_string_pretty(&cbom).unwrap();
+        assert!(json_cbom.contains("ML-DSA-87"));
+        assert!(json_cbom.contains("LtHash16_1024"));
     }
 }

@@ -156,6 +156,18 @@ impl PowerGovernor {
             requested_level
         }
     }
+
+    /// Returns a human-readable badge representation of the current power state.
+    pub fn display_badge(&self) -> String {
+        match self.power_source {
+            PowerSource::AcPower => "POWER: AC OPTIMAL".to_string(),
+            PowerSource::Battery => match self.battery_percent {
+                Some(pct) => format!("POWER: BATTERY ({}%) • THROTTLED", pct),
+                None => "POWER: BATTERY • THROTTLED".to_string(),
+            },
+            PowerSource::Unknown => "POWER: UNRESTRICTED".to_string(),
+        }
+    }
 }
 
 #[cfg(test)]
