@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 550" width="800" height="550" style="background-color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+<text x="400.0" y="35" text-anchor="middle" font-size="18" font-weight="bold" fill="#0f172a">Memory Footprint vs Density (Canterbury Corpus)</text>
+<rect x="80" y="60" width="560" height="420" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+<line x1="80" y1="480.0" x2="640" y2="480.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="70" y="484.0" text-anchor="end" font-size="11" fill="#64748b">3.23</text>
+<line x1="80" y1="396.0" x2="640" y2="396.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="70" y="400.0" text-anchor="end" font-size="11" fill="#64748b">3.91</text>
+<line x1="80" y1="312.0" x2="640" y2="312.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="70" y="316.0" text-anchor="end" font-size="11" fill="#64748b">4.59</text>
+<line x1="80" y1="228.0" x2="640" y2="228.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="70" y="232.0" text-anchor="end" font-size="11" fill="#64748b">5.27</text>
+<line x1="80" y1="144.0" x2="640" y2="144.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="70" y="148.0" text-anchor="end" font-size="11" fill="#64748b">5.95</text>
+<line x1="80" y1="60.0" x2="640" y2="60.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="70" y="64.0" text-anchor="end" font-size="11" fill="#64748b">6.63</text>
+<line x1="80.0" y1="60" x2="80.0" y2="480" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="80.0" y="500" text-anchor="middle" font-size="11" fill="#64748b">15.1</text>
+<line x1="192.0" y1="60" x2="192.0" y2="480" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="192.0" y="500" text-anchor="middle" font-size="11" fill="#64748b">22.7</text>
+<line x1="304.0" y1="60" x2="304.0" y2="480" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="304.0" y="500" text-anchor="middle" font-size="11" fill="#64748b">30.3</text>
+<line x1="416.00000000000006" y1="60" x2="416.00000000000006" y2="480" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="416.00000000000006" y="500" text-anchor="middle" font-size="11" fill="#64748b">38.0</text>
+<line x1="528.0" y1="60" x2="528.0" y2="480" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="528.0" y="500" text-anchor="middle" font-size="11" fill="#64748b">45.6</text>
+<line x1="640.0" y1="60" x2="640.0" y2="480" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+<text x="640.0" y="500" text-anchor="middle" font-size="11" fill="#64748b">53.2</text>
+<line x1="80" y1="60" x2="80" y2="480" stroke="#334155" stroke-width="1.5" />
+<line x1="80" y1="480" x2="640" y2="480" stroke="#334155" stroke-width="1.5" />
+<text x="360.0" y="530" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">Peak Resident Memory RSS (MB) [Lower is Better]</text>
+<text transform="rotate(-90)" x="-270.0" y="25" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">Compression Ratio (Factor X:1) [Higher is Better]</text>
+<circle cx="135.52430842753424" cy="405.0022018025423" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
+<text x="143.52430842753424" y="408.0022018025423" font-size="10" font-weight="normal" fill="#334155">ZIP (Deflate L6)</text>
+<circle cx="135.52430842753424" cy="409.81093855503036" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
+<text x="143.52430842753424" y="412.81093855503036" font-size="10" font-weight="normal" fill="#334155">GZ (Gzip L6)</text>
+<circle cx="135.52430842753424" cy="330.15852978304906" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
+<text x="143.52430842753424" y="333.15852978304906" font-size="10" font-weight="normal" fill="#334155">ZST (Zstd L3)</text>
+<circle cx="135.52430842753424" cy="302.29251680709274" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
+<text x="143.52430842753424" y="305.29251680709274" font-size="10" font-weight="normal" fill="#334155">ZST (Zstd L6)</text>
+<circle cx="537.9873173421561" cy="166.6614801984557" r="4.5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
+<text x="545.9873173421561" y="169.6614801984557" font-size="10" font-weight="normal" fill="#334155">XZ (LZMA2 L6)</text>
+<circle cx="537.9873173421561" cy="306.1148460206088" r="6" fill="#2563eb" stroke="#ffffff" stroke-width="1.5" />
+<text x="545.9873173421561" y="309.1148460206088" font-size="10" font-weight="bold" fill="#1d4ed8">ZUR (Fast)</text>
+<circle cx="537.9873173421561" cy="227.81874761471386" r="6" fill="#2563eb" stroke="#ffffff" stroke-width="1.5" />
+<text x="545.9873173421561" y="230.81874761471386" font-size="10" font-weight="bold" fill="#1d4ed8">ZUR (Balanced)</text>
+<rect x="655" y="80" width="135" height="95" fill="#f8fafc" stroke="#e2e8f0" rx="4" />
+<circle cx="670" cy="102" r="5" fill="#2563eb" />
+<text x="683" y="106" font-size="11" font-weight="600" fill="#0f172a">URU / ZUR</text>
+<circle cx="670" cy="125" r="4.5" fill="#64748b" />
+<text x="683" y="129" font-size="11" fill="#475569">Baselines</text>
+<line x1="665" y1="148" x2="677" y2="148" stroke="#dc2626" stroke-width="2" stroke-dasharray="3,3" />
+<text x="683" y="152" font-size="11" fill="#dc2626">Pareto Frontier</text>
+</svg>

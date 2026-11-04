@@ -1,0 +1,42 @@
+# ==============================================================================
+# URU Academic Benchmark Hermetic Reproduction Container
+# Guarantees identical execution environment per ACM Artifact Badging guidelines
+# ==============================================================================
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV RUST_BACKTRACE=1
+
+# Install standard dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    curl \
+    git \
+    python3 \
+    python3-pip \
+    tar \
+    gzip \
+    bzip2 \
+    xz-utils \
+    ca-certificates \
+    util-linux \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Rust toolchain
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+ENV PATH="/root/.cargo/bin:${PATH}"
+
+# Setup workspace
+WORKDIR /workspace
+COPY . /workspace
+
+# Build release binaries
+RUN cargo build --release -p uru-cli --manifest-path "URU Utility/Cargo.toml"
+
+# Run corpora fetch & verification
+RUN bash benchmarks/fetch_corpora.sh
+
+# Default entrypoint: Run the full benchmark suite
+ENTRYPOINT ["python3", "benchmarks/run_academic_benchmark.py"]
+CMD ["--iterations", "10", "--ramdisk", "/dev/shm/bench"]
+
