@@ -74,3 +74,7 @@ benchmarks/corpora/
 benchmarks/data/
 benchmarks/downloads/
 benchmarks/bin/
+DungBeetle26/data/
+DungBeetle26/downloads/
+DungBeetle26/results/
+DungBeetle26/scratch/

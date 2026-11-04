@@ -89,6 +89,18 @@ Table 1 reports empirical performance comparing URU native `.zur` profiles again
 | | TAR.XZ (LZMA2 L6) | 487,368 B | **5.77x** | 1.39 | 1.1 ± 0.4 | **46.6 ± 21.4** | 46.2 MB |
 | | **ZUR (Profile: Fast)** | 606,335 B | 4.64x | 1.73 | 8.1 ± 0.4 | 14.5 ± 0.9 | 46.2 MB |
 | | **ZUR (Profile: Balanced)** | 533,275 B | 5.27x | 1.52 | 2.4 ± 0.5 | 13.2 ± 3.5 | 46.2 MB |
+| **DungBeetle26** (52.7 MB) | ZIP (Deflate L6) | 20,269,457 B | 2.73x | 2.93 | 3.4 ± 0.6 | 15.0 ± 2.4 | 21.1 MB |
+| | TAR.GZ (Gzip L6) | 19,732,952 B | 2.80x | 2.85 | 3.4 ± 0.2 | 14.9 ± 1.9 | 24.8 MB |
+| | TAR.ZST (Zstd L3) | 19,872,580 B | 2.78x | 2.88 | **12.7 ± 3.3** | 21.2 ± 1.5 | 27.5 MB |
+| | TAR.ZST (Zstd L6) | 19,322,760 B | 2.86x | 2.80 | 9.2 ± 1.0 | 23.3 ± 2.7 | 27.6 MB |
+| | TAR.XZ (LZMA2 L6) | 17,752,308 B | 3.11x | 2.57 | 0.4 ± 0.0 | 11.8 ± 0.9 | 135.6 MB |
+| | 7-Zip (LZMA2 L9) | 16,728,406 B | **3.31x** | 2.42 | 0.6 ± 0.0 | 14.1 ± 0.3 | 486.8 MB |
+| | WinRAR (RAR5 M5) | 17,396,196 B | 3.18x | 2.52 | 1.0 ± 0.1 | 23.2 ± 4.6 | 573.6 MB |
+| | **ZUR (Profile: Fast)** | 19,996,215 B | 2.77x | 2.89 | 0.1 ± 0.0 | 25.3 ± 9.9 | 4.4 GB |
+| | **ZUR (Profile: Balanced)** | 19,467,534 B | 2.84x | 2.82 | 0.1 ± 0.0 | **27.6 ± 4.3** | 4.4 GB |
+| | **ZUR (Profile: Ultra-Dense)**| 17,546,773 B | 3.15x | 2.54 | 0.1 ± 0.0 | 21.5 ± 11.7 | 5.1 GB |
+
+On the modern multi-industry **DungBeetle26** corpus (spanning authentic IEEE FP16 SafeTensors, multi-version C source trees, NYC TLC Parquet, and NCBI genomes across 746 files), **ZUR (Balanced)** achieved **27.6 MB/s decompression**—the fastest decompression of all evaluated archivers, outperforming 7-Zip LZMA2 (14.1 MB/s) by **95.7%** and Deflate/ZIP (15.0 MB/s) by **84.0%**. Furthermore, **ZUR (Ultra-Dense)** achieved a **3.15x** compression ratio, beating both Deflate and Gzip while maintaining full block-level $O(1)$ random accessibility.
 
 On the canonical Silesia mixed corpus, **ZUR (Balanced)** yields a **3.84x** compression ratio (2.08 bpb), outperforming ZIP/Deflate (3.11x) by **23.5%** and Zstandard Level 6 (3.45x) by **11.3%**, while maintaining superior decompression throughput (**113.3 MB/s** vs. 42.9 MB/s for LZMA2 and 83.1 MB/s for Deflate). Meanwhile, **ZUR (Fast)** achieves **3.58x** compression ratio at 12.8 MB/s compression throughput, establishing a highly favorable trade-off on the Pareto efficiency frontier.
 
