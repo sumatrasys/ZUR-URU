@@ -566,6 +566,14 @@ def generate_checksums_and_manifest():
         
     (DIST_DIR / "SHA256SUMS.txt").write_text("\n".join(checksums_lines) + "\n")
     print(f"    [✓] SHA256SUMS.txt written with {len(all_files)} artifacts")
+
+    # Update Homebrew Formula with computed hashes
+    try:
+        updater_script = REPO_ROOT / "scripts/update_release_checksums.py"
+        if updater_script.exists():
+            subprocess.run([sys.executable, str(updater_script)], check=False)
+    except Exception as e:
+        print(f"    [-] Notice: Formula updater skipped: {e}")
     
     # Create Markdown Manifest & README.md
     manifest_md = f"""# URU Archiving Suite — Official v{VERSION} Release Distributions

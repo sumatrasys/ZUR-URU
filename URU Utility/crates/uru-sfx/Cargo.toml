@@ -5,6 +5,10 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 
+[lib]
+name = "uru_sfx"
+path = "src/lib.rs"
+
 [[bin]]
 name = "uru-sfx"
 path = "src/main.rs"
@@ -12,3 +16,6 @@ path = "src/main.rs"
 [dependencies]
 zip.workspace = true
 zur-core.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

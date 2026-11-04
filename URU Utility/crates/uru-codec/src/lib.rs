@@ -30,6 +30,7 @@ pub enum Algorithm {
     Deflate,
     Zstd,
     Lzma2,
+    Zopfli,
 }
 
 #[derive(Debug, Clone)]
@@ -253,6 +254,59 @@ impl CompressionEngine for Lzma2Engine {
     }
 }
 
+/// Ultra-dense Zopfli-grade Deflate/GZip optimizer using iterative shortest-path graph search
+pub struct ZopfliEngine;
+
+impl ZopfliEngine {
+    /// Compresses data into raw DEFLATE bitstream with optimal block-splitting
+    pub fn compress_deflate(input: &[u8], iterations: u64) -> Result<Vec<u8>, CodecError> {
+        let mut out = Vec::new();
+        let mut options = zopfli::Options::default();
+        if let Some(nz) = std::num::NonZeroU64::new(iterations) {
+            options.iteration_count = nz;
+        }
+        zopfli::compress(options, zopfli::Format::Deflate, input, &mut out)
+            .map_err(|e| CodecError::CorruptData(format!("Zopfli compression failed: {}", e)))?;
+        Ok(out)
+    }
+
+    /// Compresses data into standard GZIP format with optimal Huffman tree modeling
+    pub fn compress_gzip(input: &[u8], iterations: u64) -> Result<Vec<u8>, CodecError> {
+        let mut out = Vec::new();
+        let mut options = zopfli::Options::default();
+        if let Some(nz) = std::num::NonZeroU64::new(iterations) {
+            options.iteration_count = nz;
+        }
+        zopfli::compress(options, zopfli::Format::Gzip, input, &mut out)
+            .map_err(|e| CodecError::CorruptData(format!("Zopfli gzip compression failed: {}", e)))?;
+        Ok(out)
+    }
+}
+
+impl CompressionEngine for ZopfliEngine {
+    fn algorithm(&self) -> Algorithm {
+        Algorithm::Zopfli
+    }
+
+    fn compress(&self, input: &[u8], params: &CodecParams) -> Result<Vec<u8>, CodecError> {
+        let iterations = match params.level {
+            1..=3 => 5,
+            4..=6 => 15,
+            7..=9 => 25,
+            _ => 15,
+        };
+        Self::compress_gzip(input, iterations)
+    }
+
+    fn decompress(&self, input: &[u8]) -> Result<Vec<u8>, CodecError> {
+        DeflateEngine.decompress(input)
+    }
+
+    fn decompress_bounded(&self, input: &[u8], max_output_bytes: usize) -> Result<Vec<u8>, CodecError> {
+        DeflateEngine.decompress_bounded(input, max_output_bytes)
+    }
+}
+
 /// Factory helper to obtain an engine instance for a given algorithm
 pub fn get_engine(algo: Algorithm) -> Box<dyn CompressionEngine> {
     match algo {
@@ -260,6 +314,7 @@ pub fn get_engine(algo: Algorithm) -> Box<dyn CompressionEngine> {
         Algorithm::Deflate => Box::new(DeflateEngine),
         Algorithm::Zstd => Box::new(ZstdEngine),
         Algorithm::Lzma2 => Box::new(Lzma2Engine),
+        Algorithm::Zopfli => Box::new(ZopfliEngine),
     }
 }
 
@@ -318,5 +373,20 @@ mod tests {
         let comp = engine.compress(data, &CodecParams::default()).unwrap();
         let decomp = engine.decompress(&comp).unwrap();
         assert_eq!(decomp, data);
+    }
+
+    #[test]
+    fn test_zopfli_roundtrip() {
+        let data = b"Zopfli ultra-dense entropy optimizer testing payload for URU Deflate archives!";
+        let engine = ZopfliEngine;
+        assert_eq!(engine.algorithm(), Algorithm::Zopfli);
+        let comp = engine.compress(data, &CodecParams::default()).unwrap();
+        let decomp = engine.decompress(&comp).unwrap();
+        assert_eq!(decomp, data);
+
+        // Test raw deflate
+        let raw_deflate = ZopfliEngine::compress_deflate(data, 5).unwrap();
+        let decomp_raw = LibdeflateEngine::decompress_deflate(&raw_deflate, data.len()).unwrap();
+        assert_eq!(decomp_raw, data);
     }
 }

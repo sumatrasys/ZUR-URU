@@ -13,6 +13,7 @@ pub mod lthash;
 pub mod blind_index;
 pub mod reader;
 pub mod tensor;
+pub mod splat;
 pub mod writer;
 
 pub use block::{BlockAccumulator, DEFAULT_MAX_BLOCK_RAW};
@@ -28,6 +29,7 @@ pub use vortex::{VortexCodec, FsstTable, AlpFloatColumn, VortexError};
 pub use index::ArchiveIndex;
 pub use lthash::LtHash16_1024;
 pub use blind_index::BlindIndex;
+pub use splat::{GaussianSplat, MortonOrder, SmallestThreeQuat, SpatialSplatCodec};
 pub use reader::ZurReader;
 pub use writer::ZurWriter;
 pub use zur_spec::AppIdentityRecord;

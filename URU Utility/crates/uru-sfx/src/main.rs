@@ -3,9 +3,9 @@
 
 use std::env;
 use std::fs::{self, File};
-use std::io::{self, Cursor, Read};
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use zur_core::reader::ZurReader;
+use uru_sfx::{extract_zip, extract_zur, locate_sfx_payload, SfxPayloadType};
 
 #[cfg(windows)]
 #[link(name = "user32")]
@@ -54,45 +54,6 @@ fn show_confirm(title: &str, text: &str) -> bool {
     input.trim().eq_ignore_ascii_case("y")
 }
 
-fn get_pe_overlay_offset(data: &[u8]) -> Option<usize> {
-    if data.len() < 0x40 || &data[0..2] != b"MZ" {
-        return None;
-    }
-    let e_lfanew = u32::from_le_bytes(data[0x3c..0x40].try_into().ok()?) as usize;
-    if data.len() < e_lfanew + 24 || &data[e_lfanew..e_lfanew + 4] != b"PE\0\0" {
-        return None;
-    }
-    let num_sections = u16::from_le_bytes(data[e_lfanew + 6..e_lfanew + 8].try_into().ok()?) as usize;
-    let opt_hdr_size = u16::from_le_bytes(data[e_lfanew + 20..e_lfanew + 22].try_into().ok()?) as usize;
-    let sec_offset = e_lfanew + 24 + opt_hdr_size;
-
-    let mut max_end = 0usize;
-    for i in 0..num_sections {
-        let sec = sec_offset + i * 40;
-        if data.len() < sec + 24 {
-            return None;
-        }
-        let raw_size = u32::from_le_bytes(data[sec + 16..sec + 20].try_into().ok()?) as usize;
-        let raw_ptr = u32::from_le_bytes(data[sec + 20..sec + 24].try_into().ok()?) as usize;
-        let sec_end = raw_ptr.saturating_add(raw_size);
-        if sec_end > max_end {
-            max_end = sec_end;
-        }
-    }
-    if max_end > 0 && max_end < data.len() {
-        Some(max_end)
-    } else {
-        None
-    }
-}
-
-fn find_subsequence(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    if needle.is_empty() || haystack.len() < needle.len() {
-        return None;
-    }
-    haystack.windows(needle.len()).position(|window| window == needle)
-}
-
 fn main() {
     let current_exe = match env::current_exe() {
         Ok(p) => p,
@@ -116,23 +77,8 @@ fn main() {
         std::process::exit(1);
     }
 
-    let zur_marker = b"\x89ZUR\r\n\x1a\n";
-    let zip_marker = b"PK\x03\x04";
-
-    let overlay_base = get_pe_overlay_offset(&data).unwrap_or(0);
-    let search_slice = &data[overlay_base..];
-
-    let payload_rel_offset = if search_slice.starts_with(zur_marker) {
-        Some(0)
-    } else if search_slice.starts_with(zip_marker) {
-        Some(0)
-    } else {
-        find_subsequence(search_slice, zur_marker)
-            .or_else(|| find_subsequence(search_slice, zip_marker))
-    };
-
-    let offset = match payload_rel_offset {
-        Some(rel) => overlay_base + rel,
+    let (offset, payload_type) = match locate_sfx_payload(&data) {
+        Some(res) => res,
         None => {
             show_alert(
                 "URU SFX Error",
@@ -143,7 +89,7 @@ fn main() {
         }
     };
 
-    let is_zur = offset + zur_marker.len() <= data.len() && &data[offset..offset + zur_marker.len()] == zur_marker;
+    let is_zur = payload_type == SfxPayloadType::Zur;
 
     let exe_stem = current_exe
         .file_stem()
@@ -220,34 +166,4 @@ fn main() {
             std::process::exit(1);
         }
     }
-}
-
-fn extract_zip(payload: &[u8], dest: &Path) -> Result<usize, io::Error> {
-    let cursor = Cursor::new(payload);
-    let mut zip = zip::ZipArchive::new(cursor).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-    let mut count = 0;
-
-    for i in 0..zip.len() {
-        let mut entry = zip.by_index(i).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-        let mangled = entry.mangled_name();
-        let outpath = dest.join(mangled);
-
-        if entry.is_dir() {
-            fs::create_dir_all(&outpath)?;
-        } else {
-            if let Some(parent) = outpath.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            let mut outfile = File::create(&outpath)?;
-            io::copy(&mut entry, &mut outfile)?;
-            count += 1;
-        }
-    }
-    Ok(count)
-}
-
-fn extract_zur(payload: &[u8], dest: &Path) -> Result<usize, io::Error> {
-    let cursor = Cursor::new(payload);
-    let mut reader = ZurReader::open(cursor).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-    reader.extract_all(dest).map_err(|e| io::Error::new(io::ErrorKind::Other, e))
 }

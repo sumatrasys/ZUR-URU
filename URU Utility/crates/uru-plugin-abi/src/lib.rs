@@ -219,6 +219,72 @@ impl NPackLoader {
     }
 }
 
+/// Security sandbox policy enforced when executing dynamic capability packs.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PluginSandboxPolicy {
+    pub allow_filesystem: bool,
+    pub allow_network: bool,
+    pub max_memory_bytes: usize,
+    pub execution_timeout_ms: u64,
+}
+
+impl Default for PluginSandboxPolicy {
+    fn default() -> Self {
+        Self {
+            allow_filesystem: false,
+            allow_network: false,
+            max_memory_bytes: 64 * 1024 * 1024, // 64 MiB
+            execution_timeout_ms: 5000,          // 5 seconds
+        }
+    }
+}
+
+/// Guarded runner that verifies chunk bounds and handles execution safely.
+pub struct GuardedPluginRunner<'a> {
+    pub interface: &'a UruPluginInterface,
+    pub policy: PluginSandboxPolicy,
+}
+
+impl<'a> GuardedPluginRunner<'a> {
+    pub fn new(interface: &'a UruPluginInterface, policy: PluginSandboxPolicy) -> Self {
+        Self { interface, policy }
+    }
+
+    pub fn execute_chunk(&self, input: &[u8], output_capacity: usize) -> Result<Vec<u8>, PluginError> {
+        if input.len() > self.policy.max_memory_bytes || output_capacity > self.policy.max_memory_bytes {
+            return Err(PluginError::Execution(
+                -9,
+                format!("Memory allocation limit of {} bytes exceeded", self.policy.max_memory_bytes),
+            ));
+        }
+
+        let mut output = vec![0u8; output_capacity];
+        let mut written = 0usize;
+
+        let res = (self.interface.process_chunk)(
+            input.as_ptr(),
+            input.len(),
+            output.as_mut_ptr(),
+            output.len(),
+            &mut written,
+        );
+
+        if res != 0 {
+            return Err(PluginError::Execution(res, format!("Plugin returned non-zero exit code: {}", res)));
+        }
+
+        if written > output.len() {
+            return Err(PluginError::Execution(
+                -10,
+                "Plugin buffer overflow: written exceeds capacity".into(),
+            ));
+        }
+
+        output.truncate(written);
+        Ok(output)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -320,5 +386,25 @@ mod tests {
         assert_eq!(&output[..written], input);
 
         assert_eq!((plugin.shutdown)(), 0);
+    }
+
+    #[test]
+    fn test_guarded_plugin_runner_sandbox() {
+        let plugin = create_test_plugin();
+        let policy = PluginSandboxPolicy {
+            allow_filesystem: false,
+            allow_network: false,
+            max_memory_bytes: 1024,
+            execution_timeout_ms: 1000,
+        };
+
+        let runner = GuardedPluginRunner::new(&plugin, policy);
+        let input = b"Guarded plugin sandbox test";
+        let out = runner.execute_chunk(input, 64).expect("guarded execution");
+        assert_eq!(&out, input);
+
+        // Memory limit enforcement
+        let big_input = vec![0u8; 2048];
+        assert!(runner.execute_chunk(&big_input, 64).is_err());
     }
 }

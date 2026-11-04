@@ -398,6 +398,8 @@ pub mod frame_types {
     pub const BLIND_INDEX: u8 = 0x0C;
     /// Vortex Columnar Tabular Stream Frame (FSST / ALP)
     pub const VORTEX_COLUMNAR: u8 = 0x0D;
+    /// 3D Gaussian Splatting & Spatial Computing Frame (SPZ / SOG)
+    pub const SPATIAL_SPLAT: u8 = 0x0E;
     pub const PAD: u8 = 0x7F;
 }
 
@@ -537,6 +539,7 @@ pub mod features {
     pub const FEAT_VORTEX_COLUMNAR: u64 = 1 << 7; // Vortex (FSST / ALP) columnar tabular streams
     pub const FEAT_INSTRUCTION_PREFILTER: u64 = 1 << 8; // Executable instruction normalization pre-filter
     pub const FEAT_BLIND_INDEX: u64 = 1 << 9; // Searchable Symmetric Encryption (Blind Index)
+    pub const FEAT_SPATIAL_SPLAT: u64 = 1 << 10; // 3D Gaussian Splatting & Spatial Computing filters (SPZ/SOG)
 }
 
 pub mod enc_suites {
@@ -701,6 +704,7 @@ pub mod codecs {
     pub const FLOAT_SPLIT: u16 = 0x05;
     pub const BITSHUFFLE_ZSTD: u16 = 0x06;
     pub const VORTEX_COLUMNAR: u16 = 0x07; // FSST / ALP columnar tabular codec
+    pub const SPATIAL_SPLAT: u16 = 0x08; // 3D Gaussian Splatting & Spatial Computing codec
 }
 
 pub mod entry_types {

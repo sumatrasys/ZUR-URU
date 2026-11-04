@@ -2,7 +2,9 @@
 // Contact: https://github.com/saleesh4u
 
 pub mod lthash;
+pub mod sigstore;
 pub use lthash::{LtHash16_1024, LTHASH_SIZE_BYTES};
+pub use sigstore::{SigstoreAttestationBundle, SigstoreError};
 
 use blake3::Hasher as Blake3Hasher;
 use serde::{Deserialize, Serialize};
