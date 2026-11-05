@@ -45,9 +45,8 @@ impl HardwareTopology {
         };
         let (total_ram_bytes, available_ram_bytes) = MemoryGovernor::probe_system_ram();
 
-        let cpu_model = Self::detect_cpu_model().unwrap_or_else(|| {
-            format!("{} ({} Logic Cores)", arch, logical_cores)
-        });
+        let cpu_model = Self::detect_cpu_model()
+            .unwrap_or_else(|| format!("{} ({} Logic Cores)", arch, logical_cores));
 
         let mut simd_extensions = Vec::new();
 
@@ -87,7 +86,8 @@ impl HardwareTopology {
             recommended_packs.push(RecommendedPack {
                 name: "pack-accel-cuda".to_string(),
                 size_estimate_mb: 85.0,
-                benefit: "Parallel chunk deduplication & 10x faster password verification".to_string(),
+                benefit: "Parallel chunk deduplication & 10x faster password verification"
+                    .to_string(),
             });
         }
 
@@ -192,7 +192,11 @@ impl HardwareTopology {
             }
 
             if let Ok(output) = std::process::Command::new("powershell")
-                .args(["-NoProfile", "-Command", "Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name"])
+                .args([
+                    "-NoProfile",
+                    "-Command",
+                    "Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name",
+                ])
                 .output()
             {
                 if output.status.success() {
@@ -219,7 +223,11 @@ impl HardwareTopology {
                 return Some("NVIDIA GPU (/dev/nvidia0)".to_string());
             }
         }
-        if let Ok(output) = std::process::Command::new("nvidia-smi").arg("--query-gpu=name").arg("--format=csv,noheader").output() {
+        if let Ok(output) = std::process::Command::new("nvidia-smi")
+            .arg("--query-gpu=name")
+            .arg("--format=csv,noheader")
+            .output()
+        {
             if output.status.success() {
                 let name = String::from_utf8_lossy(&output.stdout).trim().to_string();
                 if !name.is_empty() {
@@ -245,9 +253,17 @@ impl HardwareTopology {
                 return Some("AMD GPU (ROCm, /dev/kfd)".to_string());
             }
         }
-        if let Ok(output) = std::process::Command::new("rocm-smi").arg("--showproductname").output() {
+        if let Ok(output) = std::process::Command::new("rocm-smi")
+            .arg("--showproductname")
+            .output()
+        {
             if output.status.success() {
-                let name = String::from_utf8_lossy(&output.stdout).trim().lines().next().unwrap_or("").to_string();
+                let name = String::from_utf8_lossy(&output.stdout)
+                    .trim()
+                    .lines()
+                    .next()
+                    .unwrap_or("")
+                    .to_string();
                 if !name.is_empty() {
                     return Some(format!("AMD GPU (ROCm): {}", name));
                 }

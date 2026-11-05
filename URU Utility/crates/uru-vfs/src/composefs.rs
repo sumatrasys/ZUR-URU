@@ -70,7 +70,11 @@ impl ComposefsDescriptor {
     /// Adds a content-addressed file node to the composefs manifest
     pub fn add_file(&mut self, path: &str, size: u64, mode: u32, blake3_hex: &str) {
         let norm_path = path.trim_start_matches('/').to_string();
-        let backing_path = self.chunk_store_root.join(&blake3_hex).to_string_lossy().to_string();
+        let backing_path = self
+            .chunk_store_root
+            .join(&blake3_hex)
+            .to_string_lossy()
+            .to_string();
 
         self.entries.insert(
             norm_path.clone(),
@@ -137,7 +141,12 @@ mod tests {
 
         let mut desc = ComposefsDescriptor::new("test-zur-cfs-uuid".to_string(), store);
         desc.add_directory("var/log", 0o755);
-        desc.add_file("var/log/syslog.txt", 1024, 0o644, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+        desc.add_file(
+            "var/log/syslog.txt",
+            1024,
+            0o644,
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        );
 
         assert_eq!(desc.entries.len(), 2);
         assert!(desc.entries.contains_key("var/log"));
@@ -156,4 +165,3 @@ mod tests {
         assert!(script.contains("mount -t erofs"));
     }
 }
-

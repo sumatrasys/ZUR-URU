@@ -106,8 +106,14 @@ impl ArchiveIndex {
                 entry.write_to(&mut raw_bytes)?;
             }
 
-            let first_entry_name = entry_group.first().map(|e| e.name.clone()).unwrap_or_default();
-            let last_entry_name = entry_group.last().map(|e| e.name.clone()).unwrap_or_default();
+            let first_entry_name = entry_group
+                .first()
+                .map(|e| e.name.clone())
+                .unwrap_or_default();
+            let last_entry_name = entry_group
+                .last()
+                .map(|e| e.name.clone())
+                .unwrap_or_default();
 
             // Compress page data with Zstd
             let compressed = zstd::encode_all(&raw_bytes[..], 3)
@@ -303,7 +309,10 @@ impl ArchiveIndex {
                 codecs::ZSTD => zstd::decode_all(page_payload)
                     .map_err(|e| ZurError::Codec(format!("Decompressing page failed: {}", e)))?,
                 other => {
-                    return Err(ZurError::Codec(format!("Unsupported index page codec: {}", other)));
+                    return Err(ZurError::Codec(format!(
+                        "Unsupported index page codec: {}",
+                        other
+                    )));
                 }
             };
 

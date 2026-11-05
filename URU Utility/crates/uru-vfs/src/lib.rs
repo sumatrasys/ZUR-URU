@@ -23,7 +23,7 @@ pub mod distributed;
 pub mod projfs;
 pub mod winfsp;
 
-pub use cloud::{HttpRangeReader, CloudArchiveSummary, CloudEntrySummary};
+pub use cloud::{CloudArchiveSummary, CloudEntrySummary, HttpRangeReader};
 pub use composefs::{ComposefsDescriptor, ComposefsEntry};
 pub use distributed::{
     BlockPublishReport, ChunkLocation, ClusterNode, ClusterTelemetry, DistributedChunkProvider,
@@ -157,8 +157,8 @@ impl GhostArchiveVfs {
         match format {
             uru_core::ArchiveFormat::Zur => {
                 let file = File::open(archive_path)?;
-                let reader = zur_core::ZurReader::open(file)
-                    .map_err(|e| VfsError::Format(e.to_string()))?;
+                let reader =
+                    zur_core::ZurReader::open(file).map_err(|e| VfsError::Format(e.to_string()))?;
 
                 let mut next_ino = 2;
                 for entry in reader.entries() {
@@ -194,8 +194,16 @@ impl GhostArchiveVfs {
                                 name: part.to_string(),
                                 is_dir,
                                 size: if is_leaf { entry.file_size } else { 0 },
-                                archive_index: if is_leaf && !is_dir { Some(entry.entry_id as usize) } else { None },
-                                entry_path: if is_leaf && !is_dir { Some(rel_path.to_string()) } else { None },
+                                archive_index: if is_leaf && !is_dir {
+                                    Some(entry.entry_id as usize)
+                                } else {
+                                    None
+                                },
+                                entry_path: if is_leaf && !is_dir {
+                                    Some(rel_path.to_string())
+                                } else {
+                                    None
+                                },
                                 child_map: HashMap::new(),
                                 children: Vec::new(),
                             };
@@ -218,7 +226,9 @@ impl GhostArchiveVfs {
                 let mut next_ino = 2;
 
                 for i in 0..zip.len() {
-                    let entry = zip.by_index(i).map_err(|e| VfsError::Format(e.to_string()))?;
+                    let entry = zip
+                        .by_index(i)
+                        .map_err(|e| VfsError::Format(e.to_string()))?;
                     let raw_name = entry.name().trim_matches('/');
                     if raw_name.is_empty() {
                         continue;
@@ -249,7 +259,11 @@ impl GhostArchiveVfs {
                                 is_dir,
                                 size: if is_leaf { entry.size() } else { 0 },
                                 archive_index: if is_leaf && !is_dir { Some(i) } else { None },
-                                entry_path: if is_leaf && !is_dir { Some(raw_name.to_string()) } else { None },
+                                entry_path: if is_leaf && !is_dir {
+                                    Some(raw_name.to_string())
+                                } else {
+                                    None
+                                },
                                 child_map: HashMap::new(),
                                 children: Vec::new(),
                             };
@@ -303,7 +317,11 @@ impl GhostArchiveVfs {
                                 is_dir,
                                 size: if is_leaf { entry.uncompressed_size } else { 0 },
                                 archive_index: if is_leaf && !is_dir { Some(idx) } else { None },
-                                entry_path: if is_leaf && !is_dir { Some(raw_name.clone()) } else { None },
+                                entry_path: if is_leaf && !is_dir {
+                                    Some(raw_name.clone())
+                                } else {
+                                    None
+                                },
                                 child_map: HashMap::new(),
                                 children: Vec::new(),
                             };
@@ -363,8 +381,8 @@ impl GhostArchiveVfs {
         let decompressed = match format {
             uru_core::ArchiveFormat::Zur => {
                 let file = File::open(&self.archive_path)?;
-                let mut reader = zur_core::ZurReader::open(file)
-                    .map_err(|e| VfsError::Format(e.to_string()))?;
+                let mut reader =
+                    zur_core::ZurReader::open(file).map_err(|e| VfsError::Format(e.to_string()))?;
                 let entry = reader
                     .entries()
                     .iter()
@@ -421,7 +439,6 @@ impl GhostArchiveVfs {
         Ok(cached_ref[start..end].to_vec())
     }
 }
-
 
 #[cfg(target_os = "linux")]
 impl Filesystem for GhostArchiveVfs {
@@ -634,7 +651,8 @@ mod tests {
             &[src_file],
             uru_core::ArchiveFormat::SevenZip,
             3,
-        ).unwrap();
+        )
+        .unwrap();
 
         let vfs = GhostArchiveVfs::new(&archive_path).unwrap();
         assert!(vfs.inodes.len() >= 2); // root + sample.txt

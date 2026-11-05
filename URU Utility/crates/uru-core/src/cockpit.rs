@@ -1,11 +1,11 @@
 // Project Architect: Saleesh (https://github.com/saleesh4u)
 // Contact: https://github.com/saleesh4u
 
+use crate::{HardwareTopology, UruEngine};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use crate::{HardwareTopology, UruEngine};
 
 /// Calculates normalized Shannon Entropy (0.0 to 1.0) over a slice of bytes
 pub fn calculate_shannon_entropy(data: &[u8]) -> f64 {
@@ -41,7 +41,10 @@ pub fn render_entropy_blocks(normalized_entropy: f64) -> String {
 }
 
 /// Runs the interactive local Cockpit & GUI HTTP server
-pub fn run_cockpit_server(port: u16, initial_archive: Option<PathBuf>) -> Result<(), anyhow::Error> {
+pub fn run_cockpit_server(
+    port: u16,
+    initial_archive: Option<PathBuf>,
+) -> Result<(), anyhow::Error> {
     let listener = TcpListener::bind(("127.0.0.1", port))?;
     let url = format!("http://127.0.0.1:{}", port);
 
@@ -70,14 +73,19 @@ pub fn run_cockpit_server(port: u16, initial_archive: Option<PathBuf>) -> Result
 
 pub fn open_browser(url: &str) {
     #[cfg(target_os = "windows")]
-    let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
+    let _ = std::process::Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", url])
+        .spawn();
     #[cfg(target_os = "macos")]
     let _ = std::process::Command::new("open").arg(url).spawn();
     #[cfg(target_os = "linux")]
     let _ = std::process::Command::new("xdg-open").arg(url).spawn();
 }
 
-fn handle_client(mut stream: TcpStream, initial_archive: Arc<Option<String>>) -> Result<(), std::io::Error> {
+fn handle_client(
+    mut stream: TcpStream,
+    initial_archive: Arc<Option<String>>,
+) -> Result<(), std::io::Error> {
     let mut reader = BufReader::new(&stream);
     let mut line = String::new();
     reader.read_line(&mut line)?;
@@ -93,7 +101,12 @@ fn handle_client(mut stream: TcpStream, initial_archive: Arc<Option<String>>) ->
     if method == "GET" || method == "HEAD" {
         if uri == "/" || uri == "/index.html" {
             let html = render_cockpit_html();
-            send_response(&mut stream, "200 OK", "text/html; charset=utf-8", html.as_bytes())?;
+            send_response(
+                &mut stream,
+                "200 OK",
+                "text/html; charset=utf-8",
+                html.as_bytes(),
+            )?;
         } else if uri.starts_with("/api/initial") {
             let resp = serde_json::json!({
                 "archive": *initial_archive
@@ -119,7 +132,10 @@ fn handle_client(mut stream: TcpStream, initial_archive: Arc<Option<String>>) ->
                     send_json(&mut stream, &resp)?;
                 }
                 _ => {
-                    send_json(&mut stream, &serde_json::json!({ "error": "Missing or empty 'path' parameter" }))?;
+                    send_json(
+                        &mut stream,
+                        &serde_json::json!({ "error": "Missing or empty 'path' parameter" }),
+                    )?;
                 }
             }
         } else if uri.starts_with("/api/cbom") {
@@ -135,10 +151,16 @@ fn handle_client(mut stream: TcpStream, initial_archive: Arc<Option<String>>) ->
                             }
                         }
                     }
-                    send_json(&mut stream, &serde_json::json!({ "error": "Not a valid .zur container or CBOM unavailable" }))?;
+                    send_json(
+                        &mut stream,
+                        &serde_json::json!({ "error": "Not a valid .zur container or CBOM unavailable" }),
+                    )?;
                 }
                 _ => {
-                    send_json(&mut stream, &serde_json::json!({ "error": "Missing path parameter" }))?;
+                    send_json(
+                        &mut stream,
+                        &serde_json::json!({ "error": "Missing path parameter" }),
+                    )?;
                 }
             }
         } else if uri.starts_with("/api/entropy") {
@@ -176,18 +198,34 @@ fn handle_client(mut stream: TcpStream, initial_archive: Arc<Option<String>>) ->
                         });
                         send_json(&mut stream, &resp)?;
                     } else {
-                        send_json(&mut stream, &serde_json::json!({ "error": "Cannot open target file" }))?;
+                        send_json(
+                            &mut stream,
+                            &serde_json::json!({ "error": "Cannot open target file" }),
+                        )?;
                     }
                 }
                 _ => {
-                    send_json(&mut stream, &serde_json::json!({ "error": "Missing path parameter" }))?;
+                    send_json(
+                        &mut stream,
+                        &serde_json::json!({ "error": "Missing path parameter" }),
+                    )?;
                 }
             }
         } else {
-            send_response(&mut stream, "404 Not Found", "text/plain", b"Endpoint Not Found")?;
+            send_response(
+                &mut stream,
+                "404 Not Found",
+                "text/plain",
+                b"Endpoint Not Found",
+            )?;
         }
     } else {
-        send_response(&mut stream, "405 Method Not Allowed", "text/plain", b"Method Not Allowed")?;
+        send_response(
+            &mut stream,
+            "405 Method Not Allowed",
+            "text/plain",
+            b"Method Not Allowed",
+        )?;
     }
 
     Ok(())
@@ -234,7 +272,12 @@ fn send_json<T: serde::Serialize>(stream: &mut TcpStream, value: &T) -> Result<(
     send_response(stream, "200 OK", "application/json", &bytes)
 }
 
-fn send_response(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]) -> Result<(), std::io::Error> {
+fn send_response(
+    stream: &mut TcpStream,
+    status: &str,
+    content_type: &str,
+    body: &[u8],
+) -> Result<(), std::io::Error> {
     let header = format!(
         "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n\r\n",
         status,

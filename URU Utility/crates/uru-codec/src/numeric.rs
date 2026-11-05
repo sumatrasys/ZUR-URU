@@ -45,11 +45,15 @@ pub fn read_varint_u64(input: &[u8], offset: &mut usize) -> Result<u64, CodecErr
 
         shift += 7;
         if shift >= 64 {
-            return Err(CodecError::CorruptData("Varint overflow in numeric stream".to_string()));
+            return Err(CodecError::CorruptData(
+                "Varint overflow in numeric stream".to_string(),
+            ));
         }
     }
 
-    Err(CodecError::CorruptData("Unexpected EOF in varint stream".to_string()))
+    Err(CodecError::CorruptData(
+        "Unexpected EOF in varint stream".to_string(),
+    ))
 }
 
 /// Encodes an array of signed 64-bit integers using first-order delta and zigzag varints.
@@ -217,12 +221,20 @@ pub fn decode_float64_xor(bytes: &[u8]) -> Result<Vec<f64>, CodecError> {
     }
 
     if bytes.len() < offset + 8 {
-        return Err(CodecError::CorruptData("Truncated float64 header".to_string()));
+        return Err(CodecError::CorruptData(
+            "Truncated float64 header".to_string(),
+        ));
     }
 
     let first_bits = u64::from_le_bytes([
-        bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3],
-        bytes[offset + 4], bytes[offset + 5], bytes[offset + 6], bytes[offset + 7],
+        bytes[offset],
+        bytes[offset + 1],
+        bytes[offset + 2],
+        bytes[offset + 3],
+        bytes[offset + 4],
+        bytes[offset + 5],
+        bytes[offset + 6],
+        bytes[offset + 7],
     ]);
     offset += 8;
 

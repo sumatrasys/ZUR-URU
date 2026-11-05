@@ -76,15 +76,17 @@ impl GaloisField {
 /// Systematic Cauchy Reed-Solomon Codec over GF(2^8)
 pub struct CauchyReedSolomon {
     gf: GaloisField,
-    data_shards: usize,   // K
-    parity_shards: usize, // M
+    data_shards: usize,          // K
+    parity_shards: usize,        // M
     cauchy_matrix: Vec<Vec<u8>>, // M rows x K columns
 }
 
 impl CauchyReedSolomon {
     pub fn new(data_shards: usize, parity_shards: usize) -> Result<Self, ZurError> {
         if data_shards == 0 || parity_shards == 0 {
-            return Err(ZurError::CorruptFrame("Shard counts must be non-zero".to_string()));
+            return Err(ZurError::CorruptFrame(
+                "Shard counts must be non-zero".to_string(),
+            ));
         }
         if data_shards + parity_shards > 256 {
             return Err(ZurError::CorruptFrame(
@@ -394,15 +396,17 @@ impl GaloisField16 {
 /// cold cloud storage, and distributed object recovery.
 pub struct CauchyReedSolomon16 {
     gf: GaloisField16,
-    data_shards: usize,   // K
-    parity_shards: usize, // M
+    data_shards: usize,           // K
+    parity_shards: usize,         // M
     cauchy_matrix: Vec<Vec<u16>>, // M rows x K columns
 }
 
 impl CauchyReedSolomon16 {
     pub fn new(data_shards: usize, parity_shards: usize) -> Result<Self, ZurError> {
         if data_shards == 0 || parity_shards == 0 {
-            return Err(ZurError::CorruptFrame("Shard counts must be non-zero".to_string()));
+            return Err(ZurError::CorruptFrame(
+                "Shard counts must be non-zero".to_string(),
+            ));
         }
         if data_shards + parity_shards > 65535 {
             return Err(ZurError::CorruptFrame(
@@ -673,9 +677,7 @@ const LEO_MODULUS: u16 = 65535;
 const LEO_POLYNOMIAL: u32 = 0x1002D;
 
 const CANTOR_BASIS: [u16; 16] = [
-    0x0001, 0xACCA, 0x3C0E, 0x163E,
-    0xC582, 0xED2E, 0x914C, 0x4012,
-    0x6C98, 0x10D8, 0x6A72, 0xB900,
+    0x0001, 0xACCA, 0x3C0E, 0x163E, 0xC582, 0xED2E, 0x914C, 0x4012, 0x6C98, 0x10D8, 0x6A72, 0xB900,
     0xFDB8, 0xFB34, 0xFF38, 0x991E,
 ];
 
@@ -764,12 +766,13 @@ impl LeopardTables {
                 }
             }
 
-            temp[m] = LEO_MODULUS - log_vec[multiply_log_local(
-                temp[m],
-                log_vec[(temp[m] ^ 1) as usize],
-                &log_vec,
-                &exp_vec,
-            ) as usize];
+            temp[m] = LEO_MODULUS
+                - log_vec[multiply_log_local(
+                    temp[m],
+                    log_vec[(temp[m] ^ 1) as usize],
+                    &log_vec,
+                    &exp_vec,
+                ) as usize];
 
             for i in (m + 1)..(LEO_BITS - 1) {
                 let s_val = add_mod(log_vec[(temp[i] ^ 1) as usize], temp[m]);
@@ -1042,7 +1045,9 @@ pub struct AdditiveFftReedSolomon16 {
 impl AdditiveFftReedSolomon16 {
     pub fn new(data_shards: usize, parity_shards: usize) -> Result<Self, ZurError> {
         if data_shards == 0 || parity_shards == 0 {
-            return Err(ZurError::CorruptFrame("Shard counts must be non-zero".to_string()));
+            return Err(ZurError::CorruptFrame(
+                "Shard counts must be non-zero".to_string(),
+            ));
         }
         if data_shards + parity_shards > 65535 {
             return Err(ZurError::CorruptFrame(
@@ -1162,7 +1167,8 @@ impl AdditiveFftReedSolomon16 {
 
         if missing_data_indices.is_empty() {
             // Data shards are intact. If any parity shard is missing, regenerate it
-            let missing_parity = (0..self.parity_shards).any(|p| shards[self.data_shards + p].is_none());
+            let missing_parity =
+                (0..self.parity_shards).any(|p| shards[self.data_shards + p].is_none());
             if missing_parity {
                 let data_refs: Vec<&[u8]> = (0..self.data_shards)
                     .map(|i| shards[i].as_ref().unwrap().as_slice())
@@ -1213,8 +1219,8 @@ impl AdditiveFftReedSolomon16 {
 
         fwht_slice(&mut error_locations, LEO_ORDER, m + orig_count);
         for i in 0..LEO_ORDER {
-            error_locations[i] =
-                ((error_locations[i] as u32 * tables.log_walsh[i] as u32) % LEO_MODULUS as u32) as u16;
+            error_locations[i] = ((error_locations[i] as u32 * tables.log_walsh[i] as u32)
+                % LEO_MODULUS as u32) as u16;
         }
         fwht_slice(&mut error_locations, LEO_ORDER, LEO_ORDER);
 
@@ -1261,8 +1267,9 @@ impl AdditiveFftReedSolomon16 {
 
         // Reveal missing original shards
         for &i in &missing_data_indices {
-            let inv_log =
-                ((LEO_MODULUS as u32 + LEO_MODULUS as u32 - error_locations[m + i] as u32) % LEO_MODULUS as u32) as u16;
+            let inv_log = ((LEO_MODULUS as u32 + LEO_MODULUS as u32
+                - error_locations[m + i] as u32)
+                % LEO_MODULUS as u32) as u16;
             let mul_table = MulTable::new(inv_log, tables);
             let mut healed_words = vec![0u16; word_count];
             mul_table.mul_slice(&mut healed_words, &work[m + i]);
@@ -1319,11 +1326,18 @@ mod tests {
         let d2 = b"Third block with critical file records!!".to_vec();
         let d3 = b"Fourth block containing file extents!!!!".to_vec();
 
-        let max_len = [d0.len(), d1.len(), d2.len(), d3.len()].into_iter().max().unwrap();
-        let mut d0 = d0; d0.resize(max_len, 0);
-        let mut d1 = d1; d1.resize(max_len, 0);
-        let mut d2 = d2; d2.resize(max_len, 0);
-        let mut d3 = d3; d3.resize(max_len, 0);
+        let max_len = [d0.len(), d1.len(), d2.len(), d3.len()]
+            .into_iter()
+            .max()
+            .unwrap();
+        let mut d0 = d0;
+        d0.resize(max_len, 0);
+        let mut d1 = d1;
+        d1.resize(max_len, 0);
+        let mut d2 = d2;
+        d2.resize(max_len, 0);
+        let mut d3 = d3;
+        d3.resize(max_len, 0);
 
         let data = [&d0[..], &d1[..], &d2[..], &d3[..]];
         let parities = rs.encode(&data).unwrap();
@@ -1395,11 +1409,18 @@ mod tests {
         let d2 = b"Enterprise cold backup data shard #2".to_vec();
         let d3 = b"Immutable telemetry block data #3!!".to_vec();
 
-        let max_len = [d0.len(), d1.len(), d2.len(), d3.len()].into_iter().max().unwrap();
-        let mut d0 = d0; d0.resize(max_len, 0);
-        let mut d1 = d1; d1.resize(max_len, 0);
-        let mut d2 = d2; d2.resize(max_len, 0);
-        let mut d3 = d3; d3.resize(max_len, 0);
+        let max_len = [d0.len(), d1.len(), d2.len(), d3.len()]
+            .into_iter()
+            .max()
+            .unwrap();
+        let mut d0 = d0;
+        d0.resize(max_len, 0);
+        let mut d1 = d1;
+        d1.resize(max_len, 0);
+        let mut d2 = d2;
+        d2.resize(max_len, 0);
+        let mut d3 = d3;
+        d3.resize(max_len, 0);
 
         let data = [&d0[..], &d1[..], &d2[..], &d3[..]];
         let parities = rs.encode(&data).unwrap();

@@ -73,20 +73,26 @@ impl SigstoreAttestationBundle {
             .map_err(|e| SigstoreError::InvalidSignature(format!("Malformed pubkey hex: {}", e)))?;
 
         if pubkey_bytes.len() != 32 {
-            return Err(SigstoreError::InvalidSignature("Pubkey must be exactly 32 bytes".into()));
+            return Err(SigstoreError::InvalidSignature(
+                "Pubkey must be exactly 32 bytes".into(),
+            ));
         }
 
         let mut key_arr = [0u8; 32];
         key_arr.copy_from_slice(&pubkey_bytes);
 
-        let verifying_key = VerifyingKey::from_bytes(&key_arr)
-            .map_err(|e| SigstoreError::InvalidSignature(format!("Invalid Ed25519 pubkey: {}", e)))?;
+        let verifying_key = VerifyingKey::from_bytes(&key_arr).map_err(|e| {
+            SigstoreError::InvalidSignature(format!("Invalid Ed25519 pubkey: {}", e))
+        })?;
 
-        let sig_bytes = hex::decode(&self.signature_hex)
-            .map_err(|e| SigstoreError::InvalidSignature(format!("Malformed signature hex: {}", e)))?;
+        let sig_bytes = hex::decode(&self.signature_hex).map_err(|e| {
+            SigstoreError::InvalidSignature(format!("Malformed signature hex: {}", e))
+        })?;
 
         if sig_bytes.len() != 64 {
-            return Err(SigstoreError::InvalidSignature("Signature must be exactly 64 bytes".into()));
+            return Err(SigstoreError::InvalidSignature(
+                "Signature must be exactly 64 bytes".into(),
+            ));
         }
 
         let mut sig_arr = [0u8; 64];
@@ -95,7 +101,9 @@ impl SigstoreAttestationBundle {
 
         verifying_key
             .verify(artifact_digest, &signature)
-            .map_err(|e| SigstoreError::InvalidSignature(format!("Ed25519 verification failed: {}", e)))
+            .map_err(|e| {
+                SigstoreError::InvalidSignature(format!("Ed25519 verification failed: {}", e))
+            })
     }
 
     /// Validates OIDC issuer against approved trust anchors
@@ -168,11 +176,13 @@ mod tests {
         assert!(bundle.verify_signature(fake_hash.as_bytes()).is_err());
 
         // 3. Trusted issuer check
-        let allowed = ["https://token.actions.githubusercontent.com", "https://accounts.google.com"];
+        let allowed = [
+            "https://token.actions.githubusercontent.com",
+            "https://accounts.google.com",
+        ];
         assert!(bundle.verify_issuer(&allowed).is_ok());
 
         let disallowed = ["https://untrusted-auth.evil.com"];
         assert!(bundle.verify_issuer(&disallowed).is_err());
     }
 }
-

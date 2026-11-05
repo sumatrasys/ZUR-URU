@@ -157,7 +157,9 @@ impl MockClusterMeshProvider {
         } else {
             let nodes = self.nodes.read().unwrap();
             let peer = nodes.get(&node_id);
-            let endpoint = peer.map(|p| p.endpoint.clone()).unwrap_or_else(|| "mock://peer".to_string());
+            let endpoint = peer
+                .map(|p| p.endpoint.clone())
+                .unwrap_or_else(|| "mock://peer".to_string());
             let transport = peer.map(|p| p.transport).unwrap_or(TransportType::RdmaRoce);
             ChunkLocation::RemotePeer {
                 node_id,
@@ -179,7 +181,10 @@ impl MockClusterMeshProvider {
 impl DistributedChunkProvider for MockClusterMeshProvider {
     fn locate_chunk(&self, chunk_id: &[u8; 32]) -> Result<ChunkLocation, VfsError> {
         let locs = self.location_index.read().unwrap();
-        Ok(locs.get(chunk_id).cloned().unwrap_or(ChunkLocation::NotFound))
+        Ok(locs
+            .get(chunk_id)
+            .cloned()
+            .unwrap_or(ChunkLocation::NotFound))
     }
 
     fn fetch_block(
@@ -190,12 +195,16 @@ impl DistributedChunkProvider for MockClusterMeshProvider {
         length: u32,
     ) -> Result<Vec<u8>, VfsError> {
         let store = self.store.read().unwrap();
-        let block = store
-            .get(&(node_id, *block_hash))
-            .ok_or_else(|| VfsError::Io(std::io::Error::new(
+        let block = store.get(&(node_id, *block_hash)).ok_or_else(|| {
+            VfsError::Io(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
-                format!("Block {:02x?} not found on node {}", &block_hash[..4], node_id),
-            )))?;
+                format!(
+                    "Block {:02x?} not found on node {}",
+                    &block_hash[..4],
+                    node_id
+                ),
+            ))
+        })?;
 
         let off = offset as usize;
         let len = length as usize;
@@ -344,12 +353,29 @@ pub const SWARM_MAGIC: &[u8; 4] = b"URUS"; // URU Swarm Protocol v1
 /// P2P Cluster Swarm Protocol Message for inter-node communication
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SwarmMessage {
-    Ping { sender_node_id: u64 },
-    Pong { responder_node_id: u64, is_healthy: bool },
-    LocateChunk { chunk_id: [u8; 32] },
-    ChunkLocationReport { chunk_id: [u8; 32], location: ChunkLocation },
-    FetchBlockRequest { block_hash: [u8; 32], offset: u64, length: u32 },
-    FetchBlockResponse { block_hash: [u8; 32], data: Vec<u8> },
+    Ping {
+        sender_node_id: u64,
+    },
+    Pong {
+        responder_node_id: u64,
+        is_healthy: bool,
+    },
+    LocateChunk {
+        chunk_id: [u8; 32],
+    },
+    ChunkLocationReport {
+        chunk_id: [u8; 32],
+        location: ChunkLocation,
+    },
+    FetchBlockRequest {
+        block_hash: [u8; 32],
+        offset: u64,
+        length: u32,
+    },
+    FetchBlockResponse {
+        block_hash: [u8; 32],
+        data: Vec<u8>,
+    },
 }
 
 /// Serializer and validator for P2P Swarm wire frames
@@ -428,7 +454,12 @@ mod tests {
         // 1. Locate chunk
         let loc = provider.locate_chunk(&chunk1_hash).unwrap();
         match loc {
-            ChunkLocation::RemotePeer { node_id, endpoint, transport, .. } => {
+            ChunkLocation::RemotePeer {
+                node_id,
+                endpoint,
+                transport,
+                ..
+            } => {
                 assert_eq!(node_id, 2);
                 assert_eq!(endpoint, "rdma://10.0.1.2:9000");
                 assert_eq!(transport, TransportType::RdmaRoce);
@@ -437,7 +468,9 @@ mod tests {
         }
 
         // 2. Fetch block slice
-        let fetched = provider.fetch_block(2, &block_hash, 0, payload.len() as u32).unwrap();
+        let fetched = provider
+            .fetch_block(2, &block_hash, 0, payload.len() as u32)
+            .unwrap();
         assert_eq!(fetched, payload);
 
         // 3. Telemetry
@@ -489,14 +522,18 @@ mod tests {
         let tiered_cache = TieredVfsBlockCache::new(4 * 1024 * 1024, Some(provider.clone()));
 
         // First read: miss in L1, fetch from L3 cluster provider
-        let data1 = tiered_cache.get_or_fetch(&block_hash, 5, 0, payload.len() as u32).unwrap();
+        let data1 = tiered_cache
+            .get_or_fetch(&block_hash, 5, 0, payload.len() as u32)
+            .unwrap();
         assert_eq!(&*data1, &payload);
 
         let telem1 = provider.cluster_telemetry().unwrap();
         assert_eq!(telem1.remote_transfers, 1);
 
         // Second read: hit in L1 local RAM cache (zero network calls)
-        let data2 = tiered_cache.get_or_fetch(&block_hash, 5, 0, payload.len() as u32).unwrap();
+        let data2 = tiered_cache
+            .get_or_fetch(&block_hash, 5, 0, payload.len() as u32)
+            .unwrap();
         assert_eq!(&*data2, &payload);
 
         let telem2 = provider.cluster_telemetry().unwrap();

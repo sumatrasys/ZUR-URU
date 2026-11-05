@@ -180,7 +180,6 @@ pub static PRONOM_REGISTRY: &[CompiledSignature] = &[
         successor_name: Some("ZUR Open Standard Container"),
         compliance_tags: &[],
     },
-
     // -------------------------------------------------------------
     // DOCUMENTS & DIGITAL PRESERVATION STANDARDS
     // -------------------------------------------------------------
@@ -303,7 +302,6 @@ pub static PRONOM_REGISTRY: &[CompiledSignature] = &[
         successor_name: Some("PDF/A Archival Standard"),
         compliance_tags: &[],
     },
-
     // -------------------------------------------------------------
     // RASTER & VECTOR IMAGES
     // -------------------------------------------------------------
@@ -409,7 +407,6 @@ pub static PRONOM_REGISTRY: &[CompiledSignature] = &[
         successor_name: Some("WebP or Animated PNG"),
         compliance_tags: &[],
     },
-
     // -------------------------------------------------------------
     // REGULATED & MEDICAL COMPLIANCE FORMATS
     // -------------------------------------------------------------
@@ -455,7 +452,10 @@ pub static PRONOM_REGISTRY: &[CompiledSignature] = &[
         category: FormatCategory::Database,
         risk_level: RiskLevel::High,
         is_precompressed: false,
-        bof_magic: &[0x00, 0x01, 0x00, 0x00, b'S', b't', b'a', b'n', b'd', b'a', b'r', b'd', b' ', b'J', b'e', b't'],
+        bof_magic: &[
+            0x00, 0x01, 0x00, 0x00, b'S', b't', b'a', b'n', b'd', b'a', b'r', b'd', b' ', b'J',
+            b'e', b't',
+        ],
         bof_offset: 0,
         secondary_bof_magic: None,
         secondary_bof_offset: 0,
@@ -498,7 +498,6 @@ pub static PRONOM_REGISTRY: &[CompiledSignature] = &[
         successor_name: None,
         compliance_tags: &[ComplianceTag::CryptoKeyOrCertificate],
     },
-
     // -------------------------------------------------------------
     // EXECUTABLES, BINARIES & SECURITY HAZARDS
     // -------------------------------------------------------------
@@ -604,7 +603,6 @@ pub static PRONOM_REGISTRY: &[CompiledSignature] = &[
         successor_name: None,
         compliance_tags: &[],
     },
-
     // -------------------------------------------------------------
     // AUDIO & VIDEO MEDIA
     // -------------------------------------------------------------
@@ -710,7 +708,6 @@ pub static PRONOM_REGISTRY: &[CompiledSignature] = &[
         successor_name: None,
         compliance_tags: &[],
     },
-
     // -------------------------------------------------------------
     // OBSOLETE, DEPRECATED & HIGH-RISK LEGACY FORMATS
     // -------------------------------------------------------------

@@ -87,7 +87,10 @@ impl BatchIoWriter {
 
         #[cfg(target_os = "linux")]
         {
-            if self.config.direct_io && content.len() >= DIRECT_IO_ALIGNMENT && (content.len() % DIRECT_IO_ALIGNMENT == 0) {
+            if self.config.direct_io
+                && content.len() >= DIRECT_IO_ALIGNMENT
+                && (content.len() % DIRECT_IO_ALIGNMENT == 0)
+            {
                 use std::os::unix::fs::OpenOptionsExt;
                 let mut options = OpenOptions::new();
                 options.write(true).create(true).truncate(true);
@@ -97,9 +100,15 @@ impl BatchIoWriter {
                 match options.open(path) {
                     Ok(mut file) => {
                         let mut aligned = AlignedBuffer::new(content.len(), DIRECT_IO_ALIGNMENT);
-                        aligned.aligned_slice_mut(content.len()).copy_from_slice(content);
+                        aligned
+                            .aligned_slice_mut(content.len())
+                            .copy_from_slice(content);
                         file.write_all(aligned.aligned_slice(content.len()))?;
-                        debug!("Written {} bytes via Direct I/O to {:?}", content.len(), path);
+                        debug!(
+                            "Written {} bytes via Direct I/O to {:?}",
+                            content.len(),
+                            path
+                        );
                         return Ok(content.len());
                     }
                     Err(e) => {

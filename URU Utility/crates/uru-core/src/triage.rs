@@ -125,7 +125,9 @@ impl TriageScanner {
     }
 
     /// Recursively calculate directory size, file count, and last modification timestamp.
-    pub fn calculate_dir_stats(dir: &Path) -> std::io::Result<(u64, usize, usize, Option<SystemTime>)> {
+    pub fn calculate_dir_stats(
+        dir: &Path,
+    ) -> std::io::Result<(u64, usize, usize, Option<SystemTime>)> {
         let mut total_size = 0u64;
         let mut file_count = 0usize;
         let mut dir_count = 0usize;
@@ -351,8 +353,9 @@ impl TriageScanner {
 
         // 2. Verify archive readability
         let verify_file = File::open(archive_out)?;
-        let reader = zur_core::ZurReader::open(verify_file)
-            .map_err(|e| CoreError::Corruption(format!("Verification failed for created archive: {}", e)))?;
+        let reader = zur_core::ZurReader::open(verify_file).map_err(|e| {
+            CoreError::Corruption(format!("Verification failed for created archive: {}", e))
+        })?;
         if reader.entries().is_empty() && file_count > 0 {
             return Err(CoreError::Corruption(
                 "Integrity check failed: archive contains 0 entries".to_string(),
@@ -380,8 +383,9 @@ impl TriageScanner {
             format: "zur".to_string(),
         };
 
-        let stub_json = serde_json::to_string_pretty(&stub)
-            .map_err(|e| CoreError::Corruption(format!("Failed to serialize eviction stub: {}", e)))?;
+        let stub_json = serde_json::to_string_pretty(&stub).map_err(|e| {
+            CoreError::Corruption(format!("Failed to serialize eviction stub: {}", e))
+        })?;
         fs::write(&stub_path, stub_json)?;
 
         // 4. Safely evict the original directory from disk
@@ -414,7 +418,10 @@ impl TriageScanner {
     }
 
     /// Restore an evicted directory from its stub file or an archive directly.
-    pub fn restore_evicted(stub_or_archive: &Path, dest_override: Option<&Path>) -> Result<u64, CoreError> {
+    pub fn restore_evicted(
+        stub_or_archive: &Path,
+        dest_override: Option<&Path>,
+    ) -> Result<u64, CoreError> {
         let (archive_path, target_dest, stub_to_clean) = if stub_or_archive
             .file_name()
             .and_then(|n| n.to_str())
@@ -452,12 +459,17 @@ impl TriageScanner {
         );
 
         // Check if archive contains the target directory name as its root component
-        let dir_name = target_dest.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let dir_name = target_dest
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("");
         let archive_contains_root_dir = if let Ok(f) = File::open(&archive_path) {
             if let Ok(reader) = zur_core::ZurReader::open(f) {
                 reader.entries().iter().any(|e| {
                     if let Some(p) = reader.get_path(e.entry_id) {
-                        p == dir_name || p.starts_with(&format!("{}/", dir_name)) || p.starts_with(&format!("{}\\", dir_name))
+                        p == dir_name
+                            || p.starts_with(&format!("{}/", dir_name))
+                            || p.starts_with(&format!("{}\\", dir_name))
                     } else {
                         false
                     }
@@ -557,7 +569,11 @@ mod tests {
             fs::write(nm.join(format!("pkg_{}.js", i)), vec![0x41; 100 * 1024]).unwrap();
         }
         for i in 0..3 {
-            fs::write(target.join(format!("binary_{}.o", i)), vec![0x42; 100 * 1024]).unwrap();
+            fs::write(
+                target.join(format!("binary_{}.o", i)),
+                vec![0x42; 100 * 1024],
+            )
+            .unwrap();
         }
         for i in 0..2 {
             fs::write(src.join(format!("main_{}.rs", i)), vec![0x43; 10 * 1024]).unwrap();
@@ -572,8 +588,14 @@ mod tests {
 
         let report = TriageScanner::scan(root, &options).unwrap();
         assert_eq!(report.top_candidates.len(), 2); // node_modules & target (> 50KB)
-        assert_eq!(report.top_candidates[0].category, CandidateCategory::NodeModules);
-        assert_eq!(report.top_candidates[1].category, CandidateCategory::BuildArtifact);
+        assert_eq!(
+            report.top_candidates[0].category,
+            CandidateCategory::NodeModules
+        );
+        assert_eq!(
+            report.top_candidates[1].category,
+            CandidateCategory::BuildArtifact
+        );
         assert!(report.potential_savings_bytes >= 800 * 1024);
     }
 
@@ -584,11 +606,16 @@ mod tests {
 
         let bloat_dir = root.join("target");
         fs::create_dir_all(&bloat_dir).unwrap();
-        fs::write(bloat_dir.join("build.log"), "Compilation succeeded.\n".repeat(1000)).unwrap();
+        fs::write(
+            bloat_dir.join("build.log"),
+            "Compilation succeeded.\n".repeat(1000),
+        )
+        .unwrap();
         fs::write(bloat_dir.join("artifact.bin"), vec![0x99; 50 * 1024]).unwrap();
 
         let archive_out = root.join("target.zur");
-        let evict_report = TriageScanner::compress_and_evict(&bloat_dir, &archive_out, false).unwrap();
+        let evict_report =
+            TriageScanner::compress_and_evict(&bloat_dir, &archive_out, false).unwrap();
 
         // Target directory must be evicted
         assert!(!bloat_dir.exists());

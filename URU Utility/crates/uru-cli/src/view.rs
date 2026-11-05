@@ -15,7 +15,11 @@ pub fn run_quicklook(
     max_cols: usize,
 ) -> anyhow::Result<()> {
     let (data, file_name) = if let Some(inner_path) = entry_in_archive {
-        println!("🔍 [URU QUICKLOOK] Reading '{}' from archive '{}'...", inner_path, target.display());
+        println!(
+            "🔍 [URU QUICKLOOK] Reading '{}' from archive '{}'...",
+            inner_path,
+            target.display()
+        );
         let bytes = read_entry_from_archive(target, inner_path)?;
         (bytes, inner_path.to_string())
     } else if is_archive(target) {
@@ -25,21 +29,36 @@ pub fn run_quicklook(
             println!("Archive is empty: {}", target.display());
             return Ok(());
         }
-        println!("📦 Archive '{}' contains {} file(s):", target.display(), entries.len());
+        println!(
+            "📦 Archive '{}' contains {} file(s):",
+            target.display(),
+            entries.len()
+        );
         for (idx, e) in entries.iter().take(15).enumerate() {
             println!("  [{:2}] {}", idx + 1, e);
         }
         if entries.len() > 15 {
-            println!("  ... and {} more entries. Specify entry: `uru view {} <entry>`", entries.len() - 15, target.display());
+            println!(
+                "  ... and {} more entries. Specify entry: `uru view {} <entry>`",
+                entries.len() - 15,
+                target.display()
+            );
         }
         let first = &entries[0];
         println!("\nPreviewing first entry: '{}' ...\n", first);
         let bytes = read_entry_from_archive(target, first)?;
         (bytes, first.clone())
     } else {
-        println!("🔍 [URU QUICKLOOK] Inspecting local file '{}'...", target.display());
+        println!(
+            "🔍 [URU QUICKLOOK] Inspecting local file '{}'...",
+            target.display()
+        );
         let bytes = std::fs::read(target)?;
-        let name = target.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let name = target
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
         (bytes, name)
     };
 
@@ -48,8 +67,15 @@ pub fn run_quicklook(
 }
 
 fn is_archive(path: &Path) -> bool {
-    let ext = path.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
-    matches!(ext.as_str(), "zur" | "zip" | "tar" | "gz" | "zst" | "7z" | "rar")
+    let ext = path
+        .extension()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_ascii_lowercase();
+    matches!(
+        ext.as_str(),
+        "zur" | "zip" | "tar" | "gz" | "zst" | "7z" | "rar"
+    )
 }
 
 fn list_archive_entries(path: &Path) -> anyhow::Result<Vec<String>> {
@@ -86,7 +112,11 @@ fn list_archive_entries(path: &Path) -> anyhow::Result<Vec<String>> {
         _ => {
             let entries = uru_core::UruEngine::list(path)
                 .map_err(|e| anyhow::anyhow!("List error: {}", e))?;
-            Ok(entries.into_iter().filter(|e| !e.is_dir).map(|e| e.name).collect())
+            Ok(entries
+                .into_iter()
+                .filter(|e| !e.is_dir)
+                .map(|e| e.name)
+                .collect())
         }
     }
 }
@@ -111,10 +141,17 @@ fn read_entry_from_archive(archive_path: &Path, inner_path: &str) -> anyhow::Res
                 }
             }
 
-            let entry_id = target_id.ok_or_else(|| anyhow::anyhow!("Entry '{}' not found in archive", inner_path))?;
-            let entry = reader.entries().iter().find(|e| e.entry_id == entry_id).unwrap().clone();
+            let entry_id = target_id
+                .ok_or_else(|| anyhow::anyhow!("Entry '{}' not found in archive", inner_path))?;
+            let entry = reader
+                .entries()
+                .iter()
+                .find(|e| e.entry_id == entry_id)
+                .unwrap()
+                .clone();
             let mut buf = Vec::new();
-            reader.read_entry(&entry, &mut buf)
+            reader
+                .read_entry(&entry, &mut buf)
                 .map_err(|e| anyhow::anyhow!("Failed to decompress entry: {}", e))?;
             Ok(buf)
         }
@@ -130,7 +167,9 @@ fn read_entry_from_archive(archive_path: &Path, inner_path: &str) -> anyhow::Res
                     }
                 }
             }
-            let target_idx = matched_index.ok_or_else(|| anyhow::anyhow!("Entry '{}' not found in zip archive", inner_path))?;
+            let target_idx = matched_index.ok_or_else(|| {
+                anyhow::anyhow!("Entry '{}' not found in zip archive", inner_path)
+            })?;
             let mut entry = zip.by_index(target_idx)?;
             let mut buf = Vec::new();
             entry.read_to_end(&mut buf)?;
@@ -148,7 +187,10 @@ fn read_entry_from_archive(archive_path: &Path, inner_path: &str) -> anyhow::Res
                     return Ok(buf);
                 }
             }
-            Err(anyhow::anyhow!("Entry '{}' not found in tar archive", inner_path))
+            Err(anyhow::anyhow!(
+                "Entry '{}' not found in tar archive",
+                inner_path
+            ))
         }
         ArchiveFormat::TarGz => {
             let file = File::open(archive_path)?;
@@ -163,7 +205,10 @@ fn read_entry_from_archive(archive_path: &Path, inner_path: &str) -> anyhow::Res
                     return Ok(buf);
                 }
             }
-            Err(anyhow::anyhow!("Entry '{}' not found in tar.gz archive", inner_path))
+            Err(anyhow::anyhow!(
+                "Entry '{}' not found in tar.gz archive",
+                inner_path
+            ))
         }
         ArchiveFormat::TarZst => {
             let file = File::open(archive_path)?;
@@ -178,7 +223,10 @@ fn read_entry_from_archive(archive_path: &Path, inner_path: &str) -> anyhow::Res
                     return Ok(buf);
                 }
             }
-            Err(anyhow::anyhow!("Entry '{}' not found in tar.zst archive", inner_path))
+            Err(anyhow::anyhow!(
+                "Entry '{}' not found in tar.zst archive",
+                inner_path
+            ))
         }
         ArchiveFormat::SevenZip | ArchiveFormat::Rar => {
             uru_core::UruEngine::read_entry_bytes(archive_path, inner_path, 64 * 1024 * 1024)
@@ -194,21 +242,30 @@ pub fn render_quicklook(file_name: &str, data: &[u8], max_lines: usize, max_cols
     // Check for images
     if lower.ends_with(".png") || data.starts_with(b"\x89PNG\r\n\x1a\n") {
         if let Some((w, h, rgb)) = decode_png(data) {
-            println!("\x1b[1;36m┌── [IMAGE] {} ({}x{} PNG, 24-bit RGB) ────────────────────────┐\x1b[0m", file_name, w, h);
+            println!(
+                "\x1b[1;36m┌── [IMAGE] {} ({}x{} PNG, 24-bit RGB) ────────────────────────┐\x1b[0m",
+                file_name, w, h
+            );
             render_image_halfblock(w, h, &rgb, max_cols);
             println!("\x1b[1;36m└────────────────────────────────────────────────────────────────────────┘\x1b[0m");
             return;
         }
     } else if lower.ends_with(".bmp") || data.starts_with(b"BM") {
         if let Some((w, h, rgb)) = decode_bmp(data) {
-            println!("\x1b[1;36m┌── [IMAGE] {} ({}x{} BMP, 24-bit RGB) ────────────────────────┐\x1b[0m", file_name, w, h);
+            println!(
+                "\x1b[1;36m┌── [IMAGE] {} ({}x{} BMP, 24-bit RGB) ────────────────────────┐\x1b[0m",
+                file_name, w, h
+            );
             render_image_halfblock(w, h, &rgb, max_cols);
             println!("\x1b[1;36m└────────────────────────────────────────────────────────────────────────┘\x1b[0m");
             return;
         }
     } else if lower.ends_with(".ppm") || data.starts_with(b"P6") {
         if let Some((w, h, rgb)) = decode_ppm(data) {
-            println!("\x1b[1;36m┌── [IMAGE] {} ({}x{} PPM, 24-bit RGB) ────────────────────────┐\x1b[0m", file_name, w, h);
+            println!(
+                "\x1b[1;36m┌── [IMAGE] {} ({}x{} PPM, 24-bit RGB) ────────────────────────┐\x1b[0m",
+                file_name, w, h
+            );
             render_image_halfblock(w, h, &rgb, max_cols);
             println!("\x1b[1;36m└────────────────────────────────────────────────────────────────────────┘\x1b[0m");
             return;
@@ -263,7 +320,10 @@ pub fn render_image_halfblock(width: usize, height: usize, rgb: &[u8], max_cols:
             };
 
             // Foreground = top pixel, Background = bottom pixel, Unicode upper half block ▀ (\u{2580})
-            line.push_str(&format!("\x1b[38;2;{};{};{}m\x1b[48;2;{};{};{}m▀", r1, g1, b1, r2, g2, b2));
+            line.push_str(&format!(
+                "\x1b[38;2;{};{};{}m\x1b[48;2;{};{};{}m▀",
+                r1, g1, b1, r2, g2, b2
+            ));
         }
         line.push_str("\x1b[0m");
         println!("{}", line);
@@ -276,7 +336,12 @@ pub fn render_syntax_highlighted(file_name: &str, text: &str, max_lines: usize) 
     let lines: Vec<&str> = text.lines().collect();
     let total_lines = lines.len();
 
-    println!("\x1b[1;36m┌── [CODE] {} ({} lines, {} bytes) ──────────────────────────┐\x1b[0m", file_name, total_lines, text.len());
+    println!(
+        "\x1b[1;36m┌── [CODE] {} ({} lines, {} bytes) ──────────────────────────┐\x1b[0m",
+        file_name,
+        total_lines,
+        text.len()
+    );
 
     let display_count = total_lines.min(max_lines);
     for (i, line) in lines.iter().take(display_count).enumerate() {
@@ -298,7 +363,12 @@ fn highlight_line(line: &str, file_name: &str) -> String {
     let (code_part, comment_part) = if line.contains("//") {
         let parts: Vec<&str> = line.splitn(2, "//").collect();
         (parts[0], Some(format!("//{}", parts[1])))
-    } else if (lower.ends_with(".py") || lower.ends_with(".sh") || lower.ends_with(".toml") || lower.ends_with(".yaml")) && line.contains('#') {
+    } else if (lower.ends_with(".py")
+        || lower.ends_with(".sh")
+        || lower.ends_with(".toml")
+        || lower.ends_with(".yaml"))
+        && line.contains('#')
+    {
         let parts: Vec<&str> = line.splitn(2, '#').collect();
         (parts[0], Some(format!("#{}", parts[1])))
     } else {
@@ -357,27 +427,91 @@ fn highlight_line(line: &str, file_name: &str) -> String {
 fn is_keyword(s: &str) -> bool {
     matches!(
         s,
-        "fn" | "pub" | "struct" | "enum" | "impl" | "let" | "mut" | "if" | "else" | "match"
-            | "for" | "while" | "loop" | "return" | "break" | "continue" | "use" | "mod"
-            | "def" | "class" | "import" | "from" | "as" | "with" | "try" | "except"
-            | "function" | "const" | "var" | "async" | "await" | "export" | "default"
-            | "SELECT" | "FROM" | "WHERE" | "INSERT" | "UPDATE" | "DELETE" | "JOIN"
+        "fn" | "pub"
+            | "struct"
+            | "enum"
+            | "impl"
+            | "let"
+            | "mut"
+            | "if"
+            | "else"
+            | "match"
+            | "for"
+            | "while"
+            | "loop"
+            | "return"
+            | "break"
+            | "continue"
+            | "use"
+            | "mod"
+            | "def"
+            | "class"
+            | "import"
+            | "from"
+            | "as"
+            | "with"
+            | "try"
+            | "except"
+            | "function"
+            | "const"
+            | "var"
+            | "async"
+            | "await"
+            | "export"
+            | "default"
+            | "SELECT"
+            | "FROM"
+            | "WHERE"
+            | "INSERT"
+            | "UPDATE"
+            | "DELETE"
+            | "JOIN"
     )
 }
 
 fn is_type_or_constant(s: &str) -> bool {
     matches!(
         s,
-        "String" | "Vec" | "Option" | "Result" | "Path" | "PathBuf" | "File" | "true" | "false"
-            | "None" | "Some" | "Ok" | "Err" | "u8" | "u16" | "u32" | "u64" | "usize"
-            | "i8" | "i16" | "i32" | "i64" | "isize" | "f32" | "f64" | "bool" | "self" | "Self"
+        "String"
+            | "Vec"
+            | "Option"
+            | "Result"
+            | "Path"
+            | "PathBuf"
+            | "File"
+            | "true"
+            | "false"
+            | "None"
+            | "Some"
+            | "Ok"
+            | "Err"
+            | "u8"
+            | "u16"
+            | "u32"
+            | "u64"
+            | "usize"
+            | "i8"
+            | "i16"
+            | "i32"
+            | "i64"
+            | "isize"
+            | "f32"
+            | "f64"
+            | "bool"
+            | "self"
+            | "Self"
     )
 }
 
 /// Formatted hex dump for binary files.
 pub fn render_hex_dump(file_name: &str, data: &[u8], max_bytes: usize) {
     let display_len = data.len().min(max_bytes);
-    println!("\x1b[1;36m┌── [HEX] {} (Showing {} of {} bytes) ──────────────────────┐\x1b[0m", file_name, display_len, data.len());
+    println!(
+        "\x1b[1;36m┌── [HEX] {} (Showing {} of {} bytes) ──────────────────────┐\x1b[0m",
+        file_name,
+        display_len,
+        data.len()
+    );
 
     let mut offset = 0;
     while offset < display_len {
@@ -404,7 +538,10 @@ pub fn render_hex_dump(file_name: &str, data: &[u8], max_bytes: usize) {
             }
         }
 
-        println!("\x1b[2;37m{:08x}\x1b[0m │ {}│ \x1b[36m{}\x1b[0m", offset, hex_str, ascii_str);
+        println!(
+            "\x1b[2;37m{:08x}\x1b[0m │ {}│ \x1b[36m{}\x1b[0m",
+            offset, hex_str, ascii_str
+        );
         offset += 16;
     }
     println!("\x1b[1;36m└────────────────────────────────────────────────────────────────────────┘\x1b[0m");
@@ -475,7 +612,11 @@ pub fn decode_ppm(data: &[u8]) -> Option<(usize, usize, Vec<u8>)> {
     }
 
     // Header ends after 4 tokens plus 1 whitespace byte
-    let header_end = data.windows(2).position(|w| w == b"\n\n" || w[0] == b'\n').unwrap_or(15) + 1;
+    let header_end = data
+        .windows(2)
+        .position(|w| w == b"\n\n" || w[0] == b'\n')
+        .unwrap_or(15)
+        + 1;
     let payload = &data[header_end..];
     if payload.len() < w * h * 3 {
         return None;
@@ -541,7 +682,11 @@ pub fn decode_png(data: &[u8]) -> Option<(usize, usize, Vec<u8>)> {
         for i in 0..raw.len() {
             let a = if i >= bpp { cur_row[i - bpp] as i32 } else { 0 };
             let b = prev_row[i] as i32;
-            let c = if i >= bpp { prev_row[i - bpp] as i32 } else { 0 };
+            let c = if i >= bpp {
+                prev_row[i - bpp] as i32
+            } else {
+                0
+            };
 
             let val = match filter_type {
                 0 => raw[i] as i32,
@@ -553,7 +698,13 @@ pub fn decode_png(data: &[u8]) -> Option<(usize, usize, Vec<u8>)> {
                     let pa = (p - a).abs();
                     let pb = (p - b).abs();
                     let pc = (p - c).abs();
-                    let pr = if pa <= pb && pa <= pc { a } else if pb <= pc { b } else { c };
+                    let pr = if pa <= pb && pa <= pc {
+                        a
+                    } else if pb <= pc {
+                        b
+                    } else {
+                        c
+                    };
                     (raw[i] as i32 + pr) & 0xFF
                 }
                 _ => raw[i] as i32,
@@ -584,17 +735,17 @@ mod tests {
     fn test_bmp_decoding() {
         // Construct a small 2x2 24-bit BMP image
         let mut bmp = vec![
-            b'B', b'M',             // Magic
-            70, 0, 0, 0,            // File size (54 header + 16 image data with padding)
-            0, 0, 0, 0,             // Reserved
-            54, 0, 0, 0,            // Offset to data
-            40, 0, 0, 0,            // DIB Header size (40)
-            2, 0, 0, 0,             // Width 2
-            2, 0, 0, 0,             // Height 2
-            1, 0,                   // Color planes 1
-            24, 0,                  // 24 BPP
-            0, 0, 0, 0,             // No compression
-            16, 0, 0, 0,            // Image size
+            b'B', b'M', // Magic
+            70, 0, 0, 0, // File size (54 header + 16 image data with padding)
+            0, 0, 0, 0, // Reserved
+            54, 0, 0, 0, // Offset to data
+            40, 0, 0, 0, // DIB Header size (40)
+            2, 0, 0, 0, // Width 2
+            2, 0, 0, 0, // Height 2
+            1, 0, // Color planes 1
+            24, 0, // 24 BPP
+            0, 0, 0, 0, // No compression
+            16, 0, 0, 0, // Image size
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         ];
         // 2 rows of 2 pixels (BGR format with 2 bytes padding to 4 bytes per row)

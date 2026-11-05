@@ -1,9 +1,9 @@
 // Project Architect: Saleesh (https://github.com/saleesh4u)
 // Contact: https://github.com/saleesh4u
 
-use serde::{Deserialize, Serialize};
 use crate::model::FormatCategory;
 use crate::signatures::PRONOM_REGISTRY;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CarvedFile {
@@ -80,7 +80,9 @@ fn estimate_format_length(data: &[u8], eof_magic: Option<&'static [u8]>) -> u64 
     if data.starts_with(b"\x89PNG\r\n\x1a\n") {
         let mut cur = 8;
         while cur + 12 <= data.len() {
-            let chunk_len = u32::from_be_bytes([data[cur], data[cur + 1], data[cur + 2], data[cur + 3]]) as usize;
+            let chunk_len =
+                u32::from_be_bytes([data[cur], data[cur + 1], data[cur + 2], data[cur + 3]])
+                    as usize;
             let chunk_type = &data[cur + 4..cur + 8];
             cur += 12 + chunk_len;
             if chunk_type == b"IEND" {

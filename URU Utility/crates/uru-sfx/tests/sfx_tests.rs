@@ -80,20 +80,29 @@ fn test_locate_sfx_payload() {
     let mut zur_payload = Vec::new();
     zur_payload.extend_from_slice(ZUR_MAGIC);
     zur_payload.extend_from_slice(b"container_data");
-    assert_eq!(locate_sfx_payload(&zur_payload), Some((0, SfxPayloadType::Zur)));
+    assert_eq!(
+        locate_sfx_payload(&zur_payload),
+        Some((0, SfxPayloadType::Zur))
+    );
 
     // Case 2: Raw ZIP stream at offset 0
     let mut zip_payload = Vec::new();
     zip_payload.extend_from_slice(ZIP_MAGIC);
     zip_payload.extend_from_slice(b"archive_data");
-    assert_eq!(locate_sfx_payload(&zip_payload), Some((0, SfxPayloadType::Zip)));
+    assert_eq!(
+        locate_sfx_payload(&zip_payload),
+        Some((0, SfxPayloadType::Zip))
+    );
 
     // Case 3: Executable stub preceding payload
     let mut sfx_data = vec![0x90u8; 1000]; // simulated code
     let offset = sfx_data.len();
     sfx_data.extend_from_slice(ZUR_MAGIC);
     sfx_data.extend_from_slice(b"payload_bytes");
-    assert_eq!(locate_sfx_payload(&sfx_data), Some((offset, SfxPayloadType::Zur)));
+    assert_eq!(
+        locate_sfx_payload(&sfx_data),
+        Some((offset, SfxPayloadType::Zur))
+    );
 
     // Case 4: No payload marker
     let random_noise = vec![0x42u8; 256];
@@ -147,11 +156,15 @@ fn test_extract_zur_roundtrip() {
 
         let doc1 = b"Alpha document inside native ZUR self-extractor";
         let mut cur1 = Cursor::new(doc1);
-        zur_writer.add_file(folder_id, "alpha.txt", 0o644, 0, &mut cur1).unwrap();
+        zur_writer
+            .add_file(folder_id, "alpha.txt", 0o644, 0, &mut cur1)
+            .unwrap();
 
         let doc2 = b"Beta binary or text resource in root";
         let mut cur2 = Cursor::new(doc2);
-        zur_writer.add_file(0, "beta.dat", 0o644, 0, &mut cur2).unwrap();
+        zur_writer
+            .add_file(0, "beta.dat", 0o644, 0, &mut cur2)
+            .unwrap();
 
         zur_writer.finalize().unwrap();
     }
@@ -169,4 +182,3 @@ fn test_extract_zur_roundtrip() {
         "Beta binary or text resource in root"
     );
 }
-

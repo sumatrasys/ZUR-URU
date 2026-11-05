@@ -125,9 +125,19 @@ impl UruSealer {
         let mut groups = Vec::new();
         let mut raw_parity_bytes = Vec::new();
 
-        let eff_parity = if parity_percent == 0 { 10 } else { parity_percent };
+        let eff_parity = if parity_percent == 0 {
+            10
+        } else {
+            parity_percent
+        };
 
-        for chunk_indices in chunks.iter().enumerate().map(|(i, _)| i).collect::<Vec<_>>().chunks(k_size) {
+        for chunk_indices in chunks
+            .iter()
+            .enumerate()
+            .map(|(i, _)| i)
+            .collect::<Vec<_>>()
+            .chunks(k_size)
+        {
             let k = chunk_indices.len();
             let m = std::cmp::max(1, (k * eff_parity as usize + 99) / 100);
 
@@ -155,15 +165,19 @@ impl UruSealer {
 
             let shard_refs: Vec<&[u8]> = padded_shards.iter().map(|s| s.as_slice()).collect();
             let parities = if k + m > 256 || m > 16 {
-                let rs = AdditiveFftReedSolomon16::new(k, m)
-                    .map_err(|e| CoreError::Corruption(format!("Reed-Solomon init failed: {}", e)))?;
-                rs.encode(&shard_refs)
-                    .map_err(|e| CoreError::Corruption(format!("Reed-Solomon encode failed: {}", e)))?
+                let rs = AdditiveFftReedSolomon16::new(k, m).map_err(|e| {
+                    CoreError::Corruption(format!("Reed-Solomon init failed: {}", e))
+                })?;
+                rs.encode(&shard_refs).map_err(|e| {
+                    CoreError::Corruption(format!("Reed-Solomon encode failed: {}", e))
+                })?
             } else {
-                let rs = CauchyReedSolomon::new(k, m)
-                    .map_err(|e| CoreError::Corruption(format!("Reed-Solomon init failed: {}", e)))?;
-                rs.encode(&shard_refs)
-                    .map_err(|e| CoreError::Corruption(format!("Reed-Solomon encode failed: {}", e)))?
+                let rs = CauchyReedSolomon::new(k, m).map_err(|e| {
+                    CoreError::Corruption(format!("Reed-Solomon init failed: {}", e))
+                })?;
+                rs.encode(&shard_refs).map_err(|e| {
+                    CoreError::Corruption(format!("Reed-Solomon encode failed: {}", e))
+                })?
             };
 
             let parity_data_offset = raw_parity_bytes.len() as u64;
@@ -185,7 +199,11 @@ impl UruSealer {
 
         // 3. Assemble and serialize manifest
         let manifest = SealManifest {
-            target_file_name: target_path.file_name().unwrap().to_string_lossy().to_string(),
+            target_file_name: target_path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .to_string(),
             target_file_size: total_bytes,
             target_blake3,
             parity_percent: eff_parity,
@@ -335,15 +353,19 @@ impl UruSealer {
 
                 // Reconstruct with Additive FFT RS or Cauchy Reed-Solomon
                 if group.k + group.m > 256 || group.m > 16 {
-                    let rs = AdditiveFftReedSolomon16::new(group.k, group.m)
-                        .map_err(|e| CoreError::Corruption(format!("Reed-Solomon init failed: {}", e)))?;
-                    rs.reconstruct(&mut shards)
-                        .map_err(|e| CoreError::Corruption(format!("Reed-Solomon reconstruct failed: {}", e)))?;
+                    let rs = AdditiveFftReedSolomon16::new(group.k, group.m).map_err(|e| {
+                        CoreError::Corruption(format!("Reed-Solomon init failed: {}", e))
+                    })?;
+                    rs.reconstruct(&mut shards).map_err(|e| {
+                        CoreError::Corruption(format!("Reed-Solomon reconstruct failed: {}", e))
+                    })?;
                 } else {
-                    let rs = CauchyReedSolomon::new(group.k, group.m)
-                        .map_err(|e| CoreError::Corruption(format!("Reed-Solomon init failed: {}", e)))?;
-                    rs.reconstruct(&mut shards)
-                        .map_err(|e| CoreError::Corruption(format!("Reed-Solomon reconstruct failed: {}", e)))?;
+                    let rs = CauchyReedSolomon::new(group.k, group.m).map_err(|e| {
+                        CoreError::Corruption(format!("Reed-Solomon init failed: {}", e))
+                    })?;
+                    rs.reconstruct(&mut shards).map_err(|e| {
+                        CoreError::Corruption(format!("Reed-Solomon reconstruct failed: {}", e))
+                    })?;
                 }
 
                 // Write reconstructed chunks directly into target file in-place!
@@ -471,7 +493,8 @@ mod tests {
             let mut file = OpenOptions::new().write(true).open(&target_path).unwrap();
             for &offset in &[40_000, 200_000, 500_000, 1_100_000, 1_700_000] {
                 file.seek(SeekFrom::Start(offset)).unwrap();
-                file.write_all(&[0xBA, 0xAD, 0xF0, 0x0D, 0xCA, 0xFE, 0x00, 0x01]).unwrap();
+                file.write_all(&[0xBA, 0xAD, 0xF0, 0x0D, 0xCA, 0xFE, 0x00, 0x01])
+                    .unwrap();
             }
             file.flush().unwrap();
         }

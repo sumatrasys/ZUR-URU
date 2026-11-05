@@ -13,7 +13,10 @@ pub enum ZurError {
     Io(#[from] std::io::Error),
 
     #[error("Hash mismatch: expected {expected}, calculated {calculated}")]
-    HashMismatch { expected: String, calculated: String },
+    HashMismatch {
+        expected: String,
+        calculated: String,
+    },
 
     #[error("Corrupt frame: {0}")]
     CorruptFrame(String),

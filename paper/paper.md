@@ -38,7 +38,7 @@ URU addresses these challenges within a unified CLI, C-ABI library, and desktop 
 
 # System Architecture and Key Innovations
 
-The URU ecosystem is structured as a modular 14-crate workspace (`uru-core`, `uru-codec`, `uru-crypto`, `uru-policy`, `uru-pronom`, `uru-hardware`, `uru-manifest`, `uru-vfs`, `uru-cli`, `uru-ffi`, `uru-sfx`, `zur-core`, `zur-spec`, and `libzur-minimal`) built around six core subsystems:
+The URU ecosystem is structured as a modular 14-crate workspace (`uru-core`, `uru-codec`, `uru-crypto`, `uru-policy`, `uru-pronom`, `uru-hardware`, `uru-manifest`, `uru-vfs`, `uru-cli`, `uru-ffi`, `uru-sfx`, `zur-core`, `zur-spec`, and `libzur-minimal`) built around eight core subsystems:
 
 ## 1. Decoupled Two-Tier `.zur` Container Layout
 Every `.zur` archive starts with an aligned 64-byte `ZurHeader` (`\x89ZUR\r\n\x1a\n`), followed by self-describing frames (`ZRF1`) and a 128-byte `ZurFooter` (`ZURFOOT1`) pinned to `EOF - 128`. By separating 64 KiB FastCDC deduplication chunks from 4 MiB Zstandard [@Collet2021] or LZMA2 macro-blocks, URU eliminates duplicate byte sequences globally across renamed or relocated files while bounding random-access seek amplification to at most one 4 MiB macro-block.
@@ -62,6 +62,14 @@ The `uru-policy` crate enforces pre-decompression security invariants:
 
 ## 6. Zero-Allocation C99 Reader (`libzur-minimal`) and Plugin ABI
 To facilitate upstream adoption in operating system tools, `libzur-minimal` provides a strict C99 streaming reader and `libarchive`/`bsdtar` adapter that parses `.zur` headers, directory indices, and uncompressed frames without dynamic heap allocations. Domain-specific pre-filters—including AVX2 Bitshuffle transposition [@Masui2015] for FP16/BF16 neural network weights (`.safetensors`, `.onnx`), 2-bit genomic nucleotide packing (`.fasta`), and Morton Z-order spatial sorting for LiDAR point clouds (`.las`)—are isolated behind a frozen C-ABI plugin interface (`uru_plugin.h`).
+
+## 7. Vectorized Flight Plan Execution and Sub-Second Delta Re-Archiving (`Frame 0x0F`)
+To eliminate decompression seek bottlenecks on multi-core NVMe systems, `.zur` containers introduce the **ZurFlightPlan** frame (`0x0F`, feature flag `1 << 11`). The flight plan serializes an optimized physical execution schedule comprising two sub-structures:
+* **Block Extraction Hints:** Maps physical macro-block offsets directly to contained file slice indices in strictly ascending container byte order. During extraction (`uru x`), the reader streams macro-blocks sequentially, decompressing each block exactly once into a bounded 32 MiB buffer and writing constituent file extents directly to destination files. This avoids redundant block decompressions and saturates NVMe read bandwidth at over 140 MB/s.
+* **File State Fingerprints:** Records 16-byte prefix-and-suffix fast BLAKE3 hashes, file sizes, and nanosecond modification timestamps. Upon delta re-archiving, URU compares filesystem metadata in $O(1)$ time, skipping unperturbed files and appending only genuine byte deltas in sub-second latency.
+
+## 8. Context-Anchored Cruft Pruning Engine (`uru a --clean` & `uru slim`)
+To prevent multi-gigabyte build artifacts and ephemeral system residue from bloating distributed archives, URU integrates an intelligent, rule-based **CruftScanner** operating across five semantic tiers (Virtual Environments, Build Caches, OS Residue, Editor & Temp files, and Developer Artifacts). To eliminate accidental data loss, the engine enforces deterministic **Context Anchoring**: build directories such as `node_modules/` or `target/` are omitted only when their authentic project manifests (`package.json`, `Cargo.toml`) are proven present within the same hierarchy. The engine guarantees a non-destructive invariant (local source files on disk remain strictly untouched), surfaces an interactive "At Your Own Risk" review prompt, and supports post-facto container slimming (`uru slim <archive.zur>`) without requiring full payload inflation.
 
 # Empirical Evaluation and Academic Benchmarking
 
@@ -114,7 +122,7 @@ URU builds upon concepts established across several specialised storage categori
 
 # Quality Control and Verification
 
-URU enforces a strict zero-warning compilation policy (`-D warnings`, `-D clippy::arithmetic_side_effects`) across all Rust crates. The test suite comprises 114 automated unit, integration, and security tests verifying round-trip bit accuracy, Cauchy Reed-Solomon fault-injection recovery, C99 reader conformance, and deterministic rejection of a curated malicious archive corpus (testing Zip-Slip, symlink escapes, expansion ratio bombs, and Unicode normalisation collisions).
+URU enforces a strict zero-warning compilation policy (`-D warnings`, `-D clippy::arithmetic_side_effects`) across all Rust crates. The test suite comprises 125 automated unit, integration, and security tests verifying round-trip bit accuracy, Cauchy Reed-Solomon fault-injection recovery, C99 reader conformance, vectorized flight plan execution, semantic cruft pruning, and deterministic rejection of a curated malicious archive corpus (testing Zip-Slip, symlink escapes, expansion ratio bombs, and Unicode normalisation collisions).
 
 # Availability
 

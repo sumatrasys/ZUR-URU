@@ -14,10 +14,7 @@ pub const PATCH_MAGIC: &[u8; 8] = b"ZURPATC1";
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub enum PatchChunkSource {
     /// Chunk exists in base archive; load by hash from base
-    Base {
-        chunk_hash: [u8; 32],
-        length: u32,
-    },
+    Base { chunk_hash: [u8; 32], length: u32 },
     /// Novel chunk unique to target; load from patch payload
     Novel {
         chunk_hash: [u8; 32],
@@ -320,8 +317,8 @@ impl UruPatcher {
 
         // 5. Build target archive using ZurWriter
         let out_file = File::create(out_target_path)?;
-        let mut writer = zur_core::ZurWriter::new(out_file)
-            .map_err(|e| CoreError::Corruption(e.to_string()))?;
+        let mut writer =
+            zur_core::ZurWriter::new(out_file).map_err(|e| CoreError::Corruption(e.to_string()))?;
 
         // Maintain directory structure hierarchy
         let mut dir_ids: HashMap<String, u64> = HashMap::new();
@@ -331,7 +328,11 @@ impl UruPatcher {
         let mut total_bytes_reconstructed = 0u64;
 
         for recipe in &manifest.files {
-            let normalized_path = recipe.path.replace('\\', "/").trim_start_matches('/').to_string();
+            let normalized_path = recipe
+                .path
+                .replace('\\', "/")
+                .trim_start_matches('/')
+                .to_string();
             let components: Vec<&str> = normalized_path.split('/').collect();
 
             // Ensure parent directory exists in writer
@@ -390,16 +391,22 @@ impl UruPatcher {
 
             let mut cursor = Cursor::new(&file_content);
             writer
-                .add_file(cur_parent_id, file_name, recipe.mode, recipe.mtime_nanos, &mut cursor)
+                .add_file(
+                    cur_parent_id,
+                    file_name,
+                    recipe.mode,
+                    recipe.mtime_nanos,
+                    &mut cursor,
+                )
                 .map_err(|e| CoreError::Corruption(e.to_string()))?;
 
             total_files_reconstructed += 1;
             total_bytes_reconstructed += file_content.len() as u64;
         }
 
-        writer
-            .finalize()
-            .map_err(|e| CoreError::Corruption(format!("Finalize patched archive failed: {}", e)))?;
+        writer.finalize().map_err(|e| {
+            CoreError::Corruption(format!("Finalize patched archive failed: {}", e))
+        })?;
 
         // 6. Verify end-to-end BLAKE3
         let mut verified_file = File::open(out_target_path)?;
@@ -440,11 +447,16 @@ mod tests {
         {
             let file = File::create(&base_archive_path).unwrap();
             let mut writer = zur_core::ZurWriter::new(file).unwrap();
-            let common_data = b"This is a shared binary core asset repeated across versions.".repeat(500);
+            let common_data =
+                b"This is a shared binary core asset repeated across versions.".repeat(500);
             let v1_only = b"This is exclusive to v1.0 release.".repeat(200);
 
-            writer.add_file(0, "core.dat", 0o644, 0, &mut Cursor::new(&common_data)).unwrap();
-            writer.add_file(0, "old_module.dat", 0o644, 0, &mut Cursor::new(&v1_only)).unwrap();
+            writer
+                .add_file(0, "core.dat", 0o644, 0, &mut Cursor::new(&common_data))
+                .unwrap();
+            writer
+                .add_file(0, "old_module.dat", 0o644, 0, &mut Cursor::new(&v1_only))
+                .unwrap();
             writer.finalize().unwrap();
         }
 
@@ -453,33 +465,31 @@ mod tests {
         {
             let file = File::create(&target_archive_path).unwrap();
             let mut writer = zur_core::ZurWriter::new(file).unwrap();
-            let common_data = b"This is a shared binary core asset repeated across versions.".repeat(500);
+            let common_data =
+                b"This is a shared binary core asset repeated across versions.".repeat(500);
             let v2_only = b"This is NEW feature code added in v2.0 update.".repeat(250);
 
-            writer.add_file(0, "core.dat", 0o644, 0, &mut Cursor::new(&common_data)).unwrap();
-            writer.add_file(0, "new_feature.dat", 0o644, 0, &mut Cursor::new(&v2_only)).unwrap();
+            writer
+                .add_file(0, "core.dat", 0o644, 0, &mut Cursor::new(&common_data))
+                .unwrap();
+            writer
+                .add_file(0, "new_feature.dat", 0o644, 0, &mut Cursor::new(&v2_only))
+                .unwrap();
             writer.finalize().unwrap();
         }
 
         // 3. Create incremental .urpatch
-        let patch_report = UruPatcher::create_patch(
-            &base_archive_path,
-            &target_archive_path,
-            &patch_path,
-        )
-        .unwrap();
+        let patch_report =
+            UruPatcher::create_patch(&base_archive_path, &target_archive_path, &patch_path)
+                .unwrap();
 
         assert!(patch_path.exists());
         assert!(patch_report.reused_chunks > 0);
         assert!(patch_report.reuse_ratio_pct > 40.0);
 
         // 4. Apply patch on base archive to synthesize target
-        let apply_report = UruPatcher::apply_patch(
-            &base_archive_path,
-            &patch_path,
-            &reconstructed_path,
-        )
-        .unwrap();
+        let apply_report =
+            UruPatcher::apply_patch(&base_archive_path, &patch_path, &reconstructed_path).unwrap();
 
         assert_eq!(apply_report.total_files_reconstructed, 2);
         assert!(reconstructed_path.exists());
@@ -489,11 +499,21 @@ mod tests {
         let mut reader = zur_core::ZurReader::open(&mut recon_file).unwrap();
 
         let mut core_buf = Vec::new();
-        reader.read_entry_by_path("core.dat", &mut core_buf).unwrap();
-        assert_eq!(core_buf, b"This is a shared binary core asset repeated across versions.".repeat(500));
+        reader
+            .read_entry_by_path("core.dat", &mut core_buf)
+            .unwrap();
+        assert_eq!(
+            core_buf,
+            b"This is a shared binary core asset repeated across versions.".repeat(500)
+        );
 
         let mut new_buf = Vec::new();
-        reader.read_entry_by_path("new_feature.dat", &mut new_buf).unwrap();
-        assert_eq!(new_buf, b"This is NEW feature code added in v2.0 update.".repeat(250));
+        reader
+            .read_entry_by_path("new_feature.dat", &mut new_buf)
+            .unwrap();
+        assert_eq!(
+            new_buf,
+            b"This is NEW feature code added in v2.0 update.".repeat(250)
+        );
     }
 }

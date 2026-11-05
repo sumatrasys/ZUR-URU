@@ -1,9 +1,9 @@
 // Project Architect: Saleesh (https://github.com/saleesh4u)
 // Contact: https://github.com/saleesh4u
 
+use crate::model::{FormatCategory, IdentificationResult, RiskLevel};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use crate::model::{FormatCategory, IdentificationResult, RiskLevel};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MigrationAdvice {
@@ -96,7 +96,9 @@ impl PreservationAuditor {
         let health_score = if total == 0 {
             100
         } else {
-            let score_raw = (low as f64 * 1.0 + med as f64 * 0.75 + high as f64 * 0.25) / (total as f64) * 100.0;
+            let score_raw = (low as f64 * 1.0 + med as f64 * 0.75 + high as f64 * 0.25)
+                / (total as f64)
+                * 100.0;
             let penalty = (crit * 30).min(90);
             (score_raw as i32 - penalty as i32).clamp(0, 100) as u32
         };

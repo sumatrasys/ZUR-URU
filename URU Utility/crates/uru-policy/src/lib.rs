@@ -51,15 +51,16 @@ pub struct CanonicalPath {
 
 impl CanonicalPath {
     const WINDOWS_RESERVED: &'static [&'static str] = &[
-        "CON", "PRN", "AUX", "NUL",
-        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+        "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     ];
 
     /// Parse a raw path string from an archive entry, validating against Zip Slip and hazards.
     pub fn parse(raw: &str) -> Result<Self, PolicyError> {
         if raw.contains('\0') {
-            return Err(PolicyError::IllegalCharacter("Null byte present in path".to_string()));
+            return Err(PolicyError::IllegalCharacter(
+                "Null byte present in path".to_string(),
+            ));
         }
 
         // Explicitly check for Windows drive prefixes (e.g. C:\ or C:/)
@@ -92,7 +93,10 @@ impl CanonicalPath {
                     return Err(PolicyError::AbsolutePath(raw.to_string()));
                 }
                 Component::ParentDir => {
-                    return Err(PolicyError::PathTraversal(format!("Parent directory traversal ('..') in {}", raw)));
+                    return Err(PolicyError::PathTraversal(format!(
+                        "Parent directory traversal ('..') in {}",
+                        raw
+                    )));
                 }
                 Component::CurDir => {
                     // Skip redundant '.'
@@ -101,9 +105,12 @@ impl CanonicalPath {
                 Component::Normal(os_str) => {
                     let s = os_str.to_string_lossy();
                     let trimmed = s.trim_end_matches([' ', '.']);
-                    
+
                     if trimmed.is_empty() {
-                        return Err(PolicyError::IllegalCharacter(format!("Empty or trailing-dot component in {}", raw)));
+                        return Err(PolicyError::IllegalCharacter(format!(
+                            "Empty or trailing-dot component in {}",
+                            raw
+                        )));
                     }
 
                     // Check Windows reserved names
@@ -122,7 +129,9 @@ impl CanonicalPath {
         }
 
         if tokens.is_empty() {
-            return Err(PolicyError::PathTraversal("Empty path after normalization".to_string()));
+            return Err(PolicyError::PathTraversal(
+                "Empty path after normalization".to_string(),
+            ));
         }
 
         Ok(Self { tokens })

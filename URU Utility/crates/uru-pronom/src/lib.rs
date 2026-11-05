@@ -31,7 +31,12 @@ mod tests {
     #[test]
     fn test_identify_pdf_exact() {
         let pdf_sample = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\nstartxref\n123\n%%EOF\n";
-        let res = PronomMatcher::identify_buffers(pdf_sample, Some(pdf_sample), pdf_sample.len() as u64, Some("document.pdf"));
+        let res = PronomMatcher::identify_buffers(
+            pdf_sample,
+            Some(pdf_sample),
+            pdf_sample.len() as u64,
+            Some("document.pdf"),
+        );
         assert_eq!(res.puid, "fmt/18");
         assert_eq!(res.category, FormatCategory::Document);
         assert!(!res.extension_mismatch);
@@ -46,7 +51,12 @@ mod tests {
         fake_jpg[0] = b'M';
         fake_jpg[1] = b'Z';
 
-        let res = PronomMatcher::identify_buffers(&fake_jpg, None, fake_jpg.len() as u64, Some("family_vacation.jpg"));
+        let res = PronomMatcher::identify_buffers(
+            &fake_jpg,
+            None,
+            fake_jpg.len() as u64,
+            Some("family_vacation.jpg"),
+        );
         assert_eq!(res.puid, "fmt/899");
         assert_eq!(res.category, FormatCategory::Executable);
         assert!(res.extension_mismatch);
@@ -59,7 +69,8 @@ mod tests {
         let mut dcm = vec![0u8; 256];
         dcm[128..132].copy_from_slice(b"DICM");
 
-        let res = PronomMatcher::identify_buffers(&dcm, None, dcm.len() as u64, Some("mri_scan.dcm"));
+        let res =
+            PronomMatcher::identify_buffers(&dcm, None, dcm.len() as u64, Some("mri_scan.dcm"));
         assert_eq!(res.puid, "fmt/1507");
         assert!(res.compliance_tags.contains(&ComplianceTag::HipaaDicom));
     }
@@ -67,7 +78,12 @@ mod tests {
     #[test]
     fn test_precompressed_codec_recommendation() {
         let png_header = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR";
-        let res = PronomMatcher::identify_buffers(png_header, None, png_header.len() as u64, Some("image.png"));
+        let res = PronomMatcher::identify_buffers(
+            png_header,
+            None,
+            png_header.len() as u64,
+            Some("image.png"),
+        );
         assert_eq!(res.puid, "fmt/13");
         assert!(res.is_precompressed);
         assert_eq!(res.recommended_codec, CodecRecommendation::Store);
@@ -92,20 +108,30 @@ mod tests {
         let mut st_header = vec![0u8; 100];
         st_header[0..8].copy_from_slice(&50u64.to_le_bytes());
         st_header[8..10].copy_from_slice(b"{\"");
-        let res_st = PronomMatcher::identify_buffers(&st_header, None, 1000, Some("model.safetensors"));
+        let res_st =
+            PronomMatcher::identify_buffers(&st_header, None, 1000, Some("model.safetensors"));
         assert_eq!(res_st.puid, "fmt/safetensors");
-        assert_eq!(res_st.recommended_codec, CodecRecommendation::BitshuffleFilter);
+        assert_eq!(
+            res_st.recommended_codec,
+            CodecRecommendation::BitshuffleFilter
+        );
 
         // NumPy format
         let mut npy_header = vec![0u8; 100];
         npy_header[0..6].copy_from_slice(b"\x93NUMPY");
         let res_npy = PronomMatcher::identify_buffers(&npy_header, None, 1000, Some("weights.npy"));
         assert_eq!(res_npy.puid, "fmt/npy");
-        assert_eq!(res_npy.recommended_codec, CodecRecommendation::BitshuffleFilter);
+        assert_eq!(
+            res_npy.recommended_codec,
+            CodecRecommendation::BitshuffleFilter
+        );
 
         // PyTorch checkpoint by extension
         let res_pt = PronomMatcher::identify_buffers(&[], None, 1000, Some("model.pt"));
         assert_eq!(res_pt.puid, "fmt/pytorch");
-        assert_eq!(res_pt.recommended_codec, CodecRecommendation::BitshuffleFilter);
+        assert_eq!(
+            res_pt.recommended_codec,
+            CodecRecommendation::BitshuffleFilter
+        );
     }
 }

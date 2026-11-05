@@ -48,7 +48,7 @@ impl Default for CodecParams {
     fn default() -> Self {
         Self {
             level: 6,
-            dictionary_size: 4 * 1024 * 1024, // 4 MiB dictionary
+            dictionary_size: 4 * 1024 * 1024,    // 4 MiB dictionary
             max_output_bytes: 256 * 1024 * 1024, // 256 MiB safe default
         }
     }
@@ -60,7 +60,11 @@ pub trait CompressionEngine: Send + Sync {
     fn decompress(&self, input: &[u8]) -> Result<Vec<u8>, CodecError>;
     /// Decompress with an explicit output size ceiling (default: calls decompress).
     /// Override in engines that support a configurable limit (e.g. ZstdEngine).
-    fn decompress_bounded(&self, input: &[u8], _max_output_bytes: usize) -> Result<Vec<u8>, CodecError> {
+    fn decompress_bounded(
+        &self,
+        input: &[u8],
+        _max_output_bytes: usize,
+    ) -> Result<Vec<u8>, CodecError> {
         self.decompress(input)
     }
     fn is_hardware_accelerated(&self) -> bool {
@@ -93,22 +97,30 @@ impl LibdeflateEngine {
     pub fn decompress_deflate(input: &[u8], exact_size: usize) -> Result<Vec<u8>, CodecError> {
         let mut decompressor = libdeflater::Decompressor::new();
         let mut out = vec![0u8; exact_size];
-        let bytes_written = decompressor.deflate_decompress(input, &mut out)
-            .map_err(|e| CodecError::CorruptData(format!("libdeflate raw deflate error: {:?}", e)))?;
+        let bytes_written = decompressor
+            .deflate_decompress(input, &mut out)
+            .map_err(|e| {
+                CodecError::CorruptData(format!("libdeflate raw deflate error: {:?}", e))
+            })?;
         out.truncate(bytes_written);
         Ok(out)
     }
 
     /// Decompress GZIP stream using libdeflate SIMD kernels.
     /// If expected size is unknown, extracts it from the GZIP ISIZE footer, with progressive buffer expansion if needed.
-    pub fn decompress_gzip_bounded(input: &[u8], max_output_bytes: usize) -> Result<Vec<u8>, CodecError> {
+    pub fn decompress_gzip_bounded(
+        input: &[u8],
+        max_output_bytes: usize,
+    ) -> Result<Vec<u8>, CodecError> {
         if input.len() < 10 {
             return Err(CodecError::CorruptData("GZIP data too short".into()));
         }
 
         // Fast path: GZIP ISIZE is in the last 4 bytes (modulo 2^32)
         let mut target_capacity = if input.len() >= 8 {
-            let isize = u32::from_le_bytes(input[input.len() - 4..].try_into().unwrap_or([0, 0, 0, 0])) as usize;
+            let isize =
+                u32::from_le_bytes(input[input.len() - 4..].try_into().unwrap_or([0, 0, 0, 0]))
+                    as usize;
             if isize > 0 && isize <= max_output_bytes {
                 isize
             } else {
@@ -128,12 +140,17 @@ impl LibdeflateEngine {
                 }
                 Err(libdeflater::DecompressionError::InsufficientSpace) => {
                     if target_capacity >= max_output_bytes {
-                        return Err(CodecError::CorruptData("libdeflate output exceeded max bounded bytes".into()));
+                        return Err(CodecError::CorruptData(
+                            "libdeflate output exceeded max bounded bytes".into(),
+                        ));
                     }
                     target_capacity = (target_capacity * 2).min(max_output_bytes);
                 }
                 Err(e) => {
-                    return Err(CodecError::CorruptData(format!("libdeflate gzip error: {:?}", e)));
+                    return Err(CodecError::CorruptData(format!(
+                        "libdeflate gzip error: {:?}",
+                        e
+                    )));
                 }
             }
         }
@@ -146,7 +163,8 @@ impl LibdeflateEngine {
         let mut compressor = libdeflater::Compressor::new(lvl);
         let max_len = compressor.deflate_compress_bound(input.len());
         let mut out = vec![0u8; max_len];
-        let actual_size = compressor.deflate_compress(input, &mut out)
+        let actual_size = compressor
+            .deflate_compress(input, &mut out)
             .map_err(|e| CodecError::CorruptData(format!("libdeflate compress error: {:?}", e)))?;
         out.truncate(actual_size);
         Ok(out)
@@ -159,8 +177,9 @@ impl LibdeflateEngine {
         let mut compressor = libdeflater::Compressor::new(lvl);
         let max_len = compressor.gzip_compress_bound(input.len());
         let mut out = vec![0u8; max_len];
-        let actual_size = compressor.gzip_compress(input, &mut out)
-            .map_err(|e| CodecError::CorruptData(format!("libdeflate gzip compress error: {:?}", e)))?;
+        let actual_size = compressor.gzip_compress(input, &mut out).map_err(|e| {
+            CodecError::CorruptData(format!("libdeflate gzip compress error: {:?}", e))
+        })?;
         out.truncate(actual_size);
         Ok(out)
     }
@@ -190,8 +209,13 @@ impl CompressionEngine for DeflateEngine {
         self.decompress_bounded(input, CodecParams::default().max_output_bytes)
     }
 
-    fn decompress_bounded(&self, input: &[u8], max_output_bytes: usize) -> Result<Vec<u8>, CodecError> {
-        if let Ok(decompressed) = LibdeflateEngine::decompress_gzip_bounded(input, max_output_bytes) {
+    fn decompress_bounded(
+        &self,
+        input: &[u8],
+        max_output_bytes: usize,
+    ) -> Result<Vec<u8>, CodecError> {
+        if let Ok(decompressed) = LibdeflateEngine::decompress_gzip_bounded(input, max_output_bytes)
+        {
             return Ok(decompressed);
         }
 
@@ -226,7 +250,11 @@ impl CompressionEngine for ZstdEngine {
         self.decompress_bounded(input, CodecParams::default().max_output_bytes)
     }
 
-    fn decompress_bounded(&self, input: &[u8], max_output_bytes: usize) -> Result<Vec<u8>, CodecError> {
+    fn decompress_bounded(
+        &self,
+        input: &[u8],
+        max_output_bytes: usize,
+    ) -> Result<Vec<u8>, CodecError> {
         let decompressed = zstd::bulk::decompress(input, max_output_bytes)?;
         Ok(decompressed)
     }
@@ -279,8 +307,9 @@ impl ZopfliEngine {
         if let Some(nz) = std::num::NonZeroU64::new(iterations) {
             options.iteration_count = nz;
         }
-        zopfli::compress(options, zopfli::Format::Gzip, input, &mut out)
-            .map_err(|e| CodecError::CorruptData(format!("Zopfli gzip compression failed: {}", e)))?;
+        zopfli::compress(options, zopfli::Format::Gzip, input, &mut out).map_err(|e| {
+            CodecError::CorruptData(format!("Zopfli gzip compression failed: {}", e))
+        })?;
         Ok(out)
     }
 }
@@ -304,7 +333,11 @@ impl CompressionEngine for ZopfliEngine {
         DeflateEngine.decompress(input)
     }
 
-    fn decompress_bounded(&self, input: &[u8], max_output_bytes: usize) -> Result<Vec<u8>, CodecError> {
+    fn decompress_bounded(
+        &self,
+        input: &[u8],
+        max_output_bytes: usize,
+    ) -> Result<Vec<u8>, CodecError> {
         DeflateEngine.decompress_bounded(input, max_output_bytes)
     }
 }
@@ -349,13 +382,16 @@ mod tests {
         let repeated = payload.repeat(100);
 
         // Test raw deflate
-        let raw_deflated = LibdeflateEngine::compress_deflate(&repeated, 6).expect("deflate compress");
-        let raw_decomp = LibdeflateEngine::decompress_deflate(&raw_deflated, repeated.len()).expect("deflate decompress");
+        let raw_deflated =
+            LibdeflateEngine::compress_deflate(&repeated, 6).expect("deflate compress");
+        let raw_decomp = LibdeflateEngine::decompress_deflate(&raw_deflated, repeated.len())
+            .expect("deflate decompress");
         assert_eq!(raw_decomp, repeated);
 
         // Test gzip
         let gz_compressed = LibdeflateEngine::compress_gzip(&repeated, 6).expect("gzip compress");
-        let gz_decomp = LibdeflateEngine::decompress_gzip_bounded(&gz_compressed, 1024 * 1024).expect("gzip decompress");
+        let gz_decomp = LibdeflateEngine::decompress_gzip_bounded(&gz_compressed, 1024 * 1024)
+            .expect("gzip decompress");
         assert_eq!(gz_decomp, repeated);
     }
 
@@ -379,7 +415,8 @@ mod tests {
 
     #[test]
     fn test_zopfli_roundtrip() {
-        let data = b"Zopfli ultra-dense entropy optimizer testing payload for URU Deflate archives!";
+        let data =
+            b"Zopfli ultra-dense entropy optimizer testing payload for URU Deflate archives!";
         let engine = ZopfliEngine;
         assert_eq!(engine.algorithm(), Algorithm::Zopfli);
         let comp = engine.compress(data, &CodecParams::default()).unwrap();

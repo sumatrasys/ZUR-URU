@@ -57,7 +57,11 @@ impl BlindIndex {
 
     /// Computes the two 256-bit Bloom filter bit indices for a keyword token.
     #[inline]
-    pub fn hash_token_indices(search_key: &[u8; 32], salt: &[u8; 16], token: &str) -> (usize, usize) {
+    pub fn hash_token_indices(
+        search_key: &[u8; 32],
+        salt: &[u8; 16],
+        token: &str,
+    ) -> (usize, usize) {
         let mut hasher = blake3::Hasher::new_keyed(search_key);
         hasher.update(salt);
         hasher.update(token.to_lowercase().as_bytes());
@@ -71,7 +75,11 @@ impl BlindIndex {
     }
 
     /// Generates a 256-bit Bloom filter for a list of tokens.
-    pub fn build_bloom_filter(tokens: &[String], search_key: &[u8; 32], salt: &[u8; 16]) -> [u64; 4] {
+    pub fn build_bloom_filter(
+        tokens: &[String],
+        search_key: &[u8; 32],
+        salt: &[u8; 16],
+    ) -> [u64; 4] {
         let mut filter = [0u64; 4];
 
         for token in tokens {
@@ -108,11 +116,7 @@ impl BlindIndex {
 
     /// Evaluates a search query against a BlindIndexRecord in constant time per entry,
     /// returning the matching entry IDs without decrypting entry metadata.
-    pub fn query(
-        record: &BlindIndexRecord,
-        search_key: &[u8; 32],
-        keyword: &str,
-    ) -> Vec<u64> {
+    pub fn query(record: &BlindIndexRecord, search_key: &[u8; 32], keyword: &str) -> Vec<u64> {
         let (idx1, idx2) = Self::hash_token_indices(search_key, &record.salt, keyword);
         let mask1 = 1u64 << (idx1 % 64);
         let mask2 = 1u64 << (idx2 % 64);
@@ -121,7 +125,8 @@ impl BlindIndex {
 
         let mut matches = Vec::new();
         for entry in &record.entries {
-            if (entry.bloom_filter[word1] & mask1 != 0) && (entry.bloom_filter[word2] & mask2 != 0) {
+            if (entry.bloom_filter[word1] & mask1 != 0) && (entry.bloom_filter[word2] & mask2 != 0)
+            {
                 matches.push(entry.entry_id);
             }
         }
@@ -178,4 +183,3 @@ mod tests {
         assert_ne!(res_wrong, vec![1]);
     }
 }
-

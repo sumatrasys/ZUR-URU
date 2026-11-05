@@ -55,12 +55,7 @@ impl SmallestThreeQuat {
 
         // Canonical sign: ensure largest component is positive
         let sign = if q[largest_idx] < 0.0 { -1.0 } else { 1.0 };
-        let normalized = [
-            q[0] * sign,
-            q[1] * sign,
-            q[2] * sign,
-            q[3] * sign,
-        ];
+        let normalized = [q[0] * sign, q[1] * sign, q[2] * sign, q[3] * sign];
 
         let mut retained = [0.0f32; 3];
         let mut dest_idx = 0;
@@ -117,11 +112,11 @@ impl MortonOrder {
     /// Interleaves 10 bits of x, y, z into a 30-bit Morton code
     #[inline]
     fn part1_by_2(mut x: u32) -> u32 {
-        x &= 0x000003ff;                  // x = ---- ---- ---- ---- ---- --98 7654 3210
+        x &= 0x000003ff; // x = ---- ---- ---- ---- ---- --98 7654 3210
         x = (x ^ (x << 16)) & 0xff0000ff; // x = ---- --98 ---- ---- ---- ---- 7654 3210
-        x = (x ^ (x <<  8)) & 0x0300f00f; // x = ---- --98 ---- ---- 7654 ---- ---- 3210
-        x = (x ^ (x <<  4)) & 0x030c30c3; // x = ---- --98 ---- 76-- --54 ---- 32-- --10
-        x = (x ^ (x <<  2)) & 0x09249249; // x = ---- 9--8 --7- -6-- 5--4 --3- -2-- 1--0
+        x = (x ^ (x << 8)) & 0x0300f00f; // x = ---- --98 ---- ---- 7654 ---- ---- 3210
+        x = (x ^ (x << 4)) & 0x030c30c3; // x = ---- --98 ---- 76-- --54 ---- 32-- --10
+        x = (x ^ (x << 2)) & 0x09249249; // x = ---- 9--8 --7- -6-- 5--4 --3- -2-- 1--0
         x
     }
 
@@ -150,14 +145,26 @@ impl SpatialSplatCodec {
         output.extend_from_slice(&(n as u32).to_le_bytes());
 
         // Channel 1-3: Positions
-        for s in splats { output.extend_from_slice(&s.position[0].to_le_bytes()); }
-        for s in splats { output.extend_from_slice(&s.position[1].to_le_bytes()); }
-        for s in splats { output.extend_from_slice(&s.position[2].to_le_bytes()); }
+        for s in splats {
+            output.extend_from_slice(&s.position[0].to_le_bytes());
+        }
+        for s in splats {
+            output.extend_from_slice(&s.position[1].to_le_bytes());
+        }
+        for s in splats {
+            output.extend_from_slice(&s.position[2].to_le_bytes());
+        }
 
         // Channel 4-6: Scales
-        for s in splats { output.extend_from_slice(&s.scale[0].to_le_bytes()); }
-        for s in splats { output.extend_from_slice(&s.scale[1].to_le_bytes()); }
-        for s in splats { output.extend_from_slice(&s.scale[2].to_le_bytes()); }
+        for s in splats {
+            output.extend_from_slice(&s.scale[0].to_le_bytes());
+        }
+        for s in splats {
+            output.extend_from_slice(&s.scale[1].to_le_bytes());
+        }
+        for s in splats {
+            output.extend_from_slice(&s.scale[2].to_le_bytes());
+        }
 
         // Channel 7: Compressed Quaternions (6 bytes each via SmallestThreeQuat)
         for s in splats {
@@ -169,12 +176,20 @@ impl SpatialSplatCodec {
         }
 
         // Channel 8-10: Colors
-        for s in splats { output.extend_from_slice(&s.color[0].to_le_bytes()); }
-        for s in splats { output.extend_from_slice(&s.color[1].to_le_bytes()); }
-        for s in splats { output.extend_from_slice(&s.color[2].to_le_bytes()); }
+        for s in splats {
+            output.extend_from_slice(&s.color[0].to_le_bytes());
+        }
+        for s in splats {
+            output.extend_from_slice(&s.color[1].to_le_bytes());
+        }
+        for s in splats {
+            output.extend_from_slice(&s.color[2].to_le_bytes());
+        }
 
         // Channel 11: Opacities
-        for s in splats { output.extend_from_slice(&s.opacity.to_le_bytes()); }
+        for s in splats {
+            output.extend_from_slice(&s.opacity.to_le_bytes());
+        }
 
         output
     }
@@ -182,7 +197,10 @@ impl SpatialSplatCodec {
     /// Re-interleaves a de-interleaved byte buffer back into standard GaussianSplat structures
     pub fn reinterleave(bytes: &[u8]) -> Result<Vec<GaussianSplat>, io::Error> {
         if bytes.len() < 8 || &bytes[0..4] != b"SOG1" {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "Invalid SOG1 spatial splat header"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "Invalid SOG1 spatial splat header",
+            ));
         }
 
         let n = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
@@ -201,29 +219,32 @@ impl SpatialSplatCodec {
 
         // Read positions
         for i in 0..n {
-            splats[i].position[0] = f32::from_le_bytes(bytes[offset..offset+4].try_into().unwrap());
+            splats[i].position[0] =
+                f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
             offset += 4;
         }
         for i in 0..n {
-            splats[i].position[1] = f32::from_le_bytes(bytes[offset..offset+4].try_into().unwrap());
+            splats[i].position[1] =
+                f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
             offset += 4;
         }
         for i in 0..n {
-            splats[i].position[2] = f32::from_le_bytes(bytes[offset..offset+4].try_into().unwrap());
+            splats[i].position[2] =
+                f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
             offset += 4;
         }
 
         // Read scales
         for i in 0..n {
-            splats[i].scale[0] = f32::from_le_bytes(bytes[offset..offset+4].try_into().unwrap());
+            splats[i].scale[0] = f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
             offset += 4;
         }
         for i in 0..n {
-            splats[i].scale[1] = f32::from_le_bytes(bytes[offset..offset+4].try_into().unwrap());
+            splats[i].scale[1] = f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
             offset += 4;
         }
         for i in 0..n {
-            splats[i].scale[2] = f32::from_le_bytes(bytes[offset..offset+4].try_into().unwrap());
+            splats[i].scale[2] = f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
             offset += 4;
         }
 
@@ -231,11 +252,11 @@ impl SpatialSplatCodec {
         for i in 0..n {
             let largest_idx = bytes[offset];
             offset += 1;
-            let q0 = i16::from_le_bytes(bytes[offset..offset+2].try_into().unwrap());
+            let q0 = i16::from_le_bytes(bytes[offset..offset + 2].try_into().unwrap());
             offset += 2;
-            let q1 = i16::from_le_bytes(bytes[offset..offset+2].try_into().unwrap());
+            let q1 = i16::from_le_bytes(bytes[offset..offset + 2].try_into().unwrap());
             offset += 2;
-            let q2 = i16::from_le_bytes(bytes[offset..offset+2].try_into().unwrap());
+            let q2 = i16::from_le_bytes(bytes[offset..offset + 2].try_into().unwrap());
             offset += 2;
 
             let st = SmallestThreeQuat {
@@ -247,21 +268,21 @@ impl SpatialSplatCodec {
 
         // Read colors
         for i in 0..n {
-            splats[i].color[0] = f32::from_le_bytes(bytes[offset..offset+4].try_into().unwrap());
+            splats[i].color[0] = f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
             offset += 4;
         }
         for i in 0..n {
-            splats[i].color[1] = f32::from_le_bytes(bytes[offset..offset+4].try_into().unwrap());
+            splats[i].color[1] = f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
             offset += 4;
         }
         for i in 0..n {
-            splats[i].color[2] = f32::from_le_bytes(bytes[offset..offset+4].try_into().unwrap());
+            splats[i].color[2] = f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
             offset += 4;
         }
 
         // Read opacity
         for i in 0..n {
-            splats[i].opacity = f32::from_le_bytes(bytes[offset..offset+4].try_into().unwrap());
+            splats[i].opacity = f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
             offset += 4;
         }
 
@@ -280,8 +301,12 @@ impl SpatialSplatCodec {
 
         for s in splats.iter() {
             for i in 0..3 {
-                if s.position[i] < min_p[i] { min_p[i] = s.position[i]; }
-                if s.position[i] > max_p[i] { max_p[i] = s.position[i]; }
+                if s.position[i] < min_p[i] {
+                    min_p[i] = s.position[i];
+                }
+                if s.position[i] > max_p[i] {
+                    max_p[i] = s.position[i];
+                }
             }
         }
 
@@ -391,4 +416,3 @@ mod tests {
         assert_eq!(splats[1].position[0], 10.0);
     }
 }
-

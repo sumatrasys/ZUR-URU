@@ -4,8 +4,8 @@
 //! WinFsp (Windows File System Proxy) abstraction layer
 //! Provides seamless parity with Linux FUSE on Windows systems.
 
-use std::path::PathBuf;
 use crate::VfsError;
+use std::path::PathBuf;
 
 #[derive(Debug, Clone)]
 pub struct WinFspMountConfig {
@@ -72,13 +72,18 @@ impl WinFspFileSystem for WinFspGhostMount {
         {
             let mp_str = config.mountpoint.to_string_lossy();
             let is_drive_letter = (mp_str.len() == 2 || mp_str.len() == 3)
-                && mp_str.chars().next().map(|c| c.is_ascii_alphabetic()).unwrap_or(false)
+                && mp_str
+                    .chars()
+                    .next()
+                    .map(|c| c.is_ascii_alphabetic())
+                    .unwrap_or(false)
                 && mp_str.contains(':');
 
             if is_drive_letter && crate::projfs::ProjFsGhostMount::is_supported() {
                 let drive_char = mp_str.chars().next().unwrap().to_ascii_uppercase();
                 let drive_dev = format!("{}:", drive_char);
-                let backing_dir = std::env::temp_dir().join(format!("Uru_ProjFs_Drive_{}", drive_char));
+                let backing_dir =
+                    std::env::temp_dir().join(format!("Uru_ProjFs_Drive_{}", drive_char));
                 let _ = std::fs::create_dir_all(&backing_dir);
 
                 let projfs_mount = if let Some(url) = &self.cloud_url {
@@ -96,8 +101,14 @@ impl WinFspFileSystem for WinFspGhostMount {
                 crate::projfs::register_active_session(session);
 
                 // Map drive letter via DefineDosDeviceW (DDD_RAW_TARGET_PATH = 0)
-                let dev_w: Vec<u16> = OsStr::new(&drive_dev).encode_wide().chain(std::iter::once(0)).collect();
-                let target_w: Vec<u16> = OsStr::new(&backing_dir).encode_wide().chain(std::iter::once(0)).collect();
+                let dev_w: Vec<u16> = OsStr::new(&drive_dev)
+                    .encode_wide()
+                    .chain(std::iter::once(0))
+                    .collect();
+                let target_w: Vec<u16> = OsStr::new(&backing_dir)
+                    .encode_wide()
+                    .chain(std::iter::once(0))
+                    .collect();
 
                 unsafe {
                     let res = DefineDosDeviceW(0, dev_w.as_ptr(), target_w.as_ptr());
@@ -106,14 +117,17 @@ impl WinFspFileSystem for WinFspGhostMount {
                         let _ = crate::projfs::unmount_active_session(&backing_dir);
                         return Err(VfsError::Mount(format!(
                             "Failed to map virtual drive letter '{}' to backing path '{}': {}",
-                            drive_dev, backing_dir.display(), err
+                            drive_dev,
+                            backing_dir.display(),
+                            err
                         )));
                     }
                 }
 
                 tracing::info!(
                     "Successfully mapped virtual drive letter '{}' -> '{}' using driverless ProjFS",
-                    drive_dev, backing_dir.display()
+                    drive_dev,
+                    backing_dir.display()
                 );
                 return Ok(());
             }
@@ -145,16 +159,27 @@ impl WinFspFileSystem for WinFspGhostMount {
         {
             let mp_str = self.archive_path.to_string_lossy();
             let is_drive_letter = (mp_str.len() == 2 || mp_str.len() == 3)
-                && mp_str.chars().next().map(|c| c.is_ascii_alphabetic()).unwrap_or(false)
+                && mp_str
+                    .chars()
+                    .next()
+                    .map(|c| c.is_ascii_alphabetic())
+                    .unwrap_or(false)
                 && mp_str.contains(':');
 
             if is_drive_letter {
                 let drive_char = mp_str.chars().next().unwrap().to_ascii_uppercase();
                 let drive_dev = format!("{}:", drive_char);
-                let backing_dir = std::env::temp_dir().join(format!("Uru_ProjFs_Drive_{}", drive_char));
+                let backing_dir =
+                    std::env::temp_dir().join(format!("Uru_ProjFs_Drive_{}", drive_char));
 
-                let dev_w: Vec<u16> = OsStr::new(&drive_dev).encode_wide().chain(std::iter::once(0)).collect();
-                let target_w: Vec<u16> = OsStr::new(&backing_dir).encode_wide().chain(std::iter::once(0)).collect();
+                let dev_w: Vec<u16> = OsStr::new(&drive_dev)
+                    .encode_wide()
+                    .chain(std::iter::once(0))
+                    .collect();
+                let target_w: Vec<u16> = OsStr::new(&backing_dir)
+                    .encode_wide()
+                    .chain(std::iter::once(0))
+                    .collect();
 
                 unsafe {
                     DefineDosDeviceW(0x00000002 | 0x00000004, dev_w.as_ptr(), target_w.as_ptr());

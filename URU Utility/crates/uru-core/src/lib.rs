@@ -10,24 +10,31 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 use tracing::{info, warn};
 
-pub use uru_codec::{detect_executable_arch, prefilter_decode, prefilter_encode, Algorithm, CodecParams, PrefilterArch};
+pub use uru_codec::{
+    detect_executable_arch, prefilter_decode, prefilter_encode, Algorithm, CodecParams,
+    PrefilterArch,
+};
 pub use uru_crypto::{HashBundle, SimdMultiHashTee};
-pub use uru_hardware::{HardwareTopology, MemoryGovernor, PowerGovernor, PowerSource, ThermalStatus};
+pub use uru_hardware::{
+    HardwareTopology, MemoryGovernor, PowerGovernor, PowerSource, ThermalStatus,
+};
 pub use uru_policy::{CanonicalPath, ExtractionPolicy, PolicyError};
 
 pub mod io;
 pub use io::{AlignedBuffer, BatchIoWriter, IoEngineConfig};
-pub use zur_core;
-pub use zur_core::{AppIdentityRecord, Ed25519Keypair};
-pub use zur_core::vectorcdc::{VectorCdc, VectorCdcArch};
-pub use zur_core::vortex::{VortexCodec, FsstTable, AlpFloatColumn, VortexError};
 pub use uru_pronom;
+pub use zur_core;
+pub use zur_core::vectorcdc::{VectorCdc, VectorCdcArch};
+pub use zur_core::vortex::{AlpFloatColumn, FsstTable, VortexCodec, VortexError};
+pub use zur_core::{AppIdentityRecord, Ed25519Keypair};
 
 pub mod seal;
 pub use seal::{RepairReport, SealReport, UruSealer};
 
 pub mod lsh;
-pub use lsh::{FileClusterItem, LshClusterer, LshFingerprint, NearDuplicatePair, OdessSuperFeatureIndex};
+pub use lsh::{
+    FileClusterItem, LshClusterer, LshFingerprint, NearDuplicatePair, OdessSuperFeatureIndex,
+};
 
 pub mod patch;
 pub use patch::{PatchApplyReport, PatchManifest, PatchReport, UruPatcher, PATCH_MAGIC};
@@ -37,6 +44,9 @@ pub use triage::{
     CandidateCategory, EvictReport, EvictionStub, SweepCandidate, SweepOptions, SweepReport,
     TriageScanner,
 };
+
+pub mod cruft;
+pub use cruft::{CruftCandidate, CruftReport, CruftScanner, CruftTier};
 
 pub mod cockpit;
 pub use cockpit::{calculate_shannon_entropy, render_entropy_blocks, run_cockpit_server};
@@ -118,8 +128,13 @@ impl std::str::FromStr for WorkloadProfile {
         match s.to_lowercase().trim() {
             "fast" | "nvme" | "1" => Ok(WorkloadProfile::Fast),
             "balanced" | "default" | "normal" | "2" => Ok(WorkloadProfile::Balanced),
-            "ultra-dense" | "ultradense" | "cold" | "dense" | "3" => Ok(WorkloadProfile::UltraDense),
-            _ => Err(format!("Unrecognized workload profile: '{}'. Choose fast, balanced, or ultra-dense.", s)),
+            "ultra-dense" | "ultradense" | "cold" | "dense" | "3" => {
+                Ok(WorkloadProfile::UltraDense)
+            }
+            _ => Err(format!(
+                "Unrecognized workload profile: '{}'. Choose fast, balanced, or ultra-dense.",
+                s
+            )),
         }
     }
 }
@@ -235,8 +250,10 @@ fn get_pe_overlay_offset(data: &[u8]) -> Option<usize> {
     if data.len() < e_lfanew + 24 || &data[e_lfanew..e_lfanew + 4] != b"PE\0\0" {
         return None;
     }
-    let num_sections = u16::from_le_bytes(data[e_lfanew + 6..e_lfanew + 8].try_into().ok()?) as usize;
-    let opt_hdr_size = u16::from_le_bytes(data[e_lfanew + 20..e_lfanew + 22].try_into().ok()?) as usize;
+    let num_sections =
+        u16::from_le_bytes(data[e_lfanew + 6..e_lfanew + 8].try_into().ok()?) as usize;
+    let opt_hdr_size =
+        u16::from_le_bytes(data[e_lfanew + 20..e_lfanew + 22].try_into().ok()?) as usize;
     let sec_offset = e_lfanew + 24 + opt_hdr_size;
 
     let mut max_end = 0usize;
@@ -264,7 +281,8 @@ pub struct UruEngine;
 impl UruEngine {
     /// Detect format from path extensions and magic header bytes
     pub fn detect_format(path: &Path) -> Result<ArchiveFormat, CoreError> {
-        let name = path.file_name()
+        let name = path
+            .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or("")
             .to_lowercase();
@@ -318,7 +336,10 @@ impl UruEngine {
                     if overlay.windows(zip_marker.len()).any(|w| w == zip_marker) {
                         return Ok(ArchiveFormat::Zip);
                     }
-                    if overlay.windows(sevenz_marker.len()).any(|w| w == sevenz_marker) {
+                    if overlay
+                        .windows(sevenz_marker.len())
+                        .any(|w| w == sevenz_marker)
+                    {
                         return Ok(ArchiveFormat::SevenZip);
                     }
                     if overlay.windows(rar_marker.len()).any(|w| w == rar_marker) {
@@ -384,8 +405,9 @@ impl UruEngine {
         io_config: Option<&IoEngineConfig>,
     ) -> Result<ExtractionReport, CoreError> {
         if let Some(gov) = governor {
-            gov.check_rss_safety()
-                .map_err(|e| CoreError::Corruption(format!("Memory governor safety ceiling exceeded: {}", e)))?;
+            gov.check_rss_safety().map_err(|e| {
+                CoreError::Corruption(format!("Memory governor safety ceiling exceeded: {}", e))
+            })?;
         }
 
         let format = Self::detect_format(archive_path)?;
@@ -415,7 +437,9 @@ impl UruEngine {
                     let mut chunk = [0u8; 65536];
                     loop {
                         let n = reader.read(&mut chunk)?;
-                        if n == 0 { break; }
+                        if n == 0 {
+                            break;
+                        }
                         hash_tee.update(&chunk[..n]);
                     }
                 }
@@ -478,28 +502,45 @@ impl UruEngine {
                     .par_chunks(chunk_size)
                     .map(|chunk| {
                         let f = File::open(arc_path_ref)?;
-                        let mut local_zip = zip::ZipArchive::new(BufReader::new(f))
-                            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+                        let mut local_zip =
+                            zip::ZipArchive::new(BufReader::new(f)).map_err(|e| {
+                                std::io::Error::new(std::io::ErrorKind::Other, e.to_string())
+                            })?;
                         let mut local_count = 0;
                         let mut local_bytes = 0;
 
                         for item in chunk {
-                            let mut entry = local_zip.by_index(item.index)
-                                .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+                            let mut entry = local_zip.by_index(item.index).map_err(|e| {
+                                std::io::Error::new(std::io::ErrorKind::Other, e.to_string())
+                            })?;
                             if policy.sanitize_documents {
                                 let mut buf = Vec::new();
                                 entry.read_to_end(&mut buf)?;
-                                let file_name = item.target_path.file_name().unwrap_or_default().to_string_lossy();
-                                let (clean_bytes, report) = uru_policy::CdrSanitizer::sanitize_document(&file_name, &buf)
-                                    .unwrap_or_else(|_| (buf, uru_policy::CdrReport {
-                                        file_name: file_name.to_string(),
-                                        original_size: 0,
-                                        sanitized_size: 0,
-                                        disarmed: false,
-                                        threats: Vec::new(),
-                                    }));
+                                let file_name = item
+                                    .target_path
+                                    .file_name()
+                                    .unwrap_or_default()
+                                    .to_string_lossy();
+                                let (clean_bytes, report) =
+                                    uru_policy::CdrSanitizer::sanitize_document(&file_name, &buf)
+                                        .unwrap_or_else(|_| {
+                                            (
+                                                buf,
+                                                uru_policy::CdrReport {
+                                                    file_name: file_name.to_string(),
+                                                    original_size: 0,
+                                                    sanitized_size: 0,
+                                                    disarmed: false,
+                                                    threats: Vec::new(),
+                                                },
+                                            )
+                                        });
                                 if report.disarmed {
-                                    info!("CDR Sanitizer disarmed {} threat(s) in '{}'", report.threats.len(), item.target_path.display());
+                                    info!(
+                                        "CDR Sanitizer disarmed {} threat(s) in '{}'",
+                                        report.threats.len(),
+                                        item.target_path.display()
+                                    );
                                 }
                                 std::fs::write(&item.target_path, &clean_bytes)?;
                                 local_count += 1;
@@ -585,17 +626,30 @@ impl UruEngine {
                         if policy.sanitize_documents {
                             let mut buf = Vec::new();
                             entry.read_to_end(&mut buf)?;
-                            let file_name = target_path.file_name().unwrap_or_default().to_string_lossy();
-                            let (clean_bytes, report) = uru_policy::CdrSanitizer::sanitize_document(&file_name, &buf)
-                                .unwrap_or_else(|_| (buf, uru_policy::CdrReport {
-                                    file_name: file_name.to_string(),
-                                    original_size: 0,
-                                    sanitized_size: 0,
-                                    disarmed: false,
-                                    threats: Vec::new(),
-                                }));
+                            let file_name = target_path
+                                .file_name()
+                                .unwrap_or_default()
+                                .to_string_lossy();
+                            let (clean_bytes, report) =
+                                uru_policy::CdrSanitizer::sanitize_document(&file_name, &buf)
+                                    .unwrap_or_else(|_| {
+                                        (
+                                            buf,
+                                            uru_policy::CdrReport {
+                                                file_name: file_name.to_string(),
+                                                original_size: 0,
+                                                sanitized_size: 0,
+                                                disarmed: false,
+                                                threats: Vec::new(),
+                                            },
+                                        )
+                                    });
                             if report.disarmed {
-                                info!("CDR Sanitizer disarmed {} threat(s) in '{}'", report.threats.len(), target_path.display());
+                                info!(
+                                    "CDR Sanitizer disarmed {} threat(s) in '{}'",
+                                    report.threats.len(),
+                                    target_path.display()
+                                );
                             }
                             std::fs::write(&target_path, &clean_bytes)?;
                             bytes_extracted += clean_bytes.len() as u64;
@@ -612,121 +666,206 @@ impl UruEngine {
             ArchiveFormat::Zur => {
                 let file = File::open(archive_path)?;
                 let mut reader = if let Some(pwd) = password {
-                    zur_core::ZurReader::open_with_password(file, pwd)
-                        .map_err(|e| CoreError::Corruption(format!("Failed to unlock .zur archive: {}", e)))?
+                    zur_core::ZurReader::open_with_password(file, pwd).map_err(|e| {
+                        CoreError::Corruption(format!("Failed to unlock .zur archive: {}", e))
+                    })?
                 } else {
-                    zur_core::ZurReader::open(file)
-                        .map_err(|e| CoreError::Corruption(format!("Failed to open .zur archive: {}", e)))?
+                    zur_core::ZurReader::open(file).map_err(|e| {
+                        CoreError::Corruption(format!("Failed to open .zur archive: {}", e))
+                    })?
                 };
 
-                let entries = reader.entries().to_vec();
-                for entry in &entries {
-                    let rel_path = match reader.get_path(entry.entry_id) {
-                        Some(p) => p.to_string(),
-                        None => continue,
-                    };
+                if !policy.sanitize_documents
+                    && batch_writer.is_none()
+                    && reader.flight_plan().is_some()
+                {
+                    let plan = reader.flight_plan().unwrap().clone();
+                    let extracted = reader
+                        .extract_all_with_flight_plan(dest_dir, &plan)
+                        .map_err(|e| {
+                            CoreError::Corruption(format!("Flight plan extraction failed: {}", e))
+                        })?;
+                    files_extracted = extracted;
 
-                    let canonical = match CanonicalPath::parse(&rel_path) {
-                        Ok(p) => p,
-                        Err(e) => {
-                            warn!("Blocked dangerous .zur entry '{}': {}", rel_path, e);
-                            skipped_hazards.push(format!("{}: {}", rel_path, e));
-                            continue;
-                        }
-                    };
-
-                    let target_path = match canonical.resolve_beneath(dest_dir) {
-                        Ok(p) => p,
-                        Err(e) => {
-                            skipped_hazards.push(format!("{}: {}", rel_path, e));
-                            continue;
-                        }
-                    };
-
-                    if let Err(e) = policy.check_ratio(1, entry.file_size) {
-                        skipped_hazards.push(format!("{}: {}", rel_path, e));
-                        continue;
-                    }
-
-                    if policy.quarantine_cloaked_files {
-                        let is_cloaked = entry.attributes.iter().any(|(k, v)| k == "security.cloaked" && v == b"true");
-                        if is_cloaked {
-                            warn!("Blocked cloaked executable hazard '{}'", rel_path);
-                            skipped_hazards.push(format!("{}: Blocked cloaked executable masquerading as document", rel_path));
-                            continue;
-                        }
-                    }
-
-                    if entry.entry_type == 1 {
-                        std::fs::create_dir_all(&target_path)?;
-                    } else if entry.entry_type == 0 {
-                        if let Some(parent) = target_path.parent() {
-                            std::fs::create_dir_all(parent)?;
+                    let entries = reader.entries().to_vec();
+                    for entry in &entries {
+                        if entry.entry_type == 0 {
+                            bytes_extracted += entry.file_size;
                         }
 
-                        let prefilter_arch = entry.attributes.iter().find(|(k, _)| k == "filter.arch").and_then(|(_, v)| {
-                            match v.as_slice() {
+                        // Post-extraction prefilter decoding (e.g. x86_64, arm64, riscv)
+                        if let Some((_, arch_val)) =
+                            entry.attributes.iter().find(|(k, _)| k == "filter.arch")
+                        {
+                            let arch = match arch_val.as_slice() {
                                 b"x86_64" => Some(uru_codec::PrefilterArch::X86_64),
                                 b"arm64" => Some(uru_codec::PrefilterArch::Arm64),
                                 b"riscv" => Some(uru_codec::PrefilterArch::RiscV),
                                 _ => None,
+                            };
+                            if let Some(arch) = arch {
+                                if let Some(rel) = reader.get_path(entry.entry_id) {
+                                    let target = dest_dir.join(rel);
+                                    if target.is_file() {
+                                        if let Ok(mut bytes) = std::fs::read(&target) {
+                                            uru_codec::prefilter_decode(arch, &mut bytes);
+                                            let _ = std::fs::write(&target, &bytes);
+                                        }
+                                    }
+                                }
                             }
-                        });
+                        }
 
-                        if policy.sanitize_documents {
-                            let mut buf = Vec::new();
-                            reader.read_entry(entry, &mut buf)
-                                .map_err(|e| CoreError::Corruption(format!("Failed to extract entry: {}", e)))?;
-                            if let Some(arch) = prefilter_arch {
+                        // Apply sanitized permissions if needed
+                        #[cfg(unix)]
+                        if policy.strip_privileges {
+                            if let Some(rel) = reader.get_path(entry.entry_id) {
+                                let target = dest_dir.join(rel);
+                                use std::os::unix::fs::PermissionsExt;
+                                let safe_mode = policy.sanitize_mode(entry.mode);
+                                let _ = std::fs::set_permissions(
+                                    &target,
+                                    std::fs::Permissions::from_mode(safe_mode),
+                                );
+                            }
+                        }
+                    }
+                } else {
+                    let entries = reader.entries().to_vec();
+                    for entry in &entries {
+                        let rel_path = match reader.get_path(entry.entry_id) {
+                            Some(p) => p.to_string(),
+                            None => continue,
+                        };
+
+                        let canonical = match CanonicalPath::parse(&rel_path) {
+                            Ok(p) => p,
+                            Err(e) => {
+                                warn!("Blocked dangerous .zur entry '{}': {}", rel_path, e);
+                                skipped_hazards.push(format!("{}: {}", rel_path, e));
+                                continue;
+                            }
+                        };
+
+                        let target_path = match canonical.resolve_beneath(dest_dir) {
+                            Ok(p) => p,
+                            Err(e) => {
+                                skipped_hazards.push(format!("{}: {}", rel_path, e));
+                                continue;
+                            }
+                        };
+
+                        if let Err(e) = policy.check_ratio(1, entry.file_size) {
+                            skipped_hazards.push(format!("{}: {}", rel_path, e));
+                            continue;
+                        }
+
+                        if policy.quarantine_cloaked_files {
+                            let is_cloaked = entry
+                                .attributes
+                                .iter()
+                                .any(|(k, v)| k == "security.cloaked" && v == b"true");
+                            if is_cloaked {
+                                warn!("Blocked cloaked executable hazard '{}'", rel_path);
+                                skipped_hazards.push(format!(
+                                    "{}: Blocked cloaked executable masquerading as document",
+                                    rel_path
+                                ));
+                                continue;
+                            }
+                        }
+
+                        if entry.entry_type == 1 {
+                            std::fs::create_dir_all(&target_path)?;
+                        } else if entry.entry_type == 0 {
+                            if let Some(parent) = target_path.parent() {
+                                std::fs::create_dir_all(parent)?;
+                            }
+
+                            let prefilter_arch = entry
+                                .attributes
+                                .iter()
+                                .find(|(k, _)| k == "filter.arch")
+                                .and_then(|(_, v)| match v.as_slice() {
+                                    b"x86_64" => Some(uru_codec::PrefilterArch::X86_64),
+                                    b"arm64" => Some(uru_codec::PrefilterArch::Arm64),
+                                    b"riscv" => Some(uru_codec::PrefilterArch::RiscV),
+                                    _ => None,
+                                });
+
+                            if policy.sanitize_documents {
+                                let mut buf = Vec::new();
+                                reader.read_entry(entry, &mut buf).map_err(|e| {
+                                    CoreError::Corruption(format!("Failed to extract entry: {}", e))
+                                })?;
+                                if let Some(arch) = prefilter_arch {
+                                    uru_codec::prefilter_decode(arch, &mut buf);
+                                }
+                                let file_name = target_path
+                                    .file_name()
+                                    .unwrap_or_default()
+                                    .to_string_lossy();
+                                let (clean_bytes, report) =
+                                    uru_policy::CdrSanitizer::sanitize_document(&file_name, &buf)
+                                        .unwrap_or_else(|_| {
+                                            (
+                                                buf,
+                                                uru_policy::CdrReport {
+                                                    file_name: file_name.to_string(),
+                                                    original_size: 0,
+                                                    sanitized_size: 0,
+                                                    disarmed: false,
+                                                    threats: Vec::new(),
+                                                },
+                                            )
+                                        });
+                                if report.disarmed {
+                                    info!(
+                                        "CDR Sanitizer disarmed {} threat(s) in '{}'",
+                                        report.threats.len(),
+                                        target_path.display()
+                                    );
+                                }
+                                if let Some(ref writer) = batch_writer {
+                                    writer.write_file(&target_path, &clean_bytes)?;
+                                } else {
+                                    std::fs::write(&target_path, &clean_bytes)?;
+                                }
+                                bytes_extracted += clean_bytes.len() as u64;
+                                files_extracted += 1;
+                            } else if let Some(ref writer) = batch_writer {
+                                let mut buf = Vec::new();
+                                let _bytes = reader.read_entry(entry, &mut buf).map_err(|e| {
+                                    CoreError::Corruption(format!("Failed to extract entry: {}", e))
+                                })?;
+                                if let Some(arch) = prefilter_arch {
+                                    uru_codec::prefilter_decode(arch, &mut buf);
+                                }
+                                writer.write_file(&target_path, &buf)?;
+                                bytes_extracted += buf.len() as u64;
+                                files_extracted += 1;
+                            } else if let Some(arch) = prefilter_arch {
+                                let mut buf = Vec::new();
+                                let _bytes = reader.read_entry(entry, &mut buf).map_err(|e| {
+                                    CoreError::Corruption(format!("Failed to extract entry: {}", e))
+                                })?;
                                 uru_codec::prefilter_decode(arch, &mut buf);
-                            }
-                            let file_name = target_path.file_name().unwrap_or_default().to_string_lossy();
-                            let (clean_bytes, report) = uru_policy::CdrSanitizer::sanitize_document(&file_name, &buf)
-                                .unwrap_or_else(|_| (buf, uru_policy::CdrReport {
-                                    file_name: file_name.to_string(),
-                                    original_size: 0,
-                                    sanitized_size: 0,
-                                    disarmed: false,
-                                    threats: Vec::new(),
-                                }));
-                            if report.disarmed {
-                                info!("CDR Sanitizer disarmed {} threat(s) in '{}'", report.threats.len(), target_path.display());
-                            }
-                            if let Some(ref writer) = batch_writer {
-                                writer.write_file(&target_path, &clean_bytes)?;
+                                let mut out_file = File::create(&target_path)?;
+                                out_file.write_all(&buf)?;
+                                bytes_extracted += buf.len() as u64;
+                                files_extracted += 1;
                             } else {
-                                std::fs::write(&target_path, &clean_bytes)?;
+                                let mut out_file = File::create(&target_path)?;
+                                let bytes =
+                                    reader.read_entry(entry, &mut out_file).map_err(|e| {
+                                        CoreError::Corruption(format!(
+                                            "Failed to extract entry: {}",
+                                            e
+                                        ))
+                                    })?;
+                                bytes_extracted += bytes;
+                                files_extracted += 1;
                             }
-                            bytes_extracted += clean_bytes.len() as u64;
-                            files_extracted += 1;
-                        } else if let Some(ref writer) = batch_writer {
-                            let mut buf = Vec::new();
-                            let _bytes = reader
-                                .read_entry(entry, &mut buf)
-                                .map_err(|e| CoreError::Corruption(format!("Failed to extract entry: {}", e)))?;
-                            if let Some(arch) = prefilter_arch {
-                                uru_codec::prefilter_decode(arch, &mut buf);
-                            }
-                            writer.write_file(&target_path, &buf)?;
-                            bytes_extracted += buf.len() as u64;
-                            files_extracted += 1;
-                        } else if let Some(arch) = prefilter_arch {
-                            let mut buf = Vec::new();
-                            let _bytes = reader
-                                .read_entry(entry, &mut buf)
-                                .map_err(|e| CoreError::Corruption(format!("Failed to extract entry: {}", e)))?;
-                            uru_codec::prefilter_decode(arch, &mut buf);
-                            let mut out_file = File::create(&target_path)?;
-                            out_file.write_all(&buf)?;
-                            bytes_extracted += buf.len() as u64;
-                            files_extracted += 1;
-                        } else {
-                            let mut out_file = File::create(&target_path)?;
-                            let bytes = reader
-                                .read_entry(entry, &mut out_file)
-                                .map_err(|e| CoreError::Corruption(format!("Failed to extract entry: {}", e)))?;
-                            bytes_extracted += bytes;
-                            files_extracted += 1;
                         }
                     }
                 }
@@ -736,95 +875,131 @@ impl UruEngine {
                     Some(p) => sevenz_rust::Password::from(p),
                     None => sevenz_rust::Password::empty(),
                 };
-                let mut reader = sevenz_rust::SevenZReader::open(archive_path, pwd)
-                    .map_err(|e| CoreError::Corruption(format!("Failed to open .7z archive: {}", e)))?;
+                let mut reader =
+                    sevenz_rust::SevenZReader::open(archive_path, pwd).map_err(|e| {
+                        CoreError::Corruption(format!("Failed to open .7z archive: {}", e))
+                    })?;
 
-                reader.for_each_entries(|entry, entry_reader| {
-                    let rel_path = entry.name.replace('\\', "/");
-                    let canonical = match CanonicalPath::parse(&rel_path) {
-                        Ok(p) => p,
-                        Err(e) => {
-                            warn!("Blocked dangerous .7z entry '{}': {}", rel_path, e);
-                            skipped_hazards.push(format!("{}: {}", rel_path, e));
-                            return Ok(true);
-                        }
-                    };
-
-                    let target_path = match canonical.resolve_beneath(dest_dir) {
-                        Ok(p) => p,
-                        Err(e) => {
-                            skipped_hazards.push(format!("{}: {}", rel_path, e));
-                            return Ok(true);
-                        }
-                    };
-
-                    if entry.is_directory {
-                        let _ = std::fs::create_dir_all(&target_path);
-                    } else {
-                        if let Some(parent) = target_path.parent() {
-                            let _ = std::fs::create_dir_all(parent);
-                        }
-                        if let Err(e) = policy.check_ratio(1, entry.size) {
-                            skipped_hazards.push(format!("{}: {}", rel_path, e));
-                            return Ok(true);
-                        }
-
-                        let mut buf = Vec::new();
-                        entry_reader.read_to_end(&mut buf)
-                            .map_err(|e| sevenz_rust::Error::other(format!("Failed to read .7z entry: {}", e)))?;
-
-                        if policy.quarantine_cloaked_files {
-                            let id_res = uru_pronom::PronomMatcher::identify_buffers(&buf, None, buf.len() as u64, Some(&rel_path));
-                            if id_res.is_cloaked {
-                                warn!("Blocked cloaked executable hazard in .7z '{}'", rel_path);
-                                skipped_hazards.push(format!("{}: Blocked cloaked executable masquerading as document", rel_path));
+                reader
+                    .for_each_entries(|entry, entry_reader| {
+                        let rel_path = entry.name.replace('\\', "/");
+                        let canonical = match CanonicalPath::parse(&rel_path) {
+                            Ok(p) => p,
+                            Err(e) => {
+                                warn!("Blocked dangerous .7z entry '{}': {}", rel_path, e);
+                                skipped_hazards.push(format!("{}: {}", rel_path, e));
                                 return Ok(true);
                             }
-                        }
+                        };
 
-                        if policy.sanitize_documents {
-                            let file_name = target_path.file_name().unwrap_or_default().to_string_lossy();
-                            let (clean_bytes, report) = uru_policy::CdrSanitizer::sanitize_document(&file_name, &buf)
-                                .unwrap_or_else(|_| (buf, uru_policy::CdrReport {
-                                    file_name: file_name.to_string(),
-                                    original_size: 0,
-                                    sanitized_size: 0,
-                                    disarmed: false,
-                                    threats: Vec::new(),
-                                }));
-                            if report.disarmed {
-                                info!("CDR Sanitizer disarmed {} threat(s) in '{}'", report.threats.len(), target_path.display());
+                        let target_path = match canonical.resolve_beneath(dest_dir) {
+                            Ok(p) => p,
+                            Err(e) => {
+                                skipped_hazards.push(format!("{}: {}", rel_path, e));
+                                return Ok(true);
                             }
-                            if let Some(ref writer) = batch_writer {
-                                let _ = writer.write_file(&target_path, &clean_bytes);
-                            } else {
-                                let _ = std::fs::write(&target_path, &clean_bytes);
-                            }
-                            bytes_extracted += clean_bytes.len() as u64;
-                            files_extracted += 1;
-                        } else if let Some(ref writer) = batch_writer {
-                            let _ = writer.write_file(&target_path, &buf);
-                            bytes_extracted += buf.len() as u64;
-                            files_extracted += 1;
+                        };
+
+                        if entry.is_directory {
+                            let _ = std::fs::create_dir_all(&target_path);
                         } else {
-                            let _ = std::fs::write(&target_path, &buf);
-                            bytes_extracted += buf.len() as u64;
-                            files_extracted += 1;
+                            if let Some(parent) = target_path.parent() {
+                                let _ = std::fs::create_dir_all(parent);
+                            }
+                            if let Err(e) = policy.check_ratio(1, entry.size) {
+                                skipped_hazards.push(format!("{}: {}", rel_path, e));
+                                return Ok(true);
+                            }
+
+                            let mut buf = Vec::new();
+                            entry_reader.read_to_end(&mut buf).map_err(|e| {
+                                sevenz_rust::Error::other(format!(
+                                    "Failed to read .7z entry: {}",
+                                    e
+                                ))
+                            })?;
+
+                            if policy.quarantine_cloaked_files {
+                                let id_res = uru_pronom::PronomMatcher::identify_buffers(
+                                    &buf,
+                                    None,
+                                    buf.len() as u64,
+                                    Some(&rel_path),
+                                );
+                                if id_res.is_cloaked {
+                                    warn!(
+                                        "Blocked cloaked executable hazard in .7z '{}'",
+                                        rel_path
+                                    );
+                                    skipped_hazards.push(format!(
+                                        "{}: Blocked cloaked executable masquerading as document",
+                                        rel_path
+                                    ));
+                                    return Ok(true);
+                                }
+                            }
+
+                            if policy.sanitize_documents {
+                                let file_name = target_path
+                                    .file_name()
+                                    .unwrap_or_default()
+                                    .to_string_lossy();
+                                let (clean_bytes, report) =
+                                    uru_policy::CdrSanitizer::sanitize_document(&file_name, &buf)
+                                        .unwrap_or_else(|_| {
+                                            (
+                                                buf,
+                                                uru_policy::CdrReport {
+                                                    file_name: file_name.to_string(),
+                                                    original_size: 0,
+                                                    sanitized_size: 0,
+                                                    disarmed: false,
+                                                    threats: Vec::new(),
+                                                },
+                                            )
+                                        });
+                                if report.disarmed {
+                                    info!(
+                                        "CDR Sanitizer disarmed {} threat(s) in '{}'",
+                                        report.threats.len(),
+                                        target_path.display()
+                                    );
+                                }
+                                if let Some(ref writer) = batch_writer {
+                                    let _ = writer.write_file(&target_path, &clean_bytes);
+                                } else {
+                                    let _ = std::fs::write(&target_path, &clean_bytes);
+                                }
+                                bytes_extracted += clean_bytes.len() as u64;
+                                files_extracted += 1;
+                            } else if let Some(ref writer) = batch_writer {
+                                let _ = writer.write_file(&target_path, &buf);
+                                bytes_extracted += buf.len() as u64;
+                                files_extracted += 1;
+                            } else {
+                                let _ = std::fs::write(&target_path, &buf);
+                                bytes_extracted += buf.len() as u64;
+                                files_extracted += 1;
+                            }
                         }
-                    }
-                    Ok(true)
-                }).map_err(|e| CoreError::Corruption(format!("Failed to extract .7z archive: {}", e)))?;
+                        Ok(true)
+                    })
+                    .map_err(|e| {
+                        CoreError::Corruption(format!("Failed to extract .7z archive: {}", e))
+                    })?;
             }
             ArchiveFormat::Rar => {
-                let archive = rars::ArchiveReader::read_path(archive_path)
-                    .map_err(|e| CoreError::Corruption(format!("Failed to parse RAR archive: {}", e)))?;
+                let archive = rars::ArchiveReader::read_path(archive_path).map_err(|e| {
+                    CoreError::Corruption(format!("Failed to parse RAR archive: {}", e))
+                })?;
 
                 let raw_pwd = password.map(|s| s.as_bytes());
                 let total_members = archive.members().count();
                 let indices: Vec<usize> = (0..total_members).collect();
 
-                let payloads = archive.read_members_at(&indices, raw_pwd)
-                    .map_err(|e| CoreError::Corruption(format!("Failed to decode RAR archive members: {}", e)))?;
+                let payloads = archive.read_members_at(&indices, raw_pwd).map_err(|e| {
+                    CoreError::Corruption(format!("Failed to decode RAR archive members: {}", e))
+                })?;
 
                 for (member, payload_opt) in archive.members().zip(payloads.into_iter()) {
                     let rel_path = member.meta.name_lossy().replace('\\', "/");
@@ -857,26 +1032,47 @@ impl UruEngine {
                         }
 
                         if policy.quarantine_cloaked_files {
-                            let id_res = uru_pronom::PronomMatcher::identify_buffers(&buf, None, buf.len() as u64, Some(&rel_path));
+                            let id_res = uru_pronom::PronomMatcher::identify_buffers(
+                                &buf,
+                                None,
+                                buf.len() as u64,
+                                Some(&rel_path),
+                            );
                             if id_res.is_cloaked {
                                 warn!("Blocked cloaked executable hazard in RAR '{}'", rel_path);
-                                skipped_hazards.push(format!("{}: Blocked cloaked executable masquerading as document", rel_path));
+                                skipped_hazards.push(format!(
+                                    "{}: Blocked cloaked executable masquerading as document",
+                                    rel_path
+                                ));
                                 continue;
                             }
                         }
 
                         if policy.sanitize_documents {
-                            let file_name = target_path.file_name().unwrap_or_default().to_string_lossy();
-                            let (clean_bytes, report) = uru_policy::CdrSanitizer::sanitize_document(&file_name, &buf)
-                                .unwrap_or_else(|_| (buf.clone(), uru_policy::CdrReport {
-                                    file_name: file_name.to_string(),
-                                    original_size: 0,
-                                    sanitized_size: 0,
-                                    disarmed: false,
-                                    threats: Vec::new(),
-                                }));
+                            let file_name = target_path
+                                .file_name()
+                                .unwrap_or_default()
+                                .to_string_lossy();
+                            let (clean_bytes, report) =
+                                uru_policy::CdrSanitizer::sanitize_document(&file_name, &buf)
+                                    .unwrap_or_else(|_| {
+                                        (
+                                            buf.clone(),
+                                            uru_policy::CdrReport {
+                                                file_name: file_name.to_string(),
+                                                original_size: 0,
+                                                sanitized_size: 0,
+                                                disarmed: false,
+                                                threats: Vec::new(),
+                                            },
+                                        )
+                                    });
                             if report.disarmed {
-                                info!("CDR Sanitizer disarmed {} threat(s) in '{}'", report.threats.len(), target_path.display());
+                                info!(
+                                    "CDR Sanitizer disarmed {} threat(s) in '{}'",
+                                    report.threats.len(),
+                                    target_path.display()
+                                );
                             }
                             if let Some(ref writer) = batch_writer {
                                 let _ = writer.write_file(&target_path, &clean_bytes);
@@ -926,8 +1122,18 @@ impl UruEngine {
                     let name = entry.name().to_string();
                     let is_dir = entry.is_dir();
                     let (puid, format_name, risk_level, is_cloaked) = if !is_dir {
-                        let id_res = uru_pronom::PronomMatcher::identify_buffers(&[], None, entry.size(), Some(&name));
-                        (Some(id_res.puid), Some(id_res.format_name), Some(format!("{:?}", id_res.risk_level)), id_res.is_cloaked)
+                        let id_res = uru_pronom::PronomMatcher::identify_buffers(
+                            &[],
+                            None,
+                            entry.size(),
+                            Some(&name),
+                        );
+                        (
+                            Some(id_res.puid),
+                            Some(id_res.format_name),
+                            Some(format!("{:?}", id_res.risk_level)),
+                            id_res.is_cloaked,
+                        )
                     } else {
                         (None, None, None, false)
                     };
@@ -952,7 +1158,9 @@ impl UruEngine {
                 let decompressed: Box<dyn Read> = match format {
                     ArchiveFormat::Tar => Box::new(BufReader::new(file)),
                     ArchiveFormat::TarGz => Box::new(GzDecoder::new(BufReader::new(file))),
-                    ArchiveFormat::TarZst => Box::new(zstd::stream::Decoder::new(BufReader::new(file))?),
+                    ArchiveFormat::TarZst => {
+                        Box::new(zstd::stream::Decoder::new(BufReader::new(file))?)
+                    }
                     _ => unreachable!(),
                 };
 
@@ -962,8 +1170,18 @@ impl UruEngine {
                     let name = e.path()?.to_string_lossy().to_string();
                     let is_dir = e.header().entry_type().is_dir();
                     let (puid, format_name, risk_level, is_cloaked) = if !is_dir {
-                        let id_res = uru_pronom::PronomMatcher::identify_buffers(&[], None, e.size(), Some(&name));
-                        (Some(id_res.puid), Some(id_res.format_name), Some(format!("{:?}", id_res.risk_level)), id_res.is_cloaked)
+                        let id_res = uru_pronom::PronomMatcher::identify_buffers(
+                            &[],
+                            None,
+                            e.size(),
+                            Some(&name),
+                        );
+                        (
+                            Some(id_res.puid),
+                            Some(id_res.format_name),
+                            Some(format!("{:?}", id_res.risk_level)),
+                            id_res.is_cloaked,
+                        )
                     } else {
                         (None, None, None, false)
                     };
@@ -985,11 +1203,15 @@ impl UruEngine {
             }
             ArchiveFormat::Zur => {
                 let file = File::open(archive_path)?;
-                let reader = zur_core::ZurReader::open(file)
-                    .map_err(|e| CoreError::Corruption(format!("Failed to open .zur archive: {}", e)))?;
+                let reader = zur_core::ZurReader::open(file).map_err(|e| {
+                    CoreError::Corruption(format!("Failed to open .zur archive: {}", e))
+                })?;
 
                 for entry in reader.entries() {
-                    let rel_path = reader.get_path(entry.entry_id).unwrap_or(&entry.name).to_string();
+                    let rel_path = reader
+                        .get_path(entry.entry_id)
+                        .unwrap_or(&entry.name)
+                        .to_string();
                     let is_dir = entry.entry_type == 1;
                     let mut puid = None;
                     let mut format_name = None;
@@ -997,18 +1219,34 @@ impl UruEngine {
                     let mut is_cloaked = false;
                     let mut compliance_notice = None;
 
-                    let attrs: Vec<(String, String)> = entry.attributes.iter().map(|(k, v)| {
-                        let val_str = String::from_utf8(v.clone()).unwrap_or_else(|_| format!("<{} bytes>", v.len()));
-                        if k == "pronom.puid" { puid = Some(val_str.clone()); }
-                        else if k == "pronom.name" { format_name = Some(val_str.clone()); }
-                        else if k == "pronom.risk" { risk_level = Some(val_str.clone()); }
-                        else if k == "security.cloaked" { is_cloaked = val_str == "true"; }
-                        else if k == "compliance.tags" { compliance_notice = Some(val_str.clone()); }
-                        (k.clone(), val_str)
-                    }).collect();
+                    let attrs: Vec<(String, String)> = entry
+                        .attributes
+                        .iter()
+                        .map(|(k, v)| {
+                            let val_str = String::from_utf8(v.clone())
+                                .unwrap_or_else(|_| format!("<{} bytes>", v.len()));
+                            if k == "pronom.puid" {
+                                puid = Some(val_str.clone());
+                            } else if k == "pronom.name" {
+                                format_name = Some(val_str.clone());
+                            } else if k == "pronom.risk" {
+                                risk_level = Some(val_str.clone());
+                            } else if k == "security.cloaked" {
+                                is_cloaked = val_str == "true";
+                            } else if k == "compliance.tags" {
+                                compliance_notice = Some(val_str.clone());
+                            }
+                            (k.clone(), val_str)
+                        })
+                        .collect();
 
                     if puid.is_none() && !is_dir {
-                        let id_res = uru_pronom::PronomMatcher::identify_buffers(&[], None, entry.file_size, Some(&rel_path));
+                        let id_res = uru_pronom::PronomMatcher::identify_buffers(
+                            &[],
+                            None,
+                            entry.file_size,
+                            Some(&rel_path),
+                        );
                         puid = Some(id_res.puid);
                         format_name = Some(id_res.format_name);
                         risk_level = Some(format!("{:?}", id_res.risk_level));
@@ -1034,14 +1272,27 @@ impl UruEngine {
             ArchiveFormat::SevenZip => {
                 let file = File::open(archive_path)?;
                 let len = file.metadata()?.len();
-                let reader = sevenz_rust::SevenZReader::new(file, len, sevenz_rust::Password::empty())
-                    .map_err(|e| CoreError::Corruption(format!("Failed to open .7z archive: {}", e)))?;
+                let reader =
+                    sevenz_rust::SevenZReader::new(file, len, sevenz_rust::Password::empty())
+                        .map_err(|e| {
+                            CoreError::Corruption(format!("Failed to open .7z archive: {}", e))
+                        })?;
                 for entry in &reader.archive().files {
                     let name = entry.name.clone();
                     let is_dir = entry.is_directory;
                     let (puid, format_name, risk_level, is_cloaked) = if !is_dir {
-                        let id_res = uru_pronom::PronomMatcher::identify_buffers(&[], None, entry.size, Some(&name));
-                        (Some(id_res.puid), Some(id_res.format_name), Some(format!("{:?}", id_res.risk_level)), id_res.is_cloaked)
+                        let id_res = uru_pronom::PronomMatcher::identify_buffers(
+                            &[],
+                            None,
+                            entry.size,
+                            Some(&name),
+                        );
+                        (
+                            Some(id_res.puid),
+                            Some(id_res.format_name),
+                            Some(format!("{:?}", id_res.risk_level)),
+                            id_res.is_cloaked,
+                        )
                     } else {
                         (None, None, None, false)
                     };
@@ -1050,7 +1301,11 @@ impl UruEngine {
                         uncompressed_size: entry.size,
                         compressed_size: Some(entry.compressed_size),
                         is_dir,
-                        mode: if entry.has_windows_attributes { Some(entry.windows_attributes) } else { None },
+                        mode: if entry.has_windows_attributes {
+                            Some(entry.windows_attributes)
+                        } else {
+                            None
+                        },
                         attributes: Vec::new(),
                         puid,
                         format_name,
@@ -1062,14 +1317,25 @@ impl UruEngine {
                 }
             }
             ArchiveFormat::Rar => {
-                let archive = rars::ArchiveReader::read_path(archive_path)
-                    .map_err(|e| CoreError::Corruption(format!("Failed to parse RAR archive: {}", e)))?;
+                let archive = rars::ArchiveReader::read_path(archive_path).map_err(|e| {
+                    CoreError::Corruption(format!("Failed to parse RAR archive: {}", e))
+                })?;
                 for member in archive.members() {
                     let name = member.meta.name_lossy().replace('\\', "/");
                     let is_dir = member.meta.is_directory;
                     let (puid, format_name, risk_level, is_cloaked) = if !is_dir {
-                        let id_res = uru_pronom::PronomMatcher::identify_buffers(&[], None, member.meta.unpacked_size, Some(&name));
-                        (Some(id_res.puid), Some(id_res.format_name), Some(format!("{:?}", id_res.risk_level)), id_res.is_cloaked)
+                        let id_res = uru_pronom::PronomMatcher::identify_buffers(
+                            &[],
+                            None,
+                            member.meta.unpacked_size,
+                            Some(&name),
+                        );
+                        (
+                            Some(id_res.puid),
+                            Some(id_res.format_name),
+                            Some(format!("{:?}", id_res.risk_level)),
+                            id_res.is_cloaked,
+                        )
                     } else {
                         (None, None, None, false)
                     };
@@ -1095,12 +1361,15 @@ impl UruEngine {
     }
 
     /// Read container brand identity if the archive is a ZUR container
-    pub fn read_app_identity(archive_path: &Path) -> Result<Option<zur_core::AppIdentityRecord>, CoreError> {
+    pub fn read_app_identity(
+        archive_path: &Path,
+    ) -> Result<Option<zur_core::AppIdentityRecord>, CoreError> {
         let fmt = Self::detect_format(archive_path)?;
         if fmt == ArchiveFormat::Zur {
             let file = File::open(archive_path)?;
-            let reader = zur_core::ZurReader::open(file)
-                .map_err(|e| CoreError::Corruption(format!("Failed to open .zur archive: {}", e)))?;
+            let reader = zur_core::ZurReader::open(file).map_err(|e| {
+                CoreError::Corruption(format!("Failed to open .zur archive: {}", e))
+            })?;
             Ok(reader.app_identity().cloned())
         } else {
             Ok(None)
@@ -1112,8 +1381,9 @@ impl UruEngine {
         let fmt = Self::detect_format(archive_path)?;
         if fmt == ArchiveFormat::Zur {
             let file = File::open(archive_path)?;
-            let reader = zur_core::ZurReader::open(file)
-                .map_err(|e| CoreError::Corruption(format!("Failed to open .zur archive: {}", e)))?;
+            let reader = zur_core::ZurReader::open(file).map_err(|e| {
+                CoreError::Corruption(format!("Failed to open .zur archive: {}", e))
+            })?;
             Ok(reader.is_post_quantum())
         } else {
             Ok(false)
@@ -1137,7 +1407,14 @@ impl UruEngine {
         level: u32,
         parity_percent: u8,
     ) -> Result<HashBundle, CoreError> {
-        Self::create_with_parity_and_password(archive_path, sources, format, level, parity_percent, None)
+        Self::create_with_parity_and_password(
+            archive_path,
+            sources,
+            format,
+            level,
+            parity_percent,
+            None,
+        )
     }
 
     pub fn create_with_parity_and_password(
@@ -1148,7 +1425,17 @@ impl UruEngine {
         parity_percent: u8,
         password: Option<&str>,
     ) -> Result<HashBundle, CoreError> {
-        Self::create_with_options(archive_path, sources, format, level, parity_percent, password, None, None, None)
+        Self::create_with_options(
+            archive_path,
+            sources,
+            format,
+            level,
+            parity_percent,
+            password,
+            None,
+            None,
+            None,
+        )
     }
 
     pub fn create_with_options(
@@ -1211,14 +1498,45 @@ impl UruEngine {
         parity_percent: u8,
         password: Option<&str>,
         governor: Option<&MemoryGovernor>,
-        _io_config: Option<&IoEngineConfig>,
+        io_config: Option<&IoEngineConfig>,
         sign_key: Option<&[u8; 32]>,
         app_identity: Option<zur_core::AppIdentityRecord>,
         post_quantum: bool,
     ) -> Result<HashBundle, CoreError> {
+        Self::create_with_brand_and_pq_and_clean(
+            archive_path,
+            sources,
+            format,
+            level,
+            parity_percent,
+            password,
+            governor,
+            io_config,
+            sign_key,
+            app_identity,
+            post_quantum,
+            None,
+        )
+    }
+
+    pub fn create_with_brand_and_pq_and_clean(
+        archive_path: &Path,
+        sources: &[PathBuf],
+        format: ArchiveFormat,
+        level: u32,
+        parity_percent: u8,
+        password: Option<&str>,
+        governor: Option<&MemoryGovernor>,
+        _io_config: Option<&IoEngineConfig>,
+        sign_key: Option<&[u8; 32]>,
+        app_identity: Option<zur_core::AppIdentityRecord>,
+        post_quantum: bool,
+        pruned_paths: Option<&std::collections::HashSet<PathBuf>>,
+    ) -> Result<HashBundle, CoreError> {
         if let Some(gov) = governor {
-            gov.check_rss_safety()
-                .map_err(|e| CoreError::Corruption(format!("Memory governor safety ceiling exceeded: {}", e)))?;
+            gov.check_rss_safety().map_err(|e| {
+                CoreError::Corruption(format!("Memory governor safety ceiling exceeded: {}", e))
+            })?;
         }
 
         let mut hash_tee = SimdMultiHashTee::new();
@@ -1244,7 +1562,11 @@ impl UruEngine {
                             let rel_str = if rel.as_os_str().is_empty() {
                                 base_prefix.to_string_lossy().to_string()
                             } else {
-                                format!("{}/{}", base_prefix.to_string_lossy(), rel.to_string_lossy())
+                                format!(
+                                    "{}/{}",
+                                    base_prefix.to_string_lossy(),
+                                    rel.to_string_lossy()
+                                )
                             };
                             if entry.is_file() {
                                 zip.start_file(rel_str, options)?;
@@ -1273,7 +1595,9 @@ impl UruEngine {
             }
             ArchiveFormat::TarZst => {
                 let file = File::create(archive_path)?;
-                let enc = zstd::stream::Encoder::new(BufWriter::new(file), level.clamp(1, 22) as i32)?.auto_finish();
+                let enc =
+                    zstd::stream::Encoder::new(BufWriter::new(file), level.clamp(1, 22) as i32)?
+                        .auto_finish();
                 let mut tar = tar::Builder::new(enc);
 
                 for src in sources {
@@ -1295,7 +1619,10 @@ impl UruEngine {
                     post_quantum,
                     None,
                     app_identity,
-                ).map_err(|e| CoreError::Corruption(format!("Failed to initialize ZurWriter: {}", e)))?;
+                )
+                .map_err(|e| {
+                    CoreError::Corruption(format!("Failed to initialize ZurWriter: {}", e))
+                })?;
 
                 // Thermal & Power Governor dynamic dispatch (Green Computing standard)
                 let power_gov = uru_hardware::PowerGovernor::probe(true);
@@ -1313,12 +1640,12 @@ impl UruEngine {
                 // Map level to optimal Zstd level and solid block size for superior archival ratio
                 let (zstd_level, block_size_mb) = match effective_level {
                     0 => (0, 16),
-                    1 => (1, 16),       // Level 1 (Fastest NVMe): Zstd 1, 16 MB macro-block
-                    2..=3 => (3, 32),   // Level 2..3 (Fast Profile): Zstd 3, 32 MB macro-block
-                    4..=6 => (6, 32),   // Level 4..6 (Balanced Default): Zstd 6, 32 MB macro-block
+                    1 => (1, 16), // Level 1 (Fastest NVMe): Zstd 1, 16 MB macro-block
+                    2..=3 => (3, 32), // Level 2..3 (Fast Profile): Zstd 3, 32 MB macro-block
+                    4..=6 => (6, 32), // Level 4..6 (Balanced Default): Zstd 6, 32 MB macro-block
                     7..=12 => (12, 64), // Level 7..12 (High Archival): Zstd 12, 64 MB macro-block
-                    13..=19 => (19, 64),// Level 13..19 (Ultra-Dense): Zstd 19, 64 MB macro-block
-                    _ => (22, 128),     // Level 20..22 (Extreme): Zstd 22, 128 MB macro-block
+                    13..=19 => (19, 64), // Level 13..19 (Ultra-Dense): Zstd 19, 64 MB macro-block
+                    _ => (22, 128), // Level 20..22 (Extreme): Zstd 22, 128 MB macro-block
                 };
                 writer.set_solid_block_size(block_size_mb * 1024 * 1024);
                 writer.set_compression_level(zstd_level);
@@ -1327,9 +1654,10 @@ impl UruEngine {
                     writer.set_signing_key(ed25519_dalek::SigningKey::from_bytes(key));
                 }
 
-                Self::archive_zur_global_clustered(&mut writer, sources)?;
-                writer.finalize()
-                    .map_err(|e| CoreError::Corruption(format!("Failed to finalize Zur archive: {}", e)))?;
+                Self::archive_zur_global_clustered(&mut writer, sources, pruned_paths)?;
+                writer.finalize().map_err(|e| {
+                    CoreError::Corruption(format!("Failed to finalize Zur archive: {}", e))
+                })?;
             }
             ArchiveFormat::Tar => {
                 let file = File::create(archive_path)?;
@@ -1347,16 +1675,17 @@ impl UruEngine {
             }
             ArchiveFormat::SevenZip => {
                 let file = File::create(archive_path)?;
-                let mut sz = sevenz_rust::SevenZWriter::new(file)
-                    .map_err(|e| CoreError::Corruption(format!("Failed to initialize SevenZWriter: {}", e)))?;
+                let mut sz = sevenz_rust::SevenZWriter::new(file).map_err(|e| {
+                    CoreError::Corruption(format!("Failed to initialize SevenZWriter: {}", e))
+                })?;
 
                 // Hardware-adaptive LZMA2 dictionary sizing:
                 let topo = uru_hardware::HardwareTopology::probe();
                 let dict_size = match level {
-                    0..=1 => 64 * 1024,          // 64 KB (Fastest)
-                    2..=3 => 1024 * 1024,        // 1 MB
-                    4..=5 => 16 * 1024 * 1024,   // 16 MB (Normal default)
-                    6..=7 => 32 * 1024 * 1024,   // 32 MB (Maximum)
+                    0..=1 => 64 * 1024,        // 64 KB (Fastest)
+                    2..=3 => 1024 * 1024,      // 1 MB
+                    4..=5 => 16 * 1024 * 1024, // 16 MB (Normal default)
+                    6..=7 => 32 * 1024 * 1024, // 32 MB (Maximum)
                     _ => {
                         // Level 8-9 (Ultra): 64 MB dict, clamped to 32 MB if available RAM < 4 GB
                         if topo.available_ram_bytes < 4 * 1024 * 1024 * 1024 {
@@ -1367,14 +1696,16 @@ impl UruEngine {
                     }
                 };
 
-                let mut lzma_opts = sevenz_rust::lzma::LZMA2Options::with_preset(level.clamp(0, 9) as u32);
+                let mut lzma_opts =
+                    sevenz_rust::lzma::LZMA2Options::with_preset(level.clamp(0, 9) as u32);
                 lzma_opts.dict_size = dict_size;
                 let method_config: sevenz_rust::SevenZMethodConfiguration = lzma_opts.into();
 
                 if let Some(pwd) = password {
                     if !pwd.is_empty() {
                         let aes_config: sevenz_rust::SevenZMethodConfiguration =
-                            sevenz_rust::AesEncoderOptions::new(sevenz_rust::Password::from(pwd)).into();
+                            sevenz_rust::AesEncoderOptions::new(sevenz_rust::Password::from(pwd))
+                                .into();
                         sz.set_content_methods(vec![aes_config, method_config]);
                         sz.set_encrypt_header(true);
                     } else {
@@ -1417,23 +1748,27 @@ impl UruEngine {
                     let mut entry = sevenz_rust::SevenZArchiveEntry::from_path(&path, rel_name);
                     if is_dir {
                         entry.is_directory = true;
-                        sz.push_archive_entry(entry, None::<&[u8]>)
-                            .map_err(|e| CoreError::Corruption(format!("Failed to add directory to 7z: {}", e)))?;
+                        sz.push_archive_entry(entry, None::<&[u8]>).map_err(|e| {
+                            CoreError::Corruption(format!("Failed to add directory to 7z: {}", e))
+                        })?;
                     } else {
                         let f = File::open(&path)?;
-                        sz.push_archive_entry(entry, Some(f))
-                            .map_err(|e| CoreError::Corruption(format!("Failed to add entry to 7z: {}", e)))?;
+                        sz.push_archive_entry(entry, Some(f)).map_err(|e| {
+                            CoreError::Corruption(format!("Failed to add entry to 7z: {}", e))
+                        })?;
                     }
                 }
 
-                sz.finish()
-                    .map_err(|e| CoreError::Corruption(format!("Failed to finish 7z archive: {}", e)))?;
+                sz.finish().map_err(|e| {
+                    CoreError::Corruption(format!("Failed to finish 7z archive: {}", e))
+                })?;
             }
             ArchiveFormat::Rar => {
                 return Err(CoreError::UnsupportedFormat(
                     "RAR archive creation is proprietary to WinRAR and prohibited by license. \
                      URU recommends modern .ZUR (higher density, post-quantum encryption) \
-                     or standard .7z / .zip.".to_string(),
+                     or standard .7z / .zip."
+                        .to_string(),
                 ));
             }
         }
@@ -1468,7 +1803,8 @@ impl UruEngine {
         let mut reader = zur_core::ZurReader::open(file)
             .map_err(|e| CoreError::Corruption(format!("Failed to open .zur archive: {}", e)))?;
 
-        let signatures = reader.read_signatures()
+        let signatures = reader
+            .read_signatures()
             .map_err(|e| CoreError::Corruption(format!("Failed to read signatures: {}", e)))?;
 
         if signatures.is_empty() {
@@ -1482,7 +1818,8 @@ impl UruEngine {
             }
         }
 
-        reader.verify_signatures()
+        reader
+            .verify_signatures()
             .map_err(|e| CoreError::Corruption(format!("Signature verification error: {}", e)))
     }
 
@@ -1557,7 +1894,8 @@ impl UruEngine {
         if !output.status.success() {
             let err = String::from_utf8_lossy(&output.stderr);
             return Err(CoreError::Policy(PolicyError::IllegalCharacter(format!(
-                "Git command failed: {}", err.trim()
+                "Git command failed: {}",
+                err.trim()
             ))));
         }
 
@@ -1654,13 +1992,153 @@ impl UruEngine {
         Ok(())
     }
 
+    /// Intelligent Semantic Cruft Pruning: creates a slimmed copy of an existing .zur archive
+    /// with cached, ephemeral, and generated dependency files omitted.
+    /// Non-destructive: original archive and local disk files are NEVER modified.
+    pub fn slim_zur_archive(
+        input_path: &Path,
+        output_path: &Path,
+        enabled_tiers: Option<&[CruftTier]>,
+    ) -> Result<CruftReport, CoreError> {
+        let file = File::open(input_path)?;
+        let mut reader = zur_core::ZurReader::open(file)
+            .map_err(|e| CoreError::Corruption(format!("Failed to open .zur archive: {}", e)))?;
+
+        let active_tiers: std::collections::HashSet<CruftTier> = match enabled_tiers {
+            Some(tiers) => tiers.iter().copied().collect(),
+            None => [
+                CruftTier::VirtualEnvs,
+                CruftTier::BuildCaches,
+                CruftTier::OsResidue,
+                CruftTier::EditorAndTemp,
+                CruftTier::DevArtifacts,
+            ]
+            .into_iter()
+            .collect(),
+        };
+
+        let entries = reader.entries().to_vec();
+        let mut all_archive_paths = std::collections::HashSet::new();
+        for entry in &entries {
+            if let Some(p) = reader.get_path(entry.entry_id) {
+                all_archive_paths.insert(p.to_string());
+            }
+        }
+
+        let mut report = CruftReport::default();
+        let mut keep_entries = Vec::new();
+        let mut pruned_dir_prefixes: Vec<String> = Vec::new();
+
+        for entry in &entries {
+            let p_str = match reader.get_path(entry.entry_id) {
+                Some(p) => p.to_string(),
+                None => continue,
+            };
+
+            // 1. If inside an already pruned directory prefix, omit immediately
+            if pruned_dir_prefixes
+                .iter()
+                .any(|prefix| p_str.starts_with(prefix))
+            {
+                report.total_bytes_pruned += entry.file_size;
+                if entry.entry_type == 1 {
+                    report.total_dirs_pruned += 1;
+                } else {
+                    report.total_files_pruned += 1;
+                }
+                continue;
+            }
+
+            // 2. Evaluate entry
+            let is_cruft = CruftScanner::evaluate_archive_path(
+                &p_str,
+                entry.entry_type == 1,
+                &all_archive_paths,
+                &active_tiers,
+            );
+
+            if let Some(candidate) = is_cruft {
+                report.total_bytes_pruned += entry.file_size;
+                if entry.entry_type == 1 {
+                    report.total_dirs_pruned += 1;
+                    pruned_dir_prefixes.push(format!("{}/", p_str));
+                } else {
+                    report.total_files_pruned += 1;
+                }
+                report.candidates.push(candidate);
+            } else {
+                keep_entries.push(entry.clone());
+            }
+        }
+
+        // Create slim archive
+        if let Some(parent) = output_path.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent)?;
+            }
+        }
+
+        let out_file = File::create(output_path)?;
+        let mut writer = zur_core::ZurWriter::new(out_file)
+            .map_err(|e| CoreError::Corruption(format!("Failed to initialize ZurWriter: {}", e)))?;
+
+        for entry in keep_entries {
+            let rel_path = match reader.get_path(entry.entry_id) {
+                Some(p) => p.to_string(),
+                None => continue,
+            };
+
+            if entry.entry_type == 1 {
+                writer
+                    .add_directory(0, &rel_path, entry.mode, entry.mtime_nanos)
+                    .map_err(|e| CoreError::Corruption(e.to_string()))?;
+            } else if entry.entry_type == 0 {
+                let mut buf = Vec::with_capacity(entry.file_size as usize);
+                reader
+                    .read_entry(&entry, &mut buf)
+                    .map_err(|e| CoreError::Corruption(e.to_string()))?;
+                writer
+                    .add_file_with_attributes(
+                        0,
+                        &rel_path,
+                        entry.mode,
+                        entry.mtime_nanos,
+                        &mut &buf[..],
+                        entry.attributes.clone(),
+                    )
+                    .map_err(|e| CoreError::Corruption(e.to_string()))?;
+            }
+        }
+
+        writer.finalize().map_err(|e| {
+            CoreError::Corruption(format!("Failed to finalize slim archive: {}", e))
+        })?;
+
+        Ok(report)
+    }
+
     /// Archive all sources with global archive-wide LSH similarity clustering across directory trees.
     /// This co-locates near-duplicate files across different directories and versions into the same
     /// solid macro-block, maximizing Zstandard dictionary hit rates and FastCDC chunk deduplication.
     fn archive_zur_global_clustered<W: Write + std::io::Seek>(
         writer: &mut zur_core::ZurWriter<W>,
         sources: &[PathBuf],
+        excluded_paths: Option<&std::collections::HashSet<PathBuf>>,
     ) -> Result<(), CoreError> {
+        let is_pruned = |p: &Path| -> bool {
+            if let Some(pruned) = excluded_paths {
+                if pruned.contains(p) {
+                    return true;
+                }
+                for ancestor in p.ancestors() {
+                    if pruned.contains(ancestor) {
+                        return true;
+                    }
+                }
+            }
+            false
+        };
+
         struct IngestionFile {
             dir_id: u64,
             file_name: String,
@@ -1676,27 +2154,41 @@ impl UruEngine {
         let mut all_files: Vec<IngestionFile> = Vec::new();
 
         for src in sources {
+            if is_pruned(src) {
+                continue;
+            }
             if src.is_file() {
-                let name = src.file_name().unwrap_or_default().to_string_lossy().to_string();
+                let name = src
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string();
                 let meta = src.metadata().ok();
                 let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
                 let mode = {
                     #[cfg(unix)]
                     {
                         use std::os::unix::fs::PermissionsExt;
-                        meta.as_ref().map(|m| m.permissions().mode()).unwrap_or(0o644)
+                        meta.as_ref()
+                            .map(|m| m.permissions().mode())
+                            .unwrap_or(0o644)
                     }
                     #[cfg(not(unix))]
                     {
                         0o644
                     }
                 };
-                let mtime_nanos = meta.as_ref()
+                let mtime_nanos = meta
+                    .as_ref()
                     .and_then(|m| m.modified().ok())
                     .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                     .map(|d| d.as_nanos() as i64)
                     .unwrap_or(0);
-                let ext = src.extension().unwrap_or_default().to_string_lossy().to_string();
+                let ext = src
+                    .extension()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string();
                 all_files.push(IngestionFile {
                     dir_id: 0,
                     file_name: name,
@@ -1705,12 +2197,20 @@ impl UruEngine {
                     mtime_nanos,
                     size,
                     extension: ext,
-                    fingerprint: crate::lsh::LshFingerprint { bits: [0; 4], file_size: size },
+                    fingerprint: crate::lsh::LshFingerprint {
+                        bits: [0; 4],
+                        file_size: size,
+                    },
                 });
             } else if src.is_dir() {
                 let mut dir_queue = std::collections::VecDeque::new();
-                let root_name = src.file_name().unwrap_or(src.as_os_str()).to_string_lossy().to_string();
-                let root_dir_id = writer.add_directory(0, &root_name, 0o755, 0)
+                let root_name = src
+                    .file_name()
+                    .unwrap_or(src.as_os_str())
+                    .to_string_lossy()
+                    .to_string();
+                let root_dir_id = writer
+                    .add_directory(0, &root_name, 0o755, 0)
                     .map_err(|e| CoreError::Corruption(e.to_string()))?;
                 dir_map.insert(src.clone(), root_dir_id);
                 dir_queue.push_back((src.clone(), root_dir_id));
@@ -1719,50 +2219,74 @@ impl UruEngine {
                     if let Ok(entries) = std::fs::read_dir(&cur_dir) {
                         for entry in entries.flatten() {
                             let path = entry.path();
+                            if is_pruned(&path) {
+                                continue;
+                            }
                             if path.is_dir() {
-                                let sub_name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+                                let sub_name = path
+                                    .file_name()
+                                    .unwrap_or_default()
+                                    .to_string_lossy()
+                                    .to_string();
                                 let sub_meta = path.metadata().ok();
                                 let sub_mode = {
                                     #[cfg(unix)]
                                     {
                                         use std::os::unix::fs::PermissionsExt;
-                                        sub_meta.as_ref().map(|m| m.permissions().mode()).unwrap_or(0o755)
+                                        sub_meta
+                                            .as_ref()
+                                            .map(|m| m.permissions().mode())
+                                            .unwrap_or(0o755)
                                     }
                                     #[cfg(not(unix))]
                                     {
                                         0o755
                                     }
                                 };
-                                let sub_mtime = sub_meta.as_ref()
+                                let sub_mtime = sub_meta
+                                    .as_ref()
                                     .and_then(|m| m.modified().ok())
                                     .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                                     .map(|d| d.as_nanos() as i64)
                                     .unwrap_or(0);
-                                let sub_dir_id = writer.add_directory(cur_dir_id, &sub_name, sub_mode, sub_mtime)
+                                let sub_dir_id = writer
+                                    .add_directory(cur_dir_id, &sub_name, sub_mode, sub_mtime)
                                     .map_err(|e| CoreError::Corruption(e.to_string()))?;
                                 dir_map.insert(path.clone(), sub_dir_id);
                                 dir_queue.push_back((path, sub_dir_id));
                             } else if path.is_file() {
-                                let fname = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+                                let fname = path
+                                    .file_name()
+                                    .unwrap_or_default()
+                                    .to_string_lossy()
+                                    .to_string();
                                 let fmeta = path.metadata().ok();
                                 let fsize = fmeta.as_ref().map(|m| m.len()).unwrap_or(0);
                                 let fmode = {
                                     #[cfg(unix)]
                                     {
                                         use std::os::unix::fs::PermissionsExt;
-                                        fmeta.as_ref().map(|m| m.permissions().mode()).unwrap_or(0o644)
+                                        fmeta
+                                            .as_ref()
+                                            .map(|m| m.permissions().mode())
+                                            .unwrap_or(0o644)
                                     }
                                     #[cfg(not(unix))]
                                     {
                                         0o644
                                     }
                                 };
-                                let fmtime = fmeta.as_ref()
+                                let fmtime = fmeta
+                                    .as_ref()
                                     .and_then(|m| m.modified().ok())
                                     .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                                     .map(|d| d.as_nanos() as i64)
                                     .unwrap_or(0);
-                                let fext = path.extension().unwrap_or_default().to_string_lossy().to_string();
+                                let fext = path
+                                    .extension()
+                                    .unwrap_or_default()
+                                    .to_string_lossy()
+                                    .to_string();
                                 all_files.push(IngestionFile {
                                     dir_id: cur_dir_id,
                                     file_name: fname,
@@ -1771,7 +2295,10 @@ impl UruEngine {
                                     mtime_nanos: fmtime,
                                     size: fsize,
                                     extension: fext,
-                                    fingerprint: crate::lsh::LshFingerprint { bits: [0; 4], file_size: fsize },
+                                    fingerprint: crate::lsh::LshFingerprint {
+                                        bits: [0; 4],
+                                        file_size: fsize,
+                                    },
                                 });
                             }
                         }
@@ -1789,15 +2316,16 @@ impl UruEngine {
         });
 
         // Global cluster ordering across the entire archive
-        let cluster_items: Vec<crate::lsh::FileClusterItem> = all_files.iter().map(|f| {
-            crate::lsh::FileClusterItem {
+        let cluster_items: Vec<crate::lsh::FileClusterItem> = all_files
+            .iter()
+            .map(|f| crate::lsh::FileClusterItem {
                 path: f.full_path.clone(),
                 relative_path: f.file_name.clone(),
                 size: f.size,
                 fingerprint: f.fingerprint,
                 extension: f.extension.clone(),
-            }
-        }).collect();
+            })
+            .collect();
 
         let cluster_order = crate::lsh::LshClusterer::cluster_for_solid_compression(&cluster_items);
 
@@ -1808,18 +2336,37 @@ impl UruEngine {
             let mut file_bytes = Vec::with_capacity(item.size as usize);
             f.read_to_end(&mut file_bytes)?;
 
-            let pronom_info = uru_pronom::PronomMatcher::identify_buffers(&file_bytes, None, item.size, Some(&item.file_name));
+            let pronom_info = uru_pronom::PronomMatcher::identify_buffers(
+                &file_bytes,
+                None,
+                item.size,
+                Some(&item.file_name),
+            );
             if pronom_info.recommended_codec == uru_pronom::CodecRecommendation::BitshuffleFilter {
                 writer.set_tensor_hint(Some(2));
             }
             let mut attrs = vec![
                 ("pronom.puid".to_string(), pronom_info.puid.into_bytes()),
-                ("pronom.name".to_string(), pronom_info.format_name.into_bytes()),
-                ("pronom.risk".to_string(), format!("{:?}", pronom_info.risk_level).into_bytes()),
-                ("security.cloaked".to_string(), pronom_info.is_cloaked.to_string().into_bytes()),
+                (
+                    "pronom.name".to_string(),
+                    pronom_info.format_name.into_bytes(),
+                ),
+                (
+                    "pronom.risk".to_string(),
+                    format!("{:?}", pronom_info.risk_level).into_bytes(),
+                ),
+                (
+                    "security.cloaked".to_string(),
+                    pronom_info.is_cloaked.to_string().into_bytes(),
+                ),
             ];
             if !pronom_info.compliance_tags.is_empty() {
-                let tags_str = pronom_info.compliance_tags.iter().map(|t| format!("{:?}", t)).collect::<Vec<_>>().join(",");
+                let tags_str = pronom_info
+                    .compliance_tags
+                    .iter()
+                    .map(|t| format!("{:?}", t))
+                    .collect::<Vec<_>>()
+                    .join(",");
                 attrs.push(("compliance.tags".to_string(), tags_str.into_bytes()));
             }
 
@@ -1833,14 +2380,16 @@ impl UruEngine {
                 attrs.push(("filter.arch".to_string(), arch_str.as_bytes().to_vec()));
             }
 
-            writer.add_file_with_attributes(
-                item.dir_id,
-                &item.file_name,
-                item.mode,
-                item.mtime_nanos,
-                &mut std::io::Cursor::new(file_bytes),
-                attrs,
-            ).map_err(|e| CoreError::Corruption(e.to_string()))?;
+            writer
+                .add_file_with_attributes(
+                    item.dir_id,
+                    &item.file_name,
+                    item.mode,
+                    item.mtime_nanos,
+                    &mut std::io::Cursor::new(file_bytes),
+                    attrs,
+                )
+                .map_err(|e| CoreError::Corruption(e.to_string()))?;
         }
 
         Ok(())
@@ -1866,14 +2415,24 @@ impl UruEngine {
             if path.is_dir() {
                 subdirs.push(path);
             } else if path.is_file() {
-                let ext = path.extension().unwrap_or_default().to_string_lossy().to_string();
-                let fp = crate::lsh::LshFingerprint::compute_from_path(&path).unwrap_or(crate::lsh::LshFingerprint {
-                    bits: [0; 4],
-                    file_size: path.metadata().map(|m| m.len()).unwrap_or(0),
-                });
+                let ext = path
+                    .extension()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string();
+                let fp = crate::lsh::LshFingerprint::compute_from_path(&path).unwrap_or(
+                    crate::lsh::LshFingerprint {
+                        bits: [0; 4],
+                        file_size: path.metadata().map(|m| m.len()).unwrap_or(0),
+                    },
+                );
                 file_items.push(crate::lsh::FileClusterItem {
                     path: path.clone(),
-                    relative_path: path.file_name().unwrap_or_default().to_string_lossy().to_string(),
+                    relative_path: path
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .to_string(),
                     size: fp.file_size,
                     fingerprint: fp,
                     extension: ext,
@@ -1906,12 +2465,26 @@ impl UruEngine {
             }
             let mut attrs = vec![
                 ("pronom.puid".to_string(), pronom_info.puid.into_bytes()),
-                ("pronom.name".to_string(), pronom_info.format_name.into_bytes()),
-                ("pronom.risk".to_string(), format!("{:?}", pronom_info.risk_level).into_bytes()),
-                ("security.cloaked".to_string(), pronom_info.is_cloaked.to_string().into_bytes()),
+                (
+                    "pronom.name".to_string(),
+                    pronom_info.format_name.into_bytes(),
+                ),
+                (
+                    "pronom.risk".to_string(),
+                    format!("{:?}", pronom_info.risk_level).into_bytes(),
+                ),
+                (
+                    "security.cloaked".to_string(),
+                    pronom_info.is_cloaked.to_string().into_bytes(),
+                ),
             ];
             if !pronom_info.compliance_tags.is_empty() {
-                let tags_str = pronom_info.compliance_tags.iter().map(|t| format!("{:?}", t)).collect::<Vec<_>>().join(",");
+                let tags_str = pronom_info
+                    .compliance_tags
+                    .iter()
+                    .map(|t| format!("{:?}", t))
+                    .collect::<Vec<_>>()
+                    .join(",");
                 attrs.push(("compliance.tags".to_string(), tags_str.into_bytes()));
             }
             let mut file_bytes = Vec::new();
@@ -1929,7 +2502,14 @@ impl UruEngine {
             }
 
             writer
-                .add_file_with_attributes(dir_id, &file_name, mode, 0, &mut std::io::Cursor::new(file_bytes), attrs)
+                .add_file_with_attributes(
+                    dir_id,
+                    &file_name,
+                    mode,
+                    0,
+                    &mut std::io::Cursor::new(file_bytes),
+                    attrs,
+                )
                 .map_err(|e| CoreError::Corruption(e.to_string()))?;
         }
 
@@ -1944,12 +2524,23 @@ impl UruEngine {
     pub fn audit_archive(archive_path: &Path) -> Result<ArchiveIntelligenceReport, CoreError> {
         let entries = Self::list(archive_path)?;
         let total_files = entries.iter().filter(|e| !e.is_dir).count();
-        let total_uncompressed_bytes: u64 = entries.iter().filter(|e| !e.is_dir).map(|e| e.uncompressed_size).sum();
+        let total_uncompressed_bytes: u64 = entries
+            .iter()
+            .filter(|e| !e.is_dir)
+            .map(|e| e.uncompressed_size)
+            .sum();
 
         let mut pronom_items = Vec::new();
         for entry in &entries {
-            if entry.is_dir { continue; }
-            let mut id_res = uru_pronom::PronomMatcher::identify_buffers(&[], None, entry.uncompressed_size, Some(&entry.name));
+            if entry.is_dir {
+                continue;
+            }
+            let mut id_res = uru_pronom::PronomMatcher::identify_buffers(
+                &[],
+                None,
+                entry.uncompressed_size,
+                Some(&entry.name),
+            );
             if let Some(ref p) = entry.puid {
                 id_res.puid = p.clone();
             }
@@ -1963,8 +2554,11 @@ impl UruEngine {
             pronom_items.push((entry.name.clone(), id_res));
         }
 
-        let pres_report = uru_pronom::PreservationAuditor::audit(pronom_items.iter().map(|(n, r)| (n.as_str(), r)));
-        let comp_report = uru_pronom::ComplianceAuditor::audit(pronom_items.iter().map(|(n, r)| (n.as_str(), r)));
+        let pres_report = uru_pronom::PreservationAuditor::audit(
+            pronom_items.iter().map(|(n, r)| (n.as_str(), r)),
+        );
+        let comp_report =
+            uru_pronom::ComplianceAuditor::audit(pronom_items.iter().map(|(n, r)| (n.as_str(), r)));
 
         Ok(ArchiveIntelligenceReport {
             archive_path: archive_path.display().to_string(),
@@ -1978,7 +2572,10 @@ impl UruEngine {
 
     /// Forensic carving: scans damaged or corrupted archives with missing/destroyed indexes
     /// and salvages recognized files based on PRONOM binary signatures.
-    pub fn salvage_corrupt_archive(archive_path: &Path, salvage_dest: &Path) -> Result<Vec<uru_pronom::CarvedFile>, CoreError> {
+    pub fn salvage_corrupt_archive(
+        archive_path: &Path,
+        salvage_dest: &Path,
+    ) -> Result<Vec<uru_pronom::CarvedFile>, CoreError> {
         let mut f = File::open(archive_path)?;
         let mut raw_data = Vec::new();
         f.read_to_end(&mut raw_data)?;
@@ -2017,9 +2614,13 @@ impl UruEngine {
         password: Option<&str>,
     ) -> Result<Vec<u8>, CoreError> {
         let format = Self::detect_format(archive_path)?;
-        let norm_target = entry_name.replace('\\', "/").trim_start_matches('/').to_string();
+        let norm_target = entry_name
+            .replace('\\', "/")
+            .trim_start_matches('/')
+            .to_string();
 
-        let matches_target = |n: &str| n == norm_target || n.ends_with(&format!("/{}", norm_target));
+        let matches_target =
+            |n: &str| n == norm_target || n.ends_with(&format!("/{}", norm_target));
 
         match format {
             ArchiveFormat::Zip => {
@@ -2027,7 +2628,11 @@ impl UruEngine {
                 let mut zip = zip::ZipArchive::new(BufReader::new(file))?;
                 for i in 0..zip.len() {
                     let mut entry = zip.by_index(i)?;
-                    let name = entry.name().replace('\\', "/").trim_start_matches('/').to_string();
+                    let name = entry
+                        .name()
+                        .replace('\\', "/")
+                        .trim_start_matches('/')
+                        .to_string();
                     if matches_target(&name) {
                         if entry.is_dir() {
                             return Err(CoreError::Io(std::io::Error::new(
@@ -2041,20 +2646,32 @@ impl UruEngine {
                         return Ok(buf);
                     }
                 }
-                Err(CoreError::NotFound(format!("Entry '{}' not found in ZIP", entry_name)))
+                Err(CoreError::NotFound(format!(
+                    "Entry '{}' not found in ZIP",
+                    entry_name
+                )))
             }
             ArchiveFormat::Tar | ArchiveFormat::TarGz | ArchiveFormat::TarZst => {
                 let file = File::open(archive_path)?;
                 let decompressed: Box<dyn Read> = match format {
                     ArchiveFormat::Tar => Box::new(BufReader::new(file)),
-                    ArchiveFormat::TarGz => Box::new(flate2::read::GzDecoder::new(BufReader::new(file))),
-                    ArchiveFormat::TarZst => Box::new(zstd::stream::Decoder::new(BufReader::new(file))?),
+                    ArchiveFormat::TarGz => {
+                        Box::new(flate2::read::GzDecoder::new(BufReader::new(file)))
+                    }
+                    ArchiveFormat::TarZst => {
+                        Box::new(zstd::stream::Decoder::new(BufReader::new(file))?)
+                    }
                     _ => unreachable!(),
                 };
                 let mut tar = tar::Archive::new(decompressed);
                 for entry_res in tar.entries()? {
                     let mut entry = entry_res?;
-                    let name = entry.path()?.to_string_lossy().replace('\\', "/").trim_start_matches('/').to_string();
+                    let name = entry
+                        .path()?
+                        .to_string_lossy()
+                        .replace('\\', "/")
+                        .trim_start_matches('/')
+                        .to_string();
                     if matches_target(&name) {
                         if entry.header().entry_type().is_dir() {
                             return Err(CoreError::Io(std::io::Error::new(
@@ -2068,12 +2685,16 @@ impl UruEngine {
                         return Ok(buf);
                     }
                 }
-                Err(CoreError::NotFound(format!("Entry '{}' not found in TAR", entry_name)))
+                Err(CoreError::NotFound(format!(
+                    "Entry '{}' not found in TAR",
+                    entry_name
+                )))
             }
             ArchiveFormat::Zur => {
                 let file = File::open(archive_path)?;
-                let mut reader = zur_core::ZurReader::open(file)
-                    .map_err(|e| CoreError::Corruption(format!("Failed to open .zur archive: {}", e)))?;
+                let mut reader = zur_core::ZurReader::open(file).map_err(|e| {
+                    CoreError::Corruption(format!("Failed to open .zur archive: {}", e))
+                })?;
                 let entries = reader.entries().to_vec();
                 for entry in &entries {
                     if let Some(path) = reader.get_path(entry.entry_id) {
@@ -2086,8 +2707,9 @@ impl UruEngine {
                                 )));
                             }
                             let mut buf = Vec::new();
-                            reader.read_entry(entry, &mut buf)
-                                .map_err(|e| CoreError::Corruption(format!("Failed to read entry: {}", e)))?;
+                            reader.read_entry(entry, &mut buf).map_err(|e| {
+                                CoreError::Corruption(format!("Failed to read entry: {}", e))
+                            })?;
                             if buf.len() > max_bytes {
                                 buf.truncate(max_bytes);
                             }
@@ -2095,43 +2717,65 @@ impl UruEngine {
                         }
                     }
                 }
-                Err(CoreError::NotFound(format!("Entry '{}' not found in ZUR", entry_name)))
+                Err(CoreError::NotFound(format!(
+                    "Entry '{}' not found in ZUR",
+                    entry_name
+                )))
             }
             ArchiveFormat::SevenZip => {
                 let pwd = match password {
                     Some(p) => sevenz_rust::Password::from(p),
                     None => sevenz_rust::Password::empty(),
                 };
-                let mut reader = sevenz_rust::SevenZReader::open(archive_path, pwd)
-                    .map_err(|e| CoreError::Corruption(format!("Failed to open .7z archive: {}", e)))?;
+                let mut reader =
+                    sevenz_rust::SevenZReader::open(archive_path, pwd).map_err(|e| {
+                        CoreError::Corruption(format!("Failed to open .7z archive: {}", e))
+                    })?;
                 let mut found_bytes = None;
-                reader.for_each_entries(|entry, entry_reader| {
-                    let name = entry.name.replace('\\', "/").trim_start_matches('/').to_string();
-                    if matches_target(&name) {
-                        if entry.is_directory {
-                            return Err(sevenz_rust::Error::other("Entry is a directory"));
+                reader
+                    .for_each_entries(|entry, entry_reader| {
+                        let name = entry
+                            .name
+                            .replace('\\', "/")
+                            .trim_start_matches('/')
+                            .to_string();
+                        if matches_target(&name) {
+                            if entry.is_directory {
+                                return Err(sevenz_rust::Error::other("Entry is a directory"));
+                            }
+                            let mut buf = Vec::new();
+                            let mut take = entry_reader.take(max_bytes as u64);
+                            take.read_to_end(&mut buf)
+                                .map_err(|e| sevenz_rust::Error::other(e.to_string()))?;
+                            found_bytes = Some(buf);
+                            return Ok(false); // Stop iteration
                         }
-                        let mut buf = Vec::new();
-                        let mut take = entry_reader.take(max_bytes as u64);
-                        take.read_to_end(&mut buf)
-                            .map_err(|e| sevenz_rust::Error::other(e.to_string()))?;
-                        found_bytes = Some(buf);
-                        return Ok(false); // Stop iteration
-                    }
-                    Ok(true)
-                }).map_err(|e| CoreError::Corruption(format!("Failed to read .7z entry: {}", e)))?;
+                        Ok(true)
+                    })
+                    .map_err(|e| {
+                        CoreError::Corruption(format!("Failed to read .7z entry: {}", e))
+                    })?;
 
                 match found_bytes {
                     Some(b) => Ok(b),
-                    None => Err(CoreError::NotFound(format!("Entry '{}' not found in 7z", entry_name))),
+                    None => Err(CoreError::NotFound(format!(
+                        "Entry '{}' not found in 7z",
+                        entry_name
+                    ))),
                 }
             }
             ArchiveFormat::Rar => {
-                let archive = rars::ArchiveReader::read_path(archive_path)
-                    .map_err(|e| CoreError::Corruption(format!("Failed to open RAR archive: {}", e)))?;
+                let archive = rars::ArchiveReader::read_path(archive_path).map_err(|e| {
+                    CoreError::Corruption(format!("Failed to open RAR archive: {}", e))
+                })?;
                 let raw_pwd = password.map(|s| s.as_bytes());
                 for (idx, member) in archive.members().enumerate() {
-                    let name = member.meta.name_lossy().replace('\\', "/").trim_start_matches('/').to_string();
+                    let name = member
+                        .meta
+                        .name_lossy()
+                        .replace('\\', "/")
+                        .trim_start_matches('/')
+                        .to_string();
                     if matches_target(&name) {
                         if member.meta.is_directory {
                             return Err(CoreError::Io(std::io::Error::new(
@@ -2139,25 +2783,34 @@ impl UruEngine {
                                 "Entry is a directory",
                             )));
                         }
-                        let payloads = archive.read_members_at(&[idx], raw_pwd)
-                            .map_err(|e| CoreError::Corruption(format!("Failed to read RAR member: {}", e)))?;
+                        let payloads = archive.read_members_at(&[idx], raw_pwd).map_err(|e| {
+                            CoreError::Corruption(format!("Failed to read RAR member: {}", e))
+                        })?;
                         if let Some(Some(mut buf)) = payloads.into_iter().next() {
                             if buf.len() > max_bytes {
                                 buf.truncate(max_bytes);
                             }
                             return Ok(buf);
                         } else {
-                            return Err(CoreError::Corruption("Failed to decode RAR payload".to_string()));
+                            return Err(CoreError::Corruption(
+                                "Failed to decode RAR payload".to_string(),
+                            ));
                         }
                     }
                 }
-                Err(CoreError::NotFound(format!("Entry '{}' not found in RAR", entry_name)))
+                Err(CoreError::NotFound(format!(
+                    "Entry '{}' not found in RAR",
+                    entry_name
+                )))
             }
         }
     }
 
     /// Perform a high-speed, in-memory archive integrity test verifying all payload blocks without writing to disk
-    pub fn test_archive(archive_path: &Path, password: Option<&str>) -> Result<ArchiveTestReport, CoreError> {
+    pub fn test_archive(
+        archive_path: &Path,
+        password: Option<&str>,
+    ) -> Result<ArchiveTestReport, CoreError> {
         let format = Self::detect_format(archive_path)?;
         let mut files_tested = 0usize;
         let mut bytes_tested = 0u64;
@@ -2166,8 +2819,9 @@ impl UruEngine {
         match format {
             ArchiveFormat::Zur => {
                 let file = File::open(archive_path)?;
-                let mut reader = zur_core::ZurReader::open(file)
-                    .map_err(|e| CoreError::Corruption(format!("Failed to parse .zur archive: {}", e)))?;
+                let mut reader = zur_core::ZurReader::open(file).map_err(|e| {
+                    CoreError::Corruption(format!("Failed to parse .zur archive: {}", e))
+                })?;
                 let entries = reader.entries().to_vec();
                 for entry in &entries {
                     if entry.entry_type == 0 {
@@ -2191,8 +2845,10 @@ impl UruEngine {
                     Some(p) => sevenz_rust::Password::from(p),
                     None => sevenz_rust::Password::empty(),
                 };
-                let mut reader = sevenz_rust::SevenZReader::open(archive_path, pwd)
-                    .map_err(|e| CoreError::Corruption(format!("Failed to open .7z archive: {}", e)))?;
+                let mut reader =
+                    sevenz_rust::SevenZReader::open(archive_path, pwd).map_err(|e| {
+                        CoreError::Corruption(format!("Failed to open .7z archive: {}", e))
+                    })?;
 
                 let res = reader.for_each_entries(|entry, entry_reader| {
                     if !entry.is_directory {
@@ -2216,8 +2872,9 @@ impl UruEngine {
                 }
             }
             ArchiveFormat::Rar => {
-                let archive = rars::ArchiveReader::read_path(archive_path)
-                    .map_err(|e| CoreError::Corruption(format!("Failed to open RAR archive: {}", e)))?;
+                let archive = rars::ArchiveReader::read_path(archive_path).map_err(|e| {
+                    CoreError::Corruption(format!("Failed to open RAR archive: {}", e))
+                })?;
                 let raw_pwd = password.map(|s| s.as_bytes());
                 let total_members = archive.members().count();
                 let indices: Vec<usize> = (0..total_members).collect();
@@ -2230,7 +2887,10 @@ impl UruEngine {
                                     bytes_tested += buf.len() as u64;
                                     files_tested += 1;
                                 } else {
-                                    errors.push(format!("{}: failed to decode payload", member.meta.name_lossy()));
+                                    errors.push(format!(
+                                        "{}: failed to decode payload",
+                                        member.meta.name_lossy()
+                                    ));
                                 }
                             } else {
                                 files_tested += 1;
@@ -2267,8 +2927,12 @@ impl UruEngine {
                 let file = File::open(archive_path)?;
                 let decompressed: Box<dyn Read> = match format {
                     ArchiveFormat::Tar => Box::new(BufReader::new(file)),
-                    ArchiveFormat::TarGz => Box::new(flate2::read::GzDecoder::new(BufReader::new(file))),
-                    ArchiveFormat::TarZst => Box::new(zstd::stream::Decoder::new(BufReader::new(file))?),
+                    ArchiveFormat::TarGz => {
+                        Box::new(flate2::read::GzDecoder::new(BufReader::new(file)))
+                    }
+                    ArchiveFormat::TarZst => {
+                        Box::new(zstd::stream::Decoder::new(BufReader::new(file))?)
+                    }
                     _ => unreachable!(),
                 };
                 let mut tar = tar::Archive::new(decompressed);
@@ -2283,7 +2947,10 @@ impl UruEngine {
                                         files_tested += 1;
                                     }
                                     Err(e) => {
-                                        let name = entry.path().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| "unknown".to_string());
+                                        let name = entry
+                                            .path()
+                                            .map(|p| p.to_string_lossy().to_string())
+                                            .unwrap_or_else(|_| "unknown".to_string());
                                         errors.push(format!("{}: {}", name, e));
                                     }
                                 }
@@ -2317,9 +2984,22 @@ impl UruEngine {
         let bytes = Self::read_entry_bytes(archive_path, entry_name, max_bytes)?;
         let is_truncated = bytes.len() >= max_bytes;
 
-        let bof = if bytes.len() > 8192 { &bytes[..8192] } else { &bytes[..] };
-        let eof = if bytes.len() > 8192 { &bytes[bytes.len() - 8192..] } else { &bytes[..] };
-        let id_res = uru_pronom::PronomMatcher::identify_buffers(bof, Some(eof), bytes.len() as u64, Some(entry_name));
+        let bof = if bytes.len() > 8192 {
+            &bytes[..8192]
+        } else {
+            &bytes[..]
+        };
+        let eof = if bytes.len() > 8192 {
+            &bytes[bytes.len() - 8192..]
+        } else {
+            &bytes[..]
+        };
+        let id_res = uru_pronom::PronomMatcher::identify_buffers(
+            bof,
+            Some(eof),
+            bytes.len() as u64,
+            Some(entry_name),
+        );
 
         let ext = Path::new(entry_name)
             .extension()
@@ -2328,15 +3008,19 @@ impl UruEngine {
             .to_lowercase();
 
         let is_image = id_res.mime_type.starts_with("image/")
-            || matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "ico" | "svg");
+            || matches!(
+                ext.as_str(),
+                "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "ico" | "svg"
+            );
 
         let text_extensions = [
-            "txt", "md", "markdown", "json", "xml", "html", "htm", "css", "js", "jsx",
-            "ts", "tsx", "rs", "cs", "c", "cpp", "h", "hpp", "py", "sh", "bat", "cmd",
-            "ps1", "toml", "yaml", "yml", "ini", "cfg", "conf", "log", "csv", "tsv", "sql",
+            "txt", "md", "markdown", "json", "xml", "html", "htm", "css", "js", "jsx", "ts", "tsx",
+            "rs", "cs", "c", "cpp", "h", "hpp", "py", "sh", "bat", "cmd", "ps1", "toml", "yaml",
+            "yml", "ini", "cfg", "conf", "log", "csv", "tsv", "sql",
         ];
 
-        let mut is_text = id_res.mime_type.starts_with("text/") || text_extensions.contains(&ext.as_str());
+        let mut is_text =
+            id_res.mime_type.starts_with("text/") || text_extensions.contains(&ext.as_str());
         let mut text_content = None;
 
         if let Ok(valid_str) = std::str::from_utf8(&bytes) {
@@ -2366,14 +3050,21 @@ impl UruEngine {
     }
 
     /// Semantic diff and delta comparison between two archive packages
-    pub fn diff_archives(archive_a: &Path, archive_b: &Path) -> Result<ArchiveDiffReport, CoreError> {
+    pub fn diff_archives(
+        archive_a: &Path,
+        archive_b: &Path,
+    ) -> Result<ArchiveDiffReport, CoreError> {
         let entries_a = Self::list(archive_a)?;
         let entries_b = Self::list(archive_b)?;
 
         let mut map_a = std::collections::BTreeMap::new();
         for e in &entries_a {
             if !e.is_dir {
-                let norm = e.name.replace('\\', "/").trim_start_matches('/').to_string();
+                let norm = e
+                    .name
+                    .replace('\\', "/")
+                    .trim_start_matches('/')
+                    .to_string();
                 map_a.insert(norm, e.clone());
             }
         }
@@ -2381,7 +3072,11 @@ impl UruEngine {
         let mut map_b = std::collections::BTreeMap::new();
         for e in &entries_b {
             if !e.is_dir {
-                let norm = e.name.replace('\\', "/").trim_start_matches('/').to_string();
+                let norm = e
+                    .name
+                    .replace('\\', "/")
+                    .trim_start_matches('/')
+                    .to_string();
                 map_b.insert(norm, e.clone());
             }
         }
@@ -2425,7 +3120,8 @@ impl UruEngine {
                         name: name.clone(),
                         size_a: entry_a.uncompressed_size,
                         size_b: entry_b.uncompressed_size,
-                        size_delta: entry_b.uncompressed_size as i64 - entry_a.uncompressed_size as i64,
+                        size_delta: entry_b.uncompressed_size as i64
+                            - entry_a.uncompressed_size as i64,
                         puid_a: entry_a.puid.clone(),
                         puid_b: entry_b.puid.clone(),
                         is_format_migration: is_migration,
@@ -2542,12 +3238,8 @@ mod tests {
         std::fs::write(&src_file, b"Hello URU systems archiver!").unwrap();
 
         let archive_path = temp_dir.join("test.zip");
-        let hash = UruEngine::create(
-            &archive_path,
-            &[src_file.clone()],
-            ArchiveFormat::Zip,
-            6,
-        ).unwrap();
+        let hash =
+            UruEngine::create(&archive_path, &[src_file.clone()], ArchiveFormat::Zip, 6).unwrap();
         assert_eq!(hash.blake3.len(), 64);
 
         // List
@@ -2557,9 +3249,13 @@ mod tests {
 
         // Extract
         let extract_dir = temp_dir.join("extracted");
-        let report = UruEngine::extract(&archive_path, &extract_dir, &ExtractionPolicy::default()).unwrap();
+        let report =
+            UruEngine::extract(&archive_path, &extract_dir, &ExtractionPolicy::default()).unwrap();
         assert_eq!(report.files_extracted, 1);
-        assert_eq!(std::fs::read(extract_dir.join("sample.txt")).unwrap(), b"Hello URU systems archiver!");
+        assert_eq!(
+            std::fs::read(extract_dir.join("sample.txt")).unwrap(),
+            b"Hello URU systems archiver!"
+        );
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
@@ -2574,12 +3270,7 @@ mod tests {
         std::fs::write(&src_file, b"# Standalone SFX payload test").unwrap();
 
         let archive_path = temp_dir.join("archive.zip");
-        UruEngine::create(
-            &archive_path,
-            &[src_file.clone()],
-            ArchiveFormat::Zip,
-            6,
-        ).unwrap();
+        UruEngine::create(&archive_path, &[src_file.clone()], ArchiveFormat::Zip, 6).unwrap();
 
         let sfx_path = temp_dir.join("installer.exe");
         let total_size = UruEngine::convert_to_sfx(&archive_path, &sfx_path).unwrap();
@@ -2598,12 +3289,7 @@ mod tests {
 
         // Also verify ZUR format conversion and detection
         let zur_archive_path = temp_dir.join("archive.zur");
-        UruEngine::create(
-            &zur_archive_path,
-            &[src_file],
-            ArchiveFormat::Zur,
-            3,
-        ).unwrap();
+        UruEngine::create(&zur_archive_path, &[src_file], ArchiveFormat::Zur, 3).unwrap();
 
         let zur_sfx_path = temp_dir.join("installer_zur.exe");
         let zur_total_size = UruEngine::convert_to_sfx(&zur_archive_path, &zur_sfx_path).unwrap();
@@ -2645,19 +3331,15 @@ mod tests {
         std::fs::write(&tensor_file, &raw_data).unwrap();
 
         let archive_path = temp_dir.join("model.zur");
-        UruEngine::create(
-            &archive_path,
-            &[tensor_file.clone()],
-            ArchiveFormat::Zur,
-            3,
-        ).unwrap();
+        UruEngine::create(&archive_path, &[tensor_file.clone()], ArchiveFormat::Zur, 3).unwrap();
 
         assert!(archive_path.exists());
         let meta = archive_path.metadata().unwrap();
         assert!(meta.len() < raw_data.len() as u64);
 
         let extract_dir = temp_dir.join("extracted");
-        let report = UruEngine::extract(&archive_path, &extract_dir, &ExtractionPolicy::default()).unwrap();
+        let report =
+            UruEngine::extract(&archive_path, &extract_dir, &ExtractionPolicy::default()).unwrap();
         assert_eq!(report.files_extracted, 1);
 
         let extracted_file = extract_dir.join("model.safetensors");
@@ -2679,7 +3361,13 @@ mod tests {
         std::fs::write(&malicious_pdf, raw_pdf).unwrap();
 
         let archive_path = temp_dir.join("documents.zur");
-        UruEngine::create(&archive_path, &[malicious_pdf.clone()], ArchiveFormat::Zur, 3).unwrap();
+        UruEngine::create(
+            &archive_path,
+            &[malicious_pdf.clone()],
+            ArchiveFormat::Zur,
+            3,
+        )
+        .unwrap();
 
         let extract_dir = temp_dir.join("clean_out");
         let mut policy = ExtractionPolicy::default();
@@ -2704,7 +3392,11 @@ mod tests {
         std::fs::create_dir_all(&temp_dir).unwrap();
 
         let src_file1 = temp_dir.join("payload.txt");
-        std::fs::write(&src_file1, b"LZMA2 compressed high-efficiency test payload.").unwrap();
+        std::fs::write(
+            &src_file1,
+            b"LZMA2 compressed high-efficiency test payload.",
+        )
+        .unwrap();
 
         let src_file2 = temp_dir.join("data.bin");
         std::fs::write(&src_file2, vec![0x42u8; 4096]).unwrap();
@@ -2715,7 +3407,8 @@ mod tests {
             &[src_file1.clone(), src_file2.clone()],
             ArchiveFormat::SevenZip,
             5,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(hash.blake3.len(), 64);
         assert!(archive_path.exists());
 
@@ -2730,15 +3423,26 @@ mod tests {
         assert!(test_rep.errors.is_empty());
 
         // Test in-memory QuickLook entry read
-        let preview_bytes = UruEngine::read_entry_bytes(&archive_path, "payload.txt", 1024).unwrap();
-        assert_eq!(preview_bytes, b"LZMA2 compressed high-efficiency test payload.");
+        let preview_bytes =
+            UruEngine::read_entry_bytes(&archive_path, "payload.txt", 1024).unwrap();
+        assert_eq!(
+            preview_bytes,
+            b"LZMA2 compressed high-efficiency test payload."
+        );
 
         // Extract
         let extract_dir = temp_dir.join("extracted_7z");
-        let report = UruEngine::extract(&archive_path, &extract_dir, &ExtractionPolicy::default()).unwrap();
+        let report =
+            UruEngine::extract(&archive_path, &extract_dir, &ExtractionPolicy::default()).unwrap();
         assert_eq!(report.files_extracted, 2);
-        assert_eq!(std::fs::read(extract_dir.join("payload.txt")).unwrap(), b"LZMA2 compressed high-efficiency test payload.");
-        assert_eq!(std::fs::read(extract_dir.join("data.bin")).unwrap().len(), 4096);
+        assert_eq!(
+            std::fs::read(extract_dir.join("payload.txt")).unwrap(),
+            b"LZMA2 compressed high-efficiency test payload."
+        );
+        assert_eq!(
+            std::fs::read(extract_dir.join("data.bin")).unwrap().len(),
+            4096
+        );
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
@@ -2763,7 +3467,8 @@ mod tests {
             None,
             None,
             None,
-        ).unwrap();
+        )
+        .unwrap();
         assert!(archive_path.exists());
 
         // In-memory test with correct password
@@ -2777,7 +3482,8 @@ mod tests {
             "secret.txt",
             1024,
             Some("SecretMasterKey99!"),
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(preview_bytes, b"Highly confidential LZMA2+AES256 content!");
 
         // Extract with password
@@ -2789,16 +3495,21 @@ mod tests {
             Some("SecretMasterKey99!"),
             None,
             None,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(report.files_extracted, 1);
-        assert_eq!(std::fs::read(extract_dir.join("secret.txt")).unwrap(), b"Highly confidential LZMA2+AES256 content!");
+        assert_eq!(
+            std::fs::read(extract_dir.join("secret.txt")).unwrap(),
+            b"Highly confidential LZMA2+AES256 content!"
+        );
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_rar_creation_prohibited_by_license() {
-        let temp_dir = std::env::temp_dir().join(format!("uru_test_rar_prohibit_{}", std::process::id()));
+        let temp_dir =
+            std::env::temp_dir().join(format!("uru_test_rar_prohibit_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&temp_dir);
         std::fs::create_dir_all(&temp_dir).unwrap();
 
@@ -2816,7 +3527,8 @@ mod tests {
 
     #[test]
     fn test_executable_prefilter_arch_detection_and_bit_exact_extraction() {
-        let temp_dir = std::env::temp_dir().join(format!("uru_test_prefilter_{}", std::process::id()));
+        let temp_dir =
+            std::env::temp_dir().join(format!("uru_test_prefilter_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&temp_dir);
         std::fs::create_dir_all(&temp_dir).unwrap();
 
@@ -2827,7 +3539,7 @@ mod tests {
         binary_data[4] = 2; // 64-bit ELF
         binary_data[5] = 1; // Little-endian
         binary_data[6] = 1; // Version
-        // e_machine: x86_64 = 62 (0x003E) at offset 18
+                            // e_machine: x86_64 = 62 (0x003E) at offset 18
         binary_data[18] = 62;
         binary_data[19] = 0;
 
@@ -2851,24 +3563,27 @@ mod tests {
             &[src_binary_path.clone()],
             ArchiveFormat::Zur,
             3,
-        ).unwrap();
+        )
+        .unwrap();
         assert!(!hash.blake3.is_empty());
 
         // 3. Inspect archive entries to verify "filter.arch" attribute was attached
         let zur_file = File::open(&archive_path).unwrap();
         let reader = zur_core::ZurReader::open(zur_file).unwrap();
-        let entry = reader.find_by_path("application.elf").expect("Entry must exist");
+        let entry = reader
+            .find_by_path("application.elf")
+            .expect("Entry must exist");
         let filter_arch_attr = entry.attributes.iter().find(|(k, _)| k == "filter.arch");
-        assert!(filter_arch_attr.is_some(), "filter.arch attribute must be present");
+        assert!(
+            filter_arch_attr.is_some(),
+            "filter.arch attribute must be present"
+        );
         assert_eq!(filter_arch_attr.unwrap().1, b"x86_64".to_vec());
 
         // 4. Extract archive and verify 100% bit-exact restoration
         let extract_dir = temp_dir.join("extracted_app");
-        let report = UruEngine::extract(
-            &archive_path,
-            &extract_dir,
-            &ExtractionPolicy::default(),
-        ).unwrap();
+        let report =
+            UruEngine::extract(&archive_path, &extract_dir, &ExtractionPolicy::default()).unwrap();
         assert_eq!(report.files_extracted, 1);
 
         let extracted_data = std::fs::read(extract_dir.join("application.elf")).unwrap();
@@ -2907,6 +3622,115 @@ mod tests {
         };
         assert_eq!(throttled_gov.dispatch_compression_level(19), 3);
     }
+
+    #[test]
+    fn test_cruft_pruning_and_slim_archive() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let project_dir = temp_dir.path().join("demo_project");
+        std::fs::create_dir_all(project_dir.join("src")).unwrap();
+        std::fs::create_dir_all(project_dir.join("target/debug")).unwrap();
+        std::fs::create_dir_all(project_dir.join("node_modules/lodash")).unwrap();
+
+        // 1. Create real project files
+        std::fs::write(
+            project_dir.join("src/main.rs"),
+            b"fn main() { println!(\"Hello World\"); }",
+        )
+        .unwrap();
+        std::fs::write(
+            project_dir.join("Cargo.toml"),
+            b"[package]\nname = \"demo\"\nversion = \"0.1.0\"",
+        )
+        .unwrap();
+        std::fs::write(project_dir.join("package.json"), b"{\"name\": \"demo\"}").unwrap();
+
+        // 2. Create cruft files
+        std::fs::write(project_dir.join("target/debug/build.bin"), vec![0xAA; 1024]).unwrap();
+        std::fs::write(
+            project_dir.join("node_modules/lodash/index.js"),
+            b"module.exports = {};",
+        )
+        .unwrap();
+        std::fs::write(project_dir.join(".DS_Store"), b"\x00\x00\x00\x01Bud1").unwrap();
+        std::fs::write(project_dir.join("src/main.rs.swp"), b"VIM SWAP").unwrap();
+
+        // 3. Scan with CruftScanner
+        let report = CruftScanner::scan_sources(&[project_dir.clone()], None);
+        assert!(!report.is_empty(), "Cruft scanner must detect cruft files");
+        assert!(report.total_bytes_pruned > 1024);
+
+        // 4. Archive with clean / pruned paths
+        let pruned_set: std::collections::HashSet<PathBuf> =
+            report.candidates.iter().map(|c| c.path.clone()).collect();
+        let archive_clean = temp_dir.path().join("clean.zur");
+        UruEngine::create_with_brand_and_pq_and_clean(
+            &archive_clean,
+            &[project_dir.clone()],
+            ArchiveFormat::Zur,
+            6,
+            0,
+            None,
+            None,
+            None,
+            None,
+            None,
+            false,
+            Some(&pruned_set),
+        )
+        .unwrap();
+
+        // 5. Verify local files on disk were NEVER deleted or modified (non-destructive guarantee)
+        assert!(
+            project_dir.join("target/debug/build.bin").exists(),
+            "Local target must remain untouched"
+        );
+        assert!(
+            project_dir.join("node_modules/lodash/index.js").exists(),
+            "Local node_modules must remain untouched"
+        );
+        assert!(
+            project_dir.join(".DS_Store").exists(),
+            "Local .DS_Store must remain untouched"
+        );
+
+        // 6. Extract clean archive and verify cruft is absent
+        let extract_dest = temp_dir.path().join("extracted_clean");
+        UruEngine::extract(&archive_clean, &extract_dest, &ExtractionPolicy::default()).unwrap();
+        assert!(extract_dest.join("demo_project/src/main.rs").exists());
+        assert!(extract_dest.join("demo_project/Cargo.toml").exists());
+        assert!(
+            !extract_dest.join("demo_project/target").exists(),
+            "target/ must be omitted"
+        );
+        assert!(
+            !extract_dest.join("demo_project/node_modules").exists(),
+            "node_modules/ must be omitted"
+        );
+        assert!(
+            !extract_dest.join("demo_project/.DS_Store").exists(),
+            ".DS_Store must be omitted"
+        );
+
+        // 7. Test uru slim on an existing unpruned archive
+        let archive_dirty = temp_dir.path().join("dirty.zur");
+        UruEngine::create(
+            &archive_dirty,
+            &[project_dir.clone()],
+            ArchiveFormat::Zur,
+            6,
+        )
+        .unwrap();
+
+        let archive_slim = temp_dir.path().join("slim.zur");
+        let slim_report = UruEngine::slim_zur_archive(&archive_dirty, &archive_slim, None).unwrap();
+        assert!(
+            !slim_report.is_empty(),
+            "Slimming must identify and omit cruft entries"
+        );
+
+        let extract_slim = temp_dir.path().join("extracted_slim");
+        UruEngine::extract(&archive_slim, &extract_slim, &ExtractionPolicy::default()).unwrap();
+        assert!(extract_slim.join("demo_project/src/main.rs").exists());
+        assert!(!extract_slim.join("demo_project/target").exists());
+    }
 }
-
-

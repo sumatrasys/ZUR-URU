@@ -126,7 +126,9 @@ pub fn bitshuffle_encode(data: &[u8], elem_size: usize) -> Result<Vec<u8>, Codec
 /// Decodes bit-level bitshuffle transposed planes back into exact original tensor bytes
 pub fn bitshuffle_decode(data: &[u8], original_len: usize) -> Result<Vec<u8>, CodecError> {
     if data.len() < 10 {
-        return Err(CodecError::CorruptData("Bitshuffle stream too short for header".to_string()));
+        return Err(CodecError::CorruptData(
+            "Bitshuffle stream too short for header".to_string(),
+        ));
     }
 
     if data[0] != BITSHUFFLE_MAGIC {
@@ -160,7 +162,9 @@ pub fn bitshuffle_decode(data: &[u8], original_len: usize) -> Result<Vec<u8>, Co
     let planes_len = num_planes * n_groups;
 
     if data.len() < 10 + planes_len {
-        return Err(CodecError::CorruptData("Bitshuffle payload smaller than required planes".to_string()));
+        return Err(CodecError::CorruptData(
+            "Bitshuffle payload smaller than required planes".to_string(),
+        ));
     }
 
     let planes = &data[10..10 + planes_len];
@@ -190,9 +194,12 @@ pub fn bitshuffle_decode(data: &[u8], original_len: usize) -> Result<Vec<u8>, Co
 
     if trailing_len > 0 {
         if trailing_source.len() < trailing_len {
-            return Err(CodecError::CorruptData("Corrupt bitshuffle trailing bytes".to_string()));
+            return Err(CodecError::CorruptData(
+                "Corrupt bitshuffle trailing bytes".to_string(),
+            ));
         }
-        out[shuffled_bytes..shuffled_bytes + trailing_len].copy_from_slice(&trailing_source[..trailing_len]);
+        out[shuffled_bytes..shuffled_bytes + trailing_len]
+            .copy_from_slice(&trailing_source[..trailing_len]);
     }
 
     Ok(out)

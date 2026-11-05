@@ -1,8 +1,8 @@
 // Project Architect: Saleesh (https://github.com/saleesh4u)
 // Contact: https://github.com/saleesh4u
 
-use serde::{Deserialize, Serialize};
 use crate::model::{ComplianceTag, IdentificationResult};
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ComplianceAlert {
@@ -104,7 +104,8 @@ impl ComplianceAuditor {
             });
         }
 
-        let is_compliant = hipaa_files.is_empty() && crypto_files.is_empty() && cloaked_files.is_empty();
+        let is_compliant =
+            hipaa_files.is_empty() && crypto_files.is_empty() && cloaked_files.is_empty();
 
         ComplianceReport {
             total_files_scanned: total,

@@ -22,7 +22,10 @@ impl SimpleRng {
     }
 
     fn next_u32(&mut self) -> u32 {
-        self.state = self.state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.state = self
+            .state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (self.state >> 32) as u32
     }
 
@@ -62,7 +65,9 @@ fn test_fuzz_zur_reader_mutated_valid_archive() {
     {
         let mut writer = ZurWriter::new(&mut base_buf).unwrap();
         let mut f_data = Cursor::new(b"Authentic valid payload text for fuzz test base!");
-        writer.add_file(0, "test.txt", 0o644, 0, &mut f_data).unwrap();
+        writer
+            .add_file(0, "test.txt", 0o644, 0, &mut f_data)
+            .unwrap();
         writer.finalize().unwrap();
     }
     let valid_bytes = base_buf.into_inner();

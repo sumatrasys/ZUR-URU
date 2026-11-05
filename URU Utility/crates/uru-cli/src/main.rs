@@ -5,7 +5,9 @@ use clap::{Parser, Subcommand};
 use std::io::Read;
 use std::path::PathBuf;
 use std::time::Instant;
-use uru_core::{ArchiveFormat, ExtractionPolicy, HardwareTopology, UruEngine, UruSealer, WorkloadProfile};
+use uru_core::{
+    ArchiveFormat, ExtractionPolicy, HardwareTopology, UruEngine, UruSealer, WorkloadProfile,
+};
 
 use uru_core::cockpit::{self, calculate_shannon_entropy, render_entropy_blocks};
 
@@ -134,6 +136,14 @@ enum Commands {
         /// Pre-flight security scan: intercept and reject accidental inclusion of private keys or cloud credentials
         #[arg(long = "check-secrets", default_value = "false")]
         check_secrets: bool,
+
+        /// Intelligent semantic cruft pruning: omit virtual environments, build caches, and OS residue
+        #[arg(long = "clean", default_value = "false")]
+        clean: bool,
+
+        /// Automatically approve semantic cruft pruning without interactive confirmation
+        #[arg(short = 'y', long = "yes", default_value = "false")]
+        yes: bool,
     },
 
     /// Data Loss Prevention (DLP): scan directory or file for leaked credentials, tokens, or private keys
@@ -524,6 +534,21 @@ enum Commands {
         #[arg(long = "cols", default_value = "80")]
         cols: usize,
     },
+
+    /// Intelligent Semantic Cruft Pruning: shrink an existing archive by removing junk/cached files
+    #[command(name = "slim")]
+    Slim {
+        /// Input archive to prune (.zur)
+        input: PathBuf,
+
+        /// Output pruned archive (defaults to <name>_slim.zur)
+        #[arg(short = 'o', long = "out")]
+        output: Option<PathBuf>,
+
+        /// Automatically approve pruning without interactive confirmation
+        #[arg(short = 'y', long = "yes", default_value = "false")]
+        yes: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -608,7 +633,9 @@ fn main() -> anyhow::Result<()> {
             println!("  bench          Run hardware saturation and memory bandwidth benchmark");
             println!("  probe          Probe CPU cores, vector SIMD, and RAM topology");
             println!("  donate         Support open-source development of URU (GitHub Sponsors)\n");
-            println!("❤️  Support Open-Source Development: https://github.com/sponsors/saleesh4u\n");
+            println!(
+                "❤️  Support Open-Source Development: https://github.com/sponsors/saleesh4u\n"
+            );
             println!("Run 'uru --help' for all available commands and flags.");
             return Ok(());
         }
@@ -630,7 +657,10 @@ fn main() -> anyhow::Result<()> {
             #[cfg(target_os = "windows")]
             {
                 let _ = std::process::Command::new("rundll32")
-                    .args(&["url.dll,FileProtocolHandler", "https://github.com/sponsors/saleesh4u"])
+                    .args(&[
+                        "url.dll,FileProtocolHandler",
+                        "https://github.com/sponsors/saleesh4u",
+                    ])
                     .status();
             }
             #[cfg(target_os = "linux")]
@@ -691,10 +721,14 @@ fn main() -> anyhow::Result<()> {
             }
 
             let governor = max_memory.as_deref().map(|m| {
-                let bytes = uru_core::MemoryGovernor::parse_size(m).expect("Invalid --max-memory string");
-                let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+                let bytes =
+                    uru_core::MemoryGovernor::parse_size(m).expect("Invalid --max-memory string");
+                let cores = std::thread::available_parallelism()
+                    .map(|n| n.get())
+                    .unwrap_or(4);
                 let gov = uru_core::MemoryGovernor::new(bytes, cores);
-                println!("🧠 Memory Governor: Ceiling {} MB | Dict {} MB | Workers: {}",
+                println!(
+                    "🧠 Memory Governor: Ceiling {} MB | Dict {} MB | Workers: {}",
                     gov.max_memory_bytes / (1024 * 1024),
                     gov.codec_dict_bytes / (1024 * 1024),
                     gov.rayon_worker_threads
@@ -722,7 +756,11 @@ fn main() -> anyhow::Result<()> {
                 println!("🛡 [URU CDR] Content Disarm & Reconstruction active: sanitizing documents on-the-fly");
             }
 
-            println!("⚓ [URU] Extracting '{}' -> '{}'...", archive.display(), dest.display());
+            println!(
+                "⚓ [URU] Extracting '{}' -> '{}'...",
+                archive.display(),
+                dest.display()
+            );
             let start = Instant::now();
             let report = UruEngine::extract_with_options(
                 &archive,
@@ -734,7 +772,8 @@ fn main() -> anyhow::Result<()> {
             )?;
             let elapsed = start.elapsed();
 
-            println!("✔ Successfully extracted {} files ({:.2} MB) in {:.3}s",
+            println!(
+                "✔ Successfully extracted {} files ({:.2} MB) in {:.3}s",
                 report.files_extracted,
                 report.bytes_extracted as f64 / (1024.0 * 1024.0),
                 elapsed.as_secs_f64()
@@ -750,7 +789,10 @@ fn main() -> anyhow::Result<()> {
             ]);
 
             if !report.skipped_hazards.is_empty() {
-                println!("\n⚠ Neutralized {} hazardous / malformed entries:", report.skipped_hazards.len());
+                println!(
+                    "\n⚠ Neutralized {} hazardous / malformed entries:",
+                    report.skipped_hazards.len()
+                );
                 for h in report.skipped_hazards {
                     println!("  [BLOCKED] {}", h);
                 }
@@ -774,11 +816,75 @@ fn main() -> anyhow::Result<()> {
             mime,
             meta,
             check_secrets,
+            clean,
+            yes,
         } => {
             if sources.is_empty() {
-                eprintln!("Error: Please provide at least one source file or directory to archive.");
+                eprintln!(
+                    "Error: Please provide at least one source file or directory to archive."
+                );
                 std::process::exit(1);
             }
+
+            let pruned_paths = if clean {
+                println!("🔍 [Cruft Scanner] Evaluating sources for cached/regenerable dependencies and residue...");
+                let report = uru_core::CruftScanner::scan_sources(&sources, None);
+                if report.is_empty() {
+                    println!("✨ [Cruft Scanner] Workspace is clean: 0 cruft files identified.");
+                    None
+                } else {
+                    println!("\n🧹 [Cruft Scanner] Identified disposable / regenerable cruft:");
+                    for (tier, count, bytes) in report.summary_by_tier() {
+                        println!(
+                            "   • {:<32} {:>5} items ({:>6.2} MB)",
+                            tier.description(),
+                            count,
+                            bytes as f64 / (1024.0 * 1024.0)
+                        );
+                    }
+                    println!(
+                        "   Total Reclaimable: {:.2} MB across {} files / directories.\n",
+                        report.total_bytes_pruned as f64 / (1024.0 * 1024.0),
+                        report.total_files_pruned + report.total_dirs_pruned
+                    );
+                    println!("⚠️  WARNING - AT YOUR OWN RISK:");
+                    println!("   Cruft pruning will omit these cached and generated files from the archive.");
+                    println!("   Your original files on disk will NEVER be modified or deleted.");
+                    println!(
+                        "   Omitted dependencies can be reinstalled later via npm/cargo/pip.\n"
+                    );
+
+                    let proceed = if yes {
+                        true
+                    } else {
+                        print!("Proceed with omitting these files from the archive? [y/N]: ");
+                        use std::io::Write;
+                        let _ = std::io::stdout().flush();
+                        let mut line = String::new();
+                        if std::io::stdin().read_line(&mut line).is_ok() {
+                            line.trim().eq_ignore_ascii_case("y")
+                                || line.trim().eq_ignore_ascii_case("yes")
+                        } else {
+                            false
+                        }
+                    };
+
+                    if proceed {
+                        println!(
+                            "✔ Cruft pruning confirmed. Omitting {} items from archive stream.\n",
+                            report.candidates.len()
+                        );
+                        let set: std::collections::HashSet<PathBuf> =
+                            report.candidates.iter().map(|c| c.path.clone()).collect();
+                        Some(set)
+                    } else {
+                        println!("ℹ Cruft pruning skipped by user. Archiving all files without pruning.\n");
+                        None
+                    }
+                }
+            } else {
+                None
+            };
 
             if check_secrets {
                 println!("🛡 [URU DLP] Running pre-flight credential and secret scan...");
@@ -795,7 +901,13 @@ fn main() -> anyhow::Result<()> {
                             if let Ok(findings) = uru_policy::DlpScanner::scan_file(p) {
                                 for f in findings {
                                     *leaks += 1;
-                                    eprintln!("  ⚠️  [EXPOSED SECRET] {}: Line {} -> {} ({})", p.display(), f.line_number, f.kind, f.masked_snippet);
+                                    eprintln!(
+                                        "  ⚠️  [EXPOSED SECRET] {}: Line {} -> {} ({})",
+                                        p.display(),
+                                        f.line_number,
+                                        f.kind,
+                                        f.masked_snippet
+                                    );
                                 }
                             }
                         }
@@ -811,7 +923,10 @@ fn main() -> anyhow::Result<()> {
                 }
             }
 
-            let workload_profile = if ultra_dense || profile.to_lowercase() == "ultra-dense" || profile.to_lowercase() == "cold" {
+            let workload_profile = if ultra_dense
+                || profile.to_lowercase() == "ultra-dense"
+                || profile.to_lowercase() == "cold"
+            {
                 WorkloadProfile::UltraDense
             } else if profile.to_lowercase() == "fast" || profile.to_lowercase() == "nvme" {
                 WorkloadProfile::Fast
@@ -828,26 +943,29 @@ fn main() -> anyhow::Result<()> {
                 }
             };
 
-            let app_identity = if brand.is_some() || ext.is_some() || mime.is_some() || !meta.is_empty() {
-                let chosen_brand = brand.unwrap_or_else(|| "zur.generic".to_string());
-                let chosen_ext = ext.unwrap_or_else(|| {
-                    archive.extension()
-                        .and_then(|e| e.to_str())
-                        .unwrap_or("zur")
-                        .to_string()
-                });
-                let chosen_mime = mime.unwrap_or_else(|| format!("application/x-{}", chosen_ext));
-                Some(uru_core::AppIdentityRecord {
-                    brand: chosen_brand,
-                    version: [0, 1, 0],
-                    preferred_extension: chosen_ext,
-                    mime_type: chosen_mime,
-                    schema_hash: [0u8; 32],
-                    metadata: meta,
-                })
-            } else {
-                None
-            };
+            let app_identity =
+                if brand.is_some() || ext.is_some() || mime.is_some() || !meta.is_empty() {
+                    let chosen_brand = brand.unwrap_or_else(|| "zur.generic".to_string());
+                    let chosen_ext = ext.unwrap_or_else(|| {
+                        archive
+                            .extension()
+                            .and_then(|e| e.to_str())
+                            .unwrap_or("zur")
+                            .to_string()
+                    });
+                    let chosen_mime =
+                        mime.unwrap_or_else(|| format!("application/x-{}", chosen_ext));
+                    Some(uru_core::AppIdentityRecord {
+                        brand: chosen_brand,
+                        version: [0, 1, 0],
+                        preferred_extension: chosen_ext,
+                        mime_type: chosen_mime,
+                        schema_hash: [0u8; 32],
+                        metadata: meta,
+                    })
+                } else {
+                    None
+                };
 
             let format = if app_identity.is_some() {
                 ArchiveFormat::Zur
@@ -882,10 +1000,14 @@ fn main() -> anyhow::Result<()> {
             };
 
             let governor = max_memory.as_deref().map(|m| {
-                let bytes = uru_core::MemoryGovernor::parse_size(m).expect("Invalid --max-memory string");
-                let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+                let bytes =
+                    uru_core::MemoryGovernor::parse_size(m).expect("Invalid --max-memory string");
+                let cores = std::thread::available_parallelism()
+                    .map(|n| n.get())
+                    .unwrap_or(4);
                 let gov = uru_core::MemoryGovernor::new(bytes, cores);
-                println!("🧠 Memory Governor: Ceiling {} MB | Dict {} MB | Workers: {}",
+                println!(
+                    "🧠 Memory Governor: Ceiling {} MB | Dict {} MB | Workers: {}",
                     gov.max_memory_bytes / (1024 * 1024),
                     gov.codec_dict_bytes / (1024 * 1024),
                     gov.rayon_worker_threads
@@ -904,19 +1026,31 @@ fn main() -> anyhow::Result<()> {
             };
 
             let signing_key_bytes = if let Some(key_path) = sign_key {
-                let raw = std::fs::read(&key_path)
-                    .map_err(|e| anyhow::anyhow!("Failed to read private key from '{}': {}", key_path.display(), e))?;
+                let raw = std::fs::read(&key_path).map_err(|e| {
+                    anyhow::anyhow!(
+                        "Failed to read private key from '{}': {}",
+                        key_path.display(),
+                        e
+                    )
+                })?;
                 if raw.len() == 32 {
                     let mut arr = [0u8; 32];
                     arr.copy_from_slice(&raw);
                     Some(arr)
                 } else if raw.len() >= 64 {
                     let s = String::from_utf8_lossy(&raw);
-                    let arr = decode_hex_32(&s)
-                        .ok_or_else(|| anyhow::anyhow!("Private key file must contain 32 raw bytes or 64 hex characters"))?;
+                    let arr = decode_hex_32(&s).ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "Private key file must contain 32 raw bytes or 64 hex characters"
+                        )
+                    })?;
                     Some(arr)
                 } else {
-                    anyhow::bail!("Private key file '{}' has invalid length ({})", key_path.display(), raw.len());
+                    anyhow::bail!(
+                        "Private key file '{}' has invalid length ({})",
+                        key_path.display(),
+                        raw.len()
+                    );
                 }
             } else {
                 None
@@ -928,7 +1062,8 @@ fn main() -> anyhow::Result<()> {
             }
             if password.is_some() {
                 if post_quantum {
-                    features.push("Argon2id + ML-KEM-768 + X25519 Post-Quantum Encrypted".to_string());
+                    features
+                        .push("Argon2id + ML-KEM-768 + X25519 Post-Quantum Encrypted".to_string());
                 } else {
                     features.push("Argon2id + XChaCha20-Poly1305 Encrypted".to_string());
                 }
@@ -940,7 +1075,10 @@ fn main() -> anyhow::Result<()> {
             }
 
             if let Some(ref id) = app_identity {
-                features.push(format!("Brand: '{}', Ext: '.{}'", id.brand, id.preferred_extension));
+                features.push(format!(
+                    "Brand: '{}', Ext: '.{}'",
+                    id.brand, id.preferred_extension
+                ));
             }
 
             let features_desc = if !features.is_empty() {
@@ -949,10 +1087,16 @@ fn main() -> anyhow::Result<()> {
                 String::new()
             };
 
-            println!("⚓ [URU] Creating archive '{}' (Format: {:?}, Profile: {:?}, Level: {}{})...",
-                archive.display(), format, workload_profile, effective_level, features_desc);
+            println!(
+                "⚓ [URU] Creating archive '{}' (Format: {:?}, Profile: {:?}, Level: {}{})...",
+                archive.display(),
+                format,
+                workload_profile,
+                effective_level,
+                features_desc
+            );
             let start = Instant::now();
-            let hash = UruEngine::create_with_brand_and_pq(
+            let hash = UruEngine::create_with_brand_and_pq_and_clean(
                 &archive,
                 &sources,
                 format,
@@ -964,11 +1108,13 @@ fn main() -> anyhow::Result<()> {
                 signing_key_bytes.as_ref(),
                 app_identity,
                 post_quantum,
+                pruned_paths.as_ref(),
             )?;
             let elapsed = start.elapsed();
 
             let out_size = std::fs::metadata(&archive)?.len();
-            println!("✔ Successfully created archive in {:.3}s ({:.2} MB)",
+            println!(
+                "✔ Successfully created archive in {:.3}s ({:.2} MB)",
                 elapsed.as_secs_f64(),
                 out_size as f64 / (1024.0 * 1024.0)
             );
@@ -979,7 +1125,8 @@ fn main() -> anyhow::Result<()> {
             if sfx {
                 let sfx_path = archive.with_extension("exe");
                 let sfx_size = UruEngine::convert_to_sfx(&archive, &sfx_path)?;
-                println!("✔ Created Self-Extracting Executable (SFX): '{}' ({:.2} MB)",
+                println!(
+                    "✔ Created Self-Extracting Executable (SFX): '{}' ({:.2} MB)",
                     sfx_path.display(),
                     sfx_size as f64 / (1024.0 * 1024.0)
                 );
@@ -1011,20 +1158,31 @@ fn main() -> anyhow::Result<()> {
                 }
             } else {
                 if let Some(id) = app_identity {
-                    println!("🏷 Brand Identity: {} v{}.{}.{} [Extension: .{}] (MIME: {})",
-                        id.brand, id.version[0], id.version[1], id.version[2], id.preferred_extension, id.mime_type
+                    println!(
+                        "🏷 Brand Identity: {} v{}.{}.{} [Extension: .{}] (MIME: {})",
+                        id.brand,
+                        id.version[0],
+                        id.version[1],
+                        id.version[2],
+                        id.preferred_extension,
+                        id.mime_type
                     );
                     if !id.metadata.is_empty() {
                         print!("  Metadata: ");
                         for (i, (k, v)) in id.metadata.iter().enumerate() {
-                            if i > 0 { print!(", "); }
+                            if i > 0 {
+                                print!(", ");
+                            }
                             print!("{}={}", k, v);
                         }
                         println!();
                     }
                     println!();
                 }
-                println!("{:<12} {:<10} {:<12} {}", "Length", "Type", "Attributes", "Name");
+                println!(
+                    "{:<12} {:<10} {:<12} {}",
+                    "Length", "Type", "Attributes", "Name"
+                );
                 println!("{:-<12} {:-<10} {:-<12} {:-<40}", "", "", "", "");
                 for e in entries {
                     let kind = if e.is_dir { "DIR" } else { "FILE" };
@@ -1033,25 +1191,31 @@ fn main() -> anyhow::Result<()> {
                     } else {
                         format!("{} attrs", e.attributes.len())
                     };
-                    println!("{:<12} {:<10} {:<12} {}", e.uncompressed_size, kind, attr_summary, e.name);
+                    println!(
+                        "{:<12} {:<10} {:<12} {}",
+                        e.uncompressed_size, kind, attr_summary, e.name
+                    );
                 }
             }
         }
         Commands::Test { archive } => {
-            println!("⚓ [URU] Testing archive integrity for '{}'...", archive.display());
+            println!(
+                "⚓ [URU] Testing archive integrity for '{}'...",
+                archive.display()
+            );
             let temp_dest = std::env::temp_dir().join(format!("uru_test_{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&temp_dest);
             let policy = ExtractionPolicy::default();
             let start = Instant::now();
-            let report = UruEngine::extract(&archive, &temp_dest, &policy)
-                .map_err(|e| {
-                    let _ = std::fs::remove_dir_all(&temp_dest);
-                    e
-                })?;
+            let report = UruEngine::extract(&archive, &temp_dest, &policy).map_err(|e| {
+                let _ = std::fs::remove_dir_all(&temp_dest);
+                e
+            })?;
             let elapsed = start.elapsed();
             let _ = std::fs::remove_dir_all(&temp_dest);
 
-            println!("✔ Archive integrity verified: {} entries, {:.2} MB decompressed in {:.3}s",
+            println!(
+                "✔ Archive integrity verified: {} entries, {:.2} MB decompressed in {:.3}s",
                 report.files_extracted,
                 report.bytes_extracted as f64 / (1024.0 * 1024.0),
                 elapsed.as_secs_f64()
@@ -1061,7 +1225,10 @@ fn main() -> anyhow::Result<()> {
             println!("  └─ XXH64:   {}", report.hashes.xxh64);
 
             if !report.skipped_hazards.is_empty() {
-                println!("\n⚠ {} hazardous entries neutralized during test:", report.skipped_hazards.len());
+                println!(
+                    "\n⚠ {} hazardous entries neutralized during test:",
+                    report.skipped_hazards.len()
+                );
                 for h in &report.skipped_hazards {
                     println!("  [BLOCKED] {}", h);
                 }
@@ -1074,14 +1241,29 @@ fn main() -> anyhow::Result<()> {
             println!("║              URU SILICON TOPOLOGY PROBER                     ║");
             println!("╚══════════════════════════════════════════════════════════════╝");
             println!("  CPU Model:      {}", topo.cpu_model);
-            println!("  Architecture:   {} ({} Physical Cores, {} Logical Cores)", topo.arch, topo.physical_cores, topo.logical_cores);
+            println!(
+                "  Architecture:   {} ({} Physical Cores, {} Logical Cores)",
+                topo.arch, topo.physical_cores, topo.logical_cores
+            );
             println!("  OS Platform:    {}", topo.os);
-            println!("  RAM Topology:   {:.2} GB Total | {:.2} GB Available",
+            println!(
+                "  RAM Topology:   {:.2} GB Total | {:.2} GB Available",
                 topo.total_ram_bytes as f64 / (1024.0 * 1024.0 * 1024.0),
                 topo.available_ram_bytes as f64 / (1024.0 * 1024.0 * 1024.0)
             );
-            println!("  Vector / SIMD:  {}", if topo.simd_extensions.is_empty() { "Standard Baseline".to_string() } else { topo.simd_extensions.join(", ") });
-            println!("  GPU Detected:   {}", topo.gpu_detected.unwrap_or_else(|| "Integrated / None detected".to_string()));
+            println!(
+                "  Vector / SIMD:  {}",
+                if topo.simd_extensions.is_empty() {
+                    "Standard Baseline".to_string()
+                } else {
+                    topo.simd_extensions.join(", ")
+                }
+            );
+            println!(
+                "  GPU Detected:   {}",
+                topo.gpu_detected
+                    .unwrap_or_else(|| "Integrated / None detected".to_string())
+            );
 
             println!("\n[RECOMMENDED CAPABILITY PACKS (.npack)]");
             if topo.recommended_packs.is_empty() {
@@ -1115,12 +1297,24 @@ fn main() -> anyhow::Result<()> {
 
             let _ = std::fs::remove_dir_all(&temp_dest);
         }
-        Commands::Verify { archive, against, hash, signature, pubkey } => {
+        Commands::Verify {
+            archive,
+            against,
+            hash,
+            signature,
+            pubkey,
+        } => {
             if signature || pubkey.is_some() {
-                println!("⚓ [URU] Auditing Ed25519 cryptographic signature for '{}'...", archive.display());
+                println!(
+                    "⚓ [URU] Auditing Ed25519 cryptographic signature for '{}'...",
+                    archive.display()
+                );
                 let pubkey_bytes = if let Some(ref pk_hex) = pubkey {
-                    let arr = decode_hex_32(pk_hex)
-                        .ok_or_else(|| anyhow::anyhow!("Ed25519 public key must be exactly 64 hex characters (32 bytes)"))?;
+                    let arr = decode_hex_32(pk_hex).ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "Ed25519 public key must be exactly 64 hex characters (32 bytes)"
+                        )
+                    })?;
                     Some(arr)
                 } else {
                     None
@@ -1141,7 +1335,11 @@ fn main() -> anyhow::Result<()> {
                 }
             } else if let Some(git_ref) = against {
                 let clean_ref = git_ref.strip_prefix("git:").unwrap_or(&git_ref);
-                println!("⚓ [URU] Auditing archive '{}' against git:{}...", archive.display(), clean_ref);
+                println!(
+                    "⚓ [URU] Auditing archive '{}' against git:{}...",
+                    archive.display(),
+                    clean_ref
+                );
                 let current_dir = std::env::current_dir()?;
                 let report = UruEngine::verify_against_git(&archive, clean_ref, &current_dir)?;
 
@@ -1154,18 +1352,28 @@ fn main() -> anyhow::Result<()> {
                 println!("  Matching Files:       {}", report.matching_files.len());
 
                 if report.is_authentic {
-                    println!("\n  ✔ AUTHENTIC: 100% of archive files correspond to signed git tree.");
+                    println!(
+                        "\n  ✔ AUTHENTIC: 100% of archive files correspond to signed git tree."
+                    );
                     println!("    Zero uncommitted, injected, or modified files detected.");
                 } else {
-                    println!("\n  🚨 TAMPER / INJECTION ALERT! (CVE-2024-3094 style anomaly detected)");
-                    println!("  The following {} files exist in the archive but NOT in git tree:", report.injected_files.len());
+                    println!(
+                        "\n  🚨 TAMPER / INJECTION ALERT! (CVE-2024-3094 style anomaly detected)"
+                    );
+                    println!(
+                        "  The following {} files exist in the archive but NOT in git tree:",
+                        report.injected_files.len()
+                    );
                     for f in &report.injected_files {
                         println!("    [INJECTED / UNTRACKED] {}", f);
                     }
                 }
 
                 if !report.missing_files.is_empty() {
-                    println!("\n  ℹ Note: {} files in git were omitted from the archive:", report.missing_files.len());
+                    println!(
+                        "\n  ℹ Note: {} files in git were omitted from the archive:",
+                        report.missing_files.len()
+                    );
                     for f in report.missing_files.iter().take(10) {
                         println!("    [OMITTED] {}", f);
                     }
@@ -1175,20 +1383,28 @@ fn main() -> anyhow::Result<()> {
                 }
                 println!();
             } else if let Some(expected_hash) = hash {
-                println!("⚓ [URU] Verifying cryptographic hash for '{}'...", archive.display());
+                println!(
+                    "⚓ [URU] Verifying cryptographic hash for '{}'...",
+                    archive.display()
+                );
                 let file = std::fs::File::open(&archive)?;
                 let mut reader = std::io::BufReader::new(file);
                 let mut hash_tee = uru_crypto::SimdMultiHashTee::new();
                 let mut buf = [0u8; 65536];
                 loop {
                     let n = reader.read(&mut buf)?;
-                    if n == 0 { break; }
+                    if n == 0 {
+                        break;
+                    }
                     hash_tee.update(&buf[..n]);
                 }
                 let bundle = hash_tee.finalize();
 
                 if let Some(matched_algo) = bundle.verify_match(&expected_hash) {
-                    println!("✔ Integrity Verified: {} matches expected hash string!", matched_algo);
+                    println!(
+                        "✔ Integrity Verified: {} matches expected hash string!",
+                        matched_algo
+                    );
                     println!("  Digest: {}", expected_hash);
                 } else {
                     eprintln!("❌ INTEGRITY FAILURE: Expected hash '{}' did not match any computed stream digests!", expected_hash);
@@ -1204,17 +1420,30 @@ fn main() -> anyhow::Result<()> {
                     ("XXH64", &bundle.xxh64),
                 ]);
             } else {
-                println!("⚓ [URU] Verifying archive structure for '{}'...", archive.display());
+                println!(
+                    "⚓ [URU] Verifying archive structure for '{}'...",
+                    archive.display()
+                );
                 let list = UruEngine::list(&archive)?;
                 println!("✔ Valid archive containing {} entries.", list.len());
             }
         }
-        Commands::Mount { archive, mountpoint } => {
-            println!("⚓ [URU] Ghost-Mounting '{}' -> '{}'...", archive.display(), mountpoint.display());
+        Commands::Mount {
+            archive,
+            mountpoint,
+        } => {
+            println!(
+                "⚓ [URU] Ghost-Mounting '{}' -> '{}'...",
+                archive.display(),
+                mountpoint.display()
+            );
             std::fs::create_dir_all(&mountpoint)?;
             let vfs = uru_vfs::GhostArchiveVfs::new(&archive)?;
             println!("✔ VFS Inode Tree indexed: {} inodes", vfs.inodes.len());
-            println!("  Mounted read-only at '{}'. Press Ctrl+C to unmount.", mountpoint.display());
+            println!(
+                "  Mounted read-only at '{}'. Press Ctrl+C to unmount.",
+                mountpoint.display()
+            );
 
             #[cfg(target_os = "linux")]
             {
@@ -1227,7 +1456,9 @@ fn main() -> anyhow::Result<()> {
             }
             #[cfg(not(target_os = "linux"))]
             {
-                eprintln!("Notice: Ghost-Mount VFS is currently supported on Linux via kernel FUSE.");
+                eprintln!(
+                    "Notice: Ghost-Mount VFS is currently supported on Linux via kernel FUSE."
+                );
                 eprintln!("On Windows, browse and open archives directly in the URU GUI or extract via 'uru x'.");
                 return Ok(());
             }
@@ -1239,7 +1470,10 @@ fn main() -> anyhow::Result<()> {
             verify,
         } => {
             if verify {
-                println!("🛡 [URU] Verifying LtHash16_1024 homomorphic seal on '{}'...", target.display());
+                println!(
+                    "🛡 [URU] Verifying LtHash16_1024 homomorphic seal on '{}'...",
+                    target.display()
+                );
                 let file = std::fs::File::open(&target)?;
                 let reader = match uru_core::zur_core::ZurReader::open(file) {
                     Ok(r) => r,
@@ -1264,22 +1498,31 @@ fn main() -> anyhow::Result<()> {
                 return Ok(());
             }
 
-            println!("🛡 [URU] Sealing '{}' with {}% Reed-Solomon redundancy...", target.display(), parity);
+            println!(
+                "🛡 [URU] Sealing '{}' with {}% Reed-Solomon redundancy...",
+                target.display(),
+                parity
+            );
             let start = Instant::now();
             let report = UruSealer::seal(&target, out.as_deref(), parity)?;
             let elapsed = start.elapsed();
 
-            println!("✔ File successfully sealed in {:.3}s", elapsed.as_secs_f64());
+            println!(
+                "✔ File successfully sealed in {:.3}s",
+                elapsed.as_secs_f64()
+            );
             println!("  ├─ Sidecar:     {}", report.sidecar_path.display());
-            println!("  ├─ File Size:   {:.2} MB ({} bytes)", report.total_bytes as f64 / (1024.0 * 1024.0), report.total_bytes);
+            println!(
+                "  ├─ File Size:   {:.2} MB ({} bytes)",
+                report.total_bytes as f64 / (1024.0 * 1024.0),
+                report.total_bytes
+            );
             println!("  ├─ CDC Chunks:  {}", report.chunk_count);
             println!("  ├─ RS Groups:   {}", report.group_count);
             println!("  ├─ Parity:      {}%", report.parity_percent);
             println!("  └─ BLAKE3:      {}", report.target_blake3);
 
-            sniff_clipboard_match(&[
-                ("BLAKE3", &report.target_blake3),
-            ]);
+            sniff_clipboard_match(&[("BLAKE3", &report.target_blake3)]);
         }
         Commands::Repair { target, seal } => {
             println!("🩹 [URU] Auditing and repairing '{}'...", target.display());
@@ -1290,7 +1533,11 @@ fn main() -> anyhow::Result<()> {
             if report.corrupt_chunks == 0 {
                 println!("✔ Integrity verified: 0 corrupt sectors found. Target is 100% healthy!");
             } else {
-                println!("✔ Successfully repaired {} corrupt sectors in {:.3}s!", report.repaired_chunks, elapsed.as_secs_f64());
+                println!(
+                    "✔ Successfully repaired {} corrupt sectors in {:.3}s!",
+                    report.repaired_chunks,
+                    elapsed.as_secs_f64()
+                );
                 println!("  ├─ Target:        {}", report.target_file.display());
                 println!("  ├─ Total Chunks:  {}", report.total_chunks);
                 println!("  ├─ Corrupt Found: {}", report.corrupt_chunks);
@@ -1299,9 +1546,7 @@ fn main() -> anyhow::Result<()> {
                 println!("  └─ Status:        100% BIT-FOR-BIT RESTORED");
             }
 
-            sniff_clipboard_match(&[
-                ("BLAKE3", &report.target_blake3),
-            ]);
+            sniff_clipboard_match(&[("BLAKE3", &report.target_blake3)]);
         }
         Commands::Cockpit { archive, gui, port } => {
             if gui || archive.is_none() {
@@ -1314,20 +1559,40 @@ fn main() -> anyhow::Result<()> {
             let file = std::fs::File::open(&archive_path)?;
             let total_size = file.metadata()?.len();
 
-            println!("\n╔═════════════════════════════════════════════════════════════════════════════╗");
-            println!("║              URU TELEMETRY POWER COCKPIT & ENTROPY HEATMAP                  ║");
-            println!("╚═════════════════════════════════════════════════════════════════════════════╝");
-            println!("[TARGET ARCHIVE]   {}", archive_path.display());
-            println!("[TOTAL SIZE]       {:.2} MB ({} bytes)", total_size as f64 / (1024.0 * 1024.0), total_size);
-            println!("───────────────────────────────────────────────────────────────────────────────");
-            println!("[SILICON MATRIX]   {} Logical Cores [Active] | Vector: {}",
-                topo.logical_cores,
-                if topo.simd_extensions.is_empty() { "Standard".to_string() } else { topo.simd_extensions.join(", ") }
+            println!(
+                "\n╔═════════════════════════════════════════════════════════════════════════════╗"
             );
-            println!("[RAM GOVERNOR]     {:.2} GB Available | RSS Hard-Cap Protection Active",
+            println!(
+                "║              URU TELEMETRY POWER COCKPIT & ENTROPY HEATMAP                  ║"
+            );
+            println!(
+                "╚═════════════════════════════════════════════════════════════════════════════╝"
+            );
+            println!("[TARGET ARCHIVE]   {}", archive_path.display());
+            println!(
+                "[TOTAL SIZE]       {:.2} MB ({} bytes)",
+                total_size as f64 / (1024.0 * 1024.0),
+                total_size
+            );
+            println!(
+                "───────────────────────────────────────────────────────────────────────────────"
+            );
+            println!(
+                "[SILICON MATRIX]   {} Logical Cores [Active] | Vector: {}",
+                topo.logical_cores,
+                if topo.simd_extensions.is_empty() {
+                    "Standard".to_string()
+                } else {
+                    topo.simd_extensions.join(", ")
+                }
+            );
+            println!(
+                "[RAM GOVERNOR]     {:.2} GB Available | RSS Hard-Cap Protection Active",
                 topo.available_ram_bytes as f64 / (1024.0 * 1024.0 * 1024.0)
             );
-            println!("───────────────────────────────────────────────────────────────────────────────");
+            println!(
+                "───────────────────────────────────────────────────────────────────────────────"
+            );
             println!("[ENTROPY HEATMAP]  (4 KiB Page Sampling)");
 
             // Read up to 12 pages across file
@@ -1349,25 +1614,45 @@ fn main() -> anyhow::Result<()> {
                     "Low Entropy / Zero-Filled Sparse Holes"
                 };
 
-                println!("  Page {:08x}  {}  ({:.3}) - {}", page_idx * 4096, blocks, entropy, label);
+                println!(
+                    "  Page {:08x}  {}  ({:.3}) - {}",
+                    page_idx * 4096,
+                    blocks,
+                    entropy,
+                    label
+                );
                 page_idx += 1;
             }
-            println!("───────────────────────────────────────────────────────────────────────────────\n");
+            println!(
+                "───────────────────────────────────────────────────────────────────────────────\n"
+            );
         }
         Commands::NearDupes { target, threshold } => {
-            println!("🔍 [URU] Scanning '{}' for near-duplicate files (threshold: {:.0}%)...", target.display(), threshold);
+            println!(
+                "🔍 [URU] Scanning '{}' for near-duplicate files (threshold: {:.0}%)...",
+                target.display(),
+                threshold
+            );
             let start = Instant::now();
             let mut items = Vec::new();
 
-            fn collect_files(dir: &std::path::Path, items: &mut Vec<uru_core::lsh::FileClusterItem>) {
+            fn collect_files(
+                dir: &std::path::Path,
+                items: &mut Vec<uru_core::lsh::FileClusterItem>,
+            ) {
                 if let Ok(entries) = std::fs::read_dir(dir) {
                     for entry in entries.flatten() {
                         let path = entry.path();
                         if path.is_dir() {
                             collect_files(&path, items);
                         } else if path.is_file() {
-                            if let Ok(fp) = uru_core::lsh::LshFingerprint::compute_from_path(&path) {
-                                let ext = path.extension().unwrap_or_default().to_string_lossy().to_string();
+                            if let Ok(fp) = uru_core::lsh::LshFingerprint::compute_from_path(&path)
+                            {
+                                let ext = path
+                                    .extension()
+                                    .unwrap_or_default()
+                                    .to_string_lossy()
+                                    .to_string();
                                 items.push(uru_core::lsh::FileClusterItem {
                                     path: path.clone(),
                                     relative_path: path.to_string_lossy().to_string(),
@@ -1387,19 +1672,39 @@ fn main() -> anyhow::Result<()> {
             }
 
             collect_files(&target, &mut items);
-            println!("  ├─ Scanned: {} files in {:.2}s", items.len(), start.elapsed().as_secs_f64());
+            println!(
+                "  ├─ Scanned: {} files in {:.2}s",
+                items.len(),
+                start.elapsed().as_secs_f64()
+            );
 
             let min_sim = threshold / 100.0;
             let dupes = uru_core::lsh::LshClusterer::find_near_duplicates(&items, min_sim);
 
             if dupes.is_empty() {
-                println!("  └─ No near-duplicate file pairs found above {:.0}% similarity.", threshold);
+                println!(
+                    "  └─ No near-duplicate file pairs found above {:.0}% similarity.",
+                    threshold
+                );
             } else {
                 println!("  └─ Found {} near-duplicate file pair(s):", dupes.len());
                 for (idx, pair) in dupes.iter().enumerate().take(20) {
-                    println!("     {}. [{:.1}% match | Hamming dist: {}]", idx + 1, pair.similarity_pct, pair.hamming_distance);
-                    println!("        ├─ File A: {} ({:.1} KB)", pair.file_a.display(), pair.size_a as f64 / 1024.0);
-                    println!("        └─ File B: {} ({:.1} KB)", pair.file_b.display(), pair.size_b as f64 / 1024.0);
+                    println!(
+                        "     {}. [{:.1}% match | Hamming dist: {}]",
+                        idx + 1,
+                        pair.similarity_pct,
+                        pair.hamming_distance
+                    );
+                    println!(
+                        "        ├─ File A: {} ({:.1} KB)",
+                        pair.file_a.display(),
+                        pair.size_a as f64 / 1024.0
+                    );
+                    println!(
+                        "        └─ File B: {} ({:.1} KB)",
+                        pair.file_b.display(),
+                        pair.size_b as f64 / 1024.0
+                    );
                 }
                 if dupes.len() > 20 {
                     println!("     ... (and {} more pairs)", dupes.len() - 20);
@@ -1426,7 +1731,10 @@ fn main() -> anyhow::Result<()> {
                 }
 
                 if let Some(uninstaller) = uninst_candidate {
-                    println!("⚓ [URU] Initiating Windows uninstaller: {}", uninstaller.display());
+                    println!(
+                        "⚓ [URU] Initiating Windows uninstaller: {}",
+                        uninstaller.display()
+                    );
                     let mut cmd = std::process::Command::new(&uninstaller);
                     if purge {
                         cmd.arg("/SILENT");
@@ -1448,18 +1756,27 @@ fn main() -> anyhow::Result<()> {
             });
 
             if !manifest_path.exists() {
-                println!("No install manifest found at '{}'. Searching current directory...", manifest_path.display());
+                println!(
+                    "No install manifest found at '{}'. Searching current directory...",
+                    manifest_path.display()
+                );
             }
 
             match uru_manifest::LifecycleManager::uninstall(&manifest_path, purge) {
                 Ok(report) => {
-                    println!("✔ Uninstallation successful (Purged: {})", report.purged_completely);
+                    println!(
+                        "✔ Uninstallation successful (Purged: {})",
+                        report.purged_completely
+                    );
                     println!("  ├─ Removed {} files:", report.files_removed.len());
                     for f in &report.files_removed {
                         println!("     - {}", f.display());
                     }
                     if !report.files_preserved.is_empty() {
-                        println!("  └─ Preserved {} configuration files:", report.files_preserved.len());
+                        println!(
+                            "  └─ Preserved {} configuration files:",
+                            report.files_preserved.len()
+                        );
                         for f in &report.files_preserved {
                             println!("     - {}", f.display());
                         }
@@ -1491,7 +1808,10 @@ fn main() -> anyhow::Result<()> {
 
                 let mut count = 0;
                 println!("───────────────────────────────────────────────────────────────────────────────");
-                println!("{:<28} {:<16} {:<18} {}", "PLUGIN FILE", "TYPE", "ABI VERSION", "STATUS");
+                println!(
+                    "{:<28} {:<16} {:<18} {}",
+                    "PLUGIN FILE", "TYPE", "ABI VERSION", "STATUS"
+                );
                 println!("───────────────────────────────────────────────────────────────────────────────");
 
                 for entry in std::fs::read_dir(&plugin_dir)? {
@@ -1503,17 +1823,29 @@ fn main() -> anyhow::Result<()> {
                     if ext == "npack" {
                         count += 1;
                         if let Ok(bytes) = std::fs::read(&path) {
-                            if let Ok((manifest, _)) = uru_plugin_abi::NPackLoader::verify_and_unpack(&bytes, None) {
-                                println!("{:<28} {:<16} {:<18} ✔ Signed ({})",
-                                    file_name, "NPack Container", "v1 (Frozen C-ABI)", manifest.name);
+                            if let Ok((manifest, _)) =
+                                uru_plugin_abi::NPackLoader::verify_and_unpack(&bytes, None)
+                            {
+                                println!(
+                                    "{:<28} {:<16} {:<18} ✔ Signed ({})",
+                                    file_name,
+                                    "NPack Container",
+                                    "v1 (Frozen C-ABI)",
+                                    manifest.name
+                                );
                                 continue;
                             }
                         }
-                        println!("{:<28} {:<16} {:<18} ⚠ Unverified Pack", file_name, "NPack Container", "v1");
+                        println!(
+                            "{:<28} {:<16} {:<18} ⚠ Unverified Pack",
+                            file_name, "NPack Container", "v1"
+                        );
                     } else if ext == "dll" || ext == "so" || ext == "dylib" {
                         count += 1;
-                        println!("{:<28} {:<16} {:<18} ✔ Native C-ABI Dynamic Library",
-                            file_name, "Dynamic Lib", "v1 (Frozen C-ABI)");
+                        println!(
+                            "{:<28} {:<16} {:<18} ✔ Native C-ABI Dynamic Library",
+                            file_name, "Dynamic Lib", "v1 (Frozen C-ABI)"
+                        );
                     }
                 }
 
@@ -1523,7 +1855,11 @@ fn main() -> anyhow::Result<()> {
                 println!("───────────────────────────────────────────────────────────────────────────────");
                 println!("Total installed plugins: {}\n", count);
             }
-            PluginCommands::New { name, template, out } => {
+            PluginCommands::New {
+                name,
+                template,
+                out,
+            } => {
                 let target_dir = out.unwrap_or_else(|| PathBuf::from(&name));
                 std::fs::create_dir_all(&target_dir)?;
 
@@ -1548,46 +1884,69 @@ fn main() -> anyhow::Result<()> {
 
                 match template.to_lowercase().as_str() {
                     "cuda" => {
-                        let cu_src = include_str!("../../../../pdk/examples/cuda_starter/cuda_plugin.cu");
-                        let cmake_src = include_str!("../../../../pdk/examples/cuda_starter/CMakeLists.txt");
+                        let cu_src =
+                            include_str!("../../../../pdk/examples/cuda_starter/cuda_plugin.cu");
+                        let cmake_src =
+                            include_str!("../../../../pdk/examples/cuda_starter/CMakeLists.txt");
                         std::fs::write(target_dir.join("cuda_plugin.cu"), cu_src)?;
                         std::fs::write(target_dir.join("CMakeLists.txt"), cmake_src)?;
-                        println!("✔ Scaffolding CUDA starter plugin in '{}'", target_dir.display());
+                        println!(
+                            "✔ Scaffolding CUDA starter plugin in '{}'",
+                            target_dir.display()
+                        );
                         println!("  - Created manifest.json, cuda_plugin.cu, CMakeLists.txt");
                     }
                     "rust" => {
-                        let cargo_toml = include_str!("../../../../pdk/examples/rust_starter/Cargo.toml")
-                            .replace("uru-sample-rust-plugin", &name);
-                        let lib_rs = include_str!("../../../../pdk/examples/rust_starter/src/lib.rs")
-                            .replace("uru-rust-starter-plugin", &name);
+                        let cargo_toml =
+                            include_str!("../../../../pdk/examples/rust_starter/Cargo.toml")
+                                .replace("uru-sample-rust-plugin", &name);
+                        let lib_rs =
+                            include_str!("../../../../pdk/examples/rust_starter/src/lib.rs")
+                                .replace("uru-rust-starter-plugin", &name);
                         let src_dir = target_dir.join("src");
                         std::fs::create_dir_all(&src_dir)?;
                         std::fs::write(target_dir.join("Cargo.toml"), cargo_toml)?;
                         std::fs::write(src_dir.join("lib.rs"), lib_rs)?;
-                        println!("✔ Scaffolding Rust cdylib starter plugin in '{}'", target_dir.display());
+                        println!(
+                            "✔ Scaffolding Rust cdylib starter plugin in '{}'",
+                            target_dir.display()
+                        );
                         println!("  - Created Cargo.toml, src/lib.rs, manifest.json");
                     }
                     _ => {
-                        let c_src = include_str!("../../../../pdk/examples/c_starter/plugin_main.c")
-                            .replace("uru-c-starter-transform", &name);
-                        let cmake_src = include_str!("../../../../pdk/examples/c_starter/CMakeLists.txt")
-                            .replace("uru_sample_c_plugin", &name);
+                        let c_src =
+                            include_str!("../../../../pdk/examples/c_starter/plugin_main.c")
+                                .replace("uru-c-starter-transform", &name);
+                        let cmake_src =
+                            include_str!("../../../../pdk/examples/c_starter/CMakeLists.txt")
+                                .replace("uru_sample_c_plugin", &name);
                         std::fs::write(target_dir.join("plugin_main.c"), c_src)?;
                         std::fs::write(target_dir.join("CMakeLists.txt"), cmake_src)?;
-                        println!("✔ Scaffolding C starter plugin in '{}'", target_dir.display());
+                        println!(
+                            "✔ Scaffolding C starter plugin in '{}'",
+                            target_dir.display()
+                        );
                         println!("  - Created manifest.json, plugin_main.c, CMakeLists.txt");
                     }
                 }
 
                 println!("\nNext Steps:");
                 println!("  1. cd {}", target_dir.display());
-                println!("  2. Edit manifest.json to describe what your plugin does and how to use it");
+                println!(
+                    "  2. Edit manifest.json to describe what your plugin does and how to use it"
+                );
                 println!("  3. Build dynamic library (.dll / .so)");
                 println!("  4. Run 'uru plugin package -m manifest.json -p <library> -k <key.pem> -o {}.npack'\n", name);
             }
-            PluginCommands::Package { manifest, payload, key, out } => {
+            PluginCommands::Package {
+                manifest,
+                payload,
+                key,
+                out,
+            } => {
                 let manifest_content = std::fs::read_to_string(&manifest)?;
-                let mut manifest_obj: uru_plugin_abi::NPackManifest = serde_json::from_str(&manifest_content)?;
+                let mut manifest_obj: uru_plugin_abi::NPackManifest =
+                    serde_json::from_str(&manifest_content)?;
 
                 let payload_bytes = std::fs::read(&payload)?;
                 let hash_hex = blake3::hash(&payload_bytes).to_hex().to_string();
@@ -1600,14 +1959,21 @@ fn main() -> anyhow::Result<()> {
                     b
                 } else if key_bytes.len() >= 64 {
                     let hex_str = String::from_utf8_lossy(&key_bytes);
-                    decode_hex_32(&hex_str)
-                        .ok_or_else(|| anyhow::anyhow!("Private key file must contain 32 raw bytes or 64 hex characters"))?
+                    decode_hex_32(&hex_str).ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "Private key file must contain 32 raw bytes or 64 hex characters"
+                        )
+                    })?
                 } else {
                     anyhow::bail!("Invalid private key length: expected 32 bytes");
                 };
 
                 let signing_key = ed25519_dalek::SigningKey::from_bytes(&key_slice);
-                let npack_bytes = uru_plugin_abi::NPackBuilder::build(&manifest_obj, &payload_bytes, &signing_key)?;
+                let npack_bytes = uru_plugin_abi::NPackBuilder::build(
+                    &manifest_obj,
+                    &payload_bytes,
+                    &signing_key,
+                )?;
 
                 if let Some(parent) = out.parent() {
                     std::fs::create_dir_all(parent)?;
@@ -1617,9 +1983,16 @@ fn main() -> anyhow::Result<()> {
                 let pubkey_hex = hex_encode(&signing_key.verifying_key().to_bytes());
                 println!("✔ Successfully packaged signed .npack capability container:");
                 println!("  ├─ Output: {}", out.display());
-                println!("  ├─ Name: {} (v{})", manifest_obj.name, manifest_obj.version);
+                println!(
+                    "  ├─ Name: {} (v{})",
+                    manifest_obj.name, manifest_obj.version
+                );
                 println!("  ├─ Payload Blake3: {}", hash_hex);
-                println!("  ├─ Container Size: {} bytes (Raw: {} bytes)", npack_bytes.len(), payload_bytes.len());
+                println!(
+                    "  ├─ Container Size: {} bytes (Raw: {} bytes)",
+                    npack_bytes.len(),
+                    payload_bytes.len()
+                );
                 println!("  └─ Signed With Public Key: {}\n", pubkey_hex);
             }
             PluginCommands::Verify { npack, key } => {
@@ -1648,7 +2021,10 @@ fn main() -> anyhow::Result<()> {
                     pubkey_bytes.as_ref(),
                 )?;
 
-                println!("✔ Cryptographic signature & hash integrity VERIFIED for '{}':", npack.display());
+                println!(
+                    "✔ Cryptographic signature & hash integrity VERIFIED for '{}':",
+                    npack.display()
+                );
                 println!("  ├─ Name: {}", manifest.name);
                 println!("  ├─ Version: {}", manifest.version);
                 if !manifest.author.is_empty() {
@@ -1660,17 +2036,29 @@ fn main() -> anyhow::Result<()> {
                 if !manifest.homepage.is_empty() {
                     println!("  ├─ Homepage: {}", manifest.homepage);
                 }
-                println!("  ├─ Target OS / Arch: {} / {}", manifest.target_os, manifest.target_arch);
+                println!(
+                    "  ├─ Target OS / Arch: {} / {}",
+                    manifest.target_os, manifest.target_arch
+                );
                 println!("  ├─ Capabilities: [{}]", manifest.capabilities.join(", "));
                 if !manifest.supported_extensions.is_empty() {
-                    println!("  ├─ Supported Extensions: [{}]", manifest.supported_extensions.join(", "));
+                    println!(
+                        "  ├─ Supported Extensions: [{}]",
+                        manifest.supported_extensions.join(", ")
+                    );
                 }
                 println!("  ├─ Summary: {}", manifest.description);
                 if !manifest.detailed_description.is_empty() {
-                    println!("  ├─ What It Does:\n     {}", manifest.detailed_description.replace('\n', "\n     "));
+                    println!(
+                        "  ├─ What It Does:\n     {}",
+                        manifest.detailed_description.replace('\n', "\n     ")
+                    );
                 }
                 if !manifest.how_to_use.is_empty() {
-                    println!("  ├─ How To Use:\n     {}", manifest.how_to_use.replace('\n', "\n     "));
+                    println!(
+                        "  ├─ How To Use:\n     {}",
+                        manifest.how_to_use.replace('\n', "\n     ")
+                    );
                 }
                 println!("  ├─ Payload Blake3: {}", manifest.payload_hash_blake3);
                 println!("  └─ Unpacked Payload Size: {} bytes\n", payload.len());
@@ -1721,18 +2109,45 @@ fn main() -> anyhow::Result<()> {
                 println!("\x1b[1;36m═══════════════════════════════════════════════════════════════════\x1b[0m");
                 println!("Archive:                 {}", rep.archive_path);
                 println!("Files Audited:           {}", rep.total_files);
-                println!("Uncompressed Payload:    {} bytes", rep.total_uncompressed_bytes);
-                let health_color = if rep.preservation.health_score >= 80 { "\x1b[1;32m" } else if rep.preservation.health_score >= 50 { "\x1b[1;33m" } else { "\x1b[1;31m" };
-                println!("Preservation Score:      {}{}/100\x1b[0m", health_color, rep.preservation.health_score);
-                println!("  ├─ Low Risk (Archival):  {}", rep.preservation.low_risk_count);
-                println!("  ├─ Medium Risk:          {}", rep.preservation.medium_risk_count);
-                println!("  ├─ High Risk (Obsolete): {}", rep.preservation.high_risk_count);
-                println!("  └─ Critical Hazards:     {}", rep.preservation.critical_risk_count);
+                println!(
+                    "Uncompressed Payload:    {} bytes",
+                    rep.total_uncompressed_bytes
+                );
+                let health_color = if rep.preservation.health_score >= 80 {
+                    "\x1b[1;32m"
+                } else if rep.preservation.health_score >= 50 {
+                    "\x1b[1;33m"
+                } else {
+                    "\x1b[1;31m"
+                };
+                println!(
+                    "Preservation Score:      {}{}/100\x1b[0m",
+                    health_color, rep.preservation.health_score
+                );
+                println!(
+                    "  ├─ Low Risk (Archival):  {}",
+                    rep.preservation.low_risk_count
+                );
+                println!(
+                    "  ├─ Medium Risk:          {}",
+                    rep.preservation.medium_risk_count
+                );
+                println!(
+                    "  ├─ High Risk (Obsolete): {}",
+                    rep.preservation.high_risk_count
+                );
+                println!(
+                    "  └─ Critical Hazards:     {}",
+                    rep.preservation.critical_risk_count
+                );
 
                 if !rep.compliance.alerts.is_empty() {
                     println!("\n\x1b[1;31mRegulatory Compliance Findings:\x1b[0m");
                     for alert in &rep.compliance.alerts {
-                        println!("  🚨 [{}] {}: {}", alert.severity, alert.title, alert.description);
+                        println!(
+                            "  🚨 [{}] {}: {}",
+                            alert.severity, alert.title, alert.description
+                        );
                         for f in alert.affected_files.iter().take(3) {
                             println!("     - {}", f);
                         }
@@ -1747,27 +2162,42 @@ fn main() -> anyhow::Result<()> {
                 if !rep.preservation.migration_advisories.is_empty() {
                     println!("\n\x1b[1;33mFormat Migration & Obsolescence Advisories:\x1b[0m");
                     for adv in &rep.preservation.migration_advisories {
-                        println!("  • {} ({}) -> Recommend: \x1b[1;36m{}\x1b[0m", adv.file_name, adv.current_format, adv.recommended_successor);
+                        println!(
+                            "  • {} ({}) -> Recommend: \x1b[1;36m{}\x1b[0m",
+                            adv.file_name, adv.current_format, adv.recommended_successor
+                        );
                     }
                 }
                 println!();
             }
         }
         Commands::Carve { archive, out_dir } => {
-            println!("Scanning raw sectors for PRONOM signatures in '{}'...", archive.display());
+            println!(
+                "Scanning raw sectors for PRONOM signatures in '{}'...",
+                archive.display()
+            );
             let salvaged = UruEngine::salvage_corrupt_archive(&archive, &out_dir)?;
             println!("\x1b[1;32m✔ Forensic file carving complete!\x1b[0m");
             println!("  ├─ Total Files Salvaged: {}", salvaged.len());
             println!("  └─ Output Directory:     {}\n", out_dir.display());
             for file in salvaged.iter().take(10) {
-                println!("  • [{}] {} (offset 0x{:x}, ~{} bytes)", file.puid, file.suggested_filename, file.offset, file.length);
+                println!(
+                    "  • [{}] {} (offset 0x{:x}, ~{} bytes)",
+                    file.puid, file.suggested_filename, file.offset, file.length
+                );
             }
             if salvaged.len() > 10 {
-                println!("  • ... and {} additional salvaged files.", salvaged.len() - 10);
+                println!(
+                    "  • ... and {} additional salvaged files.",
+                    salvaged.len() - 10
+                );
             }
         }
         Commands::Dlp { target, redact } => {
-            println!("🛡 [URU DLP] Auditing '{}' for credentials, tokens, and private keys...", target.display());
+            println!(
+                "🛡 [URU DLP] Auditing '{}' for credentials, tokens, and private keys...",
+                target.display()
+            );
             let start = Instant::now();
             let mut total_findings = 0usize;
 
@@ -1786,13 +2216,20 @@ fn main() -> anyhow::Result<()> {
                             println!("\n  📄 File: {}", p.display());
                             for f in &findings {
                                 *total += 1;
-                                println!("     Line {:4} [{:?}] {}: {}", f.line_number, f.confidence, f.kind, f.masked_snippet);
+                                println!(
+                                    "     Line {:4} [{:?}] {}: {}",
+                                    f.line_number, f.confidence, f.kind, f.masked_snippet
+                                );
                             }
                             if redact {
-                                let (redacted_bytes, count) = uru_policy::DlpScanner::redact_secrets(&file_name, &content);
+                                let (redacted_bytes, count) =
+                                    uru_policy::DlpScanner::redact_secrets(&file_name, &content);
                                 if count > 0 {
                                     if let Ok(()) = std::fs::write(p, &redacted_bytes) {
-                                        println!("     ✔ Redacted {} sensitive token(s) in place.", count);
+                                        println!(
+                                            "     ✔ Redacted {} sensitive token(s) in place.",
+                                            count
+                                        );
                                     }
                                 }
                             }
@@ -1802,14 +2239,28 @@ fn main() -> anyhow::Result<()> {
             }
 
             audit_path(&target, redact, &mut total_findings);
-            println!("\n───────────────────────────────────────────────────────────────────────────────");
+            println!(
+                "\n───────────────────────────────────────────────────────────────────────────────"
+            );
             if total_findings == 0 {
-                println!("✔ Audit Complete: 0 sensitive credentials or private keys detected ({:.2}s).", start.elapsed().as_secs_f64());
+                println!(
+                    "✔ Audit Complete: 0 sensitive credentials or private keys detected ({:.2}s).",
+                    start.elapsed().as_secs_f64()
+                );
             } else {
-                println!("⚠️  Audit Complete: Found {} potential secret(s) across target ({:.2}s).", total_findings, start.elapsed().as_secs_f64());
+                println!(
+                    "⚠️  Audit Complete: Found {} potential secret(s) across target ({:.2}s).",
+                    total_findings,
+                    start.elapsed().as_secs_f64()
+                );
             }
         }
-        Commands::Diff { archive_a, archive_b, emit_patch, json } => {
+        Commands::Diff {
+            archive_a,
+            archive_b,
+            emit_patch,
+            json,
+        } => {
             let diff = UruEngine::diff_archives(&archive_a, &archive_b)?;
             if json {
                 println!("{}", serde_json::to_string_pretty(&diff)?);
@@ -1819,42 +2270,82 @@ fn main() -> anyhow::Result<()> {
                 println!("\x1b[1;36m═══════════════════════════════════════════════════════════════════\x1b[0m");
                 println!("Baseline (A):       {}", diff.archive_a);
                 println!("Target   (B):       {}", diff.archive_b);
-                println!("Files:              {} in A -> {} in B", diff.total_files_a, diff.total_files_b);
-                println!("Payload Size:       {} bytes -> {} bytes (Net Delta: {:+} bytes)", diff.total_bytes_a, diff.total_bytes_b, diff.net_byte_delta);
-                println!("Content Similarity: \x1b[1;32m{:.1}%\x1b[0m", diff.content_similarity_percentage);
+                println!(
+                    "Files:              {} in A -> {} in B",
+                    diff.total_files_a, diff.total_files_b
+                );
+                println!(
+                    "Payload Size:       {} bytes -> {} bytes (Net Delta: {:+} bytes)",
+                    diff.total_bytes_a, diff.total_bytes_b, diff.net_byte_delta
+                );
+                println!(
+                    "Content Similarity: \x1b[1;32m{:.1}%\x1b[0m",
+                    diff.content_similarity_percentage
+                );
                 println!("Identical Unchanged: {}", diff.unchanged_entries_count);
 
                 if !diff.added_entries.is_empty() {
-                    println!("\n\x1b[1;32m+ ADDED ENTRIES ({}):\x1b[0m", diff.added_entries.len());
+                    println!(
+                        "\n\x1b[1;32m+ ADDED ENTRIES ({}):\x1b[0m",
+                        diff.added_entries.len()
+                    );
                     for e in diff.added_entries.iter().take(8) {
-                        println!("  + {} ({} bytes, format: {})", e.name, e.uncompressed_size, e.format_name.as_deref().unwrap_or("?"));
+                        println!(
+                            "  + {} ({} bytes, format: {})",
+                            e.name,
+                            e.uncompressed_size,
+                            e.format_name.as_deref().unwrap_or("?")
+                        );
                     }
                     if diff.added_entries.len() > 8 {
-                        println!("  + ... and {} more added entries", diff.added_entries.len() - 8);
+                        println!(
+                            "  + ... and {} more added entries",
+                            diff.added_entries.len() - 8
+                        );
                     }
                 }
 
                 if !diff.removed_entries.is_empty() {
-                    println!("\n\x1b[1;31m- REMOVED ENTRIES ({}):\x1b[0m", diff.removed_entries.len());
+                    println!(
+                        "\n\x1b[1;31m- REMOVED ENTRIES ({}):\x1b[0m",
+                        diff.removed_entries.len()
+                    );
                     for e in diff.removed_entries.iter().take(8) {
                         println!("  - {} ({} bytes)", e.name, e.uncompressed_size);
                     }
                     if diff.removed_entries.len() > 8 {
-                        println!("  - ... and {} more removed entries", diff.removed_entries.len() - 8);
+                        println!(
+                            "  - ... and {} more removed entries",
+                            diff.removed_entries.len() - 8
+                        );
                     }
                 }
 
                 if !diff.modified_entries.is_empty() {
-                    println!("\n\x1b[1;33m~ MODIFIED & EVOLVED ENTRIES ({}):\x1b[0m", diff.modified_entries.len());
+                    println!(
+                        "\n\x1b[1;33m~ MODIFIED & EVOLVED ENTRIES ({}):\x1b[0m",
+                        diff.modified_entries.len()
+                    );
                     for e in diff.modified_entries.iter().take(10) {
                         if e.is_format_migration {
-                            println!("  ⚡ {} ({:+} bytes) -> \x1b[1;36m{}\x1b[0m", e.name, e.size_delta, e.migration_note.as_deref().unwrap_or("migrated"));
+                            println!(
+                                "  ⚡ {} ({:+} bytes) -> \x1b[1;36m{}\x1b[0m",
+                                e.name,
+                                e.size_delta,
+                                e.migration_note.as_deref().unwrap_or("migrated")
+                            );
                         } else {
-                            println!("  ~ {} ({} -> {} bytes, delta: {:+} bytes)", e.name, e.size_a, e.size_b, e.size_delta);
+                            println!(
+                                "  ~ {} ({} -> {} bytes, delta: {:+} bytes)",
+                                e.name, e.size_a, e.size_b, e.size_delta
+                            );
                         }
                     }
                     if diff.modified_entries.len() > 10 {
-                        println!("  ~ ... and {} more modified entries", diff.modified_entries.len() - 10);
+                        println!(
+                            "  ~ ... and {} more modified entries",
+                            diff.modified_entries.len() - 10
+                        );
                     }
                 }
                 println!();
@@ -1863,32 +2354,58 @@ fn main() -> anyhow::Result<()> {
             if let Some(patch_path) = emit_patch {
                 println!("📦 [URU] Synthesizing incremental binary delta patch (.urpatch)...");
                 let start = Instant::now();
-                let report = uru_core::patch::UruPatcher::create_patch(&archive_a, &archive_b, &patch_path)?;
+                let report =
+                    uru_core::patch::UruPatcher::create_patch(&archive_a, &archive_b, &patch_path)?;
                 let elapsed = start.elapsed();
-                println!("✔ Delta patch generated successfully in {:.3}s", elapsed.as_secs_f64());
+                println!(
+                    "✔ Delta patch generated successfully in {:.3}s",
+                    elapsed.as_secs_f64()
+                );
                 println!("  ├─ Patch File:    {}", report.patch_path);
-                println!("  ├─ Patch Size:    {:.2} KB ({} bytes)", report.patch_size_bytes as f64 / 1024.0, report.patch_size_bytes);
+                println!(
+                    "  ├─ Patch Size:    {:.2} KB ({} bytes)",
+                    report.patch_size_bytes as f64 / 1024.0,
+                    report.patch_size_bytes
+                );
                 println!("  ├─ Novel Chunks:  {}", report.novel_chunks);
                 println!("  ├─ Reused Chunks: {}", report.reused_chunks);
-                println!("  └─ Reuse Ratio:   \x1b[1;32m{:.1}%\x1b[0m of blocks reused from base", report.reuse_ratio_pct);
+                println!(
+                    "  └─ Reuse Ratio:   \x1b[1;32m{:.1}%\x1b[0m of blocks reused from base",
+                    report.reuse_ratio_pct
+                );
             }
         }
         Commands::Patch { base, patch, out } => {
-            println!("🩹 [URU] Applying delta patch '{}' to base '{}'...", patch.display(), base.display());
+            println!(
+                "🩹 [URU] Applying delta patch '{}' to base '{}'...",
+                patch.display(),
+                base.display()
+            );
             let start = Instant::now();
             let report = uru_core::patch::UruPatcher::apply_patch(&base, &patch, &out)?;
             let elapsed = start.elapsed();
-            println!("✔ Target archive successfully reconstructed in {:.3}s", elapsed.as_secs_f64());
+            println!(
+                "✔ Target archive successfully reconstructed in {:.3}s",
+                elapsed.as_secs_f64()
+            );
             println!("  ├─ Output File:   {}", report.target_path);
             println!("  ├─ Files Built:   {}", report.total_files_reconstructed);
-            println!("  ├─ Total Bytes:   {:.2} MB ({} bytes)", report.total_bytes_reconstructed as f64 / (1024.0 * 1024.0), report.total_bytes_reconstructed);
+            println!(
+                "  ├─ Total Bytes:   {:.2} MB ({} bytes)",
+                report.total_bytes_reconstructed as f64 / (1024.0 * 1024.0),
+                report.total_bytes_reconstructed
+            );
             println!("  └─ BLAKE3 Hash:   {}", report.verified_blake3);
         }
         Commands::Sfx { archive, out } => {
             let sfx_path = out.clone().unwrap_or_else(|| archive.with_extension("exe"));
-            println!("⚙ [URU] Converting '{}' into standalone SFX executable...", archive.display());
+            println!(
+                "⚙ [URU] Converting '{}' into standalone SFX executable...",
+                archive.display()
+            );
             let total_size = UruEngine::convert_to_sfx(&archive, &sfx_path)?;
-            println!("✔ Successfully created Self-Extracting Executable (SFX): '{}' ({:.2} MB)",
+            println!(
+                "✔ Successfully created Self-Extracting Executable (SFX): '{}' ({:.2} MB)",
                 sfx_path.display(),
                 total_size as f64 / (1024.0 * 1024.0)
             );
@@ -1906,10 +2423,15 @@ fn main() -> anyhow::Result<()> {
             json,
         } => {
             if let Some(restore_path) = restore {
-                println!("📦 [URU SWEEP] Restoring evicted directory from '{}'...", restore_path.display());
+                println!(
+                    "📦 [URU SWEEP] Restoring evicted directory from '{}'...",
+                    restore_path.display()
+                );
                 let start = Instant::now();
-                let restored_bytes = uru_core::TriageScanner::restore_evicted(&restore_path, out.as_deref())?;
-                println!("✔ Restoration complete in {:.2}s: restored {:.2} MB ({} bytes)",
+                let restored_bytes =
+                    uru_core::TriageScanner::restore_evicted(&restore_path, out.as_deref())?;
+                println!(
+                    "✔ Restoration complete in {:.2}s: restored {:.2} MB ({} bytes)",
                     start.elapsed().as_secs_f64(),
                     restored_bytes as f64 / (1024.0 * 1024.0),
                     restored_bytes
@@ -1919,9 +2441,18 @@ fn main() -> anyhow::Result<()> {
 
             if let Some(specific_dir) = target_dir {
                 let archive_out = specific_dir.with_extension("zur");
-                println!("🧹 [URU SWEEP] Evicting specific directory '{}' -> '{}'...", specific_dir.display(), archive_out.display());
-                let report = uru_core::TriageScanner::compress_and_evict(&specific_dir, &archive_out, dry_run)?;
-                println!("✔ Eviction complete: reclaimed {:.2} MB ({:.1}% disk savings)",
+                println!(
+                    "🧹 [URU SWEEP] Evicting specific directory '{}' -> '{}'...",
+                    specific_dir.display(),
+                    archive_out.display()
+                );
+                let report = uru_core::TriageScanner::compress_and_evict(
+                    &specific_dir,
+                    &archive_out,
+                    dry_run,
+                )?;
+                println!(
+                    "✔ Eviction complete: reclaimed {:.2} MB ({:.1}% disk savings)",
                     report.savings_bytes as f64 / (1024.0 * 1024.0),
                     report.savings_percent
                 );
@@ -1930,7 +2461,10 @@ fn main() -> anyhow::Result<()> {
                 return Ok(());
             }
 
-            println!("🧹 [URU SWEEP] Triaging storage bloat under '{}'...", target.display());
+            println!(
+                "🧹 [URU SWEEP] Triaging storage bloat under '{}'...",
+                target.display()
+            );
             let options = uru_core::SweepOptions {
                 top_n: top,
                 min_size_bytes: min_size_mb * 1024 * 1024,
@@ -1949,27 +2483,46 @@ fn main() -> anyhow::Result<()> {
             println!("\x1b[1;33m 🧹 URU STORAGE TRIAGE & SPACE-HOG SWEEP REPORT\x1b[0m");
             println!("\x1b[1;36m════════════════════════════════════════════════════════════════════════════════════════\x1b[0m");
             println!("  Root Target:          {}", report.target_root.display());
-            println!("  Scanned Footprint:    {:.2} MB across {} files & {} directories",
+            println!(
+                "  Scanned Footprint:    {:.2} MB across {} files & {} directories",
                 report.total_bytes as f64 / (1024.0 * 1024.0),
                 report.scanned_files,
                 report.scanned_dirs
             );
-            println!("  Potential Savings:    \x1b[1;32m{:.2} MB\x1b[0m across top {} space hogs\n",
+            println!(
+                "  Potential Savings:    \x1b[1;32m{:.2} MB\x1b[0m across top {} space hogs\n",
                 report.potential_savings_bytes as f64 / (1024.0 * 1024.0),
                 report.top_candidates.len()
             );
 
             if report.top_candidates.is_empty() {
-                println!("  ✔ No directories exceeded threshold of {} MB.", min_size_mb);
+                println!(
+                    "  ✔ No directories exceeded threshold of {} MB.",
+                    min_size_mb
+                );
                 return Ok(());
             }
 
-            println!("  {:<12} {:<10} {:<20} {:<6} {}", "SIZE", "FILES", "CATEGORY", "EVICT?", "PATH");
+            println!(
+                "  {:<12} {:<10} {:<20} {:<6} {}",
+                "SIZE", "FILES", "CATEGORY", "EVICT?", "PATH"
+            );
             println!("  {}", "─".repeat(84));
             for c in &report.top_candidates {
                 let size_str = format!("{:.1} MB", c.size_bytes as f64 / (1024.0 * 1024.0));
-                let evict_rec = if c.is_recommended { "\x1b[1;32m[YES]\x1b[0m" } else { " [NO]" };
-                println!("  {:<12} {:<10} {:<20} {:<6} {}", size_str, c.file_count, c.category.to_string(), evict_rec, c.relative_path);
+                let evict_rec = if c.is_recommended {
+                    "\x1b[1;32m[YES]\x1b[0m"
+                } else {
+                    " [NO]"
+                };
+                println!(
+                    "  {:<12} {:<10} {:<20} {:<6} {}",
+                    size_str,
+                    c.file_count,
+                    c.category.to_string(),
+                    evict_rec,
+                    c.relative_path
+                );
             }
             println!("  {}", "─".repeat(84));
 
@@ -1980,9 +2533,14 @@ fn main() -> anyhow::Result<()> {
                     if c.is_recommended {
                         let archive_out = c.path.with_extension("zur");
                         print!("  • Evicting {} ... ", c.relative_path);
-                        match uru_core::TriageScanner::compress_and_evict(&c.path, &archive_out, dry_run) {
+                        match uru_core::TriageScanner::compress_and_evict(
+                            &c.path,
+                            &archive_out,
+                            dry_run,
+                        ) {
                             Ok(ev) => {
-                                println!("\x1b[1;32mDONE\x1b[0m (saved {:.1} MB, {:.0}%)",
+                                println!(
+                                    "\x1b[1;32mDONE\x1b[0m (saved {:.1} MB, {:.0}%)",
                                     ev.savings_bytes as f64 / (1024.0 * 1024.0),
                                     ev.savings_percent
                                 );
@@ -1994,19 +2552,35 @@ fn main() -> anyhow::Result<()> {
                         }
                     }
                 }
-                println!("\n✔ Total reclaimed disk space: \x1b[1;32m{:.2} MB\x1b[0m", total_reclaimed as f64 / (1024.0 * 1024.0));
+                println!(
+                    "\n✔ Total reclaimed disk space: \x1b[1;32m{:.2} MB\x1b[0m",
+                    total_reclaimed as f64 / (1024.0 * 1024.0)
+                );
             } else {
                 println!("\n💡 Tip: Run with `\x1b[1;36muru sweep --evict\x1b[0m` to compress & evict recommended directories,");
                 println!("        or `\x1b[1;36muru sweep --target-dir <path> --evict\x1b[0m` to evict a specific folder.");
             }
         }
-        Commands::Cdr { target, out, in_place } => {
-            println!("🛡 [URU CDR] Content Disarm & Reconstruction: auditing '{}'...", target.display());
+        Commands::Cdr {
+            target,
+            out,
+            in_place,
+        } => {
+            println!(
+                "🛡 [URU CDR] Content Disarm & Reconstruction: auditing '{}'...",
+                target.display()
+            );
             let start = Instant::now();
             let mut total_threats = 0usize;
             let mut total_files = 0usize;
 
-            fn sanitize_recursive(p: &std::path::Path, out: Option<&std::path::Path>, in_place: bool, threats: &mut usize, files: &mut usize) -> anyhow::Result<()> {
+            fn sanitize_recursive(
+                p: &std::path::Path,
+                out: Option<&std::path::Path>,
+                in_place: bool,
+                threats: &mut usize,
+                files: &mut usize,
+            ) -> anyhow::Result<()> {
                 if p.is_dir() {
                     for entry in std::fs::read_dir(p)? {
                         let e = entry?;
@@ -2014,16 +2588,24 @@ fn main() -> anyhow::Result<()> {
                     }
                 } else if p.is_file() {
                     *files += 1;
-                    let file_name = p.file_name().unwrap_or_default().to_string_lossy().to_string();
+                    let file_name = p
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .to_string();
                     let raw = std::fs::read(p)?;
-                    let (clean_bytes, report) = uru_policy::CdrSanitizer::sanitize_document(&file_name, &raw)
-                        .map_err(|e| anyhow::anyhow!("CDR error: {}", e))?;
+                    let (clean_bytes, report) =
+                        uru_policy::CdrSanitizer::sanitize_document(&file_name, &raw)
+                            .map_err(|e| anyhow::anyhow!("CDR error: {}", e))?;
 
                     if report.disarmed {
                         println!("  📄 Document: {}", p.display());
                         for t in &report.threats {
                             *threats += 1;
-                            println!("     \x1b[1;31m⚠ [{}]\x1b[0m {}", t.threat_type, t.description);
+                            println!(
+                                "     \x1b[1;31m⚠ [{}]\x1b[0m {}",
+                                t.threat_type, t.description
+                            );
                         }
 
                         let dest_path = if in_place {
@@ -2041,14 +2623,25 @@ fn main() -> anyhow::Result<()> {
                         };
 
                         std::fs::write(&dest_path, &clean_bytes)?;
-                        println!("     \x1b[1;32m✔ Disarmed document written to '{}'\x1b[0m\n", dest_path.display());
+                        println!(
+                            "     \x1b[1;32m✔ Disarmed document written to '{}'\x1b[0m\n",
+                            dest_path.display()
+                        );
                     }
                 }
                 Ok(())
             }
 
-            sanitize_recursive(&target, out.as_deref(), in_place, &mut total_threats, &mut total_files)?;
-            println!("───────────────────────────────────────────────────────────────────────────────");
+            sanitize_recursive(
+                &target,
+                out.as_deref(),
+                in_place,
+                &mut total_threats,
+                &mut total_files,
+            )?;
+            println!(
+                "───────────────────────────────────────────────────────────────────────────────"
+            );
             if total_threats == 0 {
                 println!("✔ CDR Scan Complete: 0 active macros, ActiveX, or script threats detected across {} file(s) ({:.2}s).", total_files, start.elapsed().as_secs_f64());
             } else {
@@ -2056,7 +2649,10 @@ fn main() -> anyhow::Result<()> {
             }
         }
         Commands::Salvage { archive, out_dir } => {
-            println!("🚨 [URU] Engaging dual-anchor stream salvage on '{}'...", archive.display());
+            println!(
+                "🚨 [URU] Engaging dual-anchor stream salvage on '{}'...",
+                archive.display()
+            );
             let start = Instant::now();
             let file = std::fs::File::open(&archive)?;
             let mut salvage_reader = uru_core::zur_core::ZurReader::open_salvage(file)?;
@@ -2067,8 +2663,12 @@ fn main() -> anyhow::Result<()> {
             let mut recovered_bytes = 0u64;
 
             for entry in salvage_reader.entries().to_vec() {
-                if entry.entry_type == 0 { // FILE
-                    let rel_path = salvage_reader.get_path(entry.entry_id).unwrap_or(&entry.name).to_string();
+                if entry.entry_type == 0 {
+                    // FILE
+                    let rel_path = salvage_reader
+                        .get_path(entry.entry_id)
+                        .unwrap_or(&entry.name)
+                        .to_string();
                     let target_path = destination.join(&rel_path);
                     if let Some(parent) = target_path.parent() {
                         let _ = std::fs::create_dir_all(parent);
@@ -2078,16 +2678,27 @@ fn main() -> anyhow::Result<()> {
                         if std::fs::write(&target_path, &data).is_ok() {
                             recovered_count += 1;
                             recovered_bytes += data.len() as u64;
-                            println!("  ✔ Recovered: {} ({:.1} KB)", rel_path, data.len() as f64 / 1024.0);
+                            println!(
+                                "  ✔ Recovered: {} ({:.1} KB)",
+                                rel_path,
+                                data.len() as f64 / 1024.0
+                            );
                         }
                     }
                 }
             }
 
             let elapsed = start.elapsed();
-            println!("\n✔ Stream salvage completed in {:.3}s", elapsed.as_secs_f64());
+            println!(
+                "\n✔ Stream salvage completed in {:.3}s",
+                elapsed.as_secs_f64()
+            );
             println!("  ├─ Rescued Files: {}", recovered_count);
-            println!("  ├─ Total Payload: {:.2} MB ({} bytes)", recovered_bytes as f64 / (1024.0 * 1024.0), recovered_bytes);
+            println!(
+                "  ├─ Total Payload: {:.2} MB ({} bytes)",
+                recovered_bytes as f64 / (1024.0 * 1024.0),
+                recovered_bytes
+            );
             println!("  └─ Destination:   {}", destination.display());
         }
         Commands::SearchBlind {
@@ -2096,7 +2707,10 @@ fn main() -> anyhow::Result<()> {
             password,
             search_key,
         } => {
-            println!("🔍 [SSE] Executing Blind Index search on '{}'...", archive.display());
+            println!(
+                "🔍 [SSE] Executing Blind Index search on '{}'...",
+                archive.display()
+            );
             let start = Instant::now();
             let file = std::fs::File::open(&archive)?;
             let reader = if let Some(ref pwd) = password {
@@ -2108,7 +2722,9 @@ fn main() -> anyhow::Result<()> {
             let matching_ids = if let Some(ref hex_key) = search_key {
                 let clean = hex_key.trim();
                 if clean.len() != 64 {
-                    return Err(anyhow::anyhow!("Search key must be exactly 64 hex characters (32 bytes)"));
+                    return Err(anyhow::anyhow!(
+                        "Search key must be exactly 64 hex characters (32 bytes)"
+                    ));
                 }
                 let mut key = [0u8; 32];
                 for i in 0..32 {
@@ -2121,12 +2737,21 @@ fn main() -> anyhow::Result<()> {
             };
 
             let elapsed = start.elapsed();
-            println!("✔ Search completed in {:.3} ms (Matched {} entries):", elapsed.as_secs_f64() * 1000.0, matching_ids.len());
+            println!(
+                "✔ Search completed in {:.3} ms (Matched {} entries):",
+                elapsed.as_secs_f64() * 1000.0,
+                matching_ids.len()
+            );
 
             for id in matching_ids {
                 if let Some(entry) = reader.get_entry(id) {
                     let rel_path = reader.get_path(id).unwrap_or(&entry.name);
-                    println!("  ├─ Entry #{}: {} ({:.1} KB)", id, rel_path, entry.file_size as f64 / 1024.0);
+                    println!(
+                        "  ├─ Entry #{}: {} ({:.1} KB)",
+                        id,
+                        rel_path,
+                        entry.file_size as f64 / 1024.0
+                    );
                 } else {
                     println!("  ├─ Entry #{} (Encrypted)", id);
                 }
@@ -2146,16 +2771,54 @@ fn main() -> anyhow::Result<()> {
             let summary = reader.inspect_archive()?;
             let elapsed = start.elapsed();
 
-            println!("✔ Remote Archive Inspected in {:.2} ms (Transferred only metadata):", elapsed.as_secs_f64() * 1000.0);
+            println!(
+                "✔ Remote Archive Inspected in {:.2} ms (Transferred only metadata):",
+                elapsed.as_secs_f64() * 1000.0
+            );
             println!("  ├─ Endpoint: {}", summary.url);
-            println!("  ├─ Remote Size: {:.2} MB ({} bytes)", summary.total_size as f64 / (1024.0 * 1024.0), summary.total_size);
+            println!(
+                "  ├─ Remote Size: {:.2} MB ({} bytes)",
+                summary.total_size as f64 / (1024.0 * 1024.0),
+                summary.total_size
+            );
             println!("  ├─ Total Entries: {}", summary.entry_count);
-            println!("  ├─ Uncompressed Content: {:.2} MB", summary.total_raw_bytes as f64 / (1024.0 * 1024.0));
+            println!(
+                "  ├─ Uncompressed Content: {:.2} MB",
+                summary.total_raw_bytes as f64 / (1024.0 * 1024.0)
+            );
             println!("  ├─ Chunking Engine: {}", summary.cdc_profile);
-            println!("  ├─ Encrypted: {}", if summary.encrypted { "YES (XChaCha20-Poly1305 / ML-KEM)" } else { "NO (Plaintext blocks)" });
-            println!("  ├─ Homomorphic Seal (LtHash16): {}", if summary.has_lthash { "Present (O(1) verified)" } else { "None" });
-            println!("  ├─ Blind Index (SSE): {}", if summary.has_blind_index { "Active (Searchable)" } else { "None" });
-            println!("  └─ Vortex Columnar (FSST/ALP): {}", if summary.has_vortex_columnar { "Enabled (Transcoded)" } else { "None" });
+            println!(
+                "  ├─ Encrypted: {}",
+                if summary.encrypted {
+                    "YES (XChaCha20-Poly1305 / ML-KEM)"
+                } else {
+                    "NO (Plaintext blocks)"
+                }
+            );
+            println!(
+                "  ├─ Homomorphic Seal (LtHash16): {}",
+                if summary.has_lthash {
+                    "Present (O(1) verified)"
+                } else {
+                    "None"
+                }
+            );
+            println!(
+                "  ├─ Blind Index (SSE): {}",
+                if summary.has_blind_index {
+                    "Active (Searchable)"
+                } else {
+                    "None"
+                }
+            );
+            println!(
+                "  └─ Vortex Columnar (FSST/ALP): {}",
+                if summary.has_vortex_columnar {
+                    "Enabled (Transcoded)"
+                } else {
+                    "None"
+                }
+            );
         }
         Commands::CloudLs { url } => {
             println!("🌐 [Cloud Direct] Hydrating remote index for: {}", url);
@@ -2167,18 +2830,31 @@ fn main() -> anyhow::Result<()> {
             println!("{:-<8} {:-<12} {:-<40}", "", "", "");
             for e in summary.entries {
                 let kind = if e.is_dir { "DIR" } else { "FILE" };
-                let sz_str = if e.is_dir { "-".to_string() } else { format!("{:.1} KB", e.size as f64 / 1024.0) };
+                let sz_str = if e.is_dir {
+                    "-".to_string()
+                } else {
+                    format!("{:.1} KB", e.size as f64 / 1024.0)
+                };
                 println!("{:<8} {:<12} {}", kind, sz_str, e.path);
             }
         }
-        Commands::CloudCat { url, path, password, out } => {
+        Commands::CloudCat {
+            url,
+            path,
+            password,
+            out,
+        } => {
             println!("🌐 [Cloud Direct] Streaming file '{}' from: {}", path, url);
             let start = Instant::now();
             let mut reader = uru_vfs::HttpRangeReader::connect(&url)?;
             let data = reader.fetch_file(&path, password.as_deref())?;
             let elapsed = start.elapsed();
 
-            println!("✔ Retrieved {} bytes in {:.2} ms with zero full-archive download!", data.len(), elapsed.as_secs_f64() * 1000.0);
+            println!(
+                "✔ Retrieved {} bytes in {:.2} ms with zero full-archive download!",
+                data.len(),
+                elapsed.as_secs_f64() * 1000.0
+            );
             if let Some(out_path) = out {
                 std::fs::write(&out_path, &data)?;
                 println!("✔ Saved to: {}", out_path.display());
@@ -2186,13 +2862,141 @@ fn main() -> anyhow::Result<()> {
                 if let Ok(text) = std::str::from_utf8(&data) {
                     println!("{}", text);
                 } else {
-                    println!("Binary data ({} bytes). Specify -o <out_file> to save.", data.len());
+                    println!(
+                        "Binary data ({} bytes). Specify -o <out_file> to save.",
+                        data.len()
+                    );
                 }
             }
         }
-        Commands::View { target, entry, lines, all, cols } => {
+        Commands::View {
+            target,
+            entry,
+            lines,
+            all,
+            cols,
+        } => {
             let max_lines = if all { usize::MAX } else { lines };
             view::run_quicklook(&target, entry.as_deref(), max_lines, cols)?;
+        }
+        Commands::Slim { input, output, yes } => {
+            if !input.exists() {
+                anyhow::bail!("Input archive '{}' does not exist", input.display());
+            }
+
+            let out_path = output.unwrap_or_else(|| {
+                let stem = input.file_stem().unwrap_or_default().to_string_lossy();
+                input.with_file_name(format!("{}_slim.zur", stem))
+            });
+
+            println!(
+                "🔍 [Cruft Scanner] Inspecting archive '{}' for disposable cruft...",
+                input.display()
+            );
+            let file = std::fs::File::open(&input)?;
+            let reader = uru_core::zur_core::ZurReader::open(file)
+                .map_err(|e| anyhow::anyhow!("Failed to open .zur archive: {}", e))?;
+
+            let active_tiers: std::collections::HashSet<uru_core::CruftTier> = [
+                uru_core::CruftTier::VirtualEnvs,
+                uru_core::CruftTier::BuildCaches,
+                uru_core::CruftTier::OsResidue,
+                uru_core::CruftTier::EditorAndTemp,
+                uru_core::CruftTier::DevArtifacts,
+            ]
+            .into_iter()
+            .collect();
+
+            let entries = reader.entries().to_vec();
+            let mut all_archive_paths = std::collections::HashSet::new();
+            for entry in &entries {
+                if let Some(p) = reader.get_path(entry.entry_id) {
+                    all_archive_paths.insert(p.to_string());
+                }
+            }
+
+            let mut preview_count = 0;
+            let mut preview_bytes = 0u64;
+            for entry in &entries {
+                if let Some(p) = reader.get_path(entry.entry_id) {
+                    if uru_core::CruftScanner::evaluate_archive_path(
+                        p,
+                        entry.entry_type == 1,
+                        &all_archive_paths,
+                        &active_tiers,
+                    )
+                    .is_some()
+                    {
+                        preview_count += 1;
+                        preview_bytes += entry.file_size;
+                    }
+                }
+            }
+
+            if preview_count == 0 {
+                println!("✨ Archive is already slim and clean: 0 cruft entries found.");
+                return Ok(());
+            }
+
+            println!("\n🧹 [Cruft Scanner] Identified {} disposable cruft entries ({:.2} MB reclaimable).",
+                preview_count,
+                preview_bytes as f64 / (1024.0 * 1024.0)
+            );
+            println!("⚠️  WARNING - AT YOUR OWN RISK:");
+            println!(
+                "   Pruned dependencies will be omitted from '{}'.",
+                out_path.display()
+            );
+            println!(
+                "   Your original archive '{}' will NEVER be modified or deleted.\n",
+                input.display()
+            );
+
+            let proceed = if yes {
+                true
+            } else {
+                print!("Proceed with writing slimmed archive? [y/N]: ");
+                use std::io::Write;
+                let _ = std::io::stdout().flush();
+                let mut line = String::new();
+                if std::io::stdin().read_line(&mut line).is_ok() {
+                    line.trim().eq_ignore_ascii_case("y") || line.trim().eq_ignore_ascii_case("yes")
+                } else {
+                    false
+                }
+            };
+
+            if !proceed {
+                println!("Slimming cancelled by user.");
+                return Ok(());
+            }
+
+            let start = Instant::now();
+            let _report = UruEngine::slim_zur_archive(&input, &out_path, None)?;
+            let elapsed = start.elapsed();
+
+            let in_size = std::fs::metadata(&input)?.len();
+            let out_size = std::fs::metadata(&out_path)?.len();
+            let savings = in_size.saturating_sub(out_size);
+
+            println!(
+                "\n✔ Successfully generated slimmed archive in {:.3}s:",
+                elapsed.as_secs_f64()
+            );
+            println!(
+                "  ├─ Original: {:.2} MB",
+                in_size as f64 / (1024.0 * 1024.0)
+            );
+            println!(
+                "  ├─ Slimmed:  {:.2} MB",
+                out_size as f64 / (1024.0 * 1024.0)
+            );
+            println!(
+                "  ├─ Reclaimed Space: {:.2} MB ({:.1}%)",
+                savings as f64 / (1024.0 * 1024.0),
+                (savings as f64 / in_size.max(1) as f64) * 100.0
+            );
+            println!("  └─ Output:   {}", out_path.display());
         }
     }
 
@@ -2209,7 +3013,10 @@ fn sniff_clipboard_match(hashes: &[(&str, &str)]) {
                 } else {
                     expected.to_string()
                 };
-                println!("  ✔ Integrity Verified: {} matches system clipboard string [{}]", algo, display_hex);
+                println!(
+                    "  ✔ Integrity Verified: {} matches system clipboard string [{}]",
+                    algo, display_hex
+                );
                 return;
             }
         }
@@ -2234,7 +3041,10 @@ fn get_clipboard_text() -> Option<String> {
                 }
             }
         }
-        if let Ok(output) = std::process::Command::new("xclip").args(["-o", "-selection", "clipboard"]).output() {
+        if let Ok(output) = std::process::Command::new("xclip")
+            .args(["-o", "-selection", "clipboard"])
+            .output()
+        {
             if output.status.success() {
                 if let Ok(s) = String::from_utf8(output.stdout) {
                     if !s.trim().is_empty() {
@@ -2265,10 +3075,8 @@ fn hex_encode(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{:02x}", b)).collect()
 }
 
-
 fn parse_key_val(s: &str) -> Result<(String, String), String> {
     s.split_once('=')
         .map(|(k, v)| (k.trim().to_string(), v.trim().to_string()))
         .ok_or_else(|| format!("Invalid metadata format: '{}'. Expected KEY=VALUE", s))
 }
-

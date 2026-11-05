@@ -5,7 +5,7 @@
 //! partitioning. Breaks raw streams into independently decodable 64 KiB tiles,
 //! enabling direct zero-copy GPU decompression and high-throughput multi-core SIMD fallback.
 
-use crate::{CodecError, CodecParams, CompressionEngine, Algorithm, LibdeflateEngine};
+use crate::{Algorithm, CodecError, CodecParams, CompressionEngine, LibdeflateEngine};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 
@@ -45,7 +45,11 @@ impl Default for GDeflateEngine {
 impl GDeflateEngine {
     pub fn new(tile_size: usize) -> Self {
         Self {
-            tile_size: if tile_size == 0 { DEFAULT_TILE_SIZE } else { tile_size },
+            tile_size: if tile_size == 0 {
+                DEFAULT_TILE_SIZE
+            } else {
+                tile_size
+            },
         }
     }
 
@@ -100,7 +104,9 @@ impl GDeflateEngine {
     /// Decompresses a GDeflate stream into original bytes
     pub fn decompress_tiles(&self, input: &[u8]) -> Result<Vec<u8>, CodecError> {
         if input.len() < 20 || &input[0..4] != GDEFLATE_MAGIC {
-            return Err(CodecError::CorruptData("Invalid GDeflate magic header".into()));
+            return Err(CodecError::CorruptData(
+                "Invalid GDeflate magic header".into(),
+            ));
         }
 
         let _tile_size = u32::from_le_bytes(input[4..8].try_into().unwrap()) as usize;
@@ -112,15 +118,17 @@ impl GDeflateEngine {
         let table_bytes = tile_count * table_entry_size;
 
         if input.len() < table_offset + table_bytes {
-            return Err(CodecError::CorruptData("Truncated GDeflate tile table".into()));
+            return Err(CodecError::CorruptData(
+                "Truncated GDeflate tile table".into(),
+            ));
         }
 
         let mut entries = Vec::with_capacity(tile_count);
         let mut cur = table_offset;
         for _ in 0..tile_count {
-            let tile_idx = u32::from_le_bytes(input[cur..cur+4].try_into().unwrap());
-            let uncomp_sz = u32::from_le_bytes(input[cur+4..cur+8].try_into().unwrap());
-            let comp_sz = u32::from_le_bytes(input[cur+8..cur+12].try_into().unwrap());
+            let tile_idx = u32::from_le_bytes(input[cur..cur + 4].try_into().unwrap());
+            let uncomp_sz = u32::from_le_bytes(input[cur + 4..cur + 8].try_into().unwrap());
+            let comp_sz = u32::from_le_bytes(input[cur + 8..cur + 12].try_into().unwrap());
             entries.push(GDeflateTileEntry {
                 tile_index: tile_idx,
                 uncompressed_size: uncomp_sz,
@@ -135,14 +143,14 @@ impl GDeflateEngine {
         for entry in &entries {
             let next_offset = data_offset + entry.compressed_size as usize;
             if next_offset > input.len() {
-                return Err(CodecError::CorruptData("Truncated GDeflate tile payload".into()));
+                return Err(CodecError::CorruptData(
+                    "Truncated GDeflate tile payload".into(),
+                ));
             }
 
             let tile_slice = &input[data_offset..next_offset];
-            let decompressed_tile = LibdeflateEngine::decompress_deflate(
-                tile_slice,
-                entry.uncompressed_size as usize,
-            )?;
+            let decompressed_tile =
+                LibdeflateEngine::decompress_deflate(tile_slice, entry.uncompressed_size as usize)?;
 
             output.extend_from_slice(&decompressed_tile);
             data_offset = next_offset;
@@ -191,7 +199,9 @@ mod tests {
         assert!(compressed.starts_with(GDEFLATE_MAGIC));
         assert!(compressed.len() < payload.len());
 
-        let decompressed = engine.decompress_tiles(&compressed).expect("decompress tiles");
+        let decompressed = engine
+            .decompress_tiles(&compressed)
+            .expect("decompress tiles");
         assert_eq!(decompressed, payload);
     }
 }

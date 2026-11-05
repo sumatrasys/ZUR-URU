@@ -96,9 +96,8 @@ pub extern "C" fn uru_version() -> *const c_char {
     use std::sync::OnceLock;
     static VERSION_CSTR: OnceLock<std::ffi::CString> = OnceLock::new();
     let cstr = VERSION_CSTR.get_or_init(|| {
-        std::ffi::CString::new(env!("CARGO_PKG_VERSION")).unwrap_or_else(|_| {
-            std::ffi::CString::new("0.0.0").unwrap()
-        })
+        std::ffi::CString::new(env!("CARGO_PKG_VERSION"))
+            .unwrap_or_else(|_| std::ffi::CString::new("0.0.0").unwrap())
     });
     cstr.as_ptr()
 }
@@ -133,7 +132,11 @@ pub extern "C" fn uru_extract(
         let arc_str = match unsafe { c_to_str(archive_path) } {
             Some(s) => s,
             None => {
-                set_error(err_buf, err_buf_len, "archive_path pointer is null or invalid UTF-8");
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    "archive_path pointer is null or invalid UTF-8",
+                );
                 return URU_ERR_INVALID_ARG;
             }
         };
@@ -141,17 +144,27 @@ pub extern "C" fn uru_extract(
         let out_str = match unsafe { c_to_str(out_dir) } {
             Some(s) => s,
             None => {
-                set_error(err_buf, err_buf_len, "out_dir pointer is null or invalid UTF-8");
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    "out_dir pointer is null or invalid UTF-8",
+                );
                 return URU_ERR_INVALID_ARG;
             }
         };
 
         let governor = if let Some(mem_str) = unsafe { c_to_str(max_memory) } {
-            let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+            let cores = std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(1);
             match MemoryGovernor::parse_size(mem_str) {
                 Ok(bytes) => Some(MemoryGovernor::new(bytes, cores)),
                 Err(e) => {
-                    set_error(err_buf, err_buf_len, &format!("Invalid max_memory parameter: {}", e));
+                    set_error(
+                        err_buf,
+                        err_buf_len,
+                        &format!("Invalid max_memory parameter: {}", e),
+                    );
                     return URU_ERR_INVALID_ARG;
                 }
             }
@@ -163,14 +176,8 @@ pub extern "C" fn uru_extract(
         let arc_p = Path::new(arc_str);
         let out_p = Path::new(out_str);
 
-        match UruEngine::extract_with_options(
-            arc_p,
-            out_p,
-            &policy,
-            None,
-            governor.as_ref(),
-            None,
-        ) {
+        match UruEngine::extract_with_options(arc_p, out_p, &policy, None, governor.as_ref(), None)
+        {
             Ok(_) => URU_OK,
             Err(e) => {
                 set_error(err_buf, err_buf_len, &format!("Extraction failed: {}", e));
@@ -200,7 +207,11 @@ pub extern "C" fn uru_create_ex(
         let arc_str = match unsafe { c_to_str(archive_path) } {
             Some(s) => s,
             None => {
-                set_error(err_buf, err_buf_len, "archive_path pointer is null or invalid UTF-8");
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    "archive_path pointer is null or invalid UTF-8",
+                );
                 return URU_ERR_INVALID_ARG;
             }
         };
@@ -216,7 +227,11 @@ pub extern "C" fn uru_create_ex(
             match unsafe { c_to_str(p_ptr) } {
                 Some(s) => sources.push(PathBuf::from(s)),
                 None => {
-                    set_error(err_buf, err_buf_len, &format!("input_paths[{}] is invalid", i));
+                    set_error(
+                        err_buf,
+                        err_buf_len,
+                        &format!("input_paths[{}] is invalid", i),
+                    );
                     return URU_ERR_INVALID_ARG;
                 }
             }
@@ -229,25 +244,33 @@ pub extern "C" fn uru_create_ex(
             match codec_str.to_lowercase().as_str() {
                 "zur" | "application/x-zur-archive" => ArchiveFormat::Zur,
                 "7z" | "sevenzip" | "application/x-7z-compressed" => ArchiveFormat::SevenZip,
-                "rar" | "application/vnd.rar" | "application/x-rar-compressed" => ArchiveFormat::Rar,
+                "rar" | "application/vnd.rar" | "application/x-rar-compressed" => {
+                    ArchiveFormat::Rar
+                }
                 "zip" | "application/zip" => ArchiveFormat::Zip,
                 "tar.gz" | "tgz" | "application/x-tar+gzip" => ArchiveFormat::TarGz,
                 "tar.zst" | "tzst" | "application/x-tar+zstd" => ArchiveFormat::TarZst,
-                _ => {
-                    match UruEngine::detect_format(arc_p) {
-                        Ok(f) => f,
-                        Err(e) => {
-                            set_error(err_buf, err_buf_len, &format!("Format detection error: {}", e));
-                            return URU_ERR_EXECUTION;
-                        }
+                _ => match UruEngine::detect_format(arc_p) {
+                    Ok(f) => f,
+                    Err(e) => {
+                        set_error(
+                            err_buf,
+                            err_buf_len,
+                            &format!("Format detection error: {}", e),
+                        );
+                        return URU_ERR_EXECUTION;
                     }
-                }
+                },
             }
         } else {
             match UruEngine::detect_format(arc_p) {
                 Ok(f) => f,
                 Err(e) => {
-                    set_error(err_buf, err_buf_len, &format!("Format detection error: {}", e));
+                    set_error(
+                        err_buf,
+                        err_buf_len,
+                        &format!("Format detection error: {}", e),
+                    );
                     return URU_ERR_EXECUTION;
                 }
             }
@@ -270,7 +293,11 @@ pub extern "C" fn uru_create_ex(
                     }
                 }
                 Err(e) => {
-                    set_error(err_buf, err_buf_len, &format!("Failed to read sign key: {}", e));
+                    set_error(
+                        err_buf,
+                        err_buf_len,
+                        &format!("Failed to read sign key: {}", e),
+                    );
                     return URU_ERR_INVALID_ARG;
                 }
             }
@@ -296,7 +323,11 @@ pub extern "C" fn uru_create_ex(
         ) {
             Ok(_) => URU_OK,
             Err(e) => {
-                set_error(err_buf, err_buf_len, &format!("Archive creation error: {}", e));
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    &format!("Archive creation error: {}", e),
+                );
                 URU_ERR_EXECUTION
             }
         }
@@ -361,7 +392,11 @@ pub extern "C" fn uru_verify(
         let arc_str = match unsafe { c_to_str(archive_path) } {
             Some(s) => s,
             None => {
-                set_error(err_buf, err_buf_len, "archive_path pointer is null or invalid UTF-8");
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    "archive_path pointer is null or invalid UTF-8",
+                );
                 return URU_ERR_INVALID_ARG;
             }
         };
@@ -370,7 +405,11 @@ pub extern "C" fn uru_verify(
         let format = match UruEngine::detect_format(arc_p) {
             Ok(f) => f,
             Err(e) => {
-                set_error(err_buf, err_buf_len, &format!("Failed to detect format: {}", e));
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    &format!("Failed to detect format: {}", e),
+                );
                 return URU_ERR_EXECUTION;
             }
         };
@@ -379,7 +418,11 @@ pub extern "C" fn uru_verify(
             match parse_hex_32(hex_str) {
                 Some(pk) => Some(pk),
                 None => {
-                    set_error(err_buf, err_buf_len, "Public key must be 64 hexadecimal characters");
+                    set_error(
+                        err_buf,
+                        err_buf_len,
+                        "Public key must be 64 hexadecimal characters",
+                    );
                     return URU_ERR_INVALID_ARG;
                 }
             }
@@ -400,7 +443,11 @@ pub extern "C" fn uru_verify(
                 let reader = match zur_core::ZurReader::open(file) {
                     Ok(r) => r,
                     Err(e) => {
-                        set_error(err_buf, err_buf_len, &format!("Failed to parse .zur archive: {}", e));
+                        set_error(
+                            err_buf,
+                            err_buf_len,
+                            &format!("Failed to parse .zur archive: {}", e),
+                        );
                         return URU_ERR_EXECUTION;
                     }
                 };
@@ -414,11 +461,19 @@ pub extern "C" fn uru_verify(
                     match UruEngine::verify_signature(arc_p, pubkey_bytes.as_ref()) {
                         Ok(true) => URU_OK,
                         Ok(false) => {
-                            set_error(err_buf, err_buf_len, "No matching or valid signature found for public key");
+                            set_error(
+                                err_buf,
+                                err_buf_len,
+                                "No matching or valid signature found for public key",
+                            );
                             URU_ERR_VERIFICATION
                         }
                         Err(e) => {
-                            set_error(err_buf, err_buf_len, &format!("Signature verification failure: {}", e));
+                            set_error(
+                                err_buf,
+                                err_buf_len,
+                                &format!("Signature verification failure: {}", e),
+                            );
                             URU_ERR_VERIFICATION
                         }
                     }
@@ -426,15 +481,17 @@ pub extern "C" fn uru_verify(
                     URU_OK
                 }
             }
-            _ => {
-                match UruEngine::list(arc_p) {
-                    Ok(_) => URU_OK,
-                    Err(e) => {
-                        set_error(err_buf, err_buf_len, &format!("Integrity test failed: {}", e));
-                        URU_ERR_VERIFICATION
-                    }
+            _ => match UruEngine::list(arc_p) {
+                Ok(_) => URU_OK,
+                Err(e) => {
+                    set_error(
+                        err_buf,
+                        err_buf_len,
+                        &format!("Integrity test failed: {}", e),
+                    );
+                    URU_ERR_VERIFICATION
                 }
-            }
+            },
         }
     });
     result.unwrap_or(URU_ERR_PANIC)
@@ -454,7 +511,11 @@ pub extern "C" fn uru_entropy_analysis(
         let arc_str = match unsafe { c_to_str(archive_path) } {
             Some(s) => s,
             None => {
-                set_error(err_buf, err_buf_len, "archive_path pointer is null or invalid UTF-8");
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    "archive_path pointer is null or invalid UTF-8",
+                );
                 return URU_ERR_INVALID_ARG;
             }
         };
@@ -462,7 +523,11 @@ pub extern "C" fn uru_entropy_analysis(
         let file = match File::open(arc_str) {
             Ok(f) => f,
             Err(e) => {
-                set_error(err_buf, err_buf_len, &format!("Failed to open archive: {}", e));
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    &format!("Failed to open archive: {}", e),
+                );
                 return URU_ERR_EXECUTION;
             }
         };
@@ -488,7 +553,9 @@ pub extern "C" fn uru_entropy_analysis(
 
         if total_bytes == 0 {
             if !out_entropy.is_null() {
-                unsafe { *out_entropy = 0.0; }
+                unsafe {
+                    *out_entropy = 0.0;
+                }
             }
             return URU_OK;
         }
@@ -543,7 +610,11 @@ pub extern "C" fn uru_list_json(
         let arc_str = match unsafe { c_to_str(archive_path) } {
             Some(s) => s,
             None => {
-                set_error(err_buf, err_buf_len, "archive_path pointer is null or invalid UTF-8");
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    "archive_path pointer is null or invalid UTF-8",
+                );
                 return URU_ERR_INVALID_ARG;
             }
         };
@@ -552,7 +623,11 @@ pub extern "C" fn uru_list_json(
         let list = match UruEngine::list(arc_p) {
             Ok(l) => l,
             Err(e) => {
-                set_error(err_buf, err_buf_len, &format!("Failed to list archive: {}", e));
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    &format!("Failed to list archive: {}", e),
+                );
                 return URU_ERR_EXECUTION;
             }
         };
@@ -560,7 +635,11 @@ pub extern "C" fn uru_list_json(
         let json = match serde_json::to_string(&list) {
             Ok(j) => j,
             Err(e) => {
-                set_error(err_buf, err_buf_len, &format!("JSON serialization error: {}", e));
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    &format!("JSON serialization error: {}", e),
+                );
                 return URU_ERR_EXECUTION;
             }
         };
@@ -594,14 +673,22 @@ pub unsafe extern "C" fn uru_pronom_identify_file(
                 let json = match serde_json::to_string(&res) {
                     Ok(j) => j,
                     Err(e) => {
-                        set_error(err_buf, err_buf_len, &format!("JSON serialization error: {}", e));
+                        set_error(
+                            err_buf,
+                            err_buf_len,
+                            &format!("JSON serialization error: {}", e),
+                        );
                         return URU_ERR_EXECUTION;
                     }
                 };
                 write_to_c_buf(&json, out_buf, out_buf_len)
             }
             Err(e) => {
-                set_error(err_buf, err_buf_len, &format!("Identification error: {}", e));
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    &format!("Identification error: {}", e),
+                );
                 URU_ERR_EXECUTION
             }
         }
@@ -622,7 +709,11 @@ pub unsafe extern "C" fn uru_archive_intelligence_audit(
         let arc_str = match c_to_str(archive_path) {
             Some(s) => s,
             None => {
-                set_error(err_buf, err_buf_len, "Null or invalid archive_path argument");
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    "Null or invalid archive_path argument",
+                );
                 return URU_ERR_INVALID_ARG;
             }
         };
@@ -633,7 +724,11 @@ pub unsafe extern "C" fn uru_archive_intelligence_audit(
                 let json = match serde_json::to_string(&report) {
                     Ok(j) => j,
                     Err(e) => {
-                        set_error(err_buf, err_buf_len, &format!("JSON serialization error: {}", e));
+                        set_error(
+                            err_buf,
+                            err_buf_len,
+                            &format!("JSON serialization error: {}", e),
+                        );
                         return URU_ERR_EXECUTION;
                     }
                 };
@@ -662,14 +757,22 @@ pub unsafe extern "C" fn uru_archive_forensic_carve(
         let arc_str = match c_to_str(damaged_archive_path) {
             Some(s) => s,
             None => {
-                set_error(err_buf, err_buf_len, "Null or invalid damaged_archive_path argument");
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    "Null or invalid damaged_archive_path argument",
+                );
                 return URU_ERR_INVALID_ARG;
             }
         };
         let dest_str = match c_to_str(salvage_dest_dir) {
             Some(s) => s,
             None => {
-                set_error(err_buf, err_buf_len, "Null or invalid salvage_dest_dir argument");
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    "Null or invalid salvage_dest_dir argument",
+                );
                 return URU_ERR_INVALID_ARG;
             }
         };
@@ -682,14 +785,22 @@ pub unsafe extern "C" fn uru_archive_forensic_carve(
                 let json = match serde_json::to_string(&carved) {
                     Ok(j) => j,
                     Err(e) => {
-                        set_error(err_buf, err_buf_len, &format!("JSON serialization error: {}", e));
+                        set_error(
+                            err_buf,
+                            err_buf_len,
+                            &format!("JSON serialization error: {}", e),
+                        );
                         return URU_ERR_EXECUTION;
                     }
                 };
                 write_to_c_buf(&json, out_buf, out_buf_len)
             }
             Err(e) => {
-                set_error(err_buf, err_buf_len, &format!("Forensic carving error: {}", e));
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    &format!("Forensic carving error: {}", e),
+                );
                 URU_ERR_EXECUTION
             }
         }
@@ -712,7 +823,11 @@ pub unsafe extern "C" fn uru_archive_get_entry_preview(
         let arc_str = match c_to_str(archive_path) {
             Some(s) => s,
             None => {
-                set_error(err_buf, err_buf_len, "Null or invalid archive_path argument");
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    "Null or invalid archive_path argument",
+                );
                 return URU_ERR_INVALID_ARG;
             }
         };
@@ -724,20 +839,32 @@ pub unsafe extern "C" fn uru_archive_get_entry_preview(
             }
         };
 
-        let cap = if max_bytes == 0 { 4 * 1024 * 1024 } else { max_bytes };
+        let cap = if max_bytes == 0 {
+            4 * 1024 * 1024
+        } else {
+            max_bytes
+        };
         match UruEngine::get_entry_preview(Path::new(arc_str), entry_str, cap) {
             Ok(preview) => {
                 let json = match serde_json::to_string(&preview) {
                     Ok(j) => j,
                     Err(e) => {
-                        set_error(err_buf, err_buf_len, &format!("JSON serialization error: {}", e));
+                        set_error(
+                            err_buf,
+                            err_buf_len,
+                            &format!("JSON serialization error: {}", e),
+                        );
                         return URU_ERR_EXECUTION;
                     }
                 };
                 write_to_c_buf(&json, out_buf, out_buf_len)
             }
             Err(e) => {
-                set_error(err_buf, err_buf_len, &format!("Preview generation error: {}", e));
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    &format!("Preview generation error: {}", e),
+                );
                 URU_ERR_EXECUTION
             }
         }
@@ -776,7 +903,11 @@ pub unsafe extern "C" fn uru_archive_semantic_diff(
                 let json = match serde_json::to_string(&diff) {
                     Ok(j) => j,
                     Err(e) => {
-                        set_error(err_buf, err_buf_len, &format!("JSON serialization error: {}", e));
+                        set_error(
+                            err_buf,
+                            err_buf_len,
+                            &format!("JSON serialization error: {}", e),
+                        );
                         return URU_ERR_EXECUTION;
                     }
                 };
@@ -803,14 +934,22 @@ pub unsafe extern "C" fn uru_archive_create_sfx(
         let str_archive = match c_to_str(archive_path) {
             Some(s) => s,
             None => {
-                set_error(err_buf, err_buf_len, "Null or invalid archive_path argument");
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    "Null or invalid archive_path argument",
+                );
                 return URU_ERR_INVALID_ARG;
             }
         };
         let str_sfx = match c_to_str(sfx_output_path) {
             Some(s) => s,
             None => {
-                set_error(err_buf, err_buf_len, "Null or invalid sfx_output_path argument");
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    "Null or invalid sfx_output_path argument",
+                );
                 return URU_ERR_INVALID_ARG;
             }
         };
@@ -838,7 +977,11 @@ pub unsafe extern "C" fn uru_vfs_mount_archive(
         let arc_str = match c_to_str(archive_path) {
             Some(s) => s,
             None => {
-                set_error(err_buf, err_buf_len, "Null or invalid archive_path argument");
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    "Null or invalid archive_path argument",
+                );
                 return URU_ERR_INVALID_ARG;
             }
         };
@@ -865,7 +1008,11 @@ pub unsafe extern "C" fn uru_vfs_mount_archive(
             };
             let config = WinFspMountConfig {
                 mountpoint: mp_path,
-                volume_prefix: if is_cloud { "URU_CLOUD".to_string() } else { "URU_VFS".to_string() },
+                volume_prefix: if is_cloud {
+                    "URU_CLOUD".to_string()
+                } else {
+                    "URU_VFS".to_string()
+                },
                 read_only: true,
             };
             match ghost.mount(&config) {
@@ -882,7 +1029,11 @@ pub unsafe extern "C" fn uru_vfs_mount_archive(
             let _ = arc_str;
             let _ = mp_path;
             let _ = is_cloud;
-            set_error(err_buf, err_buf_len, "Virtual drive letter mounting requires Windows with WinFsp driver runtime.");
+            set_error(
+                err_buf,
+                err_buf_len,
+                "Virtual drive letter mounting requires Windows with WinFsp driver runtime.",
+            );
             URU_ERR_EXECUTION
         }
     });
@@ -912,7 +1063,11 @@ pub unsafe extern "C" fn uru_vfs_unmount_archive(
             #[cfg(target_os = "windows")]
             {
                 let is_drive_letter = (mp_str.len() == 2 || mp_str.len() == 3)
-                    && mp_str.chars().next().map(|c| c.is_ascii_alphabetic()).unwrap_or(false)
+                    && mp_str
+                        .chars()
+                        .next()
+                        .map(|c| c.is_ascii_alphabetic())
+                        .unwrap_or(false)
                     && mp_str.contains(':');
 
                 if is_drive_letter {
@@ -920,18 +1075,33 @@ pub unsafe extern "C" fn uru_vfs_unmount_archive(
                     use std::os::windows::ffi::OsStrExt;
 
                     extern "system" {
-                        fn DefineDosDeviceW(dwFlags: u32, lpDeviceName: *const u16, lpTargetPath: *const u16) -> i32;
+                        fn DefineDosDeviceW(
+                            dwFlags: u32,
+                            lpDeviceName: *const u16,
+                            lpTargetPath: *const u16,
+                        ) -> i32;
                     }
 
                     let drive_char = mp_str.chars().next().unwrap().to_ascii_uppercase();
                     let drive_dev = format!("{}:", drive_char);
-                    let backing_dir = std::env::temp_dir().join(format!("Uru_ProjFs_Drive_{}", drive_char));
+                    let backing_dir =
+                        std::env::temp_dir().join(format!("Uru_ProjFs_Drive_{}", drive_char));
 
-                    let dev_w: Vec<u16> = OsStr::new(&drive_dev).encode_wide().chain(std::iter::once(0)).collect();
-                    let target_w: Vec<u16> = OsStr::new(&backing_dir).encode_wide().chain(std::iter::once(0)).collect();
+                    let dev_w: Vec<u16> = OsStr::new(&drive_dev)
+                        .encode_wide()
+                        .chain(std::iter::once(0))
+                        .collect();
+                    let target_w: Vec<u16> = OsStr::new(&backing_dir)
+                        .encode_wide()
+                        .chain(std::iter::once(0))
+                        .collect();
 
                     unsafe {
-                        DefineDosDeviceW(0x00000002 | 0x00000004, dev_w.as_ptr(), target_w.as_ptr());
+                        DefineDosDeviceW(
+                            0x00000002 | 0x00000004,
+                            dev_w.as_ptr(),
+                            target_w.as_ptr(),
+                        );
                     }
                     let _ = uru_vfs::projfs::unmount_active_session(&backing_dir);
                     let _ = std::fs::remove_dir(&backing_dir);
@@ -976,7 +1146,11 @@ pub unsafe extern "C" fn uru_vfs_mount_projfs(
         let arc_str = match c_to_str(archive_path) {
             Some(s) => s,
             None => {
-                set_error(err_buf, err_buf_len, "Null or invalid archive_path argument");
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    "Null or invalid archive_path argument",
+                );
                 return URU_ERR_INVALID_ARG;
             }
         };
@@ -1036,7 +1210,11 @@ pub unsafe extern "C" fn uru_vfs_unmount_projfs(
         match uru_vfs::projfs::unmount_active_session(std::path::Path::new(md_str)) {
             Ok(()) => URU_OK,
             Err(e) => {
-                set_error(err_buf, err_buf_len, &format!("ProjFS unmount failed: {}", e));
+                set_error(
+                    err_buf,
+                    err_buf_len,
+                    &format!("ProjFS unmount failed: {}", e),
+                );
                 URU_ERR_EXECUTION
             }
         }
@@ -1061,7 +1239,11 @@ mod tests {
         let mut buf = vec![0u8; 4096];
         let rc = uru_probe_hardware_json(buf.as_mut_ptr() as *mut c_char, buf.len());
         assert_eq!(rc, URU_OK);
-        let s = unsafe { CStr::from_ptr(buf.as_ptr() as *const c_char).to_str().unwrap() };
+        let s = unsafe {
+            CStr::from_ptr(buf.as_ptr() as *const c_char)
+                .to_str()
+                .unwrap()
+        };
         assert!(s.contains("logical_cores"));
         assert!(s.contains("total_ram_bytes"));
     }
@@ -1111,7 +1293,11 @@ mod tests {
         };
 
         assert_eq!(rc, URU_OK);
-        let s = unsafe { CStr::from_ptr(out_buf.as_ptr() as *const c_char).to_str().unwrap() };
+        let s = unsafe {
+            CStr::from_ptr(out_buf.as_ptr() as *const c_char)
+                .to_str()
+                .unwrap()
+        };
         assert!(s.contains("fmt/18"));
         assert!(s.contains("Acrobat PDF"));
     }
@@ -1130,7 +1316,11 @@ mod tests {
 
         // Create v2 with modified file
         let file2 = dir.path().join("doc.txt");
-        std::fs::write(&file2, b"Hello URU preview and diff system - version 2 with more bytes!").unwrap();
+        std::fs::write(
+            &file2,
+            b"Hello URU preview and diff system - version 2 with more bytes!",
+        )
+        .unwrap();
         UruEngine::create(&arc2, &[file2], uru_core::ArchiveFormat::Zip, 1).unwrap();
 
         // Test preview C-ABI
@@ -1151,7 +1341,11 @@ mod tests {
             )
         };
         assert_eq!(rc, URU_OK);
-        let json = unsafe { CStr::from_ptr(out_buf.as_ptr() as *const c_char).to_str().unwrap() };
+        let json = unsafe {
+            CStr::from_ptr(out_buf.as_ptr() as *const c_char)
+                .to_str()
+                .unwrap()
+        };
         assert!(json.contains("Hello URU preview"));
 
         // Test diff C-ABI
@@ -1168,7 +1362,11 @@ mod tests {
             )
         };
         assert_eq!(rc_diff, URU_OK);
-        let diff_json = unsafe { CStr::from_ptr(diff_buf.as_ptr() as *const c_char).to_str().unwrap() };
+        let diff_json = unsafe {
+            CStr::from_ptr(diff_buf.as_ptr() as *const c_char)
+                .to_str()
+                .unwrap()
+        };
         assert!(diff_json.contains("modified_entries"));
     }
 }

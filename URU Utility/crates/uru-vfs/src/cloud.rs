@@ -1,9 +1,9 @@
 // Project Architect: Saleesh (https://github.com/saleesh4u)
 // Contact: https://github.com/saleesh4u
 
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
-use serde::{Deserialize, Serialize};
 use zur_core::zur_spec;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -65,7 +65,10 @@ impl HttpRangeReader {
         } else if let Some(rest) = trimmed.strip_prefix("az://") {
             let parts: Vec<&str> = rest.splitn(3, '/').collect();
             if parts.len() == 3 {
-                format!("https://{}.blob.core.windows.net/{}/{}", parts[0], parts[1], parts[2])
+                format!(
+                    "https://{}.blob.core.windows.net/{}/{}",
+                    parts[0], parts[1], parts[2]
+                )
             } else {
                 trimmed.to_string()
             }
@@ -93,7 +96,11 @@ impl HttpRangeReader {
         if !output.status.success() {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
-                format!("Failed to probe remote URL '{}': {}", url, String::from_utf8_lossy(&output.stderr)),
+                format!(
+                    "Failed to probe remote URL '{}': {}",
+                    url,
+                    String::from_utf8_lossy(&output.stderr)
+                ),
             ));
         }
 
@@ -188,7 +195,13 @@ impl HttpRangeReader {
 
         Err(std::io::Error::new(
             std::io::ErrorKind::ConnectionRefused,
-            format!("Cloud range request failed for '{}' ({}-{}): {}", self.url, start, end, String::from_utf8_lossy(&output.stderr)),
+            format!(
+                "Cloud range request failed for '{}' ({}-{}): {}",
+                self.url,
+                start,
+                end,
+                String::from_utf8_lossy(&output.stderr)
+            ),
         ))
     }
 
@@ -196,9 +209,8 @@ impl HttpRangeReader {
     pub fn inspect_archive(&mut self) -> Result<CloudArchiveSummary, std::io::Error> {
         let dummy = HttpRangeReader::new(self.url.clone(), self.total_size);
         let active = std::mem::replace(self, dummy);
-        let reader = zur_core::ZurReader::open(active).map_err(|e| {
-            std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string())
-        })?;
+        let reader = zur_core::ZurReader::open(active)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
 
         let header = reader.header().clone();
         let footer = reader.footer().clone();
@@ -212,11 +224,15 @@ impl HttpRangeReader {
         let encrypted = (header.critical_features & zur_spec::features::CRITICAL_ENCRYPTED) != 0;
         let has_lthash = reader.lthash_seal().is_some();
         let has_blind_index = reader.blind_index().is_some();
-        let has_vortex_columnar = (header.optional_features & zur_spec::features::FEAT_VORTEX_COLUMNAR) != 0;
+        let has_vortex_columnar =
+            (header.optional_features & zur_spec::features::FEAT_VORTEX_COLUMNAR) != 0;
 
         let mut entries = Vec::new();
         for entry in reader.entries() {
-            let path = reader.get_path(entry.entry_id).unwrap_or(&entry.name).to_string();
+            let path = reader
+                .get_path(entry.entry_id)
+                .unwrap_or(&entry.name)
+                .to_string();
             entries.push(CloudEntrySummary {
                 entry_id: entry.entry_id,
                 path,
@@ -250,9 +266,8 @@ impl HttpRangeReader {
     ) -> Result<Vec<u8>, std::io::Error> {
         let dummy = HttpRangeReader::new(self.url.clone(), self.total_size);
         let active = std::mem::replace(self, dummy);
-        let mut reader = zur_core::ZurReader::open(active).map_err(|e| {
-            std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string())
-        })?;
+        let mut reader = zur_core::ZurReader::open(active)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
 
         if let Some(pwd) = password {
             reader.unlock_with_password(pwd).map_err(|e| {
@@ -268,9 +283,9 @@ impl HttpRangeReader {
         })?;
 
         let mut out = Vec::with_capacity(entry.file_size as usize);
-        reader.read_entry(&entry, &mut out).map_err(|e| {
-            std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string())
-        })?;
+        reader
+            .read_entry(&entry, &mut out)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
 
         *self = reader.into_inner();
         Ok(out)
@@ -321,7 +336,8 @@ mod tests {
     fn test_cloud_http_range_zur_mounting() {
         // 1. Create in-memory .zur archive
         let mut buffer = Cursor::new(Vec::new());
-        let file_content = b"Cloud HTTP Range Streaming: Hydrated on-demand across WAN without full download!";
+        let file_content =
+            b"Cloud HTTP Range Streaming: Hydrated on-demand across WAN without full download!";
         {
             let mut writer = ZurWriter::new(&mut buffer).unwrap();
             let d = writer.add_directory(0, "cloud_data", 0o755, 0).unwrap();
@@ -357,7 +373,8 @@ mod tests {
     #[test]
     fn test_cloud_inspect_and_selective_fetch() {
         let mut buffer = Cursor::new(Vec::new());
-        let payload = b"Deep Cloud Ingestion Payload: Direct HTTP Range without full archive hydration!";
+        let payload =
+            b"Deep Cloud Ingestion Payload: Direct HTTP Range without full archive hydration!";
         {
             let mut writer = ZurWriter::new(&mut buffer)
                 .unwrap()

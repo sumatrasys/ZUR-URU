@@ -1,13 +1,13 @@
 // Project Architect: Saleesh (https://github.com/saleesh4u)
 // Contact: https://github.com/saleesh4u
 
+use crate::error::ZurError;
 use argon2::{Algorithm, Argon2, Params, Version};
 use chacha20poly1305::aead::{Aead, KeyInit as AeadKeyInit};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use ml_kem::{Decapsulate, KeyExport};
 use serde::{Deserialize, Serialize};
 use x25519_dalek::{PublicKey as X25519Public, StaticSecret as X25519Secret};
-use crate::error::ZurError;
 
 pub const KEYSLOT_TYPE_ARGON2ID: u8 = 0x01;
 pub const KEYSLOT_TYPE_PQ_HYBRID: u8 = 0x02;
@@ -17,7 +17,7 @@ pub const KEYSLOT_TYPE_PQ_HYBRID_PASSWORD: u8 = 0x03;
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct PqHybridPublicKey {
     pub ml_kem_ek_bytes: Vec<u8>, // 1184 bytes NIST FIPS 203 ML-KEM-768 encapsulation key
-    pub x25519_pk: [u8; 32],       // 32 bytes X25519 ECDH public key
+    pub x25519_pk: [u8; 32],      // 32 bytes X25519 ECDH public key
 }
 
 impl PqHybridPublicKey {
@@ -55,7 +55,12 @@ impl PqHybridPublicKey {
         let ct_bytes = ct_mlkem.as_slice().to_vec();
 
         // 3. Combine classical + post-quantum shared secrets via BLAKE3-KDF
-        let kek = derive_hybrid_kek(salt, ss_mlkem.as_slice(), ss_x25519.as_bytes(), &eph_pk_bytes);
+        let kek = derive_hybrid_kek(
+            salt,
+            ss_mlkem.as_slice(),
+            ss_x25519.as_bytes(),
+            &eph_pk_bytes,
+        );
 
         Ok((ct_bytes, eph_pk_bytes, kek))
     }
@@ -123,7 +128,12 @@ impl PqHybridKeypair {
         let ss_mlkem = dk.decapsulate(&ct_arr.into());
 
         // 3. Derive combined hybrid KEK
-        Ok(derive_hybrid_kek(salt, ss_mlkem.as_slice(), ss_x25519.as_bytes(), eph_x25519_pk))
+        Ok(derive_hybrid_kek(
+            salt,
+            ss_mlkem.as_slice(),
+            ss_x25519.as_bytes(),
+            eph_x25519_pk,
+        ))
     }
 }
 
@@ -319,15 +329,22 @@ impl KeyslotsFrame {
                                     let mut x25519_secret = [0u8; 32];
                                     ml_kem_seed.copy_from_slice(&dec_seed[0..64]);
                                     x25519_secret.copy_from_slice(&dec_seed[64..96]);
-                                    let keypair = PqHybridKeypair { ml_kem_seed: ml_kem_seed.to_vec(), x25519_secret };
+                                    let keypair = PqHybridKeypair {
+                                        ml_kem_seed: ml_kem_seed.to_vec(),
+                                        x25519_secret,
+                                    };
 
                                     let mut eph_pk = [0u8; 32];
                                     eph_pk.copy_from_slice(&slot.wrapped_key[0..32]);
                                     let ct_mlkem = &slot.wrapped_key[32..32 + 1088];
                                     let enc_mk = &slot.wrapped_key[32 + 1088..32 + 1088 + 48];
 
-                                    if let Ok(kek) = keypair.decapsulate_hybrid_kek(&eph_pk, ct_mlkem, &slot.salt) {
-                                        if let Ok(cipher_mk) = XChaCha20Poly1305::new_from_slice(&kek) {
+                                    if let Ok(kek) = keypair
+                                        .decapsulate_hybrid_kek(&eph_pk, ct_mlkem, &slot.salt)
+                                    {
+                                        if let Ok(cipher_mk) =
+                                            XChaCha20Poly1305::new_from_slice(&kek)
+                                        {
                                             if let Ok(dec_mk) = cipher_mk.decrypt(xnonce, enc_mk) {
                                                 if dec_mk.len() == 32 {
                                                     let mut master = [0u8; 32];
@@ -420,9 +437,9 @@ pub fn decrypt_frame_payload(
     let cipher = XChaCha20Poly1305::new_from_slice(master_key)
         .map_err(|e| ZurError::CorruptFrame(format!("Cipher init failed: {}", e)))?;
     let xnonce = XNonce::from_slice(nonce);
-    cipher
-        .decrypt(xnonce, ciphertext)
-        .map_err(|e| ZurError::CorruptFrame(format!("Payload authentication/decryption failed: {}", e)))
+    cipher.decrypt(xnonce, ciphertext).map_err(|e| {
+        ZurError::CorruptFrame(format!("Payload authentication/decryption failed: {}", e))
+    })
 }
 
 /// Derives a deterministic 24-byte frame nonce from master key and frame sequence number
@@ -515,8 +532,8 @@ impl HybridKeypair {
 
     pub fn sign_root_hash(&self, root_hash: &[u8; 32]) -> zur_spec::SignatureRecord {
         use ed25519_dalek::Signer;
-        use ml_dsa::{Keypair, MlDsa87};
         use ml_dsa::signature::Signer as PqSigner;
+        use ml_dsa::{Keypair, MlDsa87};
 
         let ed_sig = self.ed25519.signing_key.sign(root_hash);
 
@@ -554,13 +571,14 @@ pub fn verify_signature_record(
     root_hash: &[u8; 32],
 ) -> Result<bool, ZurError> {
     use ed25519_dalek::{Signature, Verifier, VerifyingKey};
-    use ml_dsa::MlDsa87;
     use ml_dsa::signature::Verifier as PqVerifier;
+    use ml_dsa::MlDsa87;
 
     match record.sig_alg {
         zur_spec::sig_algs::ED25519 => {
-            let verifying_key = VerifyingKey::from_bytes(&record.key_id)
-                .map_err(|e| ZurError::CorruptFrame(format!("Invalid Ed25519 public key ID: {}", e)))?;
+            let verifying_key = VerifyingKey::from_bytes(&record.key_id).map_err(|e| {
+                ZurError::CorruptFrame(format!("Invalid Ed25519 public key ID: {}", e))
+            })?;
 
             if record.signature_bytes.len() != 64 {
                 return Err(ZurError::CorruptFrame(
@@ -585,8 +603,9 @@ pub fn verify_signature_record(
             }
 
             // 1. Verify Classical Ed25519
-            let verifying_key = VerifyingKey::from_bytes(&record.key_id)
-                .map_err(|e| ZurError::CorruptFrame(format!("Invalid Ed25519 public key ID: {}", e)))?;
+            let verifying_key = VerifyingKey::from_bytes(&record.key_id).map_err(|e| {
+                ZurError::CorruptFrame(format!("Invalid Ed25519 public key ID: {}", e))
+            })?;
 
             let mut ed_sig_arr = [0u8; 64];
             ed_sig_arr.copy_from_slice(&record.signature_bytes[0..64]);
@@ -603,18 +622,24 @@ pub fn verify_signature_record(
             ) as usize;
 
             if record.signature_bytes.len() < 68 + vk_len {
-                return Err(ZurError::CorruptFrame("Hybrid ML-DSA public key truncated".to_string()));
+                return Err(ZurError::CorruptFrame(
+                    "Hybrid ML-DSA public key truncated".to_string(),
+                ));
             }
 
             let vk_bytes = &record.signature_bytes[68..68 + vk_len];
             let sig_bytes = &record.signature_bytes[68 + vk_len..];
 
-            let enc_vk = ml_dsa::EncodedVerifyingKey::<MlDsa87>::try_from(vk_bytes)
-                .map_err(|_| ZurError::CorruptFrame("Invalid ML-DSA-87 verifying key length".to_string()))?;
+            let enc_vk =
+                ml_dsa::EncodedVerifyingKey::<MlDsa87>::try_from(vk_bytes).map_err(|_| {
+                    ZurError::CorruptFrame("Invalid ML-DSA-87 verifying key length".to_string())
+                })?;
             let ml_dsa_vk = ml_dsa::VerifyingKey::<MlDsa87>::decode(&enc_vk);
 
-            let enc_sig = ml_dsa::EncodedSignature::<MlDsa87>::try_from(sig_bytes)
-                .map_err(|_| ZurError::CorruptFrame("Invalid ML-DSA-87 signature length".to_string()))?;
+            let enc_sig =
+                ml_dsa::EncodedSignature::<MlDsa87>::try_from(sig_bytes).map_err(|_| {
+                    ZurError::CorruptFrame("Invalid ML-DSA-87 signature length".to_string())
+                })?;
             let ml_dsa_sig = match ml_dsa::Signature::<MlDsa87>::decode(&enc_sig) {
                 Some(s) => s,
                 None => return Ok(false),
@@ -641,18 +666,23 @@ pub fn generate_cbom(
 ) -> zur_spec::CryptographicBillOfMaterials {
     let symmetric_cipher = match header.enc_suite {
         zur_spec::enc_suites::NONE => "None".to_string(),
-        zur_spec::enc_suites::XCHACHA20_POLY1305_ARGON2ID => "XChaCha20-Poly1305 (256-bit AEAD)".to_string(),
-        zur_spec::enc_suites::HYBRID_PQ_MLKEM768_X25519 => "XChaCha20-Poly1305 (256-bit AEAD)".to_string(),
+        zur_spec::enc_suites::XCHACHA20_POLY1305_ARGON2ID => {
+            "XChaCha20-Poly1305 (256-bit AEAD)".to_string()
+        }
+        zur_spec::enc_suites::HYBRID_PQ_MLKEM768_X25519 => {
+            "XChaCha20-Poly1305 (256-bit AEAD)".to_string()
+        }
         _ => "Unknown".to_string(),
     };
 
-    let key_encapsulation = if header.critical_features & zur_spec::features::CRITICAL_POST_QUANTUM != 0 {
-        "ML-KEM-768 + X25519 (Hybrid NIST FIPS 203)".to_string()
-    } else if header.critical_features & zur_spec::features::CRITICAL_ENCRYPTED != 0 {
-        "Argon2id (RFC 9106, 16MB/2-lane memory-hard KDF)".to_string()
-    } else {
-        "None".to_string()
-    };
+    let key_encapsulation =
+        if header.critical_features & zur_spec::features::CRITICAL_POST_QUANTUM != 0 {
+            "ML-KEM-768 + X25519 (Hybrid NIST FIPS 203)".to_string()
+        } else if header.critical_features & zur_spec::features::CRITICAL_ENCRYPTED != 0 {
+            "Argon2id (RFC 9106, 16MB/2-lane memory-hard KDF)".to_string()
+        } else {
+            "None".to_string()
+        };
 
     let mut sig_algs = Vec::new();
     for s in signatures {
@@ -660,7 +690,9 @@ pub fn generate_cbom(
             zur_spec::sig_algs::ED25519 => "Ed25519 (RFC 8032)".to_string(),
             zur_spec::sig_algs::ML_DSA => "ML-DSA-87 (NIST FIPS 204)".to_string(),
             zur_spec::sig_algs::SLH_DSA => "SLH-DSA (NIST FIPS 205)".to_string(),
-            zur_spec::sig_algs::HYBRID_ED25519_ML_DSA => "Hybrid Ed25519 + ML-DSA-87 (Dual Classical & Post-Quantum)".to_string(),
+            zur_spec::sig_algs::HYBRID_ED25519_ML_DSA => {
+                "Hybrid Ed25519 + ML-DSA-87 (Dual Classical & Post-Quantum)".to_string()
+            }
             _ => format!("Algorithm-0x{:02x}", s.sig_alg),
         };
         if !sig_algs.contains(&name) {
@@ -676,13 +708,16 @@ pub fn generate_cbom(
         "CRC32-Castagnoli (Outer frame integrity)".to_string(),
     ];
 
-    let homomorphic_seal = if lthash_present || (header.optional_features & zur_spec::features::FEAT_LTHASH_SEAL != 0) {
+    let homomorphic_seal = if lthash_present
+        || (header.optional_features & zur_spec::features::FEAT_LTHASH_SEAL != 0)
+    {
         Some("LtHash16_1024 (Lattice-based Homomorphic Set Hash)".to_string())
     } else {
         None
     };
 
-    let post_quantum_ready = (header.critical_features & zur_spec::features::CRITICAL_POST_QUANTUM != 0)
+    let post_quantum_ready = (header.critical_features & zur_spec::features::CRITICAL_POST_QUANTUM
+        != 0)
         || signatures.iter().any(|s| {
             s.sig_alg == zur_spec::sig_algs::ML_DSA
                 || s.sig_alg == zur_spec::sig_algs::HYBRID_ED25519_ML_DSA
@@ -815,7 +850,9 @@ mod tests {
 
         // 2. Add PQ recipient keyslot
         let mut frame = KeyslotsFrame::new();
-        frame.add_pq_hybrid_slot(&recipient_pub, &master_key, salt, nonce).unwrap();
+        frame
+            .add_pq_hybrid_slot(&recipient_pub, &master_key, salt, nonce)
+            .unwrap();
         assert_eq!(frame.slots.len(), 1);
         assert_eq!(frame.slots[0].slot_type, KEYSLOT_TYPE_PQ_HYBRID);
 
@@ -831,7 +868,9 @@ mod tests {
         let mut tampered_frame = frame.clone();
         let last_idx = tampered_frame.slots[0].wrapped_key.len() - 1;
         tampered_frame.slots[0].wrapped_key[last_idx] ^= 0x01;
-        assert!(tampered_frame.unlock_with_pq_keypair(&recipient_keypair).is_err());
+        assert!(tampered_frame
+            .unlock_with_pq_keypair(&recipient_keypair)
+            .is_err());
     }
 
     #[test]
@@ -843,7 +882,9 @@ mod tests {
 
         // 1. Add dual-vault PQ password slot (Argon2id + ML-KEM-768 + X25519)
         let mut frame = KeyslotsFrame::new();
-        frame.add_pq_password_slot(password, &master_key, salt, nonce).unwrap();
+        frame
+            .add_pq_password_slot(password, &master_key, salt, nonce)
+            .unwrap();
         assert_eq!(frame.slots.len(), 1);
         assert_eq!(frame.slots[0].slot_type, KEYSLOT_TYPE_PQ_HYBRID_PASSWORD);
 
@@ -862,8 +903,8 @@ mod tests {
 
     #[test]
     fn test_ml_dsa_api() {
-        use ml_dsa::{MlDsa87, Keypair};
         use ml_dsa::signature::{Signer, Verifier};
+        use ml_dsa::{Keypair, MlDsa87};
 
         let seed = [0x42u8; 32];
         let signing_key = ml_dsa::SigningKey::<MlDsa87>::from_seed(&seed.into());
@@ -904,12 +945,17 @@ mod tests {
         let mut corrupted_record = record.clone();
         corrupted_record.signature_bytes[10] ^= 0xFF;
         let corrupted_res = verify_signature_record(&corrupted_record, &root_hash).unwrap();
-        assert!(!corrupted_res, "Corrupted hybrid signature must fail verification");
+        assert!(
+            !corrupted_res,
+            "Corrupted hybrid signature must fail verification"
+        );
 
         // 5. Generate and verify Cryptographic Bill of Materials (CBOM)
         let mut header = zur_spec::ZurHeader::default();
-        header.critical_features |= zur_spec::features::CRITICAL_POST_QUANTUM | zur_spec::features::CRITICAL_ENCRYPTED;
-        header.optional_features |= zur_spec::features::FEAT_LTHASH_SEAL | zur_spec::features::FEAT_BLIND_INDEX;
+        header.critical_features |=
+            zur_spec::features::CRITICAL_POST_QUANTUM | zur_spec::features::CRITICAL_ENCRYPTED;
+        header.optional_features |=
+            zur_spec::features::FEAT_LTHASH_SEAL | zur_spec::features::FEAT_BLIND_INDEX;
         header.enc_suite = zur_spec::enc_suites::HYBRID_PQ_MLKEM768_X25519;
 
         let cbom = generate_cbom(&header, &[record], true, true);

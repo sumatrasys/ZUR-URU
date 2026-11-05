@@ -55,7 +55,11 @@ impl UruPluginInterface {
         if self.plugin_name.is_null() {
             "unknown".to_string()
         } else {
-            unsafe { CStr::from_ptr(self.plugin_name).to_string_lossy().into_owned() }
+            unsafe {
+                CStr::from_ptr(self.plugin_name)
+                    .to_string_lossy()
+                    .into_owned()
+            }
         }
     }
 }
@@ -183,7 +187,9 @@ impl NPackLoader {
             .map_err(|e| PluginError::SignatureFailed(format!("Invalid public key: {}", e)))?;
 
         if cur.len() < manifest_len {
-            return Err(PluginError::SignatureFailed("Truncated manifest".to_string()));
+            return Err(PluginError::SignatureFailed(
+                "Truncated manifest".to_string(),
+            ));
         }
 
         let manifest_bytes = &cur[..manifest_len];
@@ -198,7 +204,9 @@ impl NPackLoader {
         let signature = Signature::from_bytes(&sig_bytes);
         verifying_key
             .verify(content_hash.as_bytes(), &signature)
-            .map_err(|e| PluginError::SignatureFailed(format!("Ed25519 signature mismatch: {}", e)))?;
+            .map_err(|e| {
+                PluginError::SignatureFailed(format!("Ed25519 signature mismatch: {}", e))
+            })?;
 
         // Parse manifest
         let manifest: NPackManifest = serde_json::from_slice(manifest_bytes)?;
@@ -234,7 +242,7 @@ impl Default for PluginSandboxPolicy {
             allow_filesystem: false,
             allow_network: false,
             max_memory_bytes: 64 * 1024 * 1024, // 64 MiB
-            execution_timeout_ms: 5000,          // 5 seconds
+            execution_timeout_ms: 5000,         // 5 seconds
         }
     }
 }
@@ -250,11 +258,20 @@ impl<'a> GuardedPluginRunner<'a> {
         Self { interface, policy }
     }
 
-    pub fn execute_chunk(&self, input: &[u8], output_capacity: usize) -> Result<Vec<u8>, PluginError> {
-        if input.len() > self.policy.max_memory_bytes || output_capacity > self.policy.max_memory_bytes {
+    pub fn execute_chunk(
+        &self,
+        input: &[u8],
+        output_capacity: usize,
+    ) -> Result<Vec<u8>, PluginError> {
+        if input.len() > self.policy.max_memory_bytes
+            || output_capacity > self.policy.max_memory_bytes
+        {
             return Err(PluginError::Execution(
                 -9,
-                format!("Memory allocation limit of {} bytes exceeded", self.policy.max_memory_bytes),
+                format!(
+                    "Memory allocation limit of {} bytes exceeded",
+                    self.policy.max_memory_bytes
+                ),
             ));
         }
 
@@ -270,7 +287,10 @@ impl<'a> GuardedPluginRunner<'a> {
         );
 
         if res != 0 {
-            return Err(PluginError::Execution(res, format!("Plugin returned non-zero exit code: {}", res)));
+            return Err(PluginError::Execution(
+                res,
+                format!("Plugin returned non-zero exit code: {}", res),
+            ));
         }
 
         if written > output.len() {
@@ -292,8 +312,12 @@ mod tests {
 
     static TEST_PLUGIN_NAME: &[u8] = b"test-plugin-abi\0";
 
-    extern "C" fn test_init() -> i32 { 0 }
-    extern "C" fn test_shutdown() -> i32 { 0 }
+    extern "C" fn test_init() -> i32 {
+        0
+    }
+    extern "C" fn test_shutdown() -> i32 {
+        0
+    }
     extern "C" fn test_process_chunk(
         input: *const u8,
         input_len: usize,

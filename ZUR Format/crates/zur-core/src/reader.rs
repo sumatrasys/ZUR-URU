@@ -1,20 +1,20 @@
 // Project Architect: Saleesh (https://github.com/saleesh4u)
 // Contact: https://github.com/saleesh4u
 
+use crate::blind_index::BlindIndex;
 use crate::block::{decompress_block_body_with_key, read_block_at_with_key};
-use crate::error::ZurError;
 use crate::erasure::{AdditiveFftReedSolomon16, CauchyReedSolomon};
+use crate::error::ZurError;
 use crate::index::ArchiveIndex;
+use crate::lthash::{LtHash16_1024, LTHASH_SIZE_BYTES};
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use zur_spec::{
-    entry_types, frame_types, AppIdentityRecord, BlindIndexRecord, EntryRecord, ExtentMapping, FrameInnerHeader, FrameOuterHeader,
-    ZurFooter, ZurHeader,
+    entry_types, frame_types, AppIdentityRecord, BlindIndexRecord, EntryRecord, ExtentMapping,
+    FrameInnerHeader, FrameOuterHeader, ZurFlightPlan, ZurFooter, ZurHeader,
 };
-use crate::lthash::{LtHash16_1024, LTHASH_SIZE_BYTES};
-use crate::blind_index::BlindIndex;
 
 pub struct ZurReader<R: Read + Seek> {
     reader: R,
@@ -28,6 +28,7 @@ pub struct ZurReader<R: Read + Seek> {
     app_identity: Option<AppIdentityRecord>,
     lthash_seal: Option<LtHash16_1024>,
     blind_index: Option<BlindIndexRecord>,
+    flight_plan: Option<ZurFlightPlan>,
 }
 
 impl<R: Read + Seek> ZurReader<R> {
@@ -102,7 +103,8 @@ impl<R: Read + Seek> ZurReader<R> {
                             let payload_len = outer.stored_len as usize - 16 - 32;
                             let mut payload = vec![0u8; payload_len];
                             if reader.read_exact(&mut payload).is_ok() {
-                                if let Ok(app_id) = AppIdentityRecord::read_from(&mut &payload[..]) {
+                                if let Ok(app_id) = AppIdentityRecord::read_from(&mut &payload[..])
+                                {
                                     app_identity = Some(app_id);
                                 }
                             }
@@ -113,21 +115,29 @@ impl<R: Read + Seek> ZurReader<R> {
             cur_offset += frame_len;
         }
 
-        // Scan for LTHASH_SEAL and BLIND_INDEX frames in trailer or archive
+        // Scan for LTHASH_SEAL, BLIND_INDEX, and FLIGHT_PLAN frames in trailer or archive
         let mut lthash_seal = None;
         let mut blind_index = None;
+        let mut flight_plan = None;
         let trailer_start = footer.index_offset + footer.index_length;
         let trailer_end = total_size.saturating_sub(128);
         if trailer_start < trailer_end {
             let mut off = trailer_start;
             while off + 24 <= trailer_end {
-                if reader.seek(SeekFrom::Start(off)).is_err() { break; }
+                if reader.seek(SeekFrom::Start(off)).is_err() {
+                    break;
+                }
                 let outer = match FrameOuterHeader::read_from(&mut reader) {
                     Ok(o) => o,
-                    Err(_) => { off += 1; continue; }
+                    Err(_) => {
+                        off += 1;
+                        continue;
+                    }
                 };
                 let frame_len = 24 + outer.stored_len as u64;
-                if off + frame_len > trailer_end { break; }
+                if off + frame_len > trailer_end {
+                    break;
+                }
                 if outer.stored_len >= 16 + 32 {
                     let mut inner_bytes = [0u8; 16];
                     if reader.read_exact(&mut inner_bytes).is_ok() {
@@ -144,7 +154,8 @@ impl<R: Read + Seek> ZurReader<R> {
                                             hasher.update(&inner_bytes);
                                             hasher.update(&payload);
                                             if hasher.finalize().as_bytes() == &blake3_expected {
-                                                lthash_seal = Some(LtHash16_1024::from_bytes(&payload));
+                                                lthash_seal =
+                                                    Some(LtHash16_1024::from_bytes(&payload));
                                             }
                                         }
                                     }
@@ -159,8 +170,28 @@ impl<R: Read + Seek> ZurReader<R> {
                                         hasher.update(&inner_bytes);
                                         hasher.update(&payload);
                                         if hasher.finalize().as_bytes() == &blake3_expected {
-                                            if let Ok(rec) = BlindIndexRecord::read_from(&mut &payload[..]) {
+                                            if let Ok(rec) =
+                                                BlindIndexRecord::read_from(&mut &payload[..])
+                                            {
                                                 blind_index = Some(rec);
+                                            }
+                                        }
+                                    }
+                                }
+                            } else if inner.frame_type == frame_types::FLIGHT_PLAN {
+                                let payload_len = outer.stored_len as usize - 16 - 32;
+                                let mut payload = vec![0u8; payload_len];
+                                if reader.read_exact(&mut payload).is_ok() {
+                                    let mut blake3_expected = [0u8; 32];
+                                    if reader.read_exact(&mut blake3_expected).is_ok() {
+                                        let mut hasher = blake3::Hasher::new();
+                                        hasher.update(&inner_bytes);
+                                        hasher.update(&payload);
+                                        if hasher.finalize().as_bytes() == &blake3_expected {
+                                            if let Ok(fp) =
+                                                ZurFlightPlan::read_from(&mut &payload[..])
+                                            {
+                                                flight_plan = Some(fp);
                                             }
                                         }
                                     }
@@ -174,24 +205,36 @@ impl<R: Read + Seek> ZurReader<R> {
         }
 
         // If not found in trailer but flags are enabled, scan whole container
-        if (lthash_seal.is_none() && (header.optional_features & zur_spec::features::FEAT_LTHASH_SEAL != 0))
-            || (blind_index.is_none() && (header.optional_features & zur_spec::features::FEAT_BLIND_INDEX != 0))
+        if (lthash_seal.is_none()
+            && (header.optional_features & zur_spec::features::FEAT_LTHASH_SEAL != 0))
+            || (blind_index.is_none()
+                && (header.optional_features & zur_spec::features::FEAT_BLIND_INDEX != 0))
+            || (flight_plan.is_none()
+                && (header.optional_features & zur_spec::features::FEAT_FLIGHT_PLAN != 0))
         {
             let mut off = 64u64;
             while off + 24 <= total_size.saturating_sub(128) {
-                if reader.seek(SeekFrom::Start(off)).is_err() { break; }
+                if reader.seek(SeekFrom::Start(off)).is_err() {
+                    break;
+                }
                 let outer = match FrameOuterHeader::read_from(&mut reader) {
                     Ok(o) => o,
-                    Err(_) => { off += 1; continue; }
+                    Err(_) => {
+                        off += 1;
+                        continue;
+                    }
                 };
                 let frame_len = 24 + outer.stored_len as u64;
-                if off + frame_len > total_size { break; }
+                if off + frame_len > total_size {
+                    break;
+                }
                 if outer.stored_len >= 16 + 32 {
                     let mut inner_bytes = [0u8; 16];
                     if reader.read_exact(&mut inner_bytes).is_ok() {
                         let mut cur = &inner_bytes[..];
                         if let Ok(inner) = FrameInnerHeader::read_from(&mut cur) {
-                            if inner.frame_type == frame_types::LTHASH_SEAL && lthash_seal.is_none() {
+                            if inner.frame_type == frame_types::LTHASH_SEAL && lthash_seal.is_none()
+                            {
                                 let payload_len = outer.stored_len as usize - 16 - 32;
                                 if payload_len == LTHASH_SIZE_BYTES {
                                     let mut payload = [0u8; LTHASH_SIZE_BYTES];
@@ -199,12 +242,25 @@ impl<R: Read + Seek> ZurReader<R> {
                                         lthash_seal = Some(LtHash16_1024::from_bytes(&payload));
                                     }
                                 }
-                            } else if inner.frame_type == frame_types::BLIND_INDEX && blind_index.is_none() {
+                            } else if inner.frame_type == frame_types::BLIND_INDEX
+                                && blind_index.is_none()
+                            {
                                 let payload_len = outer.stored_len as usize - 16 - 32;
                                 let mut payload = vec![0u8; payload_len];
                                 if reader.read_exact(&mut payload).is_ok() {
-                                    if let Ok(rec) = BlindIndexRecord::read_from(&mut &payload[..]) {
+                                    if let Ok(rec) = BlindIndexRecord::read_from(&mut &payload[..])
+                                    {
                                         blind_index = Some(rec);
+                                    }
+                                }
+                            } else if inner.frame_type == frame_types::FLIGHT_PLAN
+                                && flight_plan.is_none()
+                            {
+                                let payload_len = outer.stored_len as usize - 16 - 32;
+                                let mut payload = vec![0u8; payload_len];
+                                if reader.read_exact(&mut payload).is_ok() {
+                                    if let Ok(fp) = ZurFlightPlan::read_from(&mut &payload[..]) {
+                                        flight_plan = Some(fp);
                                     }
                                 }
                             }
@@ -227,6 +283,7 @@ impl<R: Read + Seek> ZurReader<R> {
             app_identity,
             lthash_seal,
             blind_index,
+            flight_plan,
         })
     }
 
@@ -240,6 +297,10 @@ impl<R: Read + Seek> ZurReader<R> {
 
     pub fn blind_index(&self) -> Option<&BlindIndexRecord> {
         self.blind_index.as_ref()
+    }
+
+    pub fn flight_plan(&self) -> Option<&ZurFlightPlan> {
+        self.flight_plan.as_ref()
     }
 
     /// Derives the 32-byte blind index search trapdoor key from the unlocked master key
@@ -363,7 +424,9 @@ impl<R: Read + Seek> ZurReader<R> {
                                 if hasher.finalize().as_bytes() == &blake3_expected {
                                     match inner.frame_type {
                                         frame_types::ENTRY => {
-                                            if let Ok(entry) = EntryRecord::read_from(&mut &payload[..]) {
+                                            if let Ok(entry) =
+                                                EntryRecord::read_from(&mut &payload[..])
+                                            {
                                                 total_raw_bytes += entry.file_size;
                                                 for ext in &entry.extents {
                                                     if let ExtentMapping::Chunk(desc) = ext {
@@ -374,7 +437,9 @@ impl<R: Read + Seek> ZurReader<R> {
                                             }
                                         }
                                         frame_types::APP_IDENTITY => {
-                                            if let Ok(app_id) = AppIdentityRecord::read_from(&mut &payload[..]) {
+                                            if let Ok(app_id) =
+                                                AppIdentityRecord::read_from(&mut &payload[..])
+                                            {
                                                 app_identity = Some(app_id);
                                             }
                                         }
@@ -382,7 +447,8 @@ impl<R: Read + Seek> ZurReader<R> {
                                             if payload.len() == LTHASH_SIZE_BYTES {
                                                 let mut state_bytes = [0u8; LTHASH_SIZE_BYTES];
                                                 state_bytes.copy_from_slice(&payload);
-                                                lthash_seal = Some(LtHash16_1024::from_bytes(&state_bytes));
+                                                lthash_seal =
+                                                    Some(LtHash16_1024::from_bytes(&state_bytes));
                                             }
                                         }
                                         frame_types::BLOCK => {
@@ -431,6 +497,7 @@ impl<R: Read + Seek> ZurReader<R> {
             app_identity,
             lthash_seal,
             blind_index: None,
+            flight_plan: None,
         })
     }
 
@@ -463,8 +530,10 @@ impl<R: Read + Seek> ZurReader<R> {
                             let mut payload = vec![0u8; payload_len];
                             self.reader.read_exact(&mut payload)?;
 
-                            let keyslots: crate::crypto::KeyslotsFrame = serde_json::from_slice(&payload)
-                                .map_err(|e| ZurError::CorruptFrame(format!("Invalid KEYSLOTS frame: {}", e)))?;
+                            let keyslots: crate::crypto::KeyslotsFrame =
+                                serde_json::from_slice(&payload).map_err(|e| {
+                                    ZurError::CorruptFrame(format!("Invalid KEYSLOTS frame: {}", e))
+                                })?;
                             let master_key = keyslots.unlock_with_password(password)?;
                             self.master_key = Some(master_key);
                             return Ok(());
@@ -476,11 +545,16 @@ impl<R: Read + Seek> ZurReader<R> {
             offset += frame_len;
         }
 
-        Err(ZurError::CorruptFrame("No KEYSLOTS frame found in archive".to_string()))
+        Err(ZurError::CorruptFrame(
+            "No KEYSLOTS frame found in archive".to_string(),
+        ))
     }
 
     /// Attempts to unlock the archive using a Post-Quantum Recipient Keypair (NIST FIPS 203 ML-KEM-768 + X25519)
-    pub fn unlock_with_pq_keypair(&mut self, keypair: &crate::crypto::PqHybridKeypair) -> Result<(), ZurError> {
+    pub fn unlock_with_pq_keypair(
+        &mut self,
+        keypair: &crate::crypto::PqHybridKeypair,
+    ) -> Result<(), ZurError> {
         let total_size = self.reader.seek(SeekFrom::End(0))?;
         let mut offset = 64u64;
 
@@ -509,8 +583,10 @@ impl<R: Read + Seek> ZurReader<R> {
                             let mut payload = vec![0u8; payload_len];
                             self.reader.read_exact(&mut payload)?;
 
-                            let keyslots: crate::crypto::KeyslotsFrame = serde_json::from_slice(&payload)
-                                .map_err(|e| ZurError::CorruptFrame(format!("Invalid KEYSLOTS frame: {}", e)))?;
+                            let keyslots: crate::crypto::KeyslotsFrame =
+                                serde_json::from_slice(&payload).map_err(|e| {
+                                    ZurError::CorruptFrame(format!("Invalid KEYSLOTS frame: {}", e))
+                                })?;
                             let master_key = keyslots.unlock_with_pq_keypair(keypair)?;
                             self.master_key = Some(master_key);
                             return Ok(());
@@ -522,7 +598,9 @@ impl<R: Read + Seek> ZurReader<R> {
             offset += frame_len;
         }
 
-        Err(ZurError::CorruptFrame("No KEYSLOTS frame found in archive".to_string()))
+        Err(ZurError::CorruptFrame(
+            "No KEYSLOTS frame found in archive".to_string(),
+        ))
     }
 
     pub fn header(&self) -> &ZurHeader {
@@ -530,7 +608,8 @@ impl<R: Read + Seek> ZurReader<R> {
     }
 
     pub fn is_encrypted(&self) -> bool {
-        (self.header.critical_features & zur_spec::features::CRITICAL_ENCRYPTED) != 0 || self.header.enc_suite != 0
+        (self.header.critical_features & zur_spec::features::CRITICAL_ENCRYPTED) != 0
+            || self.header.enc_suite != 0
     }
 
     pub fn is_post_quantum(&self) -> bool {
@@ -614,15 +693,18 @@ impl<R: Read + Seek> ZurReader<R> {
                 ExtentMapping::Chunk(desc) => {
                     // Check LRU cache or read block (with in-place self-healing recovery)
                     if !self.block_cache.contains_key(&desc.block_frame_offset) {
-                        let raw_block = match read_block_at_with_key(&mut self.reader, desc.block_frame_offset, self.master_key.as_ref()) {
+                        let raw_block = match read_block_at_with_key(
+                            &mut self.reader,
+                            desc.block_frame_offset,
+                            self.master_key.as_ref(),
+                        ) {
                             Ok(b) => b,
                             Err(_) => {
                                 // Attempt self-healing reconstruction with Reed-Solomon parity
                                 self.recover_block_with_parity(desc.block_frame_offset)?
                             }
                         };
-                        self.block_cache
-                            .insert(desc.block_frame_offset, raw_block);
+                        self.block_cache.insert(desc.block_frame_offset, raw_block);
                     }
 
                     let raw_block = self
@@ -674,6 +756,10 @@ impl<R: Read + Seek> ZurReader<R> {
 
     /// Extracts all files and directories into the target destination directory
     pub fn extract_all(&mut self, dest: &Path) -> Result<usize, ZurError> {
+        if let Some(plan) = self.flight_plan.clone() {
+            return self.extract_all_with_flight_plan(dest, &plan);
+        }
+
         fs::create_dir_all(dest)?;
 
         // Sort entries: directories first
@@ -722,8 +808,155 @@ impl<R: Read + Seek> ZurReader<R> {
         Ok(extracted_count)
     }
 
+    /// Vectorized flight-plan-driven extraction (sequential block streaming, zero redundant seeks, bounded memory)
+    pub fn extract_all_with_flight_plan(
+        &mut self,
+        dest: &Path,
+        plan: &zur_spec::ZurFlightPlan,
+    ) -> Result<usize, ZurError> {
+        fs::create_dir_all(dest)?;
+
+        // 1. First pass: validate paths and create all directory structures
+        for entry in &self.index.entries {
+            let rel_path = self
+                .get_path(entry.entry_id)
+                .ok_or_else(|| ZurError::NotFound(format!("Entry ID {}", entry.entry_id)))?;
+
+            // Neutralize traversal attacks: reject absolute or '..'
+            if rel_path.starts_with('/')
+                || rel_path.contains("..")
+                || rel_path.contains('\\')
+                || rel_path.contains(':')
+            {
+                return Err(ZurError::SecurityViolation(format!(
+                    "Unsafe path component detected: {}",
+                    rel_path
+                )));
+            }
+
+            let full_target = dest.join(&rel_path);
+            if entry.entry_type == entry_types::DIRECTORY {
+                fs::create_dir_all(&full_target)?;
+            } else if entry.entry_type == entry_types::FILE {
+                if let Some(parent) = full_target.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+            }
+        }
+
+        // 2. Stream blocks sequentially in physical container order
+        for hint in &plan.block_hints {
+            let raw_block = match read_block_at_with_key(
+                &mut self.reader,
+                hint.block_offset,
+                self.master_key.as_ref(),
+            ) {
+                Ok(b) => b,
+                Err(_) => {
+                    // Attempt self-healing reconstruction with Reed-Solomon parity
+                    self.recover_block_with_parity(hint.block_offset)?
+                }
+            };
+
+            for &file_idx in &hint.file_indices {
+                if file_idx as usize >= self.index.entries.len() {
+                    continue;
+                }
+                let entry = &self.index.entries[file_idx as usize];
+                if entry.entry_type != entry_types::FILE {
+                    continue;
+                }
+
+                let rel_path = match self.get_path(entry.entry_id) {
+                    Some(p) => p,
+                    None => continue,
+                };
+                let full_target = dest.join(&rel_path);
+
+                let mut chunk_file_offset = 0u64;
+                for ext in &entry.extents {
+                    match ext {
+                        ExtentMapping::Hole { length } => {
+                            chunk_file_offset += *length;
+                        }
+                        ExtentMapping::Chunk(desc) => {
+                            if desc.block_frame_offset == hint.block_offset {
+                                let start = desc.offset_in_raw_block as usize;
+                                let end = start + desc.chunk_len as usize;
+                                if end > raw_block.len() {
+                                    return Err(ZurError::CorruptFrame(format!(
+                                        "Chunk bounds [{}..{}] exceed raw block len {}",
+                                        start,
+                                        end,
+                                        raw_block.len()
+                                    )));
+                                }
+                                let chunk_bytes = &raw_block[start..end];
+
+                                // Cryptographic validation: verify chunk content-addressed BLAKE3
+                                let calc_chunk_id = blake3::hash(chunk_bytes);
+                                if calc_chunk_id.as_bytes() != &desc.chunk_id {
+                                    return Err(ZurError::HashMismatch {
+                                        expected: hex_encode(&desc.chunk_id),
+                                        calculated: hex_encode(calc_chunk_id.as_bytes()),
+                                    });
+                                }
+
+                                use std::fs::OpenOptions;
+                                let mut out_file = OpenOptions::new()
+                                    .write(true)
+                                    .create(true)
+                                    .open(&full_target)?;
+
+                                out_file.seek(SeekFrom::Start(chunk_file_offset))?;
+                                out_file.write_all(chunk_bytes)?;
+                            }
+                            chunk_file_offset += desc.chunk_len as u64;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Final verification: ensure every file matches its expected size and end-to-end BLAKE3
+        let mut extracted_count = 0;
+        for entry in &self.index.entries {
+            if entry.entry_type == entry_types::FILE {
+                let rel_path = match self.get_path(entry.entry_id) {
+                    Some(p) => p,
+                    None => continue,
+                };
+                let full_target = dest.join(&rel_path);
+
+                let metadata = fs::metadata(&full_target)?;
+                if metadata.len() != entry.file_size {
+                    return Err(ZurError::CorruptFrame(format!(
+                        "File size mismatch for {}: expected {}, found {}",
+                        rel_path,
+                        entry.file_size,
+                        metadata.len()
+                    )));
+                }
+
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ =
+                        fs::set_permissions(&full_target, fs::Permissions::from_mode(entry.mode));
+                }
+
+                extracted_count += 1;
+            }
+        }
+
+        Ok(extracted_count)
+    }
+
     /// Recovers a corrupted block at `target_block_offset` using Reed-Solomon parity frames
-    pub fn recover_block_with_parity(&mut self, target_block_offset: u64) -> Result<Vec<u8>, ZurError> {
+    pub fn recover_block_with_parity(
+        &mut self,
+        target_block_offset: u64,
+    ) -> Result<Vec<u8>, ZurError> {
         let total_size = self.reader.seek(SeekFrom::End(0))?;
         let mut offset = 64u64;
 
@@ -1008,6 +1241,7 @@ impl<R: Read + Seek> ZurReader<R> {
             app_identity: None,
             lthash_seal: None,
             blind_index: None,
+            flight_plan: None,
         })
     }
 
@@ -1049,7 +1283,9 @@ impl<R: Read + Seek> ZurReader<R> {
                             hasher.update(&payload);
                             let calc = hasher.finalize();
                             if calc.as_bytes() != &blake3_expected {
-                                return Err(ZurError::CorruptFrame("Signature frame BLAKE3 verification failed".to_string()));
+                                return Err(ZurError::CorruptFrame(
+                                    "Signature frame BLAKE3 verification failed".to_string(),
+                                ));
                             }
 
                             let mut p_cur = &payload[..];

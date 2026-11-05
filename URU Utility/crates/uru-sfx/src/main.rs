@@ -16,9 +16,19 @@ extern "system" {
 #[cfg(windows)]
 fn show_alert(title: &str, text: &str, is_error: bool) {
     use std::os::windows::ffi::OsStrExt;
-    let wtitle: Vec<u16> = std::ffi::OsStr::new(title).encode_wide().chain(Some(0)).collect();
-    let wtext: Vec<u16> = std::ffi::OsStr::new(text).encode_wide().chain(Some(0)).collect();
-    let flags = if is_error { 0x00000010 /* MB_ICONERROR */ } else { 0x00000040 /* MB_ICONINFORMATION */ };
+    let wtitle: Vec<u16> = std::ffi::OsStr::new(title)
+        .encode_wide()
+        .chain(Some(0))
+        .collect();
+    let wtext: Vec<u16> = std::ffi::OsStr::new(text)
+        .encode_wide()
+        .chain(Some(0))
+        .collect();
+    let flags = if is_error {
+        0x00000010 /* MB_ICONERROR */
+    } else {
+        0x00000040 /* MB_ICONINFORMATION */
+    };
     unsafe {
         MessageBoxW(0, wtext.as_ptr(), wtitle.as_ptr(), flags);
     }
@@ -36,8 +46,14 @@ fn show_alert(title: &str, text: &str, is_error: bool) {
 #[cfg(windows)]
 fn show_confirm(title: &str, text: &str) -> bool {
     use std::os::windows::ffi::OsStrExt;
-    let wtitle: Vec<u16> = std::ffi::OsStr::new(title).encode_wide().chain(Some(0)).collect();
-    let wtext: Vec<u16> = std::ffi::OsStr::new(text).encode_wide().chain(Some(0)).collect();
+    let wtitle: Vec<u16> = std::ffi::OsStr::new(title)
+        .encode_wide()
+        .chain(Some(0))
+        .collect();
+    let wtext: Vec<u16> = std::ffi::OsStr::new(text)
+        .encode_wide()
+        .chain(Some(0))
+        .collect();
     let flags = 0x00000001 /* MB_OKCANCEL */ | 0x00000020 /* MB_ICONQUESTION */;
     unsafe {
         let res = MessageBoxW(0, wtext.as_ptr(), wtitle.as_ptr(), flags);
@@ -58,7 +74,11 @@ fn main() {
     let current_exe = match env::current_exe() {
         Ok(p) => p,
         Err(e) => {
-            show_alert("URU SFX Error", &format!("Cannot locate SFX executable: {}", e), true);
+            show_alert(
+                "URU SFX Error",
+                &format!("Cannot locate SFX executable: {}", e),
+                true,
+            );
             std::process::exit(1);
         }
     };
@@ -66,14 +86,22 @@ fn main() {
     let mut file = match File::open(&current_exe) {
         Ok(f) => f,
         Err(e) => {
-            show_alert("URU SFX Error", &format!("Cannot open SFX executable file: {}", e), true);
+            show_alert(
+                "URU SFX Error",
+                &format!("Cannot open SFX executable file: {}", e),
+                true,
+            );
             std::process::exit(1);
         }
     };
 
     let mut data = Vec::new();
     if let Err(e) = file.read_to_end(&mut data) {
-        show_alert("URU SFX Error", &format!("Cannot read SFX payload data: {}", e), true);
+        show_alert(
+            "URU SFX Error",
+            &format!("Cannot read SFX payload data: {}", e),
+            true,
+        );
         std::process::exit(1);
     }
 
@@ -129,7 +157,11 @@ fn main() {
             Format: {}\n\
             Extract to:\n{}\n\n\
             Click OK to extract all files.",
-            if is_zur { "ZUR High-Efficiency Container" } else { "ZIP Standard Archive" },
+            if is_zur {
+                "ZUR High-Efficiency Container"
+            } else {
+                "ZIP Standard Archive"
+            },
             target_dir.display()
         );
 
@@ -139,7 +171,11 @@ fn main() {
     }
 
     if let Err(e) = fs::create_dir_all(&target_dir) {
-        show_alert("Extraction Error", &format!("Failed to create destination folder:\n{}", e), true);
+        show_alert(
+            "Extraction Error",
+            &format!("Failed to create destination folder:\n{}", e),
+            true,
+        );
         std::process::exit(1);
     }
 
@@ -162,7 +198,11 @@ fn main() {
             }
         }
         Err(err) => {
-            show_alert("Extraction Failed", &format!("Error extracting archive:\n{}", err), true);
+            show_alert(
+                "Extraction Failed",
+                &format!("Error extracting archive:\n{}", err),
+                true,
+            );
             std::process::exit(1);
         }
     }

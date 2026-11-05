@@ -99,7 +99,8 @@ impl ProjFsGhostMount {
         {
             let _ = config;
             Err(VfsError::Mount(
-                "Windows Projected File System (ProjFS) is only supported on Windows 10/11.".to_string(),
+                "Windows Projected File System (ProjFS) is only supported on Windows 10/11."
+                    .to_string(),
             ))
         }
     }
@@ -165,7 +166,10 @@ impl ProjFsSession {
             }
             self.virtualization_context = std::ptr::null_mut();
             self.is_active = false;
-            info!("ProjFS virtualization stopped on '{}'", self.mountpoint.display());
+            info!(
+                "ProjFS virtualization stopped on '{}'",
+                self.mountpoint.display()
+            );
         }
         Ok(())
     }
@@ -492,7 +496,10 @@ impl ProjFsApi {
                 let name = CString::new($sym).unwrap();
                 let addr = GetProcAddress(h_mod, name.as_ptr());
                 if addr.is_null() {
-                    return Err(VfsError::Mount(format!("Missing symbol in ProjectedFSLib: {}", $sym)));
+                    return Err(VfsError::Mount(format!(
+                        "Missing symbol in ProjectedFSLib: {}",
+                        $sym
+                    )));
                 }
                 self.$field = Some(std::mem::transmute::<*mut std::ffi::c_void, $ty>(addr));
             };
@@ -561,7 +568,9 @@ fn matches_search_expression(name: &str, pattern: &str) -> bool {
     }
     if p.starts_with('*') && p.len() > 1 {
         let suffix = &p[1..];
-        return name.to_ascii_lowercase().ends_with(&suffix.to_ascii_lowercase());
+        return name
+            .to_ascii_lowercase()
+            .ends_with(&suffix.to_ascii_lowercase());
     }
     name.eq_ignore_ascii_case(p)
 }

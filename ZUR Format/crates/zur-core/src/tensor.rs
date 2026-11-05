@@ -9,7 +9,10 @@ pub const FLOAT_WIDTH_32: u8 = 4; // FP32
 /// Encodes raw floating point byte stream into transposed byte-planes with delta encoding on exponent planes
 pub fn float_split_encode(data: &[u8], width: u8) -> Result<Vec<u8>, ZurError> {
     if width != 2 && width != 4 {
-        return Err(ZurError::Codec(format!("Unsupported float width: {} (expected 2 or 4)", width)));
+        return Err(ZurError::Codec(format!(
+            "Unsupported float width: {} (expected 2 or 4)",
+            width
+        )));
     }
 
     let w = width as usize;
@@ -98,7 +101,10 @@ pub fn float_split_decode(data: &[u8], original_len: usize) -> Result<Vec<u8>, Z
     let w = width as usize;
 
     if width != 2 && width != 4 {
-        return Err(ZurError::Codec(format!("Unsupported float width in header: {}", width)));
+        return Err(ZurError::Codec(format!(
+            "Unsupported float width in header: {}",
+            width
+        )));
     }
 
     let mut out = vec![0u8; original_len];
@@ -106,7 +112,9 @@ pub fn float_split_decode(data: &[u8], original_len: usize) -> Result<Vec<u8>, Z
 
     if w == 2 {
         if payload.len() < num_elements * 2 {
-            return Err(ZurError::Codec("Corrupt 16-bit float planes payload".to_string()));
+            return Err(ZurError::Codec(
+                "Corrupt 16-bit float planes payload".to_string(),
+            ));
         }
 
         let delta_hi = &payload[0..num_elements];
@@ -128,7 +136,9 @@ pub fn float_split_decode(data: &[u8], original_len: usize) -> Result<Vec<u8>, Z
         }
     } else {
         if payload.len() < num_elements * 4 {
-            return Err(ZurError::Codec("Corrupt 32-bit float planes payload".to_string()));
+            return Err(ZurError::Codec(
+                "Corrupt 32-bit float planes payload".to_string(),
+            ));
         }
 
         let delta3 = &payload[0..num_elements];
@@ -180,7 +190,10 @@ pub fn compress_floats_split_zstd(data: &[u8], width: u8, level: i32) -> Result<
 }
 
 /// Helper to decompress FLOAT_SPLIT + Zstd
-pub fn decompress_floats_split_zstd(compressed: &[u8], original_len: usize) -> Result<Vec<u8>, ZurError> {
+pub fn decompress_floats_split_zstd(
+    compressed: &[u8],
+    original_len: usize,
+) -> Result<Vec<u8>, ZurError> {
     let split = zstd::decode_all(compressed)
         .map_err(|e| ZurError::Codec(format!("Zstd float split decompression failed: {}", e)))?;
     float_split_decode(&split, original_len)
@@ -300,7 +313,9 @@ pub fn bitshuffle_encode(data: &[u8], elem_size: usize) -> Result<Vec<u8>, ZurEr
 /// Decodes bit-level bitshuffle transposed planes back into exact original tensor bytes
 pub fn bitshuffle_decode(data: &[u8], original_len: usize) -> Result<Vec<u8>, ZurError> {
     if data.len() < 10 {
-        return Err(ZurError::Codec("Bitshuffle stream too short for header".to_string()));
+        return Err(ZurError::Codec(
+            "Bitshuffle stream too short for header".to_string(),
+        ));
     }
 
     if data[0] != BITSHUFFLE_MAGIC {
@@ -334,7 +349,9 @@ pub fn bitshuffle_decode(data: &[u8], original_len: usize) -> Result<Vec<u8>, Zu
     let planes_len = num_planes * n_groups;
 
     if data.len() < 10 + planes_len {
-        return Err(ZurError::Codec("Bitshuffle payload smaller than required planes".to_string()));
+        return Err(ZurError::Codec(
+            "Bitshuffle payload smaller than required planes".to_string(),
+        ));
     }
 
     let planes = &data[10..10 + planes_len];
@@ -364,23 +381,33 @@ pub fn bitshuffle_decode(data: &[u8], original_len: usize) -> Result<Vec<u8>, Zu
 
     if trailing_len > 0 {
         if trailing_source.len() < trailing_len {
-            return Err(ZurError::Codec("Corrupt bitshuffle trailing bytes".to_string()));
+            return Err(ZurError::Codec(
+                "Corrupt bitshuffle trailing bytes".to_string(),
+            ));
         }
-        out[shuffled_bytes..shuffled_bytes + trailing_len].copy_from_slice(&trailing_source[..trailing_len]);
+        out[shuffled_bytes..shuffled_bytes + trailing_len]
+            .copy_from_slice(&trailing_source[..trailing_len]);
     }
 
     Ok(out)
 }
 
 /// Helper to compress tensors with SIMD Bitshuffle + Zstd
-pub fn compress_bitshuffle_zstd(data: &[u8], elem_size: usize, level: i32) -> Result<Vec<u8>, ZurError> {
+pub fn compress_bitshuffle_zstd(
+    data: &[u8],
+    elem_size: usize,
+    level: i32,
+) -> Result<Vec<u8>, ZurError> {
     let shuffled = bitshuffle_encode(data, elem_size)?;
     zstd::encode_all(&shuffled[..], level)
         .map_err(|e| ZurError::Codec(format!("Zstd bitshuffle compression failed: {}", e)))
 }
 
 /// Helper to decompress SIMD Bitshuffle + Zstd
-pub fn decompress_bitshuffle_zstd(compressed: &[u8], original_len: usize) -> Result<Vec<u8>, ZurError> {
+pub fn decompress_bitshuffle_zstd(
+    compressed: &[u8],
+    original_len: usize,
+) -> Result<Vec<u8>, ZurError> {
     let shuffled = zstd::decode_all(compressed)
         .map_err(|e| ZurError::Codec(format!("Zstd bitshuffle decompression failed: {}", e)))?;
     bitshuffle_decode(&shuffled, original_len)
@@ -513,7 +540,9 @@ mod tests {
 
         println!(
             "Neural Weights: {} bytes -> Raw Zstd: {} bytes, Bitshuffle+Zstd: {} bytes",
-            raw_weights.len(), raw_zstd.len(), bitshuffle_zstd.len()
+            raw_weights.len(),
+            raw_zstd.len(),
+            bitshuffle_zstd.len()
         );
 
         // Bitshuffle should compress the aligned exponent planes much better than raw Zstd
@@ -536,9 +565,12 @@ mod tests {
             for &elem_size in &[1, 2, 4, 8] {
                 let encoded = bitshuffle_encode(&sample, elem_size).unwrap();
                 let decoded = bitshuffle_decode(&encoded, sample.len()).unwrap();
-                assert_eq!(decoded, sample, "Failed roundtrip for len={}, elem_size={}", len, elem_size);
+                assert_eq!(
+                    decoded, sample,
+                    "Failed roundtrip for len={}, elem_size={}",
+                    len, elem_size
+                );
             }
         }
     }
 }
-

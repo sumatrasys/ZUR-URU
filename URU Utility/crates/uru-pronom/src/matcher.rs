@@ -34,7 +34,8 @@ impl PronomMatcher {
                     // Check secondary BOF magic if required
                     if let Some(sec_magic) = sig.secondary_bof_magic {
                         if bof.len() >= sig.secondary_bof_offset + sec_magic.len() {
-                            let sec_slice = &bof[sig.secondary_bof_offset..sig.secondary_bof_offset + sec_magic.len()];
+                            let sec_slice = &bof[sig.secondary_bof_offset
+                                ..sig.secondary_bof_offset + sec_magic.len()];
                             if sec_slice != sec_magic {
                                 continue;
                             }
@@ -126,7 +127,9 @@ impl PronomMatcher {
                 CodecRecommendation::BitshuffleFilter
             } else if sig.category == FormatCategory::Executable {
                 CodecRecommendation::BcjExecutableFilter
-            } else if sig.category == FormatCategory::Document || sig.category == FormatCategory::Database {
+            } else if sig.category == FormatCategory::Document
+                || sig.category == FormatCategory::Database
+            {
                 CodecRecommendation::DenseZstd
             } else {
                 CodecRecommendation::FastZstd
@@ -194,7 +197,8 @@ impl PronomMatcher {
                     res.confidence = IdentificationConfidence::ExtensionOnly;
                     res.recommended_codec = CodecRecommendation::DenseZstd;
                 }
-                "rs" | "c" | "cpp" | "h" | "hpp" | "py" | "js" | "ts" | "java" | "go" | "cs" | "html" | "css" => {
+                "rs" | "c" | "cpp" | "h" | "hpp" | "py" | "js" | "ts" | "java" | "go" | "cs"
+                | "html" | "css" => {
                     res.puid = "x-fmt/source-code".to_string();
                     res.format_name = "Program Source Code".to_string();
                     res.mime_type = "text/plain".to_string();
@@ -268,5 +272,7 @@ fn find_subsequence(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.is_empty() || haystack.len() < needle.len() {
         return None;
     }
-    haystack.windows(needle.len()).rposition(|window| window == needle)
+    haystack
+        .windows(needle.len())
+        .rposition(|window| window == needle)
 }

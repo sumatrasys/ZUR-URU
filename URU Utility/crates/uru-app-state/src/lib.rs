@@ -160,7 +160,13 @@ impl Default for AppState {
     fn default() -> Self {
         let topo = HardwareTopology::probe();
         let simd_badge = if !topo.simd_extensions.is_empty() {
-            format!("SIMD: {}", topo.simd_extensions.first().cloned().unwrap_or_else(|| "AVX2".to_string()))
+            format!(
+                "SIMD: {}",
+                topo.simd_extensions
+                    .first()
+                    .cloned()
+                    .unwrap_or_else(|| "AVX2".to_string())
+            )
         } else {
             "SIMD: ACTIVE".to_string()
         };
@@ -258,8 +264,8 @@ impl AppController {
         let fmt = UruEngine::detect_format(path)
             .map_err(|e| format!("Failed to detect format: {:?}", e))?;
 
-        let entries = UruEngine::list(path)
-            .map_err(|e| format!("Failed to list archive: {:?}", e))?;
+        let entries =
+            UruEngine::list(path).map_err(|e| format!("Failed to list archive: {:?}", e))?;
 
         let mut total_uncompressed = 0u64;
         let mut total_compressed = 0u64;
@@ -315,7 +321,9 @@ impl AppController {
 
     pub fn get_current_archive_path(&self) -> Option<String> {
         let lock = self.state.lock().unwrap();
-        lock.current_archive.as_ref().map(|p| p.to_string_lossy().to_string())
+        lock.current_archive
+            .as_ref()
+            .map(|p| p.to_string_lossy().to_string())
     }
 
     pub fn get_current_local_dir(&self) -> PathBuf {
@@ -438,7 +446,8 @@ impl AppController {
                         let is_dir = path.is_dir();
                         let meta = entry_res.metadata().ok();
                         let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
-                        let modified_str = meta.and_then(|m| m.modified().ok())
+                        let modified_str = meta
+                            .and_then(|m| m.modified().ok())
                             .map(|time| {
                                 let dt: chrono::DateTime<chrono::Local> = time.into();
                                 dt.format("%Y-%m-%d %H:%M").to_string()
@@ -458,7 +467,11 @@ impl AppController {
                             uncompressed_size: size,
                             compressed_size: size,
                             ratio_str: "-".to_string(),
-                            size_str: if is_dir { "-".to_string() } else { format_bytes(size) },
+                            size_str: if is_dir {
+                                "-".to_string()
+                            } else {
+                                format_bytes(size)
+                            },
                             packed_str: "-".to_string(),
                             format_name,
                             risk_level: "Clean".to_string(),
@@ -479,10 +492,17 @@ impl AppController {
                             SortColumn::Size => a.uncompressed_size.cmp(&b.uncompressed_size),
                             SortColumn::Packed => a.compressed_size.cmp(&b.compressed_size),
                             SortColumn::Ratio => a.ratio_str.cmp(&b.ratio_str),
-                            SortColumn::Format => a.format_name.to_lowercase().cmp(&b.format_name.to_lowercase()),
+                            SortColumn::Format => a
+                                .format_name
+                                .to_lowercase()
+                                .cmp(&b.format_name.to_lowercase()),
                             SortColumn::Modified => a.modified_str.cmp(&b.modified_str),
                         };
-                        if asc { ord } else { ord.reverse() }
+                        if asc {
+                            ord
+                        } else {
+                            ord.reverse()
+                        }
                     }
                 });
 
@@ -501,7 +521,8 @@ impl AppController {
                 let mut results = Vec::new();
 
                 for entry in &lock.all_archive_entries {
-                    let normalized_name = entry.name.replace('\\', "/").trim_matches('/').to_string();
+                    let normalized_name =
+                        entry.name.replace('\\', "/").trim_matches('/').to_string();
 
                     if !query.is_empty() {
                         if !normalized_name.to_lowercase().contains(&query) {
@@ -509,7 +530,10 @@ impl AppController {
                         }
                         let ratio = if entry.uncompressed_size > 0 {
                             let comp = entry.compressed_size.unwrap_or(entry.uncompressed_size);
-                            format!("{:.1}%", (comp as f64 / entry.uncompressed_size as f64) * 100.0)
+                            format!(
+                                "{:.1}%",
+                                (comp as f64 / entry.uncompressed_size as f64) * 100.0
+                            )
                         } else {
                             "-".to_string()
                         };
@@ -519,12 +543,22 @@ impl AppController {
                             path: normalized_name,
                             is_dir: entry.is_dir,
                             uncompressed_size: entry.uncompressed_size,
-                            compressed_size: entry.compressed_size.unwrap_or(entry.uncompressed_size),
+                            compressed_size: entry
+                                .compressed_size
+                                .unwrap_or(entry.uncompressed_size),
                             ratio_str: ratio,
                             size_str: format_bytes(entry.uncompressed_size),
-                            packed_str: format_bytes(entry.compressed_size.unwrap_or(entry.uncompressed_size)),
-                            format_name: entry.format_name.clone().unwrap_or_else(|| "File".to_string()),
-                            risk_level: entry.risk_level.clone().unwrap_or_else(|| "Clean".to_string()),
+                            packed_str: format_bytes(
+                                entry.compressed_size.unwrap_or(entry.uncompressed_size),
+                            ),
+                            format_name: entry
+                                .format_name
+                                .clone()
+                                .unwrap_or_else(|| "File".to_string()),
+                            risk_level: entry
+                                .risk_level
+                                .clone()
+                                .unwrap_or_else(|| "Clean".to_string()),
                             is_cloaked: entry.is_cloaked,
                             modified_str: "-".to_string(),
                         });
@@ -594,7 +628,10 @@ impl AppController {
                     } else {
                         let ratio = if entry.uncompressed_size > 0 {
                             let comp = entry.compressed_size.unwrap_or(entry.uncompressed_size);
-                            format!("{:.1}%", (comp as f64 / entry.uncompressed_size as f64) * 100.0)
+                            format!(
+                                "{:.1}%",
+                                (comp as f64 / entry.uncompressed_size as f64) * 100.0
+                            )
                         } else {
                             "-".to_string()
                         };
@@ -604,12 +641,22 @@ impl AppController {
                             path: normalized_name,
                             is_dir: entry.is_dir,
                             uncompressed_size: entry.uncompressed_size,
-                            compressed_size: entry.compressed_size.unwrap_or(entry.uncompressed_size),
+                            compressed_size: entry
+                                .compressed_size
+                                .unwrap_or(entry.uncompressed_size),
                             ratio_str: ratio,
                             size_str: format_bytes(entry.uncompressed_size),
-                            packed_str: format_bytes(entry.compressed_size.unwrap_or(entry.uncompressed_size)),
-                            format_name: entry.format_name.clone().unwrap_or_else(|| "File".to_string()),
-                            risk_level: entry.risk_level.clone().unwrap_or_else(|| "Clean".to_string()),
+                            packed_str: format_bytes(
+                                entry.compressed_size.unwrap_or(entry.uncompressed_size),
+                            ),
+                            format_name: entry
+                                .format_name
+                                .clone()
+                                .unwrap_or_else(|| "File".to_string()),
+                            risk_level: entry
+                                .risk_level
+                                .clone()
+                                .unwrap_or_else(|| "Clean".to_string()),
                             is_cloaked: entry.is_cloaked,
                             modified_str: "-".to_string(),
                         });
@@ -627,10 +674,17 @@ impl AppController {
                             SortColumn::Size => a.uncompressed_size.cmp(&b.uncompressed_size),
                             SortColumn::Packed => a.compressed_size.cmp(&b.compressed_size),
                             SortColumn::Ratio => a.ratio_str.cmp(&b.ratio_str),
-                            SortColumn::Format => a.format_name.to_lowercase().cmp(&b.format_name.to_lowercase()),
+                            SortColumn::Format => a
+                                .format_name
+                                .to_lowercase()
+                                .cmp(&b.format_name.to_lowercase()),
                             SortColumn::Modified => a.modified_str.cmp(&b.modified_str),
                         };
-                        if asc { ord } else { ord.reverse() }
+                        if asc {
+                            ord
+                        } else {
+                            ord.reverse()
+                        }
                     }
                 });
 
@@ -719,7 +773,8 @@ impl AppController {
                             current.push('/');
                         }
                         current.push_str(part);
-                        dirs.entry(current.clone()).or_insert_with(|| (part.to_string(), idx + 1));
+                        dirs.entry(current.clone())
+                            .or_insert_with(|| (part.to_string(), idx + 1));
                     }
                 }
 
@@ -745,7 +800,12 @@ impl AppController {
                 let count = fs::read_dir(&lock.current_local_dir)
                     .map(|d| d.count())
                     .unwrap_or(0);
-                (count, "Local Filesystem".to_string(), "-".to_string(), "Live Explorer".to_string())
+                (
+                    count,
+                    "Local Filesystem".to_string(),
+                    "-".to_string(),
+                    "Live Explorer".to_string(),
+                )
             }
             BrowsingMode::Archive => {
                 let count = lock.all_archive_entries.len();
@@ -754,7 +814,8 @@ impl AppController {
                 let ratio = if lock.total_uncompressed_bytes > 0 {
                     format!(
                         "{:.1}%",
-                        (lock.total_compressed_bytes as f64 / lock.total_uncompressed_bytes as f64) * 100.0
+                        (lock.total_compressed_bytes as f64 / lock.total_uncompressed_bytes as f64)
+                            * 100.0
                     )
                 } else {
                     "100.0%".to_string()
@@ -768,7 +829,9 @@ impl AppController {
     // --- CHECKUMS & HASHES (CRC-32, SHA-256, BLAKE3) ---
     pub fn compute_checksums(&self, path: &Path) -> Result<ChecksumResult, String> {
         let mut file = File::open(path).map_err(|e| format!("Failed to open file: {}", e))?;
-        let meta = file.metadata().map_err(|e| format!("Failed to read metadata: {}", e))?;
+        let meta = file
+            .metadata()
+            .map_err(|e| format!("Failed to read metadata: {}", e))?;
         let size_bytes = meta.len();
 
         let mut crc_hasher = Crc32Hasher::new();
@@ -777,7 +840,9 @@ impl AppController {
 
         let mut buf = [0u8; 65536];
         loop {
-            let n = file.read(&mut buf).map_err(|e| format!("Read error: {}", e))?;
+            let n = file
+                .read(&mut buf)
+                .map_err(|e| format!("Read error: {}", e))?;
             if n == 0 {
                 break;
             }
@@ -820,41 +885,52 @@ impl AppController {
                     }
                 }
                 items.sort_by(|a, b| b.2.cmp(&a.2));
-                items.into_iter().take(15).map(|(name, p, sz, is_d)| {
-                    let pct = if total_vol > 0 {
-                        format!("{:.1}%", (sz as f64 / total_vol as f64) * 100.0)
-                    } else {
-                        "0.0%".to_string()
-                    };
-                    SpaceLensItem {
-                        name,
-                        path: p,
-                        size_bytes: sz,
-                        size_str: format_bytes(sz),
-                        pct_str: pct,
-                        is_dir: is_d,
-                    }
-                }).collect()
+                items
+                    .into_iter()
+                    .take(15)
+                    .map(|(name, p, sz, is_d)| {
+                        let pct = if total_vol > 0 {
+                            format!("{:.1}%", (sz as f64 / total_vol as f64) * 100.0)
+                        } else {
+                            "0.0%".to_string()
+                        };
+                        SpaceLensItem {
+                            name,
+                            path: p,
+                            size_bytes: sz,
+                            size_str: format_bytes(sz),
+                            pct_str: pct,
+                            is_dir: is_d,
+                        }
+                    })
+                    .collect()
             }
             BrowsingMode::Archive => {
                 let total = lock.total_uncompressed_bytes;
                 let mut entries = lock.all_archive_entries.clone();
                 entries.sort_by(|a, b| b.uncompressed_size.cmp(&a.uncompressed_size));
-                entries.into_iter().take(15).map(|e| {
-                    let pct = if total > 0 {
-                        format!("{:.1}%", (e.uncompressed_size as f64 / total as f64) * 100.0)
-                    } else {
-                        "0.0%".to_string()
-                    };
-                    SpaceLensItem {
-                        name: e.name.clone(),
-                        path: e.name,
-                        size_bytes: e.uncompressed_size,
-                        size_str: format_bytes(e.uncompressed_size),
-                        pct_str: pct,
-                        is_dir: e.is_dir,
-                    }
-                }).collect()
+                entries
+                    .into_iter()
+                    .take(15)
+                    .map(|e| {
+                        let pct = if total > 0 {
+                            format!(
+                                "{:.1}%",
+                                (e.uncompressed_size as f64 / total as f64) * 100.0
+                            )
+                        } else {
+                            "0.0%".to_string()
+                        };
+                        SpaceLensItem {
+                            name: e.name.clone(),
+                            path: e.name,
+                            size_bytes: e.uncompressed_size,
+                            size_str: format_bytes(e.uncompressed_size),
+                            pct_str: pct,
+                            is_dir: e.is_dir,
+                        }
+                    })
+                    .collect()
             }
         }
     }
@@ -862,7 +938,9 @@ impl AppController {
     // --- SHANNON BYTE ENTROPY VISUALIZER ---
     pub fn compute_entropy(&self, path: &Path) -> Result<EntropyReport, String> {
         let mut file = File::open(path).map_err(|e| format!("Cannot open file: {}", e))?;
-        let meta = file.metadata().map_err(|e| format!("Metadata error: {}", e))?;
+        let meta = file
+            .metadata()
+            .map_err(|e| format!("Metadata error: {}", e))?;
         let size = meta.len();
 
         if size == 0 {
@@ -948,17 +1026,32 @@ impl AppController {
         };
 
         let verdict = if entropy > 7.85 && trial_ratio < 1.05 {
-            format!("{:.2} bits/byte (Trial: {:.2}x) — High Entropy (Encrypted or Incompressible)", entropy, trial_ratio)
+            format!(
+                "{:.2} bits/byte (Trial: {:.2}x) — High Entropy (Encrypted or Incompressible)",
+                entropy, trial_ratio
+            )
         } else if entropy > 7.0 && trial_ratio >= 1.25 {
             format!("{:.2} bits/byte (Trial: {:.2}x) — Repetitive High-Entropy (Compressible with Dict)", entropy, trial_ratio)
         } else if entropy < 1.0 {
-            format!("{:.2} bits/byte (Trial: {:.2}x) — Sparse / Low Density Stream", entropy, trial_ratio)
+            format!(
+                "{:.2} bits/byte (Trial: {:.2}x) — Sparse / Low Density Stream",
+                entropy, trial_ratio
+            )
         } else if trial_ratio >= 1.50 {
-            format!("{:.2} bits/byte (Trial: {:.2}x) — High Compressibility Stream", entropy, trial_ratio)
+            format!(
+                "{:.2} bits/byte (Trial: {:.2}x) — High Compressibility Stream",
+                entropy, trial_ratio
+            )
         } else if entropy > 5.0 {
-            format!("{:.2} bits/byte (Trial: {:.2}x) — Structured Binary or Document", entropy, trial_ratio)
+            format!(
+                "{:.2} bits/byte (Trial: {:.2}x) — Structured Binary or Document",
+                entropy, trial_ratio
+            )
         } else {
-            format!("{:.2} bits/byte (Trial: {:.2}x) — Standard Stream", entropy, trial_ratio)
+            format!(
+                "{:.2} bits/byte (Trial: {:.2}x) — Standard Stream",
+                entropy, trial_ratio
+            )
         };
 
         Ok(EntropyReport {
@@ -973,8 +1066,8 @@ impl AppController {
         let lock = self.state.lock().unwrap();
         match &lock.current_archive {
             Some(arc) => {
-                let report = UruEngine::audit_archive(arc)
-                    .map_err(|e| format!("Audit error: {:?}", e))?;
+                let report =
+                    UruEngine::audit_archive(arc).map_err(|e| format!("Audit error: {:?}", e))?;
                 let cloaked = report.compliance.cloaked_threats_count;
                 let total = report.total_files;
                 let clean = total.saturating_sub(cloaked);
@@ -1007,14 +1100,19 @@ impl AppController {
                             if ft.is_file() {
                                 total += 1;
                                 let name = e.file_name().to_string_lossy().to_string();
-                                if name.ends_with(".exe") && (name.contains(".pdf.") || name.contains(".png.")) {
+                                if name.ends_with(".exe")
+                                    && (name.contains(".pdf.") || name.contains(".png."))
+                                {
                                     cloaked += 1;
                                 }
                             }
                         }
                     }
                 }
-                let summary = format!("Local Directory Audit: {} files scanned. Cloaked threats: {}.", total, cloaked);
+                let summary = format!(
+                    "Local Directory Audit: {} files scanned. Cloaked threats: {}.",
+                    total, cloaked
+                );
                 Ok(AuditSummary {
                     total_files: total,
                     clean_files: total.saturating_sub(cloaked),
@@ -1031,7 +1129,8 @@ impl AppController {
         if !archive_path.exists() {
             return Err("Archive does not exist".to_string());
         }
-        fs::create_dir_all(mount_dir).map_err(|e| format!("Failed to create mount directory: {}", e))?;
+        fs::create_dir_all(mount_dir)
+            .map_err(|e| format!("Failed to create mount directory: {}", e))?;
 
         // Launch uru mount as background daemon
         let status = std::process::Command::new("uru")
@@ -1043,7 +1142,8 @@ impl AppController {
         match status {
             Ok(_) => {
                 let mut lock = self.state.lock().unwrap();
-                lock.mounted_endpoints.push((archive_path.to_path_buf(), mount_dir.to_path_buf()));
+                lock.mounted_endpoints
+                    .push((archive_path.to_path_buf(), mount_dir.to_path_buf()));
                 Ok(())
             }
             Err(e) => Err(format!("Failed to mount via FUSE: {}", e)),
@@ -1070,14 +1170,9 @@ impl AppController {
         };
 
         let policy = ExtractionPolicy::default();
-        UruEngine::extract_with_password(
-            archive_path,
-            dest_dir,
-            &policy,
-            password,
-        )
-        .map(|_| ())
-        .map_err(|e| format!("Extraction failed: {:?}", e))
+        UruEngine::extract_with_password(archive_path, dest_dir, &policy, password)
+            .map(|_| ())
+            .map_err(|e| format!("Extraction failed: {:?}", e))
     }
 
     pub fn create_archive(
@@ -1124,7 +1219,11 @@ impl AppController {
             "Test Complete: {} files scanned, {} bytes. Checksum: Valid. Status: {}.",
             report.files_tested,
             report.bytes_tested,
-            if report.is_valid { "OK (100% Verified)" } else { "FAILED" }
+            if report.is_valid {
+                "OK (100% Verified)"
+            } else {
+                "FAILED"
+            }
         ))
     }
 
@@ -1235,16 +1334,19 @@ impl AppController {
         let file = File::open(archive_path).map_err(|e| format!("Failed to open file: {}", e))?;
         let mut reader = uru_core::zur_core::ZurReader::open(file)
             .map_err(|e| format!("Archive open error: {:?}", e))?;
-        let cbom = reader.cbom().map_err(|e| format!("CBOM generation error: {:?}", e))?;
-        serde_json::to_string_pretty(&cbom)
-            .map_err(|e| format!("JSON serialization error: {}", e))
+        let cbom = reader
+            .cbom()
+            .map_err(|e| format!("CBOM generation error: {:?}", e))?;
+        serde_json::to_string_pretty(&cbom).map_err(|e| format!("JSON serialization error: {}", e))
     }
 
     /// Inspects remote cloud archive metadata (S3, GCS, Azure, HTTPS) without full download
     pub fn inspect_cloud_archive(&self, url: &str) -> Result<uru_vfs::CloudArchiveSummary, String> {
         let mut reader = uru_vfs::HttpRangeReader::connect(url)
             .map_err(|e| format!("Cloud connection error: {}", e))?;
-        reader.inspect_archive().map_err(|e| format!("Cloud inspect error: {}", e))
+        reader
+            .inspect_archive()
+            .map_err(|e| format!("Cloud inspect error: {}", e))
     }
 
     /// Fetches a single file from remote cloud archive via HTTP Range requests with zero full download
@@ -1256,12 +1358,18 @@ impl AppController {
     ) -> Result<Vec<u8>, String> {
         let mut reader = uru_vfs::HttpRangeReader::connect(url)
             .map_err(|e| format!("Cloud connection error: {}", e))?;
-        reader.fetch_file(file_path, password).map_err(|e| format!("Cloud fetch error: {}", e))
+        reader
+            .fetch_file(file_path, password)
+            .map_err(|e| format!("Cloud fetch error: {}", e))
     }
 }
 
 fn detect_local_format(path: &Path) -> String {
-    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_lowercase();
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_lowercase();
     if name.ends_with(".zur") {
         "Next-Gen ZUR Container".to_string()
     } else if name.ends_with(".zip") {

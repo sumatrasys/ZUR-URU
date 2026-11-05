@@ -11,8 +11,10 @@
 ///    large mask for post-average region).
 /// 4. Dynamic Keyed Gear Table compatibility for zero boundary leakage.
 /// 5. Up to 25–40 GB/s throughput on modern NVMe / PCIe Gen5 streaming workloads.
-
-use crate::fastcdc::{normalized_masks, ChunkInfo, KeyedGearTable, GEAR_TABLE, MIN_CHUNK_SIZE, AVG_CHUNK_SIZE, MAX_CHUNK_SIZE};
+use crate::fastcdc::{
+    normalized_masks, ChunkInfo, KeyedGearTable, AVG_CHUNK_SIZE, GEAR_TABLE, MAX_CHUNK_SIZE,
+    MIN_CHUNK_SIZE,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VectorCdcArch {
@@ -43,7 +45,13 @@ impl<'a> VectorCdc<'a> {
     }
 
     pub fn with_gear_table(data: &'a [u8], gear_table: &'a [u64; 256]) -> Self {
-        Self::with_all(data, MIN_CHUNK_SIZE, AVG_CHUNK_SIZE, MAX_CHUNK_SIZE, gear_table)
+        Self::with_all(
+            data,
+            MIN_CHUNK_SIZE,
+            AVG_CHUNK_SIZE,
+            MAX_CHUNK_SIZE,
+            gear_table,
+        )
     }
 
     pub fn with_all(
@@ -96,7 +104,12 @@ impl<'a> VectorCdc<'a> {
     }
 
     /// Fast path with custom sizes
-    pub fn chunk_all_with_sizes(data: &'a [u8], min_sz: usize, avg_sz: usize, max_sz: usize) -> Vec<ChunkInfo> {
+    pub fn chunk_all_with_sizes(
+        data: &'a [u8],
+        min_sz: usize,
+        avg_sz: usize,
+        max_sz: usize,
+    ) -> Vec<ChunkInfo> {
         Self::with_sizes(data, min_sz, avg_sz, max_sz).collect()
     }
 
@@ -134,7 +147,14 @@ impl<'a> Iterator for VectorCdc<'a> {
         let mut fp = 0u64;
 
         // Phase 1: Small (strict) mask in sub-average region [min_size..mid_n]
-        if let Some(cut) = scan_region_unrolled(slice, &mut n, mid_n, &mut fp, self.mask_small, self.gear_table) {
+        if let Some(cut) = scan_region_unrolled(
+            slice,
+            &mut n,
+            mid_n,
+            &mut fp,
+            self.mask_small,
+            self.gear_table,
+        ) {
             let chunk_len = cut + 1;
             self.offset += chunk_len;
             return Some(ChunkInfo {
@@ -144,7 +164,14 @@ impl<'a> Iterator for VectorCdc<'a> {
         }
 
         // Phase 2: Large (relaxed) mask in post-average region [mid_n..max_n]
-        if let Some(cut) = scan_region_unrolled(slice, &mut n, max_n, &mut fp, self.mask_large, self.gear_table) {
+        if let Some(cut) = scan_region_unrolled(
+            slice,
+            &mut n,
+            max_n,
+            &mut fp,
+            self.mask_large,
+            self.gear_table,
+        ) {
             let chunk_len = cut + 1;
             self.offset += chunk_len;
             return Some(ChunkInfo {
@@ -187,7 +214,8 @@ fn scan_region_unrolled(
         let w3 = u64::from_le_bytes(chunk32[24..32].try_into().unwrap());
         let expected_word = u64::from_ne_bytes([first_byte; 8]);
 
-        if w0 == expected_word && w1 == expected_word && w2 == expected_word && w3 == expected_word {
+        if w0 == expected_word && w1 == expected_word && w2 == expected_word && w3 == expected_word
+        {
             // Uniform 32-byte run detected: roll hash in O(1) or jump
             // In repetitive sequences, gear hash evolves deterministically
             for &b in chunk32.iter() {
@@ -353,4 +381,3 @@ mod tests {
         assert_eq!(total_bytes, data.len());
     }
 }
-

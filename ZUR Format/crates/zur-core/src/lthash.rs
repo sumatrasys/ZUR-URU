@@ -82,7 +82,12 @@ mod serde_arrays {
 impl std::fmt::Debug for LtHash16_1024 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let hex = self.to_hex();
-        write!(f, "LtHash16_1024({}..{})", &hex[..16], &hex[hex.len() - 8..])
+        write!(
+            f,
+            "LtHash16_1024({}..{})",
+            &hex[..16],
+            &hex[hex.len() - 8..]
+        )
     }
 }
 
@@ -244,16 +249,26 @@ mod tests {
         h_all.add_file_element("main.rs", 2048, &hash_b);
         h_all.add_file_element("logo.png", 4096, &hash_c);
 
-        assert_eq!(h_combined, h_all, "LtHash must be homomorphic under combination");
+        assert_eq!(
+            h_combined, h_all,
+            "LtHash must be homomorphic under combination"
+        );
 
         // Constant-time Deletion
         let mut h_sub = h1;
         h_sub.remove_file_element("main.rs", 2048, &hash_b);
-        assert_eq!(h_sub, h_a, "Removing element B must return state to element A");
+        assert_eq!(
+            h_sub, h_a,
+            "Removing element B must return state to element A"
+        );
 
         // Zero Identity
         h_sub.remove_file_element("report.pdf", 1024, &hash_a);
-        assert_eq!(h_sub, LtHash16_1024::new(), "Removing all elements must return to zero state");
+        assert_eq!(
+            h_sub,
+            LtHash16_1024::new(),
+            "Removing all elements must return to zero state"
+        );
     }
 
     #[test]
@@ -266,4 +281,3 @@ mod tests {
         assert_eq!(hash, restored);
     }
 }
-

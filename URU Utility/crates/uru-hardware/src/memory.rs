@@ -63,18 +63,17 @@ impl MemoryGovernor {
         let ceiling = max_memory_bytes.max(64 * 1024 * 1024);
 
         // 15% safety headroom (min 16 MiB, max 1 GiB)
-        let headroom = ((ceiling as f64 * 0.15) as u64)
-            .clamp(16 * 1024 * 1024, 1024 * 1024 * 1024);
+        let headroom = ((ceiling as f64 * 0.15) as u64).clamp(16 * 1024 * 1024, 1024 * 1024 * 1024);
 
         let operational_budget = ceiling.saturating_sub(headroom);
 
         // Codec dictionary budget: ~35% of operational budget, clamped between 512 KiB and 256 MiB
-        let codec_dict = ((operational_budget as f64 * 0.35) as usize)
-            .clamp(512 * 1024, 256 * 1024 * 1024);
+        let codec_dict =
+            ((operational_budget as f64 * 0.35) as usize).clamp(512 * 1024, 256 * 1024 * 1024);
 
         // I/O ring buffer budget: ~15% of operational budget, clamped between 512 KiB and 128 MiB
-        let io_buffer = ((operational_budget as f64 * 0.15) as usize)
-            .clamp(512 * 1024, 128 * 1024 * 1024);
+        let io_buffer =
+            ((operational_budget as f64 * 0.15) as usize).clamp(512 * 1024, 128 * 1024 * 1024);
 
         // Thread pool scaling: estimate 32 MiB per concurrent compression worker thread
         let remaining_for_workers = operational_budget
@@ -194,7 +193,11 @@ impl MemoryGovernor {
             }
             extern "system" {
                 fn GetCurrentProcess() -> isize;
-                fn K32GetProcessMemoryInfo(hProcess: isize, ppsmemCounters: *mut PROCESS_MEMORY_COUNTERS, cb: u32) -> i32;
+                fn K32GetProcessMemoryInfo(
+                    hProcess: isize,
+                    ppsmemCounters: *mut PROCESS_MEMORY_COUNTERS,
+                    cb: u32,
+                ) -> i32;
             }
             let mut pmc = PROCESS_MEMORY_COUNTERS {
                 cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32,
@@ -264,11 +267,23 @@ mod tests {
 
     #[test]
     fn test_parse_size_variations() {
-        assert_eq!(MemoryGovernor::parse_size("512MB").unwrap(), 512 * 1024 * 1024);
-        assert_eq!(MemoryGovernor::parse_size("4GB").unwrap(), 4 * 1024 * 1024 * 1024);
-        assert_eq!(MemoryGovernor::parse_size("2GiB").unwrap(), 2 * 1024 * 1024 * 1024);
+        assert_eq!(
+            MemoryGovernor::parse_size("512MB").unwrap(),
+            512 * 1024 * 1024
+        );
+        assert_eq!(
+            MemoryGovernor::parse_size("4GB").unwrap(),
+            4 * 1024 * 1024 * 1024
+        );
+        assert_eq!(
+            MemoryGovernor::parse_size("2GiB").unwrap(),
+            2 * 1024 * 1024 * 1024
+        );
         assert_eq!(MemoryGovernor::parse_size("1024K").unwrap(), 1024 * 1024);
-        assert_eq!(MemoryGovernor::parse_size("16G").unwrap(), 16 * 1024 * 1024 * 1024);
+        assert_eq!(
+            MemoryGovernor::parse_size("16G").unwrap(),
+            16 * 1024 * 1024 * 1024
+        );
         assert_eq!(MemoryGovernor::parse_size("1048576").unwrap(), 1048576);
     }
 

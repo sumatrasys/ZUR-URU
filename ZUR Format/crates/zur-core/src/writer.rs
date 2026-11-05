@@ -4,20 +4,36 @@
 use crate::block::BlockAccumulator;
 use crate::error::ZurError;
 use crate::fastcdc::{FastCdc, KeyedGearTable};
-use crate::vectorcdc::VectorCdc;
 use crate::index::ArchiveIndex;
+use crate::vectorcdc::VectorCdc;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, Write};
 use std::path::Path;
 use zur_spec::{
-    entry_types, frame_types, AppIdentityRecord, CheckpointRecord, ChunkDescriptor, EntryRecord, ExtentMapping,
-    FrameInnerHeader, FrameOuterHeader, ZurFooter, ZurHeader, FOOTER_MAGIC,
+    entry_types, frame_types, AppIdentityRecord, BlockExtractionHint, CheckpointRecord,
+    ChunkDescriptor, EntryRecord, ExtentMapping, FileStateFingerprint, FrameInnerHeader,
+    FrameOuterHeader, ZurFlightPlan, ZurFooter, ZurHeader, FOOTER_MAGIC,
 };
 
+use crate::blind_index::BlindIndex;
 use crate::erasure::{AdditiveFftReedSolomon16, CauchyReedSolomon};
 use crate::lthash::LtHash16_1024;
-use crate::blind_index::BlindIndex;
+
+pub fn compute_head_tail_hash(content: &[u8]) -> [u8; 16] {
+    if content.len() <= 16 {
+        let mut out = [0u8; 16];
+        out[..content.len()].copy_from_slice(content);
+        out
+    } else {
+        let mut h = blake3::Hasher::new();
+        h.update(&content[..8]);
+        h.update(&content[content.len() - 8..]);
+        let mut out = [0u8; 16];
+        out.copy_from_slice(&h.finalize().as_bytes()[..16]);
+        out
+    }
+}
 
 enum PendingExtent {
     Resolved(ChunkDescriptor),
@@ -35,6 +51,7 @@ struct PendingEntry {
     file_blake3: [u8; 32],
     extents: Vec<PendingExtent>,
     attributes: Vec<(String, Vec<u8>)>,
+    fast_head_tail_hash: [u8; 16],
 }
 
 pub struct ZurWriter<W: Write + Seek> {
@@ -44,6 +61,8 @@ pub struct ZurWriter<W: Write + Seek> {
     accumulator: BlockAccumulator,
     pending_chunks: HashMap<[u8; 32], (u32, u32)>, // chunk_id -> (offset_in_raw, len)
     pending_entries: Vec<PendingEntry>,
+    flushed_blocks: Vec<(u64, u32, u16)>, // (block_offset, raw_len, codec)
+    state_fingerprints: Vec<FileStateFingerprint>,
     total_raw_bytes: u64,
     generation: u64,
     parity_percent: u8,
@@ -79,7 +98,11 @@ impl<W: Write + Seek> ZurWriter<W> {
         Self::with_full_options(writer, 0, None, Some(app_identity))
     }
 
-    pub fn with_options(writer: W, parity_percent: u8, password: Option<&str>) -> Result<Self, ZurError> {
+    pub fn with_options(
+        writer: W,
+        parity_percent: u8,
+        password: Option<&str>,
+    ) -> Result<Self, ZurError> {
         Self::with_full_options(writer, parity_percent, password, None)
     }
 
@@ -129,8 +152,10 @@ impl<W: Write + Seek> ZurWriter<W> {
             None
         };
 
-        // Enable LtHash incremental homomorphic seal and Blind Index by default in v0.4.0+
-        header.optional_features |= zur_spec::features::FEAT_LTHASH_SEAL | zur_spec::features::FEAT_BLIND_INDEX;
+        // Enable LtHash incremental homomorphic seal, Blind Index, and Flight Plan by default in v0.4.0+
+        header.optional_features |= zur_spec::features::FEAT_LTHASH_SEAL
+            | zur_spec::features::FEAT_BLIND_INDEX
+            | zur_spec::features::FEAT_FLIGHT_PLAN;
 
         header.write_to(&mut writer)?;
         let mut seq = 1u64;
@@ -218,6 +243,8 @@ impl<W: Write + Seek> ZurWriter<W> {
             accumulator: BlockAccumulator::default(),
             pending_chunks: HashMap::new(),
             pending_entries: Vec::new(),
+            flushed_blocks: Vec::new(),
+            state_fingerprints: Vec::new(),
             total_raw_bytes: 0,
             generation: 1,
             parity_percent,
@@ -468,7 +495,12 @@ impl<W: Write + Seek> ZurWriter<W> {
         let mut extents = Vec::new();
 
         if !content.is_empty() {
-            let chunks: Vec<_> = if self.header.cdc_params == zur_spec::cdc_profiles::VECTORCDC_SIMD {
+            let chunks: Vec<_> = if content.len() <= crate::fastcdc::MIN_CHUNK_SIZE {
+                vec![crate::fastcdc::ChunkInfo {
+                    offset: 0,
+                    length: content.len(),
+                }]
+            } else if self.header.cdc_params == zur_spec::cdc_profiles::VECTORCDC_SIMD {
                 match &self.gear_table {
                     Some(gt) => VectorCdc::chunk_all_keyed(&content, gt),
                     None => VectorCdc::chunk_all(&content),
@@ -508,6 +540,7 @@ impl<W: Write + Seek> ZurWriter<W> {
         }
 
         let entry_id = self.index.allocate_id();
+        let fast_head_tail_hash = compute_head_tail_hash(&content);
         self.entry_paths.push((entry_id, full_path));
         self.pending_entries.push(PendingEntry {
             entry_id,
@@ -520,6 +553,7 @@ impl<W: Write + Seek> ZurWriter<W> {
             file_blake3,
             extents,
             attributes,
+            fast_head_tail_hash,
         });
         self.total_raw_bytes += file_size;
 
@@ -576,10 +610,12 @@ impl<W: Write + Seek> ZurWriter<W> {
     }
 
     fn flush_current_block(&mut self) -> Result<(), ZurError> {
-        if let Some((frame_offset, body)) = self
-            .accumulator
-            .flush_with_key(&mut self.writer, &mut self.seq, self.master_key.as_ref())?
-        {
+        if let Some((frame_offset, raw_len, codec, body)) = self.accumulator.flush_with_key(
+            &mut self.writer,
+            &mut self.seq,
+            self.master_key.as_ref(),
+        )? {
+            self.flushed_blocks.push((frame_offset, raw_len, codec));
             // Register all pending chunks with their new block_frame_offset
             for (chunk_id, (raw_offset, chunk_len)) in self.pending_chunks.drain() {
                 let desc = ChunkDescriptor {
@@ -612,7 +648,9 @@ impl<W: Write + Seek> ZurWriter<W> {
                 match ext {
                     PendingExtent::Resolved(d) => resolved_extents.push(ExtentMapping::Chunk(d)),
                     PendingExtent::PendingChunk(cid) => {
-                        let desc = self.index.get_chunk(&cid)
+                        let desc = self
+                            .index
+                            .get_chunk(&cid)
                             .expect("Flushed chunk descriptor must exist in cache")
                             .clone();
                         resolved_extents.push(ExtentMapping::Chunk(desc));
@@ -635,6 +673,16 @@ impl<W: Write + Seek> ZurWriter<W> {
 
             self.write_entry_frame(&entry)?;
             self.index.insert_entry(entry);
+            let entry_index = (self.index.entries.len() - 1) as u32;
+            if pe.entry_type == entry_types::FILE {
+                self.state_fingerprints.push(FileStateFingerprint {
+                    entry_index,
+                    file_size: pe.file_size,
+                    mtime_nanos: pe.mtime_nanos,
+                    inode_or_id: pe.entry_id,
+                    fast_head_tail_hash: pe.fast_head_tail_hash,
+                });
+            }
         }
 
         Ok(())
@@ -843,6 +891,79 @@ impl<W: Write + Seek> ZurWriter<W> {
             self.writer.write_all(&payload)?;
             self.writer.write_all(&blake3_hash)?;
         }
+
+        // Construct and write ZurFlightPlan frame (0x0F)
+        let mut block_hints = Vec::with_capacity(self.flushed_blocks.len());
+        for (block_offset, raw_bytes, codec) in &self.flushed_blocks {
+            let mut file_indices = Vec::new();
+            for (idx, entry) in self.index.entries.iter().enumerate() {
+                for ext in &entry.extents {
+                    if let ExtentMapping::Chunk(desc) = ext {
+                        if desc.block_frame_offset == *block_offset {
+                            if !file_indices.contains(&(idx as u32)) {
+                                file_indices.push(idx as u32);
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            block_hints.push(BlockExtractionHint {
+                block_offset: *block_offset,
+                raw_bytes: *raw_bytes,
+                codec: *codec,
+                file_indices,
+            });
+        }
+
+        let rec_threads = std::thread::available_parallelism()
+            .map(|n| n.get() as u16)
+            .unwrap_or(4);
+        let max_raw = self
+            .flushed_blocks
+            .iter()
+            .map(|(_, r, _)| *r as u64)
+            .max()
+            .unwrap_or(0);
+        let peak_arena_bytes =
+            max_raw * (rec_threads as u64).min(self.flushed_blocks.len().max(1) as u64);
+
+        let flight_plan = ZurFlightPlan {
+            version: 1,
+            flags: 0,
+            recommended_threads: rec_threads,
+            peak_arena_bytes,
+            block_hints,
+            state_fingerprints: std::mem::take(&mut self.state_fingerprints),
+        };
+
+        let mut plan_bytes = Vec::new();
+        flight_plan.write_to(&mut plan_bytes)?;
+
+        let inner = FrameInnerHeader {
+            frame_type: frame_types::FLIGHT_PLAN,
+            flags: 0,
+            codec: zur_spec::codecs::STORE,
+            raw_len: plan_bytes.len() as u32,
+            aux: 0,
+            reserved: 0,
+        };
+        let mut inner_bytes = Vec::with_capacity(16);
+        inner.write_to(&mut inner_bytes)?;
+
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(&inner_bytes);
+        hasher.update(&plan_bytes);
+        let blake3_hash = *hasher.finalize().as_bytes();
+
+        let stored_len = (inner_bytes.len() + plan_bytes.len() + blake3_hash.len()) as u32;
+        let outer = FrameOuterHeader::new(stored_len, self.seq);
+        self.seq += 1;
+
+        outer.write_to(&mut self.writer)?;
+        self.writer.write_all(&inner_bytes)?;
+        self.writer.write_all(&plan_bytes)?;
+        self.writer.write_all(&blake3_hash)?;
 
         if let Some(ref sk) = self.signing_key {
             let keypair = crate::crypto::Ed25519Keypair {

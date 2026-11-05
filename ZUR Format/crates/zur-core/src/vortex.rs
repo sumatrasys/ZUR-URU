@@ -1,6 +1,7 @@
 // Project Architect: Saleesh (https://github.com/saleesh4u)
 // Contact: https://github.com/saleesh4u
 
+use byteorder::{LittleEndian, ReadBytesExt, WriteBytesExt};
 /// Vortex Columnar Stream Transcoder
 /// Feature: `FEAT_VORTEX_COLUMNAR = 1 << 7`
 /// Codec: `codecs::VORTEX_COLUMNAR = 0x07`
@@ -12,10 +13,8 @@
 /// 3. Integer FoR + Bitpacking: Delta & min-value subtraction for timestamps, IDs, and quantities.
 /// 4. Universal Tabular Decomposer: Transparently splits row-oriented text into columnar vectors for
 ///    multi-fold compression ratio gains before feeding into Zstd.
-
 use std::collections::HashMap;
 use std::io::{Cursor, Read, Write};
-use byteorder::{LittleEndian, ReadBytesExt, WriteBytesExt};
 use thiserror::Error;
 
 #[derive(Error, Debug)]
@@ -42,7 +41,7 @@ impl FsstTable {
     /// Builds a static symbol table from a sample of text data.
     pub fn build(sample: &[u8], max_symbols: usize) -> Self {
         let max_sym = max_symbols.min(254); // Reserve 0xFF for escape
-        // Sample at most 32 KiB for dictionary training as standard in FSST
+                                            // Sample at most 32 KiB for dictionary training as standard in FSST
         let sample = if sample.len() > 32 * 1024 {
             &sample[..32 * 1024]
         } else {
@@ -111,7 +110,9 @@ impl FsstTable {
             if token == FSST_ESCAPE {
                 i += 1;
                 if i >= input.len() {
-                    return Err(VortexError::CorruptBlock("Unterminated FSST escape sequence".to_string()));
+                    return Err(VortexError::CorruptBlock(
+                        "Unterminated FSST escape sequence".to_string(),
+                    ));
                 }
                 out.push(input[i]);
                 i += 1;
@@ -255,20 +256,29 @@ impl VortexCodec {
             return false;
         }
 
-        let lines: Vec<&[u8]> = sample.split(|&b| b == b'\n').filter(|l| !l.is_empty()).collect();
+        let lines: Vec<&[u8]> = sample
+            .split(|&b| b == b'\n')
+            .filter(|l| !l.is_empty())
+            .collect();
         if lines.len() < 4 {
             return false;
         }
 
         // Check consistent comma count across all lines
-        let commas_per_line: Vec<usize> = lines.iter().map(|l| l.iter().filter(|&&b| b == b',').count()).collect();
+        let commas_per_line: Vec<usize> = lines
+            .iter()
+            .map(|l| l.iter().filter(|&&b| b == b',').count())
+            .collect();
         let first_comma = commas_per_line[0];
         if first_comma >= 2 && commas_per_line.iter().all(|&c| c == first_comma) {
             return true;
         }
 
         // Check consistent tab count across all lines
-        let tabs_per_line: Vec<usize> = lines.iter().map(|l| l.iter().filter(|&&b| b == b'\t').count()).collect();
+        let tabs_per_line: Vec<usize> = lines
+            .iter()
+            .map(|l| l.iter().filter(|&&b| b == b'\t').count())
+            .collect();
         let first_tab = tabs_per_line[0];
         if first_tab >= 2 && tabs_per_line.iter().all(|&t| t == first_tab) {
             return true;
@@ -321,7 +331,10 @@ mod tests {
         let table = FsstTable::build(sample, 32);
 
         let compressed = table.compress(sample);
-        assert!(compressed.len() < sample.len(), "FSST must compress repeated SQL keywords");
+        assert!(
+            compressed.len() < sample.len(),
+            "FSST must compress repeated SQL keywords"
+        );
 
         let decompressed = table.decompress(&compressed).unwrap();
         assert_eq!(&decompressed[..], &sample[..]);
@@ -353,4 +366,3 @@ mod tests {
         assert_eq!(&decompressed[..], &csv_data[..]);
     }
 }
-

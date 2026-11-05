@@ -35,9 +35,7 @@ pub fn reflink(src: &Path, dest: &Path) -> io::Result<bool> {
             .create_new(true)
             .open(dest)?;
 
-        let ret = unsafe {
-            libc::ioctl(dest_file.as_raw_fd(), FICLONE as _, src_file.as_raw_fd())
-        };
+        let ret = unsafe { libc::ioctl(dest_file.as_raw_fd(), FICLONE as _, src_file.as_raw_fd()) };
 
         if ret == 0 {
             Ok(true)
@@ -71,7 +69,11 @@ pub fn reflink(src: &Path, dest: &Path) -> io::Result<bool> {
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
 
         extern "C" {
-            fn clonefile(src: *const libc::c_char, dst: *const libc::c_char, flags: u32) -> libc::c_int;
+            fn clonefile(
+                src: *const libc::c_char,
+                dst: *const libc::c_char,
+                flags: u32,
+            ) -> libc::c_int;
         }
 
         let ret = unsafe { clonefile(src_c.as_ptr(), dest_c.as_ptr(), 0) };

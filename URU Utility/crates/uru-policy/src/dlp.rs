@@ -112,7 +112,10 @@ impl DlpScanner {
             if let Some(idx) = trimmed.find("AKIA") {
                 if trimmed.len() >= idx + 20 {
                     let candidate = &trimmed[idx..idx + 20];
-                    if candidate.chars().all(|c| c.is_ascii_digit() || c.is_ascii_uppercase()) {
+                    if candidate
+                        .chars()
+                        .all(|c| c.is_ascii_digit() || c.is_ascii_uppercase())
+                    {
                         findings.push(SecretFinding {
                             kind: SecretKind::AwsAccessKey,
                             line_number: line_num,
@@ -188,7 +191,9 @@ impl DlpScanner {
 
             // Check 7: High-Entropy Password in Config (password = "...", api_key = "...")
             let lower_line = trimmed.to_lowercase();
-            if (lower_line.contains("password") || lower_line.contains("secret") || lower_line.contains("passwd"))
+            if (lower_line.contains("password")
+                || lower_line.contains("secret")
+                || lower_line.contains("passwd"))
                 && (lower_line.contains('=') || lower_line.contains(':'))
             {
                 if let Some(value) = extract_config_value(trimmed) {
@@ -249,7 +254,8 @@ impl DlpScanner {
                             for p in &["ghp_", "gho_", "ghu_", "ghs_", "ghr_"] {
                                 if let Some(idx) = current_line.find(p) {
                                     if current_line.len() >= idx + 40 {
-                                        current_line.replace_range(idx..idx + 40, "[REDACTED_GITHUB_PAT]");
+                                        current_line
+                                            .replace_range(idx..idx + 40, "[REDACTED_GITHUB_PAT]");
                                         break;
                                     }
                                 }
@@ -270,7 +276,8 @@ impl DlpScanner {
                         SecretKind::GoogleApiKey => {
                             if let Some(idx) = current_line.find("AIzaSy") {
                                 if current_line.len() >= idx + 39 {
-                                    current_line.replace_range(idx..idx + 39, "[REDACTED_GOOGLE_API_KEY]");
+                                    current_line
+                                        .replace_range(idx..idx + 39, "[REDACTED_GOOGLE_API_KEY]");
                                 }
                             }
                         }
@@ -348,7 +355,8 @@ mod tests {
 
     #[test]
     fn test_detect_rsa_private_key() {
-        let text = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA0...\n-----END RSA PRIVATE KEY-----";
+        let text =
+            "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA0...\n-----END RSA PRIVATE KEY-----";
         let findings = DlpScanner::scan_content("id_rsa", text.as_bytes());
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].kind, SecretKind::PrivateKey("RSA".to_string()));
@@ -358,12 +366,15 @@ mod tests {
     fn test_detect_dotenv_file() {
         let text = "DATABASE_URL=postgres://user:pass@localhost:5432/db";
         let findings = DlpScanner::scan_content(".env.production", text.as_bytes());
-        assert!(findings.iter().any(|f| f.kind == SecretKind::SensitiveDotEnvFile));
+        assert!(findings
+            .iter()
+            .any(|f| f.kind == SecretKind::SensitiveDotEnvFile));
     }
 
     #[test]
     fn test_redact_secrets() {
-        let text = "aws_key = AKIAIOSFODNN7EXAMPLE\ngithub = ghp_1234567890abcdefghijklmnopqrstuvwxyz12";
+        let text =
+            "aws_key = AKIAIOSFODNN7EXAMPLE\ngithub = ghp_1234567890abcdefghijklmnopqrstuvwxyz12";
         let (redacted, count) = DlpScanner::redact_secrets("credentials.txt", text.as_bytes());
         assert_eq!(count, 2);
         let redacted_str = String::from_utf8(redacted).unwrap();

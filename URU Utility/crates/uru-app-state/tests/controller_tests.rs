@@ -16,7 +16,11 @@ fn test_all_gui_components_and_controller() {
 
     fs::write(docs_dir.join("readme.txt"), b"Universal Archiver Test").unwrap();
     fs::write(docs_dir.join("report.csv"), b"id,val\n1,100\n2,200\n").unwrap();
-    fs::write(img_dir.join("icon.png"), vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]).unwrap();
+    fs::write(
+        img_dir.join("icon.png"),
+        vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A],
+    )
+    .unwrap();
 
     let archive_path = PathBuf::from("/tmp/gui_controller_test.zur");
     let _ = fs::remove_file(&archive_path);
@@ -25,8 +29,14 @@ fn test_all_gui_components_and_controller() {
 
     // 2. Test Hardware Telemetry Engine
     let hw = controller.get_hardware_status();
-    println!("[✓] Hardware Telemetry: SIMD={}, RAM_Gov={}, Power_Gov={}, Cores={}, Total_RAM={:.1}GB",
-             hw.simd_badge, hw.ram_governor_badge, hw.power_governor_badge, hw.cpu_cores, hw.total_ram_gb);
+    println!(
+        "[✓] Hardware Telemetry: SIMD={}, RAM_Gov={}, Power_Gov={}, Cores={}, Total_RAM={:.1}GB",
+        hw.simd_badge,
+        hw.ram_governor_badge,
+        hw.power_governor_badge,
+        hw.cpu_cores,
+        hw.total_ram_gb
+    );
     assert!(!hw.simd_badge.is_empty());
     assert_eq!(hw.ram_governor_badge, "RAM GOVERNOR: ACTIVE");
     assert!(!hw.power_governor_badge.is_empty());
@@ -34,23 +44,24 @@ fn test_all_gui_components_and_controller() {
 
     // 3. Test Archive Creation
     println!("[*] Testing Archive Creation via Controller...");
-    controller.create_archive(
-        &archive_path,
-        &[test_dir.clone()],
-        "zur",
-        6,
-        None,
-        5,
-    ).expect("Creation failed");
+    controller
+        .create_archive(&archive_path, &[test_dir.clone()], "zur", 6, None, 5)
+        .expect("Creation failed");
     assert!(archive_path.exists());
 
     // 4. Test Archive Opening & Metadata
     println!("[*] Testing Archive Open...");
     controller.open_archive(&archive_path).expect("Open failed");
-    assert_eq!(controller.get_current_archive_path().unwrap(), archive_path.to_string_lossy());
+    assert_eq!(
+        controller.get_current_archive_path().unwrap(),
+        archive_path.to_string_lossy()
+    );
 
     let (count, uncomp, comp, ratio) = controller.get_status_summary();
-    println!("[✓] Archive Summary: {} items, Uncomp={}, Comp={}, Ratio={}", count, uncomp, comp, ratio);
+    println!(
+        "[✓] Archive Summary: {} items, Uncomp={}, Comp={}, Ratio={}",
+        count, uncomp, comp, ratio
+    );
     assert!(count >= 3);
 
     // 5. Test Hierarchical Navigation
@@ -85,7 +96,10 @@ fn test_all_gui_components_and_controller() {
     println!("[*] Testing Folder Tree...");
     let tree = controller.get_folder_tree();
     for node in &tree {
-        println!("    Tree node: depth={} name='{}' path='{}'", node.depth, node.name, node.path);
+        println!(
+            "    Tree node: depth={} name='{}' path='{}'",
+            node.depth, node.name, node.path
+        );
     }
     assert!(tree.len() >= 3);
     assert_eq!(tree[0].name, "Archive Root");
@@ -96,19 +110,27 @@ fn test_all_gui_components_and_controller() {
     controller.set_search_query("report");
     let filtered = controller.get_entries_in_current_dir();
     assert_eq!(filtered.len(), 1);
-    assert_eq!(filtered[0].name, "uru_controller_test_data/documents/report.csv");
+    assert_eq!(
+        filtered[0].name,
+        "uru_controller_test_data/documents/report.csv"
+    );
     controller.set_search_query(""); // Clear search
 
     // 8. Test Archive Integrity Verification
     println!("[*] Testing Archive Integrity Check...");
-    let test_report = controller.test_archive(None).expect("Integrity test failed");
+    let test_report = controller
+        .test_archive(None)
+        .expect("Integrity test failed");
     println!("[✓] Test report: {}", test_report);
     assert!(test_report.contains("OK (100% Verified)"));
 
     // 9. Test Hardware Benchmark Engine
     println!("[*] Testing Benchmark Engine...");
     let bench = controller.run_benchmark();
-    println!("[✓] Benchmark: {:.1} MB/s in {} ms, Score = {} pts", bench.throughput_mb_s, bench.duration_ms, bench.score);
+    println!(
+        "[✓] Benchmark: {:.1} MB/s in {} ms, Score = {} pts",
+        bench.throughput_mb_s, bench.duration_ms, bench.score
+    );
     assert!(bench.throughput_mb_s > 0.0);
     assert!(bench.score > 0);
 
@@ -118,10 +140,15 @@ fn test_all_gui_components_and_controller() {
     let _ = fs::remove_dir_all(&extract_dest);
     fs::create_dir_all(&extract_dest).unwrap();
 
-    controller.extract_all(&extract_dest, None).expect("Extraction failed");
+    controller
+        .extract_all(&extract_dest, None)
+        .expect("Extraction failed");
     let extracted_readme = extract_dest.join("uru_controller_test_data/documents/readme.txt");
     assert!(extracted_readme.exists());
-    assert_eq!(fs::read_to_string(extracted_readme).unwrap(), "Universal Archiver Test");
+    assert_eq!(
+        fs::read_to_string(extracted_readme).unwrap(),
+        "Universal Archiver Test"
+    );
     println!("[✓] Extraction verified byte-for-byte.");
 
     // Cleanup
@@ -148,7 +175,10 @@ fn test_trial_compression_entropy_router_edge_cases() {
     }
     fs::write(&random_path, &rand_bytes).unwrap();
     let rep_random = controller.compute_entropy(&random_path).unwrap();
-    println!("[Entropy Test] Crypto noise: {:.2} bits/byte, verdict: {}", rep_random.overall_entropy, rep_random.verdict);
+    println!(
+        "[Entropy Test] Crypto noise: {:.2} bits/byte, verdict: {}",
+        rep_random.overall_entropy, rep_random.verdict
+    );
     assert!(rep_random.overall_entropy > 7.80);
     assert!(rep_random.verdict.contains("High Entropy"));
 
@@ -162,7 +192,10 @@ fn test_trial_compression_entropy_router_edge_cases() {
     }
     fs::write(&trap_path, &trap_data).unwrap();
     let rep_trap = controller.compute_entropy(&trap_path).unwrap();
-    println!("[Entropy Test] Order-0 Trap: {:.2} bits/byte, verdict: {}", rep_trap.overall_entropy, rep_trap.verdict);
+    println!(
+        "[Entropy Test] Order-0 Trap: {:.2} bits/byte, verdict: {}",
+        rep_trap.overall_entropy, rep_trap.verdict
+    );
     assert!(rep_trap.overall_entropy > 7.0);
     assert!(rep_trap.verdict.contains("Compressible with Dict"));
 
@@ -170,7 +203,10 @@ fn test_trial_compression_entropy_router_edge_cases() {
     let sparse_path = temp_dir.join("sparse.bin");
     fs::write(&sparse_path, vec![0u8; 64 * 1024]).unwrap();
     let rep_sparse = controller.compute_entropy(&sparse_path).unwrap();
-    println!("[Entropy Test] Sparse zeros: {:.2} bits/byte, verdict: {}", rep_sparse.overall_entropy, rep_sparse.verdict);
+    println!(
+        "[Entropy Test] Sparse zeros: {:.2} bits/byte, verdict: {}",
+        rep_sparse.overall_entropy, rep_sparse.verdict
+    );
     assert!(rep_sparse.overall_entropy < 1.0);
     assert!(rep_sparse.verdict.contains("Sparse"));
 
@@ -191,27 +227,33 @@ fn test_stream_salvage_blind_search_and_cbom_controller() {
     let archive_path = temp_dir.join("vault.zur");
 
     // 1. Create encrypted container with password
-    controller.create_archive(
-        &archive_path,
-        &[doc_a.clone(), doc_b.clone()],
-        "zur",
-        6,
-        Some("VaultPassphrase2026!"),
-        0,
-    ).expect("Creation failed");
+    controller
+        .create_archive(
+            &archive_path,
+            &[doc_a.clone(), doc_b.clone()],
+            "zur",
+            6,
+            Some("VaultPassphrase2026!"),
+            0,
+        )
+        .expect("Creation failed");
 
     // 2. Test Blind Index Search via controller
-    let results = controller.search_blind_index(
-        &archive_path,
-        "financial",
-        Some("VaultPassphrase2026!"),
-        None,
-    ).expect("Blind search failed");
+    let results = controller
+        .search_blind_index(
+            &archive_path,
+            "financial",
+            Some("VaultPassphrase2026!"),
+            None,
+        )
+        .expect("Blind search failed");
     assert_eq!(results.len(), 1);
     assert!(results[0].1.contains("financial_report.xlsx"));
 
     // 3. Test CBOM Export via controller
-    let cbom_json = controller.export_cbom(&archive_path).expect("CBOM export failed");
+    let cbom_json = controller
+        .export_cbom(&archive_path)
+        .expect("CBOM export failed");
     assert!(cbom_json.contains("ZUR-0.4.2"));
     assert!(cbom_json.contains("XChaCha20-Poly1305"));
 
@@ -221,21 +263,33 @@ fn test_stream_salvage_blind_search_and_cbom_controller() {
     fs::write(&truncated_path, &raw[..raw.len().saturating_sub(256)]).unwrap();
 
     let salvage_dest = temp_dir.join("salvaged_out");
-    let rescued = controller.salvage_stream_archive(&truncated_path, Some(&salvage_dest), Some("VaultPassphrase2026!")).expect("Salvage failed");
-    assert!(rescued >= 1, "Must rescue at least 1 file from severed stream");
+    let rescued = controller
+        .salvage_stream_archive(
+            &truncated_path,
+            Some(&salvage_dest),
+            Some("VaultPassphrase2026!"),
+        )
+        .expect("Salvage failed");
+    assert!(
+        rescued >= 1,
+        "Must rescue at least 1 file from severed stream"
+    );
 
     // 5. Test Mock Cloud Direct Range Streaming & Selective Extraction
     let mut mock_reader = uru_vfs::HttpRangeReader::new_mock(
         "s3://corporate-vault/backups/vault.zur".to_string(),
         raw,
     );
-    let summary = mock_reader.inspect_archive().expect("Mock cloud inspect failed");
+    let summary = mock_reader
+        .inspect_archive()
+        .expect("Mock cloud inspect failed");
     assert_eq!(summary.entries.len(), 2);
     assert!(summary.encrypted);
 
-    let fetched = mock_reader.fetch_file("financial_report.xlsx", Some("VaultPassphrase2026!")).expect("Fetch failed");
+    let fetched = mock_reader
+        .fetch_file("financial_report.xlsx", Some("VaultPassphrase2026!"))
+        .expect("Fetch failed");
     assert_eq!(fetched, b"Confidential company quarterly forecast data");
 
     let _ = fs::remove_dir_all(&temp_dir);
 }
-

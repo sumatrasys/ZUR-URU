@@ -80,7 +80,12 @@ mod serde_arrays {
 
 impl std::fmt::Debug for LtHash16_1024 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "LtHash16_1024({}..{})", self.to_hex()[..16].to_string(), &self.to_hex()[self.to_hex().len()-8..])
+        write!(
+            f,
+            "LtHash16_1024({}..{})",
+            self.to_hex()[..16].to_string(),
+            &self.to_hex()[self.to_hex().len() - 8..]
+        )
     }
 }
 
@@ -106,7 +111,7 @@ impl LtHash16_1024 {
         let mut hasher = Blake3Hasher::new();
         hasher.update(b"URU_LTHASH16_1024_DOM_SEP_V1");
         hasher.update(element);
-        
+
         let mut xof = hasher.finalize_xof();
         let mut raw_bytes = [0u8; LTHASH_SIZE_BYTES];
         xof.fill(&mut raw_bytes);
@@ -219,17 +224,27 @@ mod tests {
         h_all.add(file_b);
         h_all.add(file_c);
 
-        assert_eq!(h_combined, h_all, "LtHash must be homomorphic under combination");
+        assert_eq!(
+            h_combined, h_all,
+            "LtHash must be homomorphic under combination"
+        );
 
         // 3. Constant-Time Deletion / Reversibility: Hash({A, B}) - {B} == Hash({A})
         let mut h_sub = h1;
         h_sub.remove(file_b);
 
-        assert_eq!(h_sub, h_a, "Removing element B must return state to element A");
+        assert_eq!(
+            h_sub, h_a,
+            "Removing element B must return state to element A"
+        );
 
         // 4. Zero Identity: Hash({A}) - {A} == 0
         h_sub.remove(file_a);
-        assert_eq!(h_sub, LtHash16_1024::new(), "Removing all elements must return to zero state");
+        assert_eq!(
+            h_sub,
+            LtHash16_1024::new(),
+            "Removing all elements must return to zero state"
+        );
     }
 
     #[test]

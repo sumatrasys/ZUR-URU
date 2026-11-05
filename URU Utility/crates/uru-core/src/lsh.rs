@@ -168,8 +168,8 @@ impl LshFingerprint {
         if s.len() != 64 {
             return Err(CoreError::Corruption("Invalid LSH hex length".to_string()));
         }
-        let b0 = u64::from_str_radix(&s[0..16], 16)
-            .map_err(|e| CoreError::Corruption(e.to_string()))?;
+        let b0 =
+            u64::from_str_radix(&s[0..16], 16).map_err(|e| CoreError::Corruption(e.to_string()))?;
         let b1 = u64::from_str_radix(&s[16..32], 16)
             .map_err(|e| CoreError::Corruption(e.to_string()))?;
         let b2 = u64::from_str_radix(&s[32..48], 16)
@@ -367,9 +367,18 @@ impl OdessSuperFeatureIndex {
         // 1. Compute 12 min-hash features using 12 independent hash multipliers
         let mut min_hashes = [u64::MAX; Self::TOTAL_FEATURES];
         let multipliers: [u64; 12] = [
-            0x517cc1b727220a95, 0x4bf607b10e777fcd, 0x6e2e1e7b16c02497, 0x3d1b7793b827e44b,
-            0x2a9b3d11b2e9d567, 0x1f83d9ab042e178d, 0x7b238fbc91e23a45, 0x5c7198e3b4a2f109,
-            0x412d8a5e7b39c013, 0x6849e013f27b58ad, 0x33b8a9c4125d70e1, 0x27f10b395e84c673,
+            0x517cc1b727220a95,
+            0x4bf607b10e777fcd,
+            0x6e2e1e7b16c02497,
+            0x3d1b7793b827e44b,
+            0x2a9b3d11b2e9d567,
+            0x1f83d9ab042e178d,
+            0x7b238fbc91e23a45,
+            0x5c7198e3b4a2f109,
+            0x412d8a5e7b39c013,
+            0x6849e013f27b58ad,
+            0x33b8a9c4125d70e1,
+            0x27f10b395e84c673,
         ];
 
         let window_size = 5;
@@ -540,8 +549,16 @@ mod tests {
         let sim = fp_text.similarity(&fp_bin);
 
         // Distance should be close to random 128, similarity very low
-        assert!(dist > 80, "Expected high distance for dissimilar files, got {}", dist);
-        assert!(sim < 0.40, "Expected low similarity for dissimilar files, got {}", sim);
+        assert!(
+            dist > 80,
+            "Expected high distance for dissimilar files, got {}",
+            dist
+        );
+        assert!(
+            sim < 0.40,
+            "Expected low similarity for dissimilar files, got {}",
+            sim
+        );
     }
 
     #[test]
@@ -609,7 +626,10 @@ mod tests {
         assert!(matches_v2.contains(&1), "v2 must match v1 super-feature");
 
         let matches_unrelated = index.find_candidates(&sf_unrelated);
-        assert!(!matches_unrelated.contains(&1), "Unrelated HTML must not match kernel scheduler");
+        assert!(
+            !matches_unrelated.contains(&1),
+            "Unrelated HTML must not match kernel scheduler"
+        );
 
         // Group resemblance across multiple files
         let files = vec![
@@ -620,7 +640,11 @@ mod tests {
         ];
 
         let groups = OdessSuperFeatureIndex::group_resemblance(&files);
-        assert_eq!(groups.len(), 2, "Must cluster into scheduler group and unrelated group");
+        assert_eq!(
+            groups.len(),
+            2,
+            "Must cluster into scheduler group and unrelated group"
+        );
 
         let scheduler_group = groups.iter().find(|g| g.contains(&101)).unwrap();
         assert!(scheduler_group.contains(&102));

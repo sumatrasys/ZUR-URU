@@ -47,7 +47,8 @@ pub fn detect_executable_arch(data: &[u8]) -> Option<PrefilterArch> {
     // 1. Windows PE/COFF Executables: Starts with 'MZ' (0x4D, 0x5A)
     if data[0] == 0x4D && data[1] == 0x5A {
         if data.len() >= 0x40 {
-            let pe_offset = u32::from_le_bytes([data[0x3C], data[0x3D], data[0x3E], data[0x3F]]) as usize;
+            let pe_offset =
+                u32::from_le_bytes([data[0x3C], data[0x3D], data[0x3E], data[0x3F]]) as usize;
             if pe_offset + 6 <= data.len() && &data[pe_offset..pe_offset + 4] == b"PE\0\0" {
                 let machine = u16::from_le_bytes([data[pe_offset + 4], data[pe_offset + 5]]);
                 if machine == 0x8664 || machine == 0x014C {
@@ -312,8 +313,7 @@ mod tests {
         let mut sample = vec![
             0x90, // NOP
             0xE8, 0x10, 0x00, 0x00, 0x00, // CALL +16
-            0x90, 0x90,
-            0xE9, 0x50, 0x01, 0x00, 0x00, // JMP +336
+            0x90, 0x90, 0xE9, 0x50, 0x01, 0x00, 0x00, // JMP +336
             0xCC, 0xC3,
         ];
         let original = sample.clone();
@@ -334,7 +334,9 @@ mod tests {
         sample.extend_from_slice(&0xD503201F_u32.to_le_bytes()); // NOP
         sample.extend_from_slice(&(ARM64_OPCODE_BL | 256).to_le_bytes()); // BL +256 words
         sample.extend_from_slice(&0x8B000000_u32.to_le_bytes()); // ADD
-        sample.extend_from_slice(&(ARM64_OPCODE_B | ((-512_i32 as u32) & ARM64_IMM26_MASK)).to_le_bytes()); // B -512 words
+        sample.extend_from_slice(
+            &(ARM64_OPCODE_B | ((-512_i32 as u32) & ARM64_IMM26_MASK)).to_le_bytes(),
+        ); // B -512 words
 
         let original = sample.clone();
 
@@ -372,14 +374,19 @@ mod tests {
         let mut elf_hdr = [0u8; 64];
         elf_hdr[..4].copy_from_slice(b"\x7fELF");
         elf_hdr[18] = 62; // AMD x86-64
-        assert_eq!(detect_executable_arch(&elf_hdr), Some(PrefilterArch::X86_64));
+        assert_eq!(
+            detect_executable_arch(&elf_hdr),
+            Some(PrefilterArch::X86_64)
+        );
 
         // PE x86-64 header
         let mut pe_hdr = [0u8; 128];
-        pe_hdr[0] = 0x4D; pe_hdr[1] = 0x5A; // MZ
+        pe_hdr[0] = 0x4D;
+        pe_hdr[1] = 0x5A; // MZ
         pe_hdr[0x3C] = 0x40; // e_lfanew -> offset 64
         pe_hdr[64..68].copy_from_slice(b"PE\0\0");
-        pe_hdr[68] = 0x64; pe_hdr[69] = 0x86; // Machine = 0x8664
+        pe_hdr[68] = 0x64;
+        pe_hdr[69] = 0x86; // Machine = 0x8664
         assert_eq!(detect_executable_arch(&pe_hdr), Some(PrefilterArch::X86_64));
     }
 }

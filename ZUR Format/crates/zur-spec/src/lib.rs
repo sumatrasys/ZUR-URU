@@ -60,10 +60,10 @@ impl Default for ZurHeader {
             critical_features: 0,
             optional_features: 0,
             container_uuid: [0u8; 16],
-            profile: 1,  // std
-            hash_alg: 1, // BLAKE3
-            cdc_params: 1, // FastCDC standard
-            enc_suite: 0,  // None (unencrypted default)
+            profile: 1,                     // std
+            hash_alg: 1,                    // BLAKE3
+            cdc_params: 1,                  // FastCDC standard
+            enc_suite: 0,                   // None (unencrypted default)
             max_block_raw: 4 * 1024 * 1024, // 4 MiB
             reserved: 0,
             header_crc32: 0,
@@ -400,6 +400,8 @@ pub mod frame_types {
     pub const VORTEX_COLUMNAR: u8 = 0x0D;
     /// 3D Gaussian Splatting & Spatial Computing Frame (SPZ / SOG)
     pub const SPATIAL_SPLAT: u8 = 0x0E;
+    /// ZurFlightPlan Execution Recipe Frame (Hardware-Saturating Decompression & Delta Fast-Path)
+    pub const FLIGHT_PLAN: u8 = 0x0F;
     pub const PAD: u8 = 0x7F;
 }
 
@@ -540,6 +542,7 @@ pub mod features {
     pub const FEAT_INSTRUCTION_PREFILTER: u64 = 1 << 8; // Executable instruction normalization pre-filter
     pub const FEAT_BLIND_INDEX: u64 = 1 << 9; // Searchable Symmetric Encryption (Blind Index)
     pub const FEAT_SPATIAL_SPLAT: u64 = 1 << 10; // 3D Gaussian Splatting & Spatial Computing filters (SPZ/SOG)
+    pub const FEAT_FLIGHT_PLAN: u64 = 1 << 11; // Zero-Trust Hardware-Saturating Flight Plan
 }
 
 pub mod enc_suites {
@@ -778,7 +781,9 @@ impl ExtentMapping {
         let desc = ChunkDescriptor::read_from(r)?;
         match tag {
             0 => Ok(ExtentMapping::Chunk(desc)),
-            1 => Ok(ExtentMapping::Hole { length: desc.block_frame_offset }),
+            1 => Ok(ExtentMapping::Hole {
+                length: desc.block_frame_offset,
+            }),
             _ => Err(SpecError::Io(format!("Unknown extent tag: {}", tag))),
         }
     }
@@ -924,14 +929,14 @@ impl PageDirectoryEntry {
         let f_len = r.read_u16::<LittleEndian>()? as usize;
         let mut f_buf = vec![0u8; f_len];
         r.read_exact(&mut f_buf)?;
-        let first_entry_name = String::from_utf8(f_buf)
-            .map_err(|e| SpecError::Io(format!("Invalid UTF-8: {}", e)))?;
+        let first_entry_name =
+            String::from_utf8(f_buf).map_err(|e| SpecError::Io(format!("Invalid UTF-8: {}", e)))?;
 
         let l_len = r.read_u16::<LittleEndian>()? as usize;
         let mut l_buf = vec![0u8; l_len];
         r.read_exact(&mut l_buf)?;
-        let last_entry_name = String::from_utf8(l_buf)
-            .map_err(|e| SpecError::Io(format!("Invalid UTF-8: {}", e)))?;
+        let last_entry_name =
+            String::from_utf8(l_buf).map_err(|e| SpecError::Io(format!("Invalid UTF-8: {}", e)))?;
 
         Ok(Self {
             page_id,
@@ -969,6 +974,154 @@ impl PageTable {
             pages.push(PageDirectoryEntry::read_from(r)?);
         }
         Ok(Self { generation, pages })
+    }
+}
+
+/// Advisory hint for sequential, vectorized block decompression
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct BlockExtractionHint {
+    pub block_offset: u64,
+    pub raw_bytes: u32,
+    pub codec: u16,
+    pub file_indices: Vec<u32>, // indices of entries residing fully/partially in this block
+}
+
+impl BlockExtractionHint {
+    pub fn write_to<W: Write>(&self, w: &mut W) -> Result<(), SpecError> {
+        w.write_u64::<LittleEndian>(self.block_offset)?;
+        w.write_u32::<LittleEndian>(self.raw_bytes)?;
+        w.write_u16::<LittleEndian>(self.codec)?;
+        w.write_u32::<LittleEndian>(self.file_indices.len() as u32)?;
+        for idx in &self.file_indices {
+            w.write_u32::<LittleEndian>(*idx)?;
+        }
+        Ok(())
+    }
+
+    pub fn read_from<R: Read>(r: &mut R) -> Result<Self, SpecError> {
+        let block_offset = r.read_u64::<LittleEndian>()?;
+        let raw_bytes = r.read_u32::<LittleEndian>()?;
+        let codec = r.read_u16::<LittleEndian>()?;
+        let count = r.read_u32::<LittleEndian>()? as usize;
+        let mut file_indices = Vec::with_capacity(count);
+        for _ in 0..count {
+            file_indices.push(r.read_u32::<LittleEndian>()?);
+        }
+        Ok(Self {
+            block_offset,
+            raw_bytes,
+            codec,
+            file_indices,
+        })
+    }
+}
+
+/// 4-point lightweight file fingerprint for sub-second re-archiving / delta bypass
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FileStateFingerprint {
+    pub entry_index: u32,
+    pub file_size: u64,
+    pub mtime_nanos: i64,
+    pub inode_or_id: u64,
+    pub fast_head_tail_hash: [u8; 16], // 8B head + 8B tail BLAKE3 prefix
+}
+
+impl FileStateFingerprint {
+    pub fn write_to<W: Write>(&self, w: &mut W) -> Result<(), SpecError> {
+        w.write_u32::<LittleEndian>(self.entry_index)?;
+        w.write_u64::<LittleEndian>(self.file_size)?;
+        w.write_i64::<LittleEndian>(self.mtime_nanos)?;
+        w.write_u64::<LittleEndian>(self.inode_or_id)?;
+        w.write_all(&self.fast_head_tail_hash)?;
+        Ok(())
+    }
+
+    pub fn read_from<R: Read>(r: &mut R) -> Result<Self, SpecError> {
+        let entry_index = r.read_u32::<LittleEndian>()?;
+        let file_size = r.read_u64::<LittleEndian>()?;
+        let mtime_nanos = r.read_i64::<LittleEndian>()?;
+        let inode_or_id = r.read_u64::<LittleEndian>()?;
+        let mut fast_head_tail_hash = [0u8; 16];
+        r.read_exact(&mut fast_head_tail_hash)?;
+        Ok(Self {
+            entry_index,
+            file_size,
+            mtime_nanos,
+            inode_or_id,
+            fast_head_tail_hash,
+        })
+    }
+}
+
+/// Complete Zero-Trust Flight Plan (Frame 0x0F)
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ZurFlightPlan {
+    pub version: u16,
+    pub flags: u16,
+    pub recommended_threads: u16,
+    pub peak_arena_bytes: u64,
+    pub block_hints: Vec<BlockExtractionHint>,
+    pub state_fingerprints: Vec<FileStateFingerprint>,
+}
+
+impl Default for ZurFlightPlan {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            flags: 0,
+            recommended_threads: 0,
+            peak_arena_bytes: 0,
+            block_hints: Vec::new(),
+            state_fingerprints: Vec::new(),
+        }
+    }
+}
+
+impl ZurFlightPlan {
+    pub fn write_to<W: Write>(&self, w: &mut W) -> Result<(), SpecError> {
+        w.write_u16::<LittleEndian>(self.version)?;
+        w.write_u16::<LittleEndian>(self.flags)?;
+        w.write_u16::<LittleEndian>(self.recommended_threads)?;
+        w.write_u64::<LittleEndian>(self.peak_arena_bytes)?;
+
+        w.write_u32::<LittleEndian>(self.block_hints.len() as u32)?;
+        for bh in &self.block_hints {
+            bh.write_to(w)?;
+        }
+
+        w.write_u32::<LittleEndian>(self.state_fingerprints.len() as u32)?;
+        for fp in &self.state_fingerprints {
+            fp.write_to(w)?;
+        }
+        Ok(())
+    }
+
+    pub fn read_from<R: Read>(r: &mut R) -> Result<Self, SpecError> {
+        let version = r.read_u16::<LittleEndian>()?;
+        let flags = r.read_u16::<LittleEndian>()?;
+        let recommended_threads = r.read_u16::<LittleEndian>()?;
+        let peak_arena_bytes = r.read_u64::<LittleEndian>()?;
+
+        let block_count = r.read_u32::<LittleEndian>()? as usize;
+        let mut block_hints = Vec::with_capacity(block_count);
+        for _ in 0..block_count {
+            block_hints.push(BlockExtractionHint::read_from(r)?);
+        }
+
+        let fp_count = r.read_u32::<LittleEndian>()? as usize;
+        let mut state_fingerprints = Vec::with_capacity(fp_count);
+        for _ in 0..fp_count {
+            state_fingerprints.push(FileStateFingerprint::read_from(r)?);
+        }
+
+        Ok(Self {
+            version,
+            flags,
+            recommended_threads,
+            peak_arena_bytes,
+            block_hints,
+            state_fingerprints,
+        })
     }
 }
 
@@ -1118,5 +1271,50 @@ mod tests {
         let parsed = PageTable::read_from(&mut &bytes[..]).unwrap();
         assert_eq!(table, parsed);
     }
-}
 
+    #[test]
+    fn test_flight_plan_serialization() {
+        let plan = ZurFlightPlan {
+            version: 1,
+            flags: 0,
+            recommended_threads: 8,
+            peak_arena_bytes: 64 * 1024 * 1024,
+            block_hints: vec![
+                BlockExtractionHint {
+                    block_offset: 1024,
+                    raw_bytes: 4 * 1024 * 1024,
+                    codec: 1,
+                    file_indices: vec![0, 1, 2],
+                },
+                BlockExtractionHint {
+                    block_offset: 2048,
+                    raw_bytes: 2 * 1024 * 1024,
+                    codec: 1,
+                    file_indices: vec![2, 3],
+                },
+            ],
+            state_fingerprints: vec![
+                FileStateFingerprint {
+                    entry_index: 0,
+                    file_size: 1024,
+                    mtime_nanos: 1700000000_000000000,
+                    inode_or_id: 12345,
+                    fast_head_tail_hash: [0x7A; 16],
+                },
+                FileStateFingerprint {
+                    entry_index: 1,
+                    file_size: 2048,
+                    mtime_nanos: 1700000001_000000000,
+                    inode_or_id: 12346,
+                    fast_head_tail_hash: [0x8B; 16],
+                },
+            ],
+        };
+
+        let mut bytes = Vec::new();
+        plan.write_to(&mut bytes).unwrap();
+
+        let parsed = ZurFlightPlan::read_from(&mut &bytes[..]).unwrap();
+        assert_eq!(plan, parsed);
+    }
+}

@@ -34,7 +34,8 @@ fn test_zip_slip_rejection() {
     }
 
     let extract_dir = test_dir.join("dest");
-    let report = UruEngine::extract(&archive_path, &extract_dir, &ExtractionPolicy::default()).unwrap();
+    let report =
+        UruEngine::extract(&archive_path, &extract_dir, &ExtractionPolicy::default()).unwrap();
 
     // Verification: malicious entry was skipped
     assert_eq!(report.files_extracted, 1);
@@ -68,7 +69,8 @@ fn test_absolute_path_rejection() {
     }
 
     let extract_dir = test_dir.join("dest");
-    let report = UruEngine::extract(&archive_path, &extract_dir, &ExtractionPolicy::default()).unwrap();
+    let report =
+        UruEngine::extract(&archive_path, &extract_dir, &ExtractionPolicy::default()).unwrap();
 
     assert_eq!(report.files_extracted, 0);
     assert_eq!(report.skipped_hazards.len(), 2);
@@ -93,7 +95,8 @@ fn test_alternate_data_stream_rejection() {
     }
 
     let extract_dir = test_dir.join("dest");
-    let report = UruEngine::extract(&archive_path, &extract_dir, &ExtractionPolicy::default()).unwrap();
+    let report =
+        UruEngine::extract(&archive_path, &extract_dir, &ExtractionPolicy::default()).unwrap();
 
     assert_eq!(report.files_extracted, 0);
     assert_eq!(report.skipped_hazards.len(), 1);
@@ -122,7 +125,8 @@ fn test_windows_reserved_names_rejection() {
     }
 
     let extract_dir = test_dir.join("dest");
-    let report = UruEngine::extract(&archive_path, &extract_dir, &ExtractionPolicy::default()).unwrap();
+    let report =
+        UruEngine::extract(&archive_path, &extract_dir, &ExtractionPolicy::default()).unwrap();
 
     assert_eq!(report.files_extracted, 0);
     assert_eq!(report.skipped_hazards.len(), 2);
@@ -193,10 +197,7 @@ fn test_supply_chain_git_backdoor_detection() {
 
     // Create release archive containing an extra injected file (simulating CVE-2024-3094 xz backdoor)
     let release_archive = test_dir.join("release-v1.0.0.tar.gz");
-    let source_files = vec![
-        repo_dir.join("main.rs"),
-        repo_dir.join("Cargo.toml"),
-    ];
+    let source_files = vec![repo_dir.join("main.rs"), repo_dir.join("Cargo.toml")];
 
     // Create authentic base archive
     UruEngine::create(&release_archive, &source_files, ArchiveFormat::TarGz, 6).unwrap();
@@ -216,7 +217,13 @@ fn test_supply_chain_git_backdoor_detection() {
         repo_dir.join("Cargo.toml"),
         backdoor_file,
     ];
-    UruEngine::create(&backdoor_archive, &tampered_sources, ArchiveFormat::TarGz, 6).unwrap();
+    UruEngine::create(
+        &backdoor_archive,
+        &tampered_sources,
+        ArchiveFormat::TarGz,
+        6,
+    )
+    .unwrap();
 
     // Audit tampered archive against git
     let audit_report = UruEngine::verify_against_git(&backdoor_archive, "HEAD", &repo_dir).unwrap();
@@ -253,9 +260,10 @@ fn test_keyed_fastcdc_adversarial_boundary_invariance() {
     let chunks_bob: Vec<usize> = FastCdc::with_gear_table(&chosen_stream, table_bob.as_ref())
         .map(|c| c.length)
         .collect();
-    let chunks_attacker: Vec<usize> = FastCdc::with_gear_table(&chosen_stream, table_attacker.as_ref())
-        .map(|c| c.length)
-        .collect();
+    let chunks_attacker: Vec<usize> =
+        FastCdc::with_gear_table(&chosen_stream, table_attacker.as_ref())
+            .map(|c| c.length)
+            .collect();
 
     // Verify all chunkings cover the full data
     assert_eq!(chunks_alice.iter().sum::<usize>(), chosen_stream.len());
@@ -263,7 +271,16 @@ fn test_keyed_fastcdc_adversarial_boundary_invariance() {
     assert_eq!(chunks_attacker.iter().sum::<usize>(), chosen_stream.len());
 
     // Verify cross-key unpredictability: attacker cannot predict Alice's or Bob's cut points
-    assert_ne!(chunks_alice, chunks_bob, "Different vaults must have decorrelated boundaries");
-    assert_ne!(chunks_alice, chunks_attacker, "Attacker key cannot predict authentic vault boundaries");
-    assert_ne!(chunks_bob, chunks_attacker, "Attacker key cannot predict authentic vault boundaries");
+    assert_ne!(
+        chunks_alice, chunks_bob,
+        "Different vaults must have decorrelated boundaries"
+    );
+    assert_ne!(
+        chunks_alice, chunks_attacker,
+        "Attacker key cannot predict authentic vault boundaries"
+    );
+    assert_ne!(
+        chunks_bob, chunks_attacker,
+        "Attacker key cannot predict authentic vault boundaries"
+    );
 }

@@ -2,9 +2,9 @@
 // Contact: https://github.com/saleesh4u
 // URU Archiving Suite - Native macOS Apple Silicon & Intel Desktop GUI
 
+use slint::{ComponentHandle, ModelRc, VecModel};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use slint::{ComponentHandle, ModelRc, VecModel};
 use uru_app_state::{AppController, ThemeMode};
 
 slint::include_modules!();
@@ -20,7 +20,9 @@ fn open_browser_url(url: &str) {
     let _ = std::process::Command::new("open").arg(url).spawn();
 
     #[cfg(target_os = "windows")]
-    let _ = std::process::Command::new("cmd").args(["/c", "start", url]).spawn();
+    let _ = std::process::Command::new("cmd")
+        .args(["/c", "start", url])
+        .spawn();
 
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     let _ = std::process::Command::new("xdg-open").arg(url).spawn();
@@ -113,19 +115,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let (count, uncomp, comp, ratio) = controller.get_status_summary();
             app.set_status_items(format!("{} Items", count).into());
             app.set_status_size(format!("Size: {}", uncomp).into());
-            app.set_status_packed(if is_arc { format!("Packed: {}", comp) } else { "Local APFS Volume".to_string() }.into());
-            app.set_status_ratio(if is_arc { format!("Savings: {}", ratio) } else { "Read/Write".to_string() }.into());
+            app.set_status_packed(
+                if is_arc {
+                    format!("Packed: {}", comp)
+                } else {
+                    "Local APFS Volume".to_string()
+                }
+                .into(),
+            );
+            app.set_status_ratio(
+                if is_arc {
+                    format!("Savings: {}", ratio)
+                } else {
+                    "Read/Write".to_string()
+                }
+                .into(),
+            );
 
             // Build Info Modal Text
             let cur_arc_name = if !current_archive.is_empty() {
-                Path::new(&current_archive).file_name().and_then(|n| n.to_str()).unwrap_or("Archive").to_string()
+                Path::new(&current_archive)
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("Archive")
+                    .to_string()
             } else {
                 "Macintosh HD Local Filesystem".to_string()
             };
             let cur_arc_path = if !current_archive.is_empty() {
                 current_archive.clone()
             } else {
-                controller.get_current_local_dir().to_string_lossy().to_string()
+                controller
+                    .get_current_local_dir()
+                    .to_string_lossy()
+                    .to_string()
             };
             let info = format!(
                 "Container: {}\nPath: {}\nMode: {}\nTotal Entries: {}\nUncompressed Volume: {}\nPacked Volume: {}\nSpace Savings: {}\nIntegrity Engine: Reed-Solomon GF(2^16) Cauchy + BLAKE3 Merkle\nFile System Acceleration: macOS APFS clonefile (FICLONE Copy-on-Write)\nPlatform: macOS Apple Silicon (M1-M4) & Intel x86_64",
@@ -195,11 +218,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .set_title("Open Archive — URU macOS")
                 .add_filter(
                     "All Supported Archives",
-                    &["zur", "zip", "tar", "gz", "tgz", "zst", "tzst", "7z", "rar", "iso", "dmg"],
+                    &[
+                        "zur", "zip", "tar", "gz", "tgz", "zst", "tzst", "7z", "rar", "iso", "dmg",
+                    ],
                 )
                 .add_filter("Next-Gen ZUR Container (*.zur)", &["zur"])
                 .add_filter("Standard ZIP Archive (*.zip)", &["zip"])
-                .add_filter("Compressed Tarball (*.tar, *.tar.gz, *.tar.zst)", &["tar", "gz", "zst"])
+                .add_filter(
+                    "Compressed Tarball (*.tar, *.tar.gz, *.tar.zst)",
+                    &["tar", "gz", "zst"],
+                )
                 .add_filter("7-Zip Archive (*.7z)", &["7z"])
                 .pick_file();
 
@@ -207,7 +235,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if let Some(app) = app_weak.upgrade() {
                     match controller.open_archive(&path) {
                         Ok(()) => {
-                            app.set_status_message(format!("Loaded archive: {}", path.display()).into());
+                            app.set_status_message(
+                                format!("Loaded archive: {}", path.display()).into(),
+                            );
                             refresh();
                         }
                         Err(e) => {
@@ -232,7 +262,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(path) = folder {
                 controller.open_local_directory(&path);
                 if let Some(app) = app_weak.upgrade() {
-                    app.set_status_message(format!("Browsing directory: {}", path.display()).into());
+                    app.set_status_message(
+                        format!("Browsing directory: {}", path.display()).into(),
+                    );
                 }
                 refresh();
             }
@@ -266,12 +298,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     PathBuf::from(&dest_str)
                 };
                 let pwd_str = app.get_extract_password().to_string();
-                let pwd = if pwd_str.is_empty() { None } else { Some(pwd_str.as_str()) };
+                let pwd = if pwd_str.is_empty() {
+                    None
+                } else {
+                    Some(pwd_str.as_str())
+                };
 
                 app.set_status_message(format!("Extracting to {}...", dest.display()).into());
                 match controller.extract_all(&dest, pwd) {
                     Ok(()) => {
-                        app.set_status_message(format!("Successfully extracted to {}", dest.display()).into());
+                        app.set_status_message(
+                            format!("Successfully extracted to {}", dest.display()).into(),
+                        );
                     }
                     Err(e) => {
                         app.set_status_message(format!("Extraction error: {}", e).into());
@@ -290,12 +328,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(app) = app_weak.upgrade() {
                 let out_path = PathBuf::from(dest_name.as_str());
                 let cur_dir = controller.get_current_local_dir();
-                let pwd = if password.is_empty() { None } else { Some(password.as_str()) };
+                let pwd = if password.is_empty() {
+                    None
+                } else {
+                    Some(password.as_str())
+                };
 
-                app.set_status_message(format!("Compressing into {} with FastCDC...", out_path.display()).into());
-                match controller.create_archive(&out_path, &[cur_dir], format.as_str(), level as u32, pwd, parity as u8) {
+                app.set_status_message(
+                    format!("Compressing into {} with FastCDC...", out_path.display()).into(),
+                );
+                match controller.create_archive(
+                    &out_path,
+                    &[cur_dir],
+                    format.as_str(),
+                    level as u32,
+                    pwd,
+                    parity as u8,
+                ) {
                     Ok(()) => {
-                        app.set_status_message(format!("Archive created successfully: {}", out_path.display()).into());
+                        app.set_status_message(
+                            format!("Archive created successfully: {}", out_path.display()).into(),
+                        );
                         let _ = controller.open_archive(&out_path);
                         refresh();
                     }
@@ -313,7 +366,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let app_weak = app.as_weak();
         app.on_test_archive(move || {
             if let Some(app) = app_weak.upgrade() {
-                app.set_status_message("Verifying archive integrity with Reed-Solomon RS16 & BLAKE3...".into());
+                app.set_status_message(
+                    "Verifying archive integrity with Reed-Solomon RS16 & BLAKE3...".into(),
+                );
                 match controller.test_archive(None) {
                     Ok(msg) => {
                         app.set_status_message(msg.into());
@@ -338,7 +393,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let sel = app.get_selected_index();
                     let entries = controller.get_entries_in_current_dir();
                     if sel >= 0 && (sel as usize) < entries.len() {
-                        controller.get_current_local_dir().join(&entries[sel as usize].name)
+                        controller
+                            .get_current_local_dir()
+                            .join(&entries[sel as usize].name)
                     } else if let Some(first) = entries.iter().find(|e| !e.is_dir) {
                         controller.get_current_local_dir().join(&first.name)
                     } else {
@@ -348,13 +405,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
                 match controller.compute_checksums(&target_path) {
                     Ok(res) => {
-                        app.set_checksum_file_name(Path::new(&res.path).file_name().unwrap_or_default().to_string_lossy().to_string().into());
+                        app.set_checksum_file_name(
+                            Path::new(&res.path)
+                                .file_name()
+                                .unwrap_or_default()
+                                .to_string_lossy()
+                                .to_string()
+                                .into(),
+                        );
                         app.set_checksum_size(res.size_str.into());
                         app.set_checksum_crc32(res.crc32.into());
                         app.set_checksum_sha256(res.sha256.into());
                         app.set_checksum_blake3(res.blake3.into());
                         app.set_show_checksum_dialog(true);
-                        app.set_status_message("Cryptographic checksums verified single-pass".into());
+                        app.set_status_message(
+                            "Cryptographic checksums verified single-pass".into(),
+                        );
                     }
                     Err(e) => {
                         app.set_status_message(format!("Checksum error: {}", e).into());
@@ -373,7 +439,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let items = controller.compute_spacelens();
                 let sl_model = Rc::new(VecModel::default());
                 for it in items {
-                    let pct_f = it.pct_str.trim_end_matches('%').parse::<f32>().unwrap_or(0.0) / 100.0;
+                    let pct_f = it
+                        .pct_str
+                        .trim_end_matches('%')
+                        .parse::<f32>()
+                        .unwrap_or(0.0)
+                        / 100.0;
                     sl_model.push(SpaceLensSlintItem {
                         name: it.name.into(),
                         size_str: it.size_str.into(),
@@ -422,7 +493,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let sel = app.get_selected_index();
                     let entries = controller.get_entries_in_current_dir();
                     if sel >= 0 && (sel as usize) < entries.len() {
-                        controller.get_current_local_dir().join(&entries[sel as usize].name)
+                        controller
+                            .get_current_local_dir()
+                            .join(&entries[sel as usize].name)
                     } else if let Some(first) = entries.iter().find(|e| !e.is_dir) {
                         controller.get_current_local_dir().join(&first.name)
                     } else {
@@ -432,10 +505,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
                 match controller.compute_entropy(&target_path) {
                     Ok(ent) => {
-                        app.set_entropy_file_name(Path::new(&target_path).file_name().unwrap_or_default().to_string_lossy().to_string().into());
-                        app.set_entropy_score_str(format!("{:.2} bits/byte", ent.overall_entropy).into());
+                        app.set_entropy_file_name(
+                            Path::new(&target_path)
+                                .file_name()
+                                .unwrap_or_default()
+                                .to_string_lossy()
+                                .to_string()
+                                .into(),
+                        );
+                        app.set_entropy_score_str(
+                            format!("{:.2} bits/byte", ent.overall_entropy).into(),
+                        );
                         app.set_entropy_verdict(ent.verdict.into());
-                        let summary = ent.blocks.iter().map(|b| format!("{:.1}", b)).collect::<Vec<_>>().join("  •  ");
+                        let summary = ent
+                            .blocks
+                            .iter()
+                            .map(|b| format!("{:.1}", b))
+                            .collect::<Vec<_>>()
+                            .join("  •  ");
                         app.set_entropy_blocks_summary(summary.into());
                         app.set_show_entropy(true);
                     }
@@ -463,7 +550,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         match controller.mount_archive(Path::new(&arc), &mount_dir) {
                             Ok(()) => {
                                 app.set_mount_is_active(true);
-                                app.set_mount_status_message(format!("Mounted volume at {}", mount_dir.display()).into());
+                                app.set_mount_status_message(
+                                    format!("Mounted volume at {}", mount_dir.display()).into(),
+                                );
                             }
                             Err(e) => {
                                 app.set_mount_status_message(format!("Mount error: {}", e).into());
@@ -570,7 +659,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         };
                         if let Ok(()) = controller.open_archive(&arc_path) {
                             if let Some(app) = app_weak.upgrade() {
-                                app.set_status_message(format!("Opened archive: {}", arc_path.display()).into());
+                                app.set_status_message(
+                                    format!("Opened archive: {}", arc_path.display()).into(),
+                                );
                             }
                             refresh();
                         }
@@ -615,12 +706,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let path_to_copy = if !controller.is_archive_mode() {
                             item.path.clone()
                         } else {
-                            format!("{}:/{}", controller.get_current_archive_path().unwrap_or_default(), item.path)
+                            format!(
+                                "{}:/{}",
+                                controller.get_current_archive_path().unwrap_or_default(),
+                                item.path
+                            )
                         };
 
                         if let Ok(mut cb) = arboard::Clipboard::new() {
                             let _ = cb.set_text(&path_to_copy);
-                            app.set_status_message(format!("Copied to clipboard: {}", path_to_copy).into());
+                            app.set_status_message(
+                                format!("Copied to clipboard: {}", path_to_copy).into(),
+                            );
                         } else {
                             app.set_status_message(format!("Selected: {}", path_to_copy).into());
                         }
@@ -629,7 +726,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let cur = controller.get_current_display_path();
                     if let Ok(mut cb) = arboard::Clipboard::new() {
                         let _ = cb.set_text(&cur);
-                        app.set_status_message(format!("Copied folder to clipboard: {}", cur).into());
+                        app.set_status_message(
+                            format!("Copied folder to clipboard: {}", cur).into(),
+                        );
                     }
                 }
             }
@@ -701,4 +800,3 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     app.run()?;
     Ok(())
 }
-

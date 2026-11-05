@@ -65,12 +65,12 @@ impl BlockAccumulator {
     }
 
     /// Flushes the accumulated block to the writer as a BLOCK frame.
-    /// Returns the absolute file offset where this BLOCK frame starts.
+    /// Returns (frame_offset, raw_len, codec, body).
     pub fn flush<W: Write + Seek>(
         &mut self,
         writer: &mut W,
         seq: &mut u64,
-    ) -> Result<Option<(u64, Vec<u8>)>, ZurError> {
+    ) -> Result<Option<(u64, u32, u16, Vec<u8>)>, ZurError> {
         self.flush_with_key(writer, seq, None)
     }
 
@@ -79,7 +79,7 @@ impl BlockAccumulator {
         writer: &mut W,
         seq: &mut u64,
         master_key: Option<&[u8; 32]>,
-    ) -> Result<Option<(u64, Vec<u8>)>, ZurError> {
+    ) -> Result<Option<(u64, u32, u16, Vec<u8>)>, ZurError> {
         if self.raw_buffer.is_empty() {
             return Ok(None);
         }
@@ -88,7 +88,8 @@ impl BlockAccumulator {
         let raw_len = self.raw_buffer.len() as u32;
 
         // Attempt multithreaded Zstandard compression with configured compression level
-        let mut best_compressed = Self::compress_zstd_mt(&self.raw_buffer[..], self.compression_level)?;
+        let mut best_compressed =
+            Self::compress_zstd_mt(&self.raw_buffer[..], self.compression_level)?;
         let mut best_codec = codecs::ZSTD;
 
         // Heuristic Probe: Test 64 KiB sample to determine if specialized codecs yield >5% gain
@@ -123,8 +124,12 @@ impl BlockAccumulator {
                 let raw_probe_zstd = zstd::encode_all(probe, 3);
                 if let (Ok(vpz), Ok(rpz)) = (vortex_probe_zstd, raw_probe_zstd) {
                     if (vpz.len() as f64) < (rpz.len() as f64) * 0.95 {
-                        if let Ok(transformed) = crate::vortex::VortexCodec::compress_tabular(&self.raw_buffer) {
-                            if let Ok(vortex_zstd) = Self::compress_zstd_mt(&transformed[..], self.compression_level) {
+                        if let Ok(transformed) =
+                            crate::vortex::VortexCodec::compress_tabular(&self.raw_buffer)
+                        {
+                            if let Ok(vortex_zstd) =
+                                Self::compress_zstd_mt(&transformed[..], self.compression_level)
+                            {
                                 if vortex_zstd.len() < best_compressed.len() {
                                     best_compressed = vortex_zstd;
                                     best_codec = codecs::VORTEX_COLUMNAR;
@@ -182,7 +187,7 @@ impl BlockAccumulator {
         writer.write_all(&body)?;
 
         self.raw_buffer.clear();
-        Ok(Some((frame_offset, body)))
+        Ok(Some((frame_offset, raw_len, codec, body)))
     }
 
     /// Parallel multi-threaded Zstandard compression harnessing available CPU cores
@@ -198,9 +203,11 @@ impl BlockAccumulator {
                 .map_err(|e| ZurError::Codec(format!("Zstd encoder init failed: {}", e)))?;
             let _ = encoder.multithread(threads);
             use std::io::Write;
-            encoder.write_all(data)
+            encoder
+                .write_all(data)
                 .map_err(|e| ZurError::Codec(format!("Zstd write failed: {}", e)))?;
-            encoder.finish()
+            encoder
+                .finish()
                 .map_err(|e| ZurError::Codec(format!("Zstd finish failed: {}", e)))?;
             Ok(out)
         } else {
@@ -274,8 +281,12 @@ pub fn decompress_block_body_with_key(
         codecs::STORE => payload.to_vec(),
         codecs::ZSTD => zstd::decode_all(payload)
             .map_err(|e| ZurError::Codec(format!("Zstd decompression failed: {}", e)))?,
-        codecs::FLOAT_SPLIT => crate::tensor::decompress_floats_split_zstd(payload, inner.raw_len as usize)?,
-        codecs::BITSHUFFLE_ZSTD => crate::tensor::decompress_bitshuffle_zstd(payload, inner.raw_len as usize)?,
+        codecs::FLOAT_SPLIT => {
+            crate::tensor::decompress_floats_split_zstd(payload, inner.raw_len as usize)?
+        }
+        codecs::BITSHUFFLE_ZSTD => {
+            crate::tensor::decompress_bitshuffle_zstd(payload, inner.raw_len as usize)?
+        }
         codecs::VORTEX_COLUMNAR => {
             let zstd_decoded = zstd::decode_all(payload)
                 .map_err(|e| ZurError::Codec(format!("Vortex Zstd decompress failed: {}", e)))?;
@@ -350,7 +361,8 @@ mod tests {
         let (off1, _) = acc.append_chunk(chunk1);
         let (off2, _) = acc.append_chunk(chunk2);
 
-        let (frame_offset, _) = acc.flush(&mut buffer, &mut seq).unwrap().unwrap();
+        let (frame_offset, _raw_len, _codec, _) =
+            acc.flush(&mut buffer, &mut seq).unwrap().unwrap();
         assert_eq!(frame_offset, 0);
         assert_eq!(seq, 2);
 
