@@ -30,7 +30,8 @@ fn write_to_c_buf(src: &str, dest: *mut c_char, dest_len: usize) -> i32 {
         return (src_bytes.len() + 1) as i32;
     }
     if src_bytes.len() >= dest_len {
-        return URU_ERR_BUFFER_TOO_SMALL;
+        // Return required buffer capacity (+ null terminator) so callers can resize dynamically
+        return (src_bytes.len() + 1) as i32;
     }
     unsafe {
         std::ptr::copy_nonoverlapping(src_bytes.as_ptr(), dest as *mut u8, src_bytes.len());

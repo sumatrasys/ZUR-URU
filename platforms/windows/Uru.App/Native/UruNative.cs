@@ -526,7 +526,7 @@ namespace UruApp.Native
         [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         private static extern int uru_list_json(
             string archive_path,
-            byte[] out_buf,
+            byte[]? out_buf,
             UIntPtr out_buf_len,
             byte[] err_buf,
             UIntPtr err_buf_len
@@ -656,15 +656,26 @@ namespace UruApp.Native
 
         public static List<ArchiveEntryDto> ListArchive(string archivePath)
         {
-            // Allocate initial 512KB buffer for listing JSON
-            byte[] buf = new byte[524288];
             byte[] errBuf = new byte[2048];
 
-            int rc = uru_list_json(archivePath, buf, (UIntPtr)buf.Length, errBuf, (UIntPtr)errBuf.Length);
-            if (rc > (int)buf.Length)
+            // 1. Probe the required buffer size by passing null
+            int requiredLen = uru_list_json(archivePath, null, UIntPtr.Zero, errBuf, (UIntPtr)errBuf.Length);
+            if (requiredLen <= 0)
             {
-                // Reallocate exact buffer size
-                buf = new byte[rc + 1024];
+                // Fallback to 16 MB buffer if size probe returns non-positive code
+                requiredLen = 16 * 1024 * 1024;
+            }
+
+            // Allocate buffer with headroom (+ 8KB)
+            byte[] buf = new byte[requiredLen + 8192];
+            int rc = uru_list_json(archivePath, buf, (UIntPtr)buf.Length, errBuf, (UIntPtr)errBuf.Length);
+
+            // Handle legacy uru.dll returning -4 (URU_ERR_BUFFER_TOO_SMALL) or required size > buf.Length
+            if (rc > (int)buf.Length || rc == URU_ERR_BUFFER_TOO_SMALL)
+            {
+                int queryLen = uru_list_json(archivePath, null, UIntPtr.Zero, errBuf, (UIntPtr)errBuf.Length);
+                int newSize = queryLen > 0 ? queryLen + 16384 : (int)buf.Length * 4;
+                buf = new byte[newSize];
                 rc = uru_list_json(archivePath, buf, (UIntPtr)buf.Length, errBuf, (UIntPtr)errBuf.Length);
             }
 
