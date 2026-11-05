@@ -26,6 +26,7 @@ namespace UruApp.Views
         public bool TestArchivedFiles => ChkTestArchived.IsChecked == true;
         public bool CreateSfx => ChkCreateSfx.IsChecked == true;
         public bool PostQuantum => ChkPostQuantum.IsChecked == true;
+        public bool EnableCruftScanner => ChkEnableCruftPruning.IsChecked == true;
 
         public ObservableCollection<string> FinalInputPaths { get; } = new();
 

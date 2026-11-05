@@ -1766,6 +1766,7 @@ namespace UruApp
                 bool createSfx = dlg.CreateSfx;
                 string? password = dlg.Password;
                 bool postQuantum = dlg.PostQuantum;
+                bool enableCruft = dlg.EnableCruftScanner;
 
                 if (finalItems.Count == 0)
                 {
@@ -1781,6 +1782,26 @@ namespace UruApp
                     try
                     {
                         UruNative.CreateArchive(target, finalItems.ToArray(), format, level, 0, password, postQuantum, signKey);
+
+                        string cruftNotice = "";
+                        if (enableCruft && format == "zur")
+                        {
+                            try
+                            {
+                                string tmpSlim = target + ".slim.tmp";
+                                var cReport = UruNative.SlimArchive(target, tmpSlim);
+                                if (File.Exists(tmpSlim))
+                                {
+                                    File.Delete(target);
+                                    File.Move(tmpSlim, target);
+                                    cruftNotice = $"\n\n✔ Cruft Pruner: Reclaimed {ArchiveItem.FormatBytes(cReport.TotalBytesPruned)} ({cReport.TotalFilesPruned} ephemeral files excluded).";
+                                }
+                            }
+                            catch (Exception exCruft)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"Cruft slimming step: {exCruft.Message}");
+                            }
+                        }
 
                         string outputDisplayPath = target;
                         if (createSfx)
@@ -1819,8 +1840,8 @@ namespace UruApp
                         {
                             progress.Close();
                             string msg = createSfx
-                                ? $"Self-Extracting Executable (SFX) created successfully!\n\nTarget: {outputDisplayPath}"
-                                : $"Archive created successfully!\n\nTarget: {outputDisplayPath}";
+                                ? $"Self-Extracting Executable (SFX) created successfully!\n\nTarget: {outputDisplayPath}{cruftNotice}"
+                                : $"Archive created successfully!\n\nTarget: {outputDisplayPath}{cruftNotice}";
                             MessageBox.Show(this, msg, "Compression Complete", MessageBoxButton.OK, MessageBoxImage.Information);
                             if (!m_isInsideArchive)
                             {
@@ -2153,6 +2174,154 @@ namespace UruApp
             {
                 MessageBox.Show(this, $"Failed to perform intelligence audit:\n\n{ex.Message}", "Intelligence Audit Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        private void MenuScrubArchive_Click(object sender, RoutedEventArgs e)
+        {
+            string target = m_isInsideArchive ? m_currentArchivePath : "";
+            if (string.IsNullOrEmpty(target))
+            {
+                var sel = DataGridFiles.SelectedItems.Cast<ArchiveItem>().FirstOrDefault(x => !x.IsDirectory);
+                if (sel != null && sel.FullPath.EndsWith(".zur", StringComparison.OrdinalIgnoreCase))
+                {
+                    target = sel.FullPath;
+                }
+            }
+
+            if (string.IsNullOrEmpty(target))
+            {
+                var dlg = new OpenFileDialog
+                {
+                    Title = "Select Native ZUR Archive to Scrub & Self-Heal",
+                    Filter = "ZUR Archives (*.zur)|*.zur|All Files (*.*)|*.*"
+                };
+                if (dlg.ShowDialog(this) == true)
+                {
+                    target = dlg.FileName;
+                }
+            }
+
+            if (string.IsNullOrEmpty(target) || !File.Exists(target)) return;
+
+            var confirm = MessageBox.Show(this,
+                $"Execute proactive Reed-Solomon storage scrub on:\n\n{target}\n\n" +
+                "This will scan every macro-block against bit-rot and automatically repair any corruptions in-place using Cauchy Reed-Solomon parity.\n\nProceed?",
+                "Proactive Storage Scrub",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            var progress = new ProgressWindow("Proactive Storage Scrub", $"Scrubbing '{Path.GetFileName(target)}'...") { Owner = this };
+            progress.Show();
+
+            Task.Run(() =>
+            {
+                try
+                {
+                    var report = UruNative.ScrubArchive(target, repair: true);
+                    Dispatcher.Invoke(() =>
+                    {
+                        progress.Close();
+                        string msg = $"Storage Scrub Completed Successfully!\n\n" +
+                                     $"• Total Macro-Blocks: {report.TotalBlocks}\n" +
+                                     $"• Healthy Blocks: {report.HealthyBlocks}\n" +
+                                     $"• Corrupted Blocks Detected: {report.CorruptedBlocks}\n" +
+                                     $"• Blocks Auto-Repaired (Reed-Solomon): {report.RepairedBlocks}\n" +
+                                     $"• Unrecoverable Blocks: {report.UnrecoverableBlocks}\n\n" +
+                                     (report.UnrecoverableBlocks == 0
+                                         ? "✔ Result: 100% BIT-EXACT INTEGRITY PRESERVED"
+                                         : "⚠ Warning: Some blocks had damage exceeding parity budget.");
+                        MessageBox.Show(this, msg, "Scrub & Self-Healing Report", MessageBoxButton.OK,
+                            report.UnrecoverableBlocks == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        progress.Close();
+                        MessageBox.Show(this, $"Storage scrub failed:\n\n{ex.Message}", "Scrub Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    });
+                }
+            });
+        }
+
+        private void MenuSlimArchive_Click(object sender, RoutedEventArgs e)
+        {
+            string target = m_isInsideArchive ? m_currentArchivePath : "";
+            if (string.IsNullOrEmpty(target))
+            {
+                var sel = DataGridFiles.SelectedItems.Cast<ArchiveItem>().FirstOrDefault(x => !x.IsDirectory);
+                if (sel != null && sel.FullPath.EndsWith(".zur", StringComparison.OrdinalIgnoreCase))
+                {
+                    target = sel.FullPath;
+                }
+            }
+
+            if (string.IsNullOrEmpty(target))
+            {
+                var dlg = new OpenFileDialog
+                {
+                    Title = "Select Native ZUR Archive to Slim & Prune Cruft",
+                    Filter = "ZUR Archives (*.zur)|*.zur|All Files (*.*)|*.*"
+                };
+                if (dlg.ShowDialog(this) == true)
+                {
+                    target = dlg.FileName;
+                }
+            }
+
+            if (string.IsNullOrEmpty(target) || !File.Exists(target)) return;
+
+            string suggestedSlim = Path.Combine(
+                Path.GetDirectoryName(target) ?? @"C:\",
+                Path.GetFileNameWithoutExtension(target) + "_slim.zur"
+            );
+
+            var saveDlg = new SaveFileDialog
+            {
+                Title = "Save Slimmed Archive As",
+                Filter = "ZUR Archives (*.zur)|*.zur",
+                FileName = Path.GetFileName(suggestedSlim),
+                InitialDirectory = Path.GetDirectoryName(suggestedSlim)
+            };
+
+            if (saveDlg.ShowDialog(this) != true) return;
+            string outputPath = saveDlg.FileName;
+
+            var progress = new ProgressWindow("Slimming Archive", $"Pruning developer cruft from '{Path.GetFileName(target)}'...") { Owner = this };
+            progress.Show();
+
+            Task.Run(() =>
+            {
+                try
+                {
+                    var report = UruNative.SlimArchive(target, outputPath);
+                    Dispatcher.Invoke(() =>
+                    {
+                        progress.Close();
+                        string reclaimedStr = ArchiveItem.FormatBytes(report.TotalBytesPruned);
+                        string msg = $"Semantic Cruft Pruning Completed!\n\n" +
+                                     $"• Original Archive: {Path.GetFileName(target)}\n" +
+                                     $"• Slimmed Archive: {Path.GetFileName(outputPath)}\n" +
+                                     $"• Ephemeral Files Pruned: {report.TotalFilesPruned}\n" +
+                                     $"• Ephemeral Dirs Pruned: {report.TotalDirsPruned}\n" +
+                                     $"• Reclaimed Storage: {reclaimedStr}\n\n" +
+                                     "Note: Source archive and files were not modified.";
+                        MessageBox.Show(this, msg, "Cruft Pruner Report", MessageBoxButton.OK, MessageBoxImage.Information);
+                        if (!m_isInsideArchive) NavigateTo(m_currentPath);
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        progress.Close();
+                        MessageBox.Show(this, $"Cruft slimming failed:\n\n{ex.Message}", "Slimming Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    });
+                }
+            });
         }
 
         private void MenuForensicCarve_Click(object sender, RoutedEventArgs e)

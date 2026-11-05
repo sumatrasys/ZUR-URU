@@ -287,6 +287,8 @@ export component AppWindow inherits Window {
     callback close-archive-action();
     callback extract-dialog();
     callback test-archive();
+    callback scrub-archive-action();
+    callback slim-archive-action();
     callback create-archive-action(string, string, int, string, int); // name, format, level, password, parity
     callback run-benchmark();
     callback run-checksum-action();
@@ -1335,6 +1337,30 @@ export component AppWindow inherits Window {
                 clicked => {
                     root.active-menu = -1;
                     root.test-archive();
+                }
+            }
+            DropdownItem {
+                icon-text: "🛡";
+                text: "Scrub & Self-Heal Bit-Rot";
+                shortcut: "Ctrl+Shift+S";
+                text-color: txt-prim;
+                hover-bg: b-col;
+                accent-color: #38bdf8;
+                clicked => {
+                    root.active-menu = -1;
+                    root.scrub-archive-action();
+                }
+            }
+            DropdownItem {
+                icon-text: "🧹";
+                text: "Slim & Prune Cruft";
+                shortcut: "";
+                text-color: txt-prim;
+                hover-bg: b-col;
+                accent-color: #fbbf24;
+                clicked => {
+                    root.active-menu = -1;
+                    root.slim-archive-action();
                 }
             }
             DropdownSeparator { background: b-col; }

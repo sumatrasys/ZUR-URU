@@ -401,6 +401,66 @@ namespace UruApp.Native
         public string ErrorMessage { get; set; } = "";
     }
 
+    public class ScrubReportDto
+    {
+        [JsonPropertyName("total_blocks")]
+        public ulong TotalBlocks { get; set; }
+
+        [JsonPropertyName("healthy_blocks")]
+        public ulong HealthyBlocks { get; set; }
+
+        [JsonPropertyName("corrupted_blocks")]
+        public ulong CorruptedBlocks { get; set; }
+
+        [JsonPropertyName("repaired_blocks")]
+        public ulong RepairedBlocks { get; set; }
+
+        [JsonPropertyName("unrecoverable_blocks")]
+        public ulong UnrecoverableBlocks { get; set; }
+
+        [JsonPropertyName("corrupted_offsets")]
+        public List<ulong>? CorruptedOffsets { get; set; }
+
+        [JsonPropertyName("repaired_offsets")]
+        public List<ulong>? RepairedOffsets { get; set; }
+    }
+
+    public class CruftReportDto
+    {
+        [JsonPropertyName("total_bytes_pruned")]
+        public ulong TotalBytesPruned { get; set; }
+
+        [JsonPropertyName("total_files_pruned")]
+        public ulong TotalFilesPruned { get; set; }
+
+        [JsonPropertyName("total_dirs_pruned")]
+        public ulong TotalDirsPruned { get; set; }
+
+        [JsonPropertyName("candidates")]
+        public List<CruftCandidateDto>? Candidates { get; set; }
+    }
+
+    public class CruftCandidateDto
+    {
+        [JsonPropertyName("path")]
+        public string Path { get; set; } = "";
+
+        [JsonPropertyName("is_dir")]
+        public bool IsDir { get; set; }
+
+        [JsonPropertyName("size_bytes")]
+        public ulong SizeBytes { get; set; }
+
+        [JsonPropertyName("tier")]
+        public string Tier { get; set; } = "";
+
+        [JsonPropertyName("reason")]
+        public string Reason { get; set; } = "";
+
+        [JsonPropertyName("anchor_verified")]
+        public bool AnchorVerified { get; set; }
+    }
+
     public static class UruNative
     {
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -585,6 +645,27 @@ namespace UruApp.Native
         private static extern int uru_archive_create_sfx(
             string archive_path,
             string sfx_output_path,
+            byte[] err_buf,
+            UIntPtr err_buf_len
+        );
+
+        [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        private static extern int uru_scrub_archive(
+            string archive_path,
+            [MarshalAs(UnmanagedType.I1)] bool repair,
+            string? password,
+            byte[] out_json_buf,
+            UIntPtr out_json_len,
+            byte[] err_buf,
+            UIntPtr err_buf_len
+        );
+
+        [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        private static extern int uru_slim_archive(
+            string input_path,
+            string output_path,
+            byte[] out_json_buf,
+            UIntPtr out_json_len,
             byte[] err_buf,
             UIntPtr err_buf_len
         );
@@ -970,6 +1051,44 @@ namespace UruApp.Native
                 string errMsg = Encoding.UTF8.GetString(errBuf).TrimEnd('\0');
                 throw new Exception(string.IsNullOrWhiteSpace(errMsg) ? $"ProjFS unmount failed ({rc})" : errMsg);
             }
+        }
+
+        public static ScrubReportDto ScrubArchive(string archivePath, bool repair = true, string? password = null)
+        {
+            byte[] outBuf = new byte[65536];
+            byte[] errBuf = new byte[4096];
+            int rc = uru_scrub_archive(archivePath, repair, password, outBuf, (UIntPtr)outBuf.Length, errBuf, (UIntPtr)errBuf.Length);
+            if (rc > (int)outBuf.Length)
+            {
+                outBuf = new byte[rc + 8192];
+                rc = uru_scrub_archive(archivePath, repair, password, outBuf, (UIntPtr)outBuf.Length, errBuf, (UIntPtr)errBuf.Length);
+            }
+            if (rc != URU_OK)
+            {
+                string errMsg = Encoding.UTF8.GetString(errBuf).TrimEnd('\0');
+                throw new Exception(string.IsNullOrWhiteSpace(errMsg) ? $"Scrub operation failed (code {rc})" : errMsg);
+            }
+            string json = Encoding.UTF8.GetString(outBuf).TrimEnd('\0');
+            return JsonSerializer.Deserialize<ScrubReportDto>(json) ?? new ScrubReportDto();
+        }
+
+        public static CruftReportDto SlimArchive(string inputPath, string outputPath)
+        {
+            byte[] outBuf = new byte[262144];
+            byte[] errBuf = new byte[4096];
+            int rc = uru_slim_archive(inputPath, outputPath, outBuf, (UIntPtr)outBuf.Length, errBuf, (UIntPtr)errBuf.Length);
+            if (rc > (int)outBuf.Length)
+            {
+                outBuf = new byte[rc + 16384];
+                rc = uru_slim_archive(inputPath, outputPath, outBuf, (UIntPtr)outBuf.Length, errBuf, (UIntPtr)errBuf.Length);
+            }
+            if (rc != URU_OK)
+            {
+                string errMsg = Encoding.UTF8.GetString(errBuf).TrimEnd('\0');
+                throw new Exception(string.IsNullOrWhiteSpace(errMsg) ? $"Cruft slimming failed (code {rc})" : errMsg);
+            }
+            string json = Encoding.UTF8.GetString(outBuf).TrimEnd('\0');
+            return JsonSerializer.Deserialize<CruftReportDto>(json) ?? new CruftReportDto();
         }
     }
 }

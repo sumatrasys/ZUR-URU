@@ -47,6 +47,7 @@ pub use triage::{
 
 pub mod cruft;
 pub use cruft::{CruftCandidate, CruftReport, CruftScanner, CruftTier};
+pub use zur_core::ScrubReport;
 
 pub mod cockpit;
 pub use cockpit::{calculate_shannon_entropy, render_entropy_blocks, run_cockpit_server};

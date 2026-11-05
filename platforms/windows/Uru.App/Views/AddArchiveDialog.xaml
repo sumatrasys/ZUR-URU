@@ -289,6 +289,13 @@
 
                         <CheckBox x:Name="ChkPreserveSymlinks" Content="Preserve symbolic links as links (do not copy target files)" IsChecked="True" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,8" />
                         <CheckBox x:Name="ChkPreserveHardlinks" Content="Preserve hard links across files" IsChecked="True" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,8" />
+
+                        <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource GoldBrush}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,8,0,12">
+                            <StackPanel>
+                                <CheckBox x:Name="ChkEnableCruftPruning" Content="Enable Semantic Cruft Scanner (Omit dev caches &amp; temp files)" IsChecked="False" Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <TextBlock Text="Non-destructively detects and omits ephemeral build artifacts (node_modules, target/debug, .pytest_cache, .DS_Store, *.tmp). Original source trees on disk are never touched." FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

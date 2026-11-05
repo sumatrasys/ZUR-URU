@@ -1223,6 +1223,94 @@ pub unsafe extern "C" fn uru_vfs_unmount_projfs(
     result.unwrap_or(URU_ERR_PANIC)
 }
 
+/// Proactively scrubs a .zur archive against bit-rot and optionally repairs corrupted blocks via Reed-Solomon parity
+#[no_mangle]
+pub unsafe extern "C" fn uru_scrub_archive(
+    archive_path: *const c_char,
+    repair: bool,
+    password: *const c_char,
+    out_json_buf: *mut c_char,
+    out_json_len: usize,
+    err_buf: *mut c_char,
+    err_buf_len: usize,
+) -> i32 {
+    let result = catch_unwind(|| {
+        let arc_str = match c_to_str(archive_path) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "archive_path pointer is null or invalid UTF-8");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+        let pwd_opt = c_to_str(password);
+        let path = Path::new(arc_str);
+
+        match UruEngine::scrub(path, repair, pwd_opt) {
+            Ok(report) => {
+                let json = match serde_json::to_string(&report) {
+                    Ok(j) => j,
+                    Err(e) => {
+                        set_error(err_buf, err_buf_len, &format!("JSON serialization failed: {}", e));
+                        return URU_ERR_EXECUTION;
+                    }
+                };
+                write_to_c_buf(&json, out_json_buf, out_json_len)
+            }
+            Err(e) => {
+                set_error(err_buf, err_buf_len, &format!("Archive scrub failed: {}", e));
+                URU_ERR_EXECUTION
+            }
+        }
+    });
+    result.unwrap_or(URU_ERR_PANIC)
+}
+
+/// Creates a slimmed copy of an existing .zur archive with semantic cruft pruners
+#[no_mangle]
+pub unsafe extern "C" fn uru_slim_archive(
+    input_path: *const c_char,
+    output_path: *const c_char,
+    out_json_buf: *mut c_char,
+    out_json_len: usize,
+    err_buf: *mut c_char,
+    err_buf_len: usize,
+) -> i32 {
+    let result = catch_unwind(|| {
+        let in_str = match c_to_str(input_path) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "input_path pointer is null or invalid UTF-8");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+        let out_str = match c_to_str(output_path) {
+            Some(s) => s,
+            None => {
+                set_error(err_buf, err_buf_len, "output_path pointer is null or invalid UTF-8");
+                return URU_ERR_INVALID_ARG;
+            }
+        };
+
+        match UruEngine::slim_zur_archive(Path::new(in_str), Path::new(out_str), None) {
+            Ok(report) => {
+                let json = match serde_json::to_string(&report) {
+                    Ok(j) => j,
+                    Err(e) => {
+                        set_error(err_buf, err_buf_len, &format!("JSON serialization failed: {}", e));
+                        return URU_ERR_EXECUTION;
+                    }
+                };
+                write_to_c_buf(&json, out_json_buf, out_json_len)
+            }
+            Err(e) => {
+                set_error(err_buf, err_buf_len, &format!("Cruft slimming failed: {}", e));
+                URU_ERR_EXECUTION
+            }
+        }
+    });
+    result.unwrap_or(URU_ERR_PANIC)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

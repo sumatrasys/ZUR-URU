@@ -124,6 +124,8 @@
                             <MenuItem x:Name="MenuBenchmark" Header="_Hardware Benchmark &amp; Telemetry" Click="BtnBenchmark_Click" />
                             <MenuItem x:Name="MenuEntropy" Header="_Shannon Entropy Audit" Click="BtnEntropy_Click" />
                             <MenuItem x:Name="MenuTestIntegrity" Header="_Test Archive Integrity" Click="BtnTest_Click" />
+                            <MenuItem x:Name="MenuScrubArchive" Header="_Scrub &amp; Self-Heal Bit-Rot (Reed-Solomon)..." Click="MenuScrubArchive_Click" InputGestureText="Ctrl+Shift+S" />
+                            <MenuItem x:Name="MenuSlimArchive" Header="S_lim &amp; Prune Developer Cruft..." Click="MenuSlimArchive_Click" />
                             <Separator />
                             <MenuItem x:Name="MenuOptions" Header="_Options &amp; Preferences..." Click="BtnSettings_Click" />
                         </MenuItem>

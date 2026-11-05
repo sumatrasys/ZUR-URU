@@ -313,6 +313,57 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
+    // Scrub & Self-Heal Archive Integrity
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_scrub_archive_action(move || {
+            if let Some(app) = app_weak.upgrade() {
+                app.set_status_message("Proactively scrubbing storage & repairing bit-rot...".into());
+                match controller.scrub_archive(true, None) {
+                    Ok(rep) => {
+                        let msg = format!(
+                            "Scrub Complete: {} blocks scanned, {} healthy, {} auto-healed, {} unrecoverable.",
+                            rep.total_blocks, rep.healthy_blocks, rep.repaired_blocks, rep.unrecoverable_blocks
+                        );
+                        app.set_status_message(msg.into());
+                    }
+                    Err(e) => {
+                        app.set_status_message(format!("Scrub error: {}", e).into());
+                    }
+                }
+            }
+        });
+    }
+
+    // Slim & Prune Developer Cruft
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_slim_archive_action(move || {
+            if let Some(app) = app_weak.upgrade() {
+                if let Some(arc_path) = controller.get_current_archive_path() {
+                    let out_path = format!("{}.slim.zur", arc_path.trim_end_matches(".zur"));
+                    app.set_status_message("Pruning developer cruft & build caches...".into());
+                    match controller.slim_archive(Path::new(&out_path)) {
+                        Ok(rep) => {
+                            let msg = format!(
+                                "Cruft Pruned: Reclaimed {} bytes across {} files and {} directories -> {}",
+                                rep.total_bytes_pruned, rep.total_files_pruned, rep.total_dirs_pruned, out_path
+                            );
+                            app.set_status_message(msg.into());
+                        }
+                        Err(e) => {
+                            app.set_status_message(format!("Cruft slimming error: {}", e).into());
+                        }
+                    }
+                } else {
+                    app.set_status_message("No native ZUR archive open to slim.".into());
+                }
+            }
+        });
+    }
+
     // Run Checksum Inspector
     {
         let controller = controller.clone();

@@ -10,7 +10,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum CruftTier {
     /// Virtual environments and dependency trees (e.g. node_modules, .venv, target)
     VirtualEnvs,
@@ -36,7 +36,7 @@ impl CruftTier {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CruftCandidate {
     pub path: PathBuf,
     pub relative_path: PathBuf,
@@ -47,7 +47,7 @@ pub struct CruftCandidate {
     pub anchor_verified: bool,
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CruftReport {
     pub candidates: Vec<CruftCandidate>,
     pub total_bytes_pruned: u64,

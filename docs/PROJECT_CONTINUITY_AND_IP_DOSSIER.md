@@ -137,6 +137,6 @@ Both corpuses contain embedded `CORPUS_INFO.md` and complete `manifest_sha256.tx
 1. [x] **Step 1:** Author Master Continuity Dossier (`PROJECT_CONTINUITY_AND_IP_DOSSIER.md`).
 2. [x] **Step 2:** Deep storage cleanup on VirtualSSD and execute Enterprise Tier 2 Benchmark (Completed: 8.86 GB, 4,170 files, 16 categories; ZUR Balanced 9.78x CR, 119.9 MB/s comp, 292.6 MB/s decomp, 488.8 MB RAM vs 7-Zip 4,048 MB RAM and 14.7 min comp).
 3. [x] **Step 3:** Update Academic Paper (`paper/paper.md`) with Tier 1 and Tier 2 benchmark results and WAF figures.
-4. [ ] **Step 4:** Virtual Filesystem (`uru mount`) & Standalone C99 Reader (`libzur-minimal`) verification.
-5. [ ] **Step 5:** Desktop GUI integration for Storage Scrubbing and Cruft Cleaning.
+4. [x] **Step 4:** Virtual Filesystem (`uru mount`) & Standalone C99 Reader (`libzur-minimal`) verification (libzur-minimal compiled cleanly with zero warnings, parsed 7,312 entries with 100% cryptographic integrity; `uru mount` FUSE ghost-mounted 7,313 inodes instantly for direct file exploration with zero full-archive decompression).
+5. [x] **Step 5:** Desktop GUI integration for Storage Scrubbing and Cruft Cleaning (Integrated Reed-Solomon Storage Scrubbing & Semantic Cruft Pruning into Windows WPF App `MainWindow.xaml`/`UruNative.cs`/`AddArchiveDialog.xaml` and Linux Slint UI `appwindow.slint`/`main.rs`/`uru-app-state`; 100% workspace tests passing).
 

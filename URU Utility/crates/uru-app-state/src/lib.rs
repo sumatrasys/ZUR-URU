@@ -1227,6 +1227,37 @@ impl AppController {
         ))
     }
 
+    /// Proactively scrubs the currently open .zur archive and repairs bit-rot using Reed-Solomon parity
+    pub fn scrub_archive(
+        &self,
+        repair: bool,
+        password: Option<&str>,
+    ) -> Result<uru_core::ScrubReport, String> {
+        let lock = self.state.lock().unwrap();
+        let archive_path = match &lock.current_archive {
+            Some(p) => p,
+            None => return Err("No archive open to scrub".to_string()),
+        };
+
+        UruEngine::scrub(archive_path, repair, password)
+            .map_err(|e| format!("Scrub failure: {:?}", e))
+    }
+
+    /// Creates a slim copy of the currently open .zur archive with developer cruft pruned
+    pub fn slim_archive(
+        &self,
+        output_path: &Path,
+    ) -> Result<uru_core::CruftReport, String> {
+        let lock = self.state.lock().unwrap();
+        let archive_path = match &lock.current_archive {
+            Some(p) => p,
+            None => return Err("No archive open to slim".to_string()),
+        };
+
+        UruEngine::slim_zur_archive(archive_path, output_path, None)
+            .map_err(|e| format!("Cruft slimming failure: {:?}", e))
+    }
+
     pub fn run_benchmark(&self) -> BenchmarkResult {
         let start = Instant::now();
         let mut sample_data = Vec::with_capacity(16 * 1024 * 1024);
