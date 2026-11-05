@@ -1551,15 +1551,21 @@ impl UruEngine {
 
                 for src in sources {
                     if src.is_file() {
-                        let file_name = src.file_name().unwrap().to_string_lossy();
+                        let file_name = src
+                            .file_name()
+                            .unwrap_or(src.as_os_str())
+                            .to_string_lossy();
                         zip.start_file(file_name, options)?;
                         let mut f = File::open(src)?;
                         std::io::copy(&mut f, &mut zip)?;
                     } else if src.is_dir() {
+                        let is_dot = src == Path::new(".");
                         let base_prefix = src.file_name().unwrap_or(src.as_os_str());
                         for entry in walk_dir(src)? {
                             let rel = entry.strip_prefix(src).unwrap();
-                            let rel_str = if rel.as_os_str().is_empty() {
+                            let rel_str = if is_dot {
+                                rel.to_string_lossy().to_string()
+                            } else if rel.as_os_str().is_empty() {
                                 base_prefix.to_string_lossy().to_string()
                             } else {
                                 format!(
@@ -1580,15 +1586,29 @@ impl UruEngine {
             }
             ArchiveFormat::TarGz => {
                 let file = File::create(archive_path)?;
-                let enc = GzEncoder::new(BufWriter::new(file), Compression::new(level.clamp(0, 9)));
+                let enc = GzEncoder::new(
+                    BufWriter::new(file),
+                    Compression::new(level.clamp(0, 9)),
+                );
                 let mut tar = tar::Builder::new(enc);
 
                 for src in sources {
                     if src.is_file() {
-                        let name = src.file_name().unwrap();
+                        let name = src.file_name().unwrap_or(src.as_os_str());
                         tar.append_path_with_name(src, name)?;
                     } else if src.is_dir() {
-                        tar.append_dir_all(src.file_name().unwrap(), src)?;
+                        if src == Path::new(".") {
+                            for entry in walk_dir(src)? {
+                                if let Ok(rel) = entry.strip_prefix(src) {
+                                    if !rel.as_os_str().is_empty() {
+                                        tar.append_path_with_name(&entry, rel)?;
+                                    }
+                                }
+                            }
+                        } else {
+                            let name = src.file_name().unwrap_or(src.as_os_str());
+                            tar.append_dir_all(name, src)?;
+                        }
                     }
                 }
                 tar.finish()?;
@@ -1602,10 +1622,21 @@ impl UruEngine {
 
                 for src in sources {
                     if src.is_file() {
-                        let name = src.file_name().unwrap();
+                        let name = src.file_name().unwrap_or(src.as_os_str());
                         tar.append_path_with_name(src, name)?;
                     } else if src.is_dir() {
-                        tar.append_dir_all(src.file_name().unwrap(), src)?;
+                        if src == Path::new(".") {
+                            for entry in walk_dir(src)? {
+                                if let Ok(rel) = entry.strip_prefix(src) {
+                                    if !rel.as_os_str().is_empty() {
+                                        tar.append_path_with_name(&entry, rel)?;
+                                    }
+                                }
+                            }
+                        } else {
+                            let name = src.file_name().unwrap_or(src.as_os_str());
+                            tar.append_dir_all(name, src)?;
+                        }
                     }
                 }
                 tar.finish()?;
@@ -2802,6 +2833,221 @@ impl UruEngine {
                     "Entry '{}' not found in RAR",
                     entry_name
                 )))
+            }
+        }
+    }
+
+    /// Extract a single entry directly from an archive to a destination file path.
+    /// In .zur archives, this utilizes O(1) index lookup and macro-block addressing
+    /// without decompressing or scanning preceding archive blocks.
+    pub fn extract_single_entry(
+        archive_path: &Path,
+        entry_name: &str,
+        dest_path: &Path,
+        password: Option<&str>,
+    ) -> Result<u64, CoreError> {
+        if let Some(parent) = dest_path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let format = Self::detect_format(archive_path)?;
+        let norm_target = entry_name
+            .replace('\\', "/")
+            .trim_start_matches('/')
+            .to_string();
+
+        let matches_target =
+            |n: &str| n == norm_target || n.ends_with(&format!("/{}", norm_target));
+
+        match format {
+            ArchiveFormat::Zur => {
+                let file = File::open(archive_path)?;
+                let mut reader = if let Some(pwd) = password {
+                    zur_core::ZurReader::open_with_password(file, pwd).map_err(|e| {
+                        CoreError::Corruption(format!("Failed to unlock .zur archive: {}", e))
+                    })?
+                } else {
+                    zur_core::ZurReader::open(file).map_err(|e| {
+                        CoreError::Corruption(format!("Failed to open .zur archive: {}", e))
+                    })?
+                };
+
+                let entry_opt = reader
+                    .entries()
+                    .iter()
+                    .find(|e| {
+                        if let Some(path) = reader.get_path(e.entry_id) {
+                            let name = path.replace('\\', "/").trim_start_matches('/').to_string();
+                            matches_target(&name)
+                        } else {
+                            false
+                        }
+                    })
+                    .cloned();
+
+                if let Some(entry) = entry_opt {
+                    if entry.entry_type == 1 {
+                        return Err(CoreError::Io(std::io::Error::new(
+                            std::io::ErrorKind::Other,
+                            "Entry is a directory",
+                        )));
+                    }
+                    let mut out = BufWriter::new(File::create(dest_path)?);
+                    let bytes = reader.read_entry(&entry, &mut out).map_err(|e| {
+                        CoreError::Corruption(format!("Failed to read entry: {}", e))
+                    })?;
+                    out.flush()?;
+                    drop(out);
+
+                    // Post-extraction prefilter decoding if applicable
+                    if let Some((_, arch_val)) =
+                        entry.attributes.iter().find(|(k, _)| k == "filter.arch")
+                    {
+                        let arch = match arch_val.as_slice() {
+                            b"x86_64" => Some(uru_codec::PrefilterArch::X86_64),
+                            b"arm64" => Some(uru_codec::PrefilterArch::Arm64),
+                            b"riscv" => Some(uru_codec::PrefilterArch::RiscV),
+                            _ => None,
+                        };
+                        if let Some(arch) = arch {
+                            if let Ok(mut bytes_read) = std::fs::read(dest_path) {
+                                uru_codec::prefilter_decode(arch, &mut bytes_read);
+                                let _ = std::fs::write(dest_path, &bytes_read);
+                            }
+                        }
+                    }
+
+                    Ok(bytes)
+                } else {
+                    Err(CoreError::NotFound(format!(
+                        "Entry '{}' not found in ZUR archive",
+                        entry_name
+                    )))
+                }
+            }
+            ArchiveFormat::Zip => {
+                let file = File::open(archive_path)?;
+                let mut zip = zip::ZipArchive::new(BufReader::new(file))?;
+                for i in 0..zip.len() {
+                    let mut entry = zip.by_index(i)?;
+                    let name = entry
+                        .name()
+                        .replace('\\', "/")
+                        .trim_start_matches('/')
+                        .to_string();
+                    if matches_target(&name) {
+                        if entry.is_dir() {
+                            return Err(CoreError::Io(std::io::Error::new(
+                                std::io::ErrorKind::Other,
+                                "Entry is a directory",
+                            )));
+                        }
+                        let mut out = BufWriter::new(File::create(dest_path)?);
+                        let bytes = std::io::copy(&mut entry, &mut out)?;
+                        out.flush()?;
+                        return Ok(bytes);
+                    }
+                }
+                Err(CoreError::NotFound(format!(
+                    "Entry '{}' not found in ZIP archive",
+                    entry_name
+                )))
+            }
+            ArchiveFormat::Tar | ArchiveFormat::TarGz | ArchiveFormat::TarZst => {
+                let file = File::open(archive_path)?;
+                let decompressed: Box<dyn Read> = match format {
+                    ArchiveFormat::Tar => Box::new(BufReader::new(file)),
+                    ArchiveFormat::TarGz => {
+                        Box::new(flate2::read::GzDecoder::new(BufReader::new(file)))
+                    }
+                    ArchiveFormat::TarZst => {
+                        Box::new(zstd::stream::Decoder::new(BufReader::new(file))?)
+                    }
+                    _ => unreachable!(),
+                };
+                let mut tar = tar::Archive::new(decompressed);
+                for entry_res in tar.entries()? {
+                    let mut entry = entry_res?;
+                    let name = entry
+                        .path()?
+                        .to_string_lossy()
+                        .replace('\\', "/")
+                        .trim_start_matches('/')
+                        .to_string();
+                    if matches_target(&name) {
+                        if entry.header().entry_type().is_dir() {
+                            return Err(CoreError::Io(std::io::Error::new(
+                                std::io::ErrorKind::Other,
+                                "Entry is a directory",
+                            )));
+                        }
+                        let mut out = BufWriter::new(File::create(dest_path)?);
+                        let bytes = std::io::copy(&mut entry, &mut out)?;
+                        out.flush()?;
+                        return Ok(bytes);
+                    }
+                }
+                Err(CoreError::NotFound(format!(
+                    "Entry '{}' not found in TAR archive",
+                    entry_name
+                )))
+            }
+            ArchiveFormat::SevenZip => {
+                let pwd = match password {
+                    Some(p) => sevenz_rust::Password::from(p),
+                    None => sevenz_rust::Password::empty(),
+                };
+                let mut reader =
+                    sevenz_rust::SevenZReader::open(archive_path, pwd).map_err(|e| {
+                        CoreError::Corruption(format!("Failed to open .7z archive: {}", e))
+                    })?;
+                let mut found_bytes = None;
+                reader
+                    .for_each_entries(|entry, entry_reader| {
+                        let name = entry
+                            .name
+                            .replace('\\', "/")
+                            .trim_start_matches('/')
+                            .to_string();
+                        if matches_target(&name) {
+                            if entry.is_directory {
+                                return Err(sevenz_rust::Error::other("Entry is a directory"));
+                            }
+                            let mut out = match File::create(dest_path) {
+                                Ok(f) => BufWriter::new(f),
+                                Err(e) => return Err(sevenz_rust::Error::other(e.to_string())),
+                            };
+                            match std::io::copy(entry_reader, &mut out) {
+                                Ok(n) => {
+                                    let _ = out.flush();
+                                    found_bytes = Some(n);
+                                }
+                                Err(e) => return Err(sevenz_rust::Error::other(e.to_string())),
+                            }
+                            return Ok(false); // Stop iteration
+                        }
+                        Ok(true)
+                    })
+                    .map_err(|e| {
+                        CoreError::Corruption(format!("Failed to read .7z entry: {}", e))
+                    })?;
+
+                match found_bytes {
+                    Some(b) => Ok(b),
+                    None => Err(CoreError::NotFound(format!(
+                        "Entry '{}' not found in 7z",
+                        entry_name
+                    ))),
+                }
+            }
+            ArchiveFormat::Rar => {
+                let bytes = Self::read_entry_bytes_with_password(
+                    archive_path,
+                    entry_name,
+                    usize::MAX,
+                    password,
+                )?;
+                std::fs::write(dest_path, &bytes)?;
+                Ok(bytes.len() as u64)
             }
         }
     }

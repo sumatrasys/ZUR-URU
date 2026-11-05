@@ -35,6 +35,10 @@ enum Commands {
         /// Archive file to extract (.zip, .tar, .tar.gz, .tar.zst, .zur)
         archive: PathBuf,
 
+        /// Specific file(s) or entry path(s) to extract (extracts entire archive if omitted)
+        #[arg(value_name = "FILES")]
+        files: Vec<String>,
+
         /// Destination directory (defaults to current directory)
         #[arg(short = 'o', long = "out")]
         out_dir: Option<PathBuf>,
@@ -697,6 +701,7 @@ fn main() -> anyhow::Result<()> {
         }
         Commands::Extract {
             archive,
+            files,
             out_dir,
             max_ratio,
             preserve_permissions,
@@ -718,6 +723,39 @@ fn main() -> anyhow::Result<()> {
                         std::process::exit(1);
                     }
                 }
+            }
+
+            if !files.is_empty() {
+                let dest_root = out_dir.unwrap_or_else(|| PathBuf::from("."));
+                std::fs::create_dir_all(&dest_root)?;
+                let start = Instant::now();
+                let mut total_bytes = 0u64;
+                for entry_name in &files {
+                    let file_name = std::path::Path::new(entry_name)
+                        .file_name()
+                        .unwrap_or_else(|| std::ffi::OsStr::new("extracted_file"));
+                    let dest_file = dest_root.join(file_name);
+                    let bytes = UruEngine::extract_single_entry(
+                        &archive,
+                        entry_name,
+                        &dest_file,
+                        password.as_deref(),
+                    )?;
+                    total_bytes += bytes;
+                    println!(
+                        "✔ Extracted '{}' -> '{}' ({} bytes)",
+                        entry_name,
+                        dest_file.display(),
+                        bytes
+                    );
+                }
+                let elapsed = start.elapsed();
+                println!(
+                    "⚡ Targeted extraction finished in {:.2}ms ({:.2} MB)",
+                    elapsed.as_secs_f64() * 1000.0,
+                    total_bytes as f64 / (1024.0 * 1024.0)
+                );
+                return Ok(());
             }
 
             let governor = max_memory.as_deref().map(|m| {

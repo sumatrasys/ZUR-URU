@@ -841,6 +841,9 @@ impl<R: Read + Seek> ZurReader<R> {
                 if let Some(parent) = full_target.parent() {
                     fs::create_dir_all(parent)?;
                 }
+                if entry.file_size == 0 {
+                    fs::File::create(&full_target)?;
+                }
             }
         }
 
