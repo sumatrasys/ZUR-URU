@@ -179,6 +179,25 @@ enum Commands {
         archive: PathBuf,
     },
 
+    /// Proactively scrub archive storage against bit-rot and heal corrupted blocks using Reed-Solomon parity
+    #[command(name = "scrub")]
+    Scrub {
+        /// ZUR archive to scrub
+        archive: PathBuf,
+
+        /// Proactively heal detected bit-rot by writing recovered blocks back to disk
+        #[arg(long = "repair", default_value = "false")]
+        repair: bool,
+
+        /// Decryption password for encrypted archives (.zur)
+        #[arg(long = "password")]
+        password: Option<String>,
+
+        /// Output diagnostic report in JSON format
+        #[arg(long)]
+        json: bool,
+    },
+
     /// Probe host hardware topology, RAM, and suggest capability packs
     #[command(name = "probe")]
     Probe,
@@ -1269,6 +1288,74 @@ fn main() -> anyhow::Result<()> {
                 );
                 for h in &report.skipped_hazards {
                     println!("  [BLOCKED] {}", h);
+                }
+            }
+        }
+        Commands::Scrub {
+            archive,
+            repair,
+            password,
+            json,
+        } => {
+            if !json {
+                println!(
+                    "🩺 [URU] Proactive Storage Scrub on '{}' (Repair: {})...",
+                    archive.display(),
+                    repair
+                );
+            }
+            let start = Instant::now();
+            let report = UruEngine::scrub(&archive, repair, password.as_deref())?;
+            let elapsed = start.elapsed();
+
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                println!("╔══════════════════════════════════════════════════════════════╗");
+                println!("║               STORAGE MEDIA SCRUB REPORT                     ║");
+                println!("╚══════════════════════════════════════════════════════════════╝");
+                println!("  Duration:             {:.3}s", elapsed.as_secs_f64());
+                println!("  Total Macro-Blocks:   {}", report.total_blocks);
+                println!("  Healthy Blocks:       {}", report.healthy_blocks);
+                println!("  Corrupted Blocks:     {}", report.corrupted_blocks);
+                println!("  Parity-Healed Blocks: {}", report.repaired_blocks);
+                println!("  Unrecoverable Blocks: {}", report.unrecoverable_blocks);
+
+                if !report.corrupted_offsets.is_empty() {
+                    println!("\n  Bit-Rot Anomalies Detected at Offsets:");
+                    for off in &report.corrupted_offsets {
+                        let status = if report.repaired_offsets.contains(off) {
+                            "HEALED (Reed-Solomon in-place rewrite)"
+                        } else if repair {
+                            "UNRECOVERABLE (insufficient parity shards)"
+                        } else {
+                            "DETECTED (run with --repair to heal)"
+                        };
+                        println!("    • 0x{:08X}: {}", off, status);
+                    }
+                }
+
+                if report.corrupted_blocks == 0 {
+                    println!("\n✔ Archive integrity is 100% pristine. Zero bit-rot or degradation detected.");
+                } else if report.unrecoverable_blocks == 0
+                    && (repair || report.repaired_blocks == report.corrupted_blocks)
+                {
+                    if repair {
+                        println!(
+                            "\n✔ All {} corrupted block(s) successfully healed via Reed-Solomon parity.",
+                            report.repaired_blocks
+                        );
+                    } else {
+                        println!(
+                            "\n⚠ Bit-rot detected, but all {} block(s) are fully recoverable. Run with `--repair` to heal.",
+                            report.repaired_blocks
+                        );
+                    }
+                } else {
+                    println!(
+                        "\n✖ Severe corruption detected: {} block(s) exceed parity recovery threshold.",
+                        report.unrecoverable_blocks
+                    );
                 }
             }
         }

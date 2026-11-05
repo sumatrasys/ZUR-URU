@@ -3221,6 +3221,63 @@ impl UruEngine {
         })
     }
 
+    /// Performs a non-destructive or self-healing integrity scrub across all macro-blocks
+    /// in a ZUR archive using its Reed-Solomon parity matrix.
+    pub fn scrub(
+        archive_path: &Path,
+        repair: bool,
+        password: Option<&str>,
+    ) -> Result<zur_core::ScrubReport, CoreError> {
+        let format = Self::detect_format(archive_path)?;
+        if format != ArchiveFormat::Zur {
+            return Err(CoreError::UnsupportedFormat(
+                "Proactive Reed-Solomon scrub is only supported on native .zur archives containing parity frames.".to_string(),
+            ));
+        }
+
+        let file = File::open(archive_path)?;
+        let mut reader = match password {
+            Some(pwd) => zur_core::ZurReader::open_with_password(file, pwd),
+            None => zur_core::ZurReader::open(file),
+        }
+        .map_err(|e| CoreError::Corruption(format!("Failed to open .zur archive: {}", e)))?;
+
+        let mut report = reader
+            .scrub()
+            .map_err(|e| CoreError::Corruption(format!("Scrub failure: {}", e)))?;
+
+        if repair && report.repaired_blocks > 0 {
+            use std::io::Seek;
+            use zur_core::zur_spec::FrameOuterHeader;
+
+            let mut rw_file = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(archive_path)?;
+
+            for &corrupted_offset in &report.corrupted_offsets {
+                if let Ok((target_seq, recovered_body)) =
+                    reader.recover_raw_block_frame_with_parity(corrupted_offset)
+                {
+                    // Rewrite healed outer frame header and reconstructed body in-place
+                    rw_file.seek(std::io::SeekFrom::Start(corrupted_offset))?;
+                    let outer = FrameOuterHeader::new(recovered_body.len() as u32, target_seq);
+                    outer.write_to(&mut rw_file).map_err(|e| {
+                        CoreError::Io(std::io::Error::new(
+                            std::io::ErrorKind::Other,
+                            format!("Failed to write outer header during repair: {}", e),
+                        ))
+                    })?;
+                    rw_file.write_all(&recovered_body)?;
+                    report.repaired_offsets.push(corrupted_offset);
+                }
+            }
+            rw_file.flush()?;
+        }
+
+        Ok(report)
+    }
+
     /// Generate rich in-archive preview metadata, thumbnail base64 data, and decoded text
     pub fn get_entry_preview(
         archive_path: &Path,

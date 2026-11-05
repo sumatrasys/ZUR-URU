@@ -67,6 +67,62 @@ impl AlignedBuffer {
     }
 }
 
+/// Advises the operating system that file access will follow a sequential streaming pattern.
+pub fn advise_sequential(file: &File) {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::io::AsRawFd;
+        unsafe {
+            libc::posix_fadvise(file.as_raw_fd(), 0, 0, libc::POSIX_FADV_SEQUENTIAL);
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = file;
+    }
+}
+
+/// Advises the OS kernel to release the specified byte range from page cache (POSIX_FADV_DONTNEED).
+/// This prevents streaming of large archives or extracted assets from evicting working-set memory while
+/// preserving write coalescing and readahead.
+pub fn advise_dontneed(file: &File, offset: i64, len: i64) {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::io::AsRawFd;
+        unsafe {
+            libc::posix_fadvise(
+                file.as_raw_fd(),
+                offset as libc::off_t,
+                len as libc::off_t,
+                libc::POSIX_FADV_DONTNEED,
+            );
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (file, offset, len);
+    }
+}
+
+/// Safely preallocates disk space if the underlying filesystem supports it.
+/// If preallocation is unsupported (e.g., FAT/exFAT on SD cards), gracefully falls back.
+pub fn preallocate_file(file: &File, len: u64) -> io::Result<()> {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::io::AsRawFd;
+        let res = unsafe { libc::posix_fallocate(file.as_raw_fd(), 0, len as libc::off_t) };
+        if res == 0 || res == libc::EOPNOTSUPP || res == libc::ENOSYS || res == libc::EINVAL {
+            return Ok(());
+        }
+        return Err(io::Error::from_raw_os_error(res));
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (file, len);
+        Ok(())
+    }
+}
+
 /// High-throughput batched filesystem writer.
 pub struct BatchIoWriter {
     #[allow(dead_code)]
@@ -118,9 +174,16 @@ impl BatchIoWriter {
             }
         }
 
-        // Standard buffered write
+        // Standard buffered write with cache hints
         let mut file = File::create(path)?;
+        advise_sequential(&file);
         file.write_all(content)?;
+
+        // If file is large (> 4 MiB), release from cache to avoid thrashing working set
+        if content.len() >= 4 * 1024 * 1024 {
+            advise_dontneed(&file, 0, 0);
+        }
+
         Ok(content.len())
     }
 

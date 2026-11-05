@@ -29,7 +29,7 @@ pub use error::ZurError;
 pub use fastcdc::{FastCdc, KeyedGearTable, UltraCdc, GEAR_TABLE};
 pub use index::ArchiveIndex;
 pub use lthash::LtHash16_1024;
-pub use reader::ZurReader;
+pub use reader::{ScrubReport, ZurReader};
 pub use splat::{GaussianSplat, MortonOrder, SmallestThreeQuat, SpatialSplatCodec};
 pub use vectorcdc::{VectorCdc, VectorCdcArch};
 pub use vortex::{AlpFloatColumn, FsstTable, VortexCodec, VortexError};
@@ -236,7 +236,7 @@ mod tests {
         assert!(block_found, "Must find a BLOCK frame to corrupt");
 
         // 3. Open archive with ZurReader
-        let mut reader = ZurReader::open(Cursor::new(archive_bytes)).unwrap();
+        let mut reader = ZurReader::open(Cursor::new(archive_bytes.clone())).unwrap();
         let entry = reader
             .find_by_path("protected.txt")
             .expect("Must find protected.txt");
@@ -248,6 +248,13 @@ mod tests {
 
         assert_eq!(bytes_read, file_content.len() as u64);
         assert_eq!(&read_back[..], file_content);
+
+        // 5. Test scrub detection on the corrupted block
+        let mut scrub_reader = ZurReader::open(Cursor::new(archive_bytes)).unwrap();
+        let scrub_report = scrub_reader.scrub().unwrap();
+        assert_eq!(scrub_report.corrupted_blocks, 1);
+        assert_eq!(scrub_report.repaired_blocks, 1);
+        assert_eq!(scrub_report.unrecoverable_blocks, 0);
     }
 
     #[test]
