@@ -61,7 +61,7 @@ def check_prerequisites():
 
 
 def select_work_directory(tier: str, requested_ramdisk: Path) -> Path:
-    if tier == "compact":
+    if tier in ("compact", "tier1_basic"):
         return requested_ramdisk
     # For standard or extended, verify tmpfs capacity
     check_target = requested_ramdisk.parent if requested_ramdisk.exists() else Path("/dev/shm")
@@ -780,7 +780,7 @@ def get_methods_suite(track: str = "structure-blind"):
 
 def main():
     parser = argparse.ArgumentParser(description="DungBeetle26 Academic Benchmark Driver")
-    parser.add_argument("--tier", choices=["compact", "standard", "extended"], default="compact", help="Target tier to benchmark")
+    parser.add_argument("--tier", choices=["compact", "standard", "extended", "tier1_basic", "tier2_standard"], default="tier1_basic", help="Target tier to benchmark")
     parser.add_argument("--track", choices=["structure-blind", "structure-aware", "all"], default="structure-blind", help="Scoring track")
     parser.add_argument("--by-category", action="store_true", help="Run fine-grained evaluation per individual category directory")
     parser.add_argument("--iterations", type=int, default=1, help="Measured iterations (excluding warm-up)")
