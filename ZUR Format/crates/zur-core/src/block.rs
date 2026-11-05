@@ -87,32 +87,50 @@ impl BlockAccumulator {
         let frame_offset = writer.stream_position()?;
         let raw_len = self.raw_buffer.len() as u32;
 
-        // Attempt Zstandard compression with configured compression level
-        let mut best_compressed = zstd::encode_all(&self.raw_buffer[..], self.compression_level)
-            .map_err(|e| ZurError::Codec(format!("Zstd compression failed: {}", e)))?;
+        // Attempt multithreaded Zstandard compression with configured compression level
+        let mut best_compressed = Self::compress_zstd_mt(&self.raw_buffer[..], self.compression_level)?;
         let mut best_codec = codecs::ZSTD;
 
-        // If tensor hint is provided, test SIMD Bitshuffle + Zstd
+        // Heuristic Probe: Test 64 KiB sample to determine if specialized codecs yield >5% gain
+        let probe_len = self.raw_buffer.len().min(64 * 1024);
+        let probe = &self.raw_buffer[..probe_len];
+
+        // 1. SIMD Bitshuffle probe for tensors
         if let Some(elem_size) = self.tensor_hint {
-            if let Ok(shuffled_compressed) = crate::tensor::compress_bitshuffle_zstd(
-                &self.raw_buffer,
-                elem_size,
-                self.compression_level,
-            ) {
-                if shuffled_compressed.len() < best_compressed.len() {
-                    best_compressed = shuffled_compressed;
-                    best_codec = codecs::BITSHUFFLE_ZSTD;
+            let probe_bitshuffle = crate::tensor::compress_bitshuffle_zstd(probe, elem_size, 3);
+            let probe_zstd = zstd::encode_all(probe, 3);
+            if let (Ok(shuffled_p), Ok(zstd_p)) = (probe_bitshuffle, probe_zstd) {
+                if (shuffled_p.len() as f64) < (zstd_p.len() as f64) * 0.95 {
+                    if let Ok(shuffled_compressed) = crate::tensor::compress_bitshuffle_zstd(
+                        &self.raw_buffer,
+                        elem_size,
+                        self.compression_level,
+                    ) {
+                        if shuffled_compressed.len() < best_compressed.len() {
+                            best_compressed = shuffled_compressed;
+                            best_codec = codecs::BITSHUFFLE_ZSTD;
+                        }
+                    }
                 }
             }
         }
 
-        // If columnar/tabular candidate is detected, test Vortex Columnar + Zstd
-        if crate::vortex::VortexCodec::is_tabular_candidate(&self.raw_buffer) {
-            if let Ok(transformed) = crate::vortex::VortexCodec::compress_tabular(&self.raw_buffer) {
-                if let Ok(vortex_zstd) = zstd::encode_all(&transformed[..], self.compression_level) {
-                    if vortex_zstd.len() < best_compressed.len() {
-                        best_compressed = vortex_zstd;
-                        best_codec = codecs::VORTEX_COLUMNAR;
+        // 2. Vortex Columnar probe for structured tabular/JSON/CSV data
+        if crate::vortex::VortexCodec::is_tabular_candidate(probe) {
+            let probe_vortex = crate::vortex::VortexCodec::compress_tabular(probe);
+            if let Ok(transformed_probe) = probe_vortex {
+                let vortex_probe_zstd = zstd::encode_all(&transformed_probe[..], 3);
+                let raw_probe_zstd = zstd::encode_all(probe, 3);
+                if let (Ok(vpz), Ok(rpz)) = (vortex_probe_zstd, raw_probe_zstd) {
+                    if (vpz.len() as f64) < (rpz.len() as f64) * 0.95 {
+                        if let Ok(transformed) = crate::vortex::VortexCodec::compress_tabular(&self.raw_buffer) {
+                            if let Ok(vortex_zstd) = Self::compress_zstd_mt(&transformed[..], self.compression_level) {
+                                if vortex_zstd.len() < best_compressed.len() {
+                                    best_compressed = vortex_zstd;
+                                    best_codec = codecs::VORTEX_COLUMNAR;
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -165,6 +183,30 @@ impl BlockAccumulator {
 
         self.raw_buffer.clear();
         Ok(Some((frame_offset, body)))
+    }
+
+    /// Parallel multi-threaded Zstandard compression harnessing available CPU cores
+    pub(crate) fn compress_zstd_mt(data: &[u8], level: i32) -> Result<Vec<u8>, ZurError> {
+        let threads = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(4)
+            .min(16) as u32;
+
+        if threads > 1 && data.len() >= 256 * 1024 {
+            let mut out = Vec::with_capacity(data.len() / 2);
+            let mut encoder = zstd::stream::Encoder::new(&mut out, level)
+                .map_err(|e| ZurError::Codec(format!("Zstd encoder init failed: {}", e)))?;
+            let _ = encoder.multithread(threads);
+            use std::io::Write;
+            encoder.write_all(data)
+                .map_err(|e| ZurError::Codec(format!("Zstd write failed: {}", e)))?;
+            encoder.finish()
+                .map_err(|e| ZurError::Codec(format!("Zstd finish failed: {}", e)))?;
+            Ok(out)
+        } else {
+            zstd::encode_all(data, level)
+                .map_err(|e| ZurError::Codec(format!("Zstd compression failed: {}", e)))
+        }
     }
 }
 

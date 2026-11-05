@@ -1327,57 +1327,7 @@ impl UruEngine {
                     writer.set_signing_key(ed25519_dalek::SigningKey::from_bytes(key));
                 }
 
-                for src in sources {
-                    if src.is_file() {
-                        let name = src.file_name().unwrap().to_string_lossy();
-                        let mut f = File::open(src)?;
-                        let _meta = src.metadata()?;
-                        let mode = {
-                            #[cfg(unix)]
-                            {
-                                use std::os::unix::fs::PermissionsExt;
-                                _meta.permissions().mode()
-                            }
-                            #[cfg(not(unix))]
-                            {
-                                0o644
-                            }
-                        };
-                        let pronom_info = uru_pronom::PronomMatcher::identify_file(src).unwrap_or_default();
-                        if pronom_info.recommended_codec == uru_pronom::CodecRecommendation::BitshuffleFilter {
-                            writer.set_tensor_hint(Some(2));
-                        }
-                        let mut attrs = vec![
-                            ("pronom.puid".to_string(), pronom_info.puid.into_bytes()),
-                            ("pronom.name".to_string(), pronom_info.format_name.into_bytes()),
-                            ("pronom.risk".to_string(), format!("{:?}", pronom_info.risk_level).into_bytes()),
-                            ("security.cloaked".to_string(), pronom_info.is_cloaked.to_string().into_bytes()),
-                        ];
-                        if !pronom_info.compliance_tags.is_empty() {
-                            let tags_str = pronom_info.compliance_tags.iter().map(|t| format!("{:?}", t)).collect::<Vec<_>>().join(",");
-                            attrs.push(("compliance.tags".to_string(), tags_str.into_bytes()));
-                        }
-
-                        let mut file_bytes = Vec::new();
-                        f.read_to_end(&mut file_bytes)?;
-
-                        // Executable instruction pre-filtering (BCJ / ARM64 / RISC-V)
-                        if let Some(arch) = uru_codec::detect_executable_arch(&file_bytes) {
-                            let arch_str = match arch {
-                                uru_codec::PrefilterArch::X86_64 => "x86_64",
-                                uru_codec::PrefilterArch::Arm64 => "arm64",
-                                uru_codec::PrefilterArch::RiscV => "riscv",
-                            };
-                            uru_codec::prefilter_encode(arch, &mut file_bytes);
-                            attrs.push(("filter.arch".to_string(), arch_str.as_bytes().to_vec()));
-                        }
-
-                        writer.add_file_with_attributes(0, &name, mode, 0, &mut std::io::Cursor::new(file_bytes), attrs)
-                            .map_err(|e| CoreError::Corruption(e.to_string()))?;
-                    } else if src.is_dir() {
-                        Self::add_dir_pronom(&mut writer, src, 0)?;
-                    }
-                }
+                Self::archive_zur_global_clustered(&mut writer, sources)?;
                 writer.finalize()
                     .map_err(|e| CoreError::Corruption(format!("Failed to finalize Zur archive: {}", e)))?;
             }
@@ -1704,6 +1654,199 @@ impl UruEngine {
         Ok(())
     }
 
+    /// Archive all sources with global archive-wide LSH similarity clustering across directory trees.
+    /// This co-locates near-duplicate files across different directories and versions into the same
+    /// solid macro-block, maximizing Zstandard dictionary hit rates and FastCDC chunk deduplication.
+    fn archive_zur_global_clustered<W: Write + std::io::Seek>(
+        writer: &mut zur_core::ZurWriter<W>,
+        sources: &[PathBuf],
+    ) -> Result<(), CoreError> {
+        struct IngestionFile {
+            dir_id: u64,
+            file_name: String,
+            full_path: PathBuf,
+            mode: u32,
+            mtime_nanos: i64,
+            size: u64,
+            extension: String,
+            fingerprint: crate::lsh::LshFingerprint,
+        }
+
+        let mut dir_map: std::collections::HashMap<PathBuf, u64> = std::collections::HashMap::new();
+        let mut all_files: Vec<IngestionFile> = Vec::new();
+
+        for src in sources {
+            if src.is_file() {
+                let name = src.file_name().unwrap_or_default().to_string_lossy().to_string();
+                let meta = src.metadata().ok();
+                let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+                let mode = {
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::PermissionsExt;
+                        meta.as_ref().map(|m| m.permissions().mode()).unwrap_or(0o644)
+                    }
+                    #[cfg(not(unix))]
+                    {
+                        0o644
+                    }
+                };
+                let mtime_nanos = meta.as_ref()
+                    .and_then(|m| m.modified().ok())
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_nanos() as i64)
+                    .unwrap_or(0);
+                let ext = src.extension().unwrap_or_default().to_string_lossy().to_string();
+                all_files.push(IngestionFile {
+                    dir_id: 0,
+                    file_name: name,
+                    full_path: src.clone(),
+                    mode,
+                    mtime_nanos,
+                    size,
+                    extension: ext,
+                    fingerprint: crate::lsh::LshFingerprint { bits: [0; 4], file_size: size },
+                });
+            } else if src.is_dir() {
+                let mut dir_queue = std::collections::VecDeque::new();
+                let root_name = src.file_name().unwrap_or(src.as_os_str()).to_string_lossy().to_string();
+                let root_dir_id = writer.add_directory(0, &root_name, 0o755, 0)
+                    .map_err(|e| CoreError::Corruption(e.to_string()))?;
+                dir_map.insert(src.clone(), root_dir_id);
+                dir_queue.push_back((src.clone(), root_dir_id));
+
+                while let Some((cur_dir, cur_dir_id)) = dir_queue.pop_front() {
+                    if let Ok(entries) = std::fs::read_dir(&cur_dir) {
+                        for entry in entries.flatten() {
+                            let path = entry.path();
+                            if path.is_dir() {
+                                let sub_name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+                                let sub_meta = path.metadata().ok();
+                                let sub_mode = {
+                                    #[cfg(unix)]
+                                    {
+                                        use std::os::unix::fs::PermissionsExt;
+                                        sub_meta.as_ref().map(|m| m.permissions().mode()).unwrap_or(0o755)
+                                    }
+                                    #[cfg(not(unix))]
+                                    {
+                                        0o755
+                                    }
+                                };
+                                let sub_mtime = sub_meta.as_ref()
+                                    .and_then(|m| m.modified().ok())
+                                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                                    .map(|d| d.as_nanos() as i64)
+                                    .unwrap_or(0);
+                                let sub_dir_id = writer.add_directory(cur_dir_id, &sub_name, sub_mode, sub_mtime)
+                                    .map_err(|e| CoreError::Corruption(e.to_string()))?;
+                                dir_map.insert(path.clone(), sub_dir_id);
+                                dir_queue.push_back((path, sub_dir_id));
+                            } else if path.is_file() {
+                                let fname = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+                                let fmeta = path.metadata().ok();
+                                let fsize = fmeta.as_ref().map(|m| m.len()).unwrap_or(0);
+                                let fmode = {
+                                    #[cfg(unix)]
+                                    {
+                                        use std::os::unix::fs::PermissionsExt;
+                                        fmeta.as_ref().map(|m| m.permissions().mode()).unwrap_or(0o644)
+                                    }
+                                    #[cfg(not(unix))]
+                                    {
+                                        0o644
+                                    }
+                                };
+                                let fmtime = fmeta.as_ref()
+                                    .and_then(|m| m.modified().ok())
+                                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                                    .map(|d| d.as_nanos() as i64)
+                                    .unwrap_or(0);
+                                let fext = path.extension().unwrap_or_default().to_string_lossy().to_string();
+                                all_files.push(IngestionFile {
+                                    dir_id: cur_dir_id,
+                                    file_name: fname,
+                                    full_path: path,
+                                    mode: fmode,
+                                    mtime_nanos: fmtime,
+                                    size: fsize,
+                                    extension: fext,
+                                    fingerprint: crate::lsh::LshFingerprint { bits: [0; 4], file_size: fsize },
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Parallel LSH fingerprinting across all CPU cores via Rayon
+        use rayon::prelude::*;
+        all_files.par_iter_mut().for_each(|item| {
+            if let Ok(fp) = crate::lsh::LshFingerprint::compute_from_path(&item.full_path) {
+                item.fingerprint = fp;
+            }
+        });
+
+        // Global cluster ordering across the entire archive
+        let cluster_items: Vec<crate::lsh::FileClusterItem> = all_files.iter().map(|f| {
+            crate::lsh::FileClusterItem {
+                path: f.full_path.clone(),
+                relative_path: f.file_name.clone(),
+                size: f.size,
+                fingerprint: f.fingerprint,
+                extension: f.extension.clone(),
+            }
+        }).collect();
+
+        let cluster_order = crate::lsh::LshClusterer::cluster_for_solid_compression(&cluster_items);
+
+        // Stream files into writer in globally clustered order
+        for idx in cluster_order {
+            let item = &all_files[idx];
+            let mut f = File::open(&item.full_path)?;
+            let mut file_bytes = Vec::with_capacity(item.size as usize);
+            f.read_to_end(&mut file_bytes)?;
+
+            let pronom_info = uru_pronom::PronomMatcher::identify_buffers(&file_bytes, None, item.size, Some(&item.file_name));
+            if pronom_info.recommended_codec == uru_pronom::CodecRecommendation::BitshuffleFilter {
+                writer.set_tensor_hint(Some(2));
+            }
+            let mut attrs = vec![
+                ("pronom.puid".to_string(), pronom_info.puid.into_bytes()),
+                ("pronom.name".to_string(), pronom_info.format_name.into_bytes()),
+                ("pronom.risk".to_string(), format!("{:?}", pronom_info.risk_level).into_bytes()),
+                ("security.cloaked".to_string(), pronom_info.is_cloaked.to_string().into_bytes()),
+            ];
+            if !pronom_info.compliance_tags.is_empty() {
+                let tags_str = pronom_info.compliance_tags.iter().map(|t| format!("{:?}", t)).collect::<Vec<_>>().join(",");
+                attrs.push(("compliance.tags".to_string(), tags_str.into_bytes()));
+            }
+
+            if let Some(arch) = uru_codec::detect_executable_arch(&file_bytes) {
+                let arch_str = match arch {
+                    uru_codec::PrefilterArch::X86_64 => "x86_64",
+                    uru_codec::PrefilterArch::Arm64 => "arm64",
+                    uru_codec::PrefilterArch::RiscV => "riscv",
+                };
+                uru_codec::prefilter_encode(arch, &mut file_bytes);
+                attrs.push(("filter.arch".to_string(), arch_str.as_bytes().to_vec()));
+            }
+
+            writer.add_file_with_attributes(
+                item.dir_id,
+                &item.file_name,
+                item.mode,
+                item.mtime_nanos,
+                &mut std::io::Cursor::new(file_bytes),
+                attrs,
+            ).map_err(|e| CoreError::Corruption(e.to_string()))?;
+        }
+
+        Ok(())
+    }
+
+    #[allow(dead_code)]
     fn add_dir_pronom<W: Write + std::io::Seek>(
         writer: &mut zur_core::ZurWriter<W>,
         dir: &Path,

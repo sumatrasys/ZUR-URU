@@ -41,7 +41,7 @@ rand = "0.8"
 # Codecs & Compression
 flate2 = "1.0"
 libdeflater = "1.26"
-zstd = "0.13"
+zstd = { version = "0.13", features = ["zstdmt"] }
 lzma-rs = "0.3"
 zopfli = "0.8"
 
