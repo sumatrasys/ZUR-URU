@@ -2,9 +2,9 @@
  * Project Architect: Saleesh (https://github.com/saleesh4u)
  * Contact: https://github.com/saleesh4u
  *
- * URU Native Windows Cloud Files (Cloud Filter API / cfapi.dll) Ghost Mount Engine
+ * URU Native Windows Cloud Files (Cloud Filter API / cldapi.dll) Ghost Mount Engine
  * Provides 100% Serverless, Portless, Driverless Virtual Filesystem for Windows 10 & 11
- * Uses Microsoft inbox cldflt.sys minifilter & cfapi.dll (Windows 10 Build 1709+)
+ * Uses Microsoft inbox cldflt.sys minifilter & cldapi.dll (Windows 10 Build 1709+)
  */
 
 using System;
@@ -223,17 +223,17 @@ namespace UruApp.Native
             public int LastExceptionStatus;
         }
 
-        [DllImport("cfapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        [DllImport("cldapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
         private static extern int CfRegisterSyncRoot(
             string SyncRootPath,
             in CF_REGISTRATION Registration,
             in CF_SYNC_POLICIES Policies,
             uint RegisterFlags);
 
-        [DllImport("cfapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        [DllImport("cldapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
         private static extern int CfUnregisterSyncRoot(string SyncRootPath);
 
-        [DllImport("cfapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        [DllImport("cldapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
         private static extern int CfConnectSyncRoot(
             string SyncRootPath,
             CF_CALLBACK_REGISTRATION[] CallbackTable,
@@ -241,10 +241,10 @@ namespace UruApp.Native
             uint ConnectFlags,
             out long ConnectionKey);
 
-        [DllImport("cfapi.dll", ExactSpelling = true)]
+        [DllImport("cldapi.dll", ExactSpelling = true)]
         private static extern int CfDisconnectSyncRoot(long ConnectionKey);
 
-        [DllImport("cfapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        [DllImport("cldapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
         private static extern int CfCreatePlaceholders(
             string BaseDirectoryPath,
             [In, Out] CF_PLACEHOLDER_CREATE_INFO[] PlaceholderArray,
@@ -252,7 +252,7 @@ namespace UruApp.Native
             uint CreateFlags,
             out uint EntriesProcessed);
 
-        [DllImport("cfapi.dll", ExactSpelling = true)]
+        [DllImport("cldapi.dll", ExactSpelling = true)]
         private static extern int CfExecute(
             in CF_OPERATION_INFO OpInfo,
             ref CF_OPERATION_PARAMETERS OpParams);
@@ -272,8 +272,8 @@ namespace UruApp.Native
         {
             try
             {
-                string cfapiPath = Path.Combine(Environment.SystemDirectory, "cfapi.dll");
-                return File.Exists(cfapiPath) && Environment.OSVersion.Version.Major >= 10;
+                string cldapiPath = Path.Combine(Environment.SystemDirectory, "cldapi.dll");
+                return File.Exists(cldapiPath) && Environment.OSVersion.Version.Major >= 10;
             }
             catch
             {

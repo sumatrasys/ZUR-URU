@@ -455,7 +455,13 @@ namespace UruApp.Views
             }
             catch (Exception ex)
             {
-                if (useProjFs)
+                if (useCloudFiles)
+                {
+                    MessageBox.Show(this,
+                        $"Failed to mount virtual filesystem via Windows Cloud Filter:\n\n{ex.Message}\n\nTechnical Details: Ensure the target folder is on an NTFS/ReFS formatted local drive and that Microsoft Cloud Filter minifilter (cldflt.sys / cldapi.dll) is accessible.",
+                        "Cloud Files Mount Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+                else if (useProjFs)
                 {
                     var ask = MessageBox.Show(this,
                         $"Failed to mount virtual filesystem:\n\n{ex.Message}\n\nWindows ProjFS (Projected File System) is required for driverless folder/drive projection.\n\nWould you like URU to enable the Windows ProjFS feature for you now? (Requires Administrator approval)",
