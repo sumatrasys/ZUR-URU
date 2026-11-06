@@ -25,7 +25,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DIST_DIR = REPO_ROOT / "dist"
-VERSION = "0.4.5beta"
+VERSION = "0.4.0-beta.1"
 DEB_ROOT = REPO_ROOT / "platforms/linux/debian"
 
 def sha256_file(filepath: Path) -> str:

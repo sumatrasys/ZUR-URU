@@ -14,6 +14,15 @@
 extern "C" {
 #endif
 
+/* Specification & Library Versioning */
+#define LIBZUR_VERSION_MAJOR      0
+#define LIBZUR_VERSION_MINOR      3
+#define LIBZUR_VERSION_PATCH      0
+#define LIBZUR_VERSION_STRING     "0.3.0-beta.1"
+#define ZUR_SPEC_DRAFT            4
+#define ZUR_WIRE_MAJOR            0
+#define ZUR_WIRE_MINOR            3
+
 /* Return and Error Codes */
 #define ZUR_OK                    0
 #define ZUR_ERR_INVALID_ARG      -1
@@ -34,6 +43,12 @@ extern "C" {
 #define ZUR_FRAME_SIGNATURE   0x07
 #define ZUR_FRAME_KEYSLOTS    0x08
 #define ZUR_FRAME_APP_ID      0x09
+#define ZUR_FRAME_CHECKPOINT  0x0A
+#define ZUR_FRAME_METADATA    0x0B
+#define ZUR_FRAME_BLIND_IDX   0x0C
+#define ZUR_FRAME_VORTEX      0x0D
+#define ZUR_FRAME_SPATIAL     0x0E
+#define ZUR_FRAME_FLIGHT_PLAN 0x0F
 
 #define ZUR_CODEC_STORE       0x00
 #define ZUR_CODEC_ZSTD        0x01

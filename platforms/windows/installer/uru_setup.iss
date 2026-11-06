@@ -7,7 +7,7 @@
 
 #define AppName "URU - Universal aRchiving Utility"
 #define ShortAppName "URU"
-#define AppVersion "0.4.5beta"
+#define AppVersion "0.4.0-beta.1"
 #define AppPublisher "Saleesh"
 #define AppURL "https://github.com/saleesh4u"
 #define AppSponsorURL "https://github.com/sponsors/saleesh4u"
@@ -80,8 +80,8 @@ CloseApplications=no
 RestartApplications=no
 AlwaysRestart=no
 RestartIfNeededByRun=no
-VersionInfoVersion=0.4.5.0
-VersionInfoTextVersion={#AppVersion}
+VersionInfoVersion=0.4.0.0
+VersionInfoTextVersion=0.4.0-beta.1
 VersionInfoCompany={#AppPublisher}
 VersionInfoDescription={#AppName} Setup
 VersionInfoCopyright=Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and URU Project Contributors

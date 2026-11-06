@@ -10,6 +10,9 @@ pub const ZUR_MAGIC: [u8; 8] = [0x89, 0x5A, 0x55, 0x52, 0x0D, 0x0A, 0x1A, 0x0A];
 pub const FRAME_MAGIC: [u8; 4] = [0x5A, 0x52, 0x46, 0x31]; // 'ZRF1'
 pub const FOOTER_MAGIC: [u8; 8] = [0x5A, 0x55, 0x52, 0x46, 0x4F, 0x4F, 0x54, 0x31]; // 'ZURFOOT1'
 
+/// Critical Feature Bit 63: Marks archive as pre-1.0 evaluation draft container.
+pub const FEATURE_DRAFT_CONTAINER: u64 = 1 << 63;
+
 #[derive(Error, Debug, PartialEq, Eq)]
 pub enum SpecError {
     #[error("Invalid magic identifier: expected {expected:?}, found {found:?}")]
@@ -55,9 +58,9 @@ impl Default for ZurHeader {
         Self {
             magic: ZUR_MAGIC,
             version_major: 0,
-            version_minor: 1,
+            version_minor: 3,
             header_len: 64,
-            critical_features: 0,
+            critical_features: FEATURE_DRAFT_CONTAINER,
             optional_features: 0,
             container_uuid: [0u8; 16],
             profile: 1,                     // std

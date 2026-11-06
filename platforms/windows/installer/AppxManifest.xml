@@ -12,7 +12,7 @@
   <Identity
     Name="URU.Archiving.Suite"
     Publisher="CN=Saleesh, O=URU Project, C=US"
-    Version="0.4.5.0"
+    Version="0.4.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>
@@ -23,7 +23,7 @@
   </Properties>
 
   <Dependencies>
-    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.22621.0" />
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="0.4.0.0" MaxVersionTested="10.0.22621.0" />
   </Dependencies>
 
   <Capabilities>

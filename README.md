@@ -15,7 +15,7 @@
 ---
 
 [![Website](https://img.shields.io/badge/Showcase-Live%20Web%20Landing%20Page-FFB300?style=for-the-badge&logo=googlechrome&logoColor=black)](https://saleesh4u.github.io/uru/)
-[![Release](https://img.shields.io/badge/Release-v0.4.5beta-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/saleesh4u/uru/releases/tag/v0.4.5beta)
+[![Release](https://img.shields.io/badge/Release-v0.4.0--beta.1-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/saleesh4u/uru/releases/tag/v0.4.0-beta.1)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20Edition%202024-F74C00?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-GPL--3.0%20%2F%20Apache--2.0-00E676?style=for-the-badge&logo=open-source-initiative&logoColor=black)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%E2%80%A2%20macOS%20%E2%80%A2%20Linux-7C4DFF?style=for-the-badge&logo=linux&logoColor=white)](#platform-distributions--downloads)
@@ -30,6 +30,10 @@
 
 <a id="key-features"></a><a id="-key-features"></a>
 ## ⚡ Key Features
+
+> [!CAUTION]
+> **PRE-1.0 PUBLIC BETA NOTICE & DATA INTEGRITY GUIDANCE:**  
+> URU is currently in active Public Beta (**v0.4.0-beta.1**) with the ZUR Container Format Specification Draft 4 (**v0.3.0-beta.1**). While extensively benchmarked across the multi-gigabyte DungBeetle26 corpus, users are advised to retain primary copies of critical data during the pre-1.0 evaluation period.
 
 > [!IMPORTANT]
 > **URU** replaces decades-old monolithic archivers (ZIP, TAR, 7z, RAR) with a memory-safe, hardware-vectorized pipeline engineered from the ground up in modern Rust. It introduces the **ZUR container specification**—a streamable, seekable, self-healing archive format built for the petabyte cloud era.
@@ -152,8 +156,8 @@ The `.ZUR` container format utilizes a bidirectional seekable binary framing sch
 URU features a hardware-monitoring terminal dashboard designed for system engineers, datacenter operators, and forensic analysts:
 
 ```
-┌─ URU v0.4.5beta TERMINAL COCKPIT ──────────────────────────────────────────┐
-│ Target: /srv/data/archive_production.zur                      Format: ZUR v3 │
+┌─ URU v0.4.0-beta.1 TERMINAL COCKPIT ──────────────────────────────────────────┐
+│ Target: /srv/data/archive_dataset.zur                       Format: ZUR v0.3 │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ SPEED & COMPRESSION GAUGE                                                   │
 │ Throughput : [████████████████████████████████████░░░░] 1,428 MB/s (SIMD)   │
@@ -185,7 +189,7 @@ URU features a hardware-monitoring terminal dashboard designed for system engine
 <a id="platform-distributions--downloads"></a><a id="-platform-distributions--downloads"></a><a id="downloads"></a>
 ## 📦 Platform Distributions & Downloads
 
-All official production release packages are hosted on [GitHub Releases (v0.3.0)](https://github.com/saleesh4u/uru/releases/tag/v0.3.0) and cryptographically verified via SHA-256.
+All official release packages are hosted on [GitHub Releases (v0.4.0-beta.1)](https://github.com/saleesh4u/uru/releases/tag/v0.4.0-beta.1) and cryptographically verified via SHA-256.
 
 ### 🪟 Windows 11 & Windows 10
 | Target Platform | Package Artifact | Type | Quick Installation |

@@ -2,6 +2,7 @@
 ## The Next-Generation Canonical Benchmark Corpus for Information Archiving & Storage Systems
 
 > **Corpus Name:** `DungBeetle26` (DB26)  
+> **Corpus Version:** `0.2.0` (Public Academic Benchmark Release)  
 > **Biological Inspiration:** The horned dung beetle (*Onthophagus taurus*) is nature's undisputed physical champion, capable of pulling **1,141 times its own body weight**. In computer systems, `DungBeetle26` represents the ultimate archival challenge: compressing, deduplicating, securing, and randomly accessing dense, multi-gigabyte modern information workloads with minimal storage footprint.  
 > **Target Venues:** IEEE Data Compression Conference (DCC), USENIX Conference on File and Storage Technologies (FAST), ACM Transactions on Storage (TOS), and VLDB.
 

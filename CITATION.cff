@@ -9,7 +9,7 @@ authors:
 repository-code: "https://github.com/saleesh4u/uru"
 url: "https://github.com/saleesh4u/uru"
 license: "GPL-3.0-or-later AND Apache-2.0"
-version: "0.4.5-beta"
+version: "0.4.0-beta.1"
 date-released: "2026-11-06"
 keywords:
   - archive-format

@@ -21,7 +21,7 @@ import hashlib
 import subprocess
 from pathlib import Path
 
-VERSION = "0.4.5beta"
+VERSION = "0.4.0-beta.1"
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DIST_GUI_DIR = ROOT_DIR / "dist_gui"
 RELEASE_WIN = ROOT_DIR / "release_windows"

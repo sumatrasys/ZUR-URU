@@ -1,10 +1,12 @@
-# ZUR Container Specification (v0.3.0 Standard)
+# ZUR Container Format Specification (Draft 4 / Wire v0.3)
 
-> **Document Version:** `1.0.0`  
-> **Specification Version:** `0.3.0`  
-> **Status:** Standard Track / Implemented  
+> **Document Version:** `0.3.0-beta.1`  
+> **Specification Draft:** `Draft 4 (Wire Format v0.3)`  
+> **Status:** Open Format Specification — Draft Track / Active Evaluation  
+> **Notice:** Container specifications prior to v1.0.0 are in active draft status. Backward compatibility between pre-1.0 draft formats is not guaranteed.  
 > **Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
 > **Reference Implementations:** Rust (`ZUR Format/crates/zur-core`), C99 (`ZUR Format/libzur-minimal`)  
+> **License:** Apache-2.0 OR MIT (with §3 Patent Grants)  
 > **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`
 
 ---
@@ -130,6 +132,12 @@ Located at the start of the frame payload:
 | `0x07` | `SIGNATURE` | Cryptographic signature record (Ed25519 or Post-Quantum ML-DSA). |
 | `0x08` | `KEYSLOTS` | Encrypted key encapsulation blocks for multi-recipient access. |
 | `0x09` | `APP_IDENTITY` | Dynamic container branding record (declares custom MIME, extension, and metadata). |
+| `0x0A` | `CHECKPOINT` | Dual-Anchor Head Mirror / Checkpoint Synchronization Frame. |
+| `0x0B` | `METADATA` | Extended POSIX attributes, ACLs, and PRONOM signatures. |
+| `0x0C` | `BLIND_INDEX` | Encrypted search index for blind query execution. |
+| `0x0D` | `VORTEX_COLUMNAR` | Vortex / Parquet columnar tabular stream frame. |
+| `0x0E` | `SPATIAL_SPLAT` | 3D Gaussian Splatting & Spatial Computing Frame (SPZ / SOG). |
+| `0x0F` | `FLIGHT_PLAN` | ZurFlightPlan Execution Recipe Frame (Zero-Spooling DAG & Flash Preservation). |
 | `0x7F` | `PAD` | Alignment padding bytes to enforce 4 KiB direct-I/O sector boundaries. |
 
 ### 5. Compression Codecs (`codecs`)
