@@ -16,6 +16,8 @@ import subprocess
 from pathlib import Path
 
 VERSION = "0.4.0-beta.1"
+DEB_VERSION = "0.4.0~beta.1"
+ARCH_VERSION = "0.4.0beta1"
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DIST_DIR = ROOT_DIR / "dist"
 BINARIES_DIR = ROOT_DIR / "dist_cli_binaries"
@@ -30,29 +32,29 @@ TARGET_BINARIES = {
         "libzur.a": ROOT_DIR / "ZUR Format" / "libzur-minimal" / "libzur.a",
     },
     "linux-arm64": {
-        "uru": ROOT_DIR / "URU Utility" / "target" / "aarch64-unknown-linux-gnu" / "release" / "uru",
+        "uru": ROOT_DIR / "platforms" / "linux" / "debian" / "usr" / "bin" / "uru",
     },
     "windows-x86_64": {
-        "uru.exe": ROOT_DIR / "URU Utility" / "target" / "x86_64-pc-windows-gnu" / "release" / "uru.exe",
-        "UruShellExt.dll": ROOT_DIR / "platforms" / "windows" / "Uru.ShellExt" / "UruShellExt.dll",
+        "uru.exe": ROOT_DIR / "release_windows" / "uru.exe",
+        "UruShellExt.dll": ROOT_DIR / "release_windows" / "UruShellExt.dll",
     },
     "windows-arm64": {
-        "uru.exe": ROOT_DIR / "URU Utility" / "target" / "aarch64-pc-windows-gnullvm" / "release" / "uru.exe",
-        "UruShellExt_arm64.dll": ROOT_DIR / "platforms" / "windows" / "Uru.ShellExt" / "UruShellExt_arm64.dll",
+        "uru.exe": ROOT_DIR / "release_windows_arm64" / "uru.exe",
+        "UruShellExt_arm64.dll": ROOT_DIR / "release_windows_arm64" / "UruShellExt.dll",
     },
     "macos-arm64": {
-        "uru": ROOT_DIR / "URU Utility" / "target" / "aarch64-apple-darwin" / "release" / "uru",
+        "uru": ROOT_DIR / "platforms" / "macos" / "Uru.app" / "Contents" / "MacOS" / "uru",
     },
     "macos-x86_64": {
-        "uru": ROOT_DIR / "URU Utility" / "target" / "x86_64-apple-darwin" / "release" / "uru",
+        "uru": ROOT_DIR / "platforms" / "macos" / "Uru.app" / "Contents" / "MacOS" / "uru",
     },
 }
 
 COMMON_DOCS = [
     ROOT_DIR / "README.md",
     ROOT_DIR / "CHANGELOG.md",
-    ROOT_DIR / "LICENSE-MIT",
-    ROOT_DIR / "LICENSE-APACHE",
+    ROOT_DIR / "LICENSE",
+    ROOT_DIR / "LICENSE-GPL",
 ]
 
 ARCH_DOCS = [
@@ -62,11 +64,9 @@ ARCH_DOCS = [
     ROOT_DIR / "docs" / "WINDOWS_INTEGRATION_AND_INSTALLER.md",
     ROOT_DIR / "docs" / "PLUGIN_DEVELOPMENT_GUIDE.md",
     ROOT_DIR / "docs" / "PROJECT_STATUS_AND_ROADMAP.md",
-    ROOT_DIR / "docs" / "PATENT_AND_RESEARCH_SPECIFICATION.md",
     ROOT_DIR / "docs" / "DISTRIBUTED_COMPUTING_SPEC.md",
     ROOT_DIR / "docs" / "ZUR_CONTAINER_SPECIFICATION.md",
     ROOT_DIR / "docs" / "DEVELOPER_HANDBOOK.md",
-    ROOT_DIR / "docs" / "PROJECT_CONTINUITY_AND_IP_DOSSIER.md",
 ]
 
 HEADERS = [
@@ -453,7 +453,7 @@ def build_deb_amd64():
     subprocess.run(["chmod", "-R", "0755", str(staging / "DEBIAN")], check=True)
     subprocess.run(["chmod", "0644", str(staging / "DEBIAN" / "control")], check=True)
 
-    deb_output = DIST_DIR / f"uru_{VERSION}_amd64.deb"
+    deb_output = DIST_DIR / f"uru_{DEB_VERSION}_amd64.deb"
     subprocess.run(["dpkg-deb", "--build", "--root-owner-group", str(staging), str(deb_output)], check=True)
     shutil.rmtree(staging)
     print(f"    -> {deb_output.name} ({deb_output.stat().st_size:,} bytes)")
@@ -497,7 +497,7 @@ def build_deb_arm64():
     subprocess.run(["chmod", "-R", "0755", str(staging / "DEBIAN")], check=True)
     subprocess.run(["chmod", "0644", str(staging / "DEBIAN" / "control")], check=True)
 
-    deb_output = DIST_DIR / f"uru_{VERSION}_arm64.deb"
+    deb_output = DIST_DIR / f"uru_{DEB_VERSION}_arm64.deb"
     subprocess.run(["dpkg-deb", "--build", "--root-owner-group", str(staging), str(deb_output)], check=True)
     shutil.rmtree(staging)
     print(f"    -> {deb_output.name} ({deb_output.stat().st_size:,} bytes)")
@@ -523,21 +523,20 @@ def build_arch_package():
 
     # .PKGINFO
     pkginfo = f"""pkgname = uru
-pkgver = {VERSION}-1
+pkgver = {ARCH_VERSION}-1
 pkgdesc = URU/ZUR Next-Gen Ultra-High Performance Deduplicating Compression Suite
-url = https://github.com/saleesh/uru
+url = https://github.com/saleesh4u/uru
 builddate = 1730872800
 packager = URU Release Engineering <engineering@uru-archive.org>
 size = 28540000
 arch = x86_64
-license = MIT
-license = Apache-2.0
+license = GPL-3.0-or-later
 depend = glibc
 depend = gcc-libs
 """
     (staging / ".PKGINFO").write_text(pkginfo)
 
-    arch_output = DIST_DIR / f"uru-{VERSION}-1-x86_64.pkg.tar.xz"
+    arch_output = DIST_DIR / f"uru-{ARCH_VERSION}-1-x86_64.pkg.tar.xz"
     with tarfile.open(arch_output, "w:xz") as tar:
         for item in staging.iterdir():
             tar.add(item, arcname=item.name)

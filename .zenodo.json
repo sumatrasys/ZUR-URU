@@ -1,0 +1,31 @@
+{
+  "title": "URU & ZUR: Memory-Safe, Content-Addressed, and Self-Healing Archival System for High-Throughput NVMe Storage",
+  "description": "Universal aRchiving Utility (URU v0.4.0-beta.1) and the companion ZUR Archival Container format specification (Draft 4, v0.3.0-beta.1), evaluated on the standardized DungBeetle26 benchmark corpus (v0.2.0). Features hardware-saturating asynchronous I/O, FastCDC content-defined chunk deduplication, Cauchy Reed-Solomon GF(2^8) autonomous in-band bit-rot healing, ZurFlightPlan zero-spooling flash preservation (WAF=1.00), post-quantum ML-KEM/ML-DSA cryptography, driverless Linux FUSE instant virtual filesystem mounting, and zero-allocation ANSI C99 standalone decompressor (libzur-minimal).",
+  "creators": [
+    {
+      "name": "Saleesh",
+      "affiliation": "Independent Computer Science Researcher",
+      "orcid": "0009-0009-5026-0306"
+    }
+  ],
+  "license": "GPL-3.0-or-later",
+  "upload_type": "software",
+  "publication_date": "2026-11-06",
+  "version": "0.4.0-beta.1",
+  "access_right": "open",
+  "keywords": [
+    "data compression",
+    "systems software",
+    "storage systems",
+    "content-defined chunking",
+    "erasure coding",
+    "reed-solomon",
+    "post-quantum cryptography",
+    "virtual filesystem",
+    "flash preservation",
+    "digital preservation",
+    "rust",
+    "c99"
+  ],
+  "notes": "Public Beta evaluation release. Container specifications prior to v1.0.0 are in active draft status."
+}

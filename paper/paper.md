@@ -21,7 +21,7 @@ bibliography: paper.bib
 
 # Summary
 
-**URU** (Universal aRchiving Utility) and the companion **`.zur`** (ZUR Archival Container) specification provide an open-source, cross-platform systems archiving suite engineered for high-throughput non-volatile memory express (NVMe) storage, cloud object streaming, and long-term digital preservation. Authored primarily in memory-safe Rust alongside a zero-allocation C99 reference reader (`libzur-minimal`), URU bridges the historical gap between general-purpose file archivers (such as 7-Zip, TAR, and ZIP) and content-addressed backup repositories.
+**URU** (Universal aRchiving Utility, v0.4.0-beta.1), the companion **`.zur`** (ZUR Archival Container, v0.3.0-beta.1 Draft 4) specification, and the **DungBeetle26** (v0.2.0) benchmark corpus provide an open-source, cross-platform systems archiving ecosystem engineered for high-throughput non-volatile memory express (NVMe) storage, cloud object streaming, and long-term digital preservation. Authored primarily in memory-safe Rust alongside a zero-allocation C99 reference reader (`libzur-minimal`), URU bridges the historical gap between general-purpose file archivers (such as 7-Zip, TAR, and ZIP) and content-addressed backup repositories.
 
 The `.zur` container format decouples the *deduplication boundary* from the *compression boundary*: incoming streams are partitioned into variable-length chunks (16 KiB to 1 MiB, targeting 64 KiB) via normalized Gear-hash FastCDC [@Xia2016], fingerprinted with cryptographic BLAKE3 digests [@OConnor2020], and packed into 4 MiB compressed macro-blocks. This two-tier topology delivers solid-archive compression ratios while retaining $O(1)$ block-level random access, virtual filesystem mountability, and two-request HTTP Range queryability. Furthermore, URU integrates systematic Cauchy Reed-Solomon erasure coding [@Blomer1995] for autonomous bit-rot repair, Locality-Sensitive Hashing (LSH) [@Charikar2002] for solid-block similarity ordering, post-quantum key encapsulation [@NIST_FIPS203], and a zero-trust extraction firewall.
 
@@ -134,9 +134,14 @@ URU builds upon concepts established across several specialised storage categori
 
 URU enforces a strict zero-warning compilation policy (`-D warnings`, `-D clippy::arithmetic_side_effects`) across all Rust crates. The test suite comprises 125 automated unit, integration, and security tests verifying round-trip bit accuracy, Cauchy Reed-Solomon fault-injection recovery, C99 reader conformance, vectorized flight plan execution, semantic cruft pruning, and deterministic rejection of a curated malicious archive corpus (testing Zip-Slip, symlink escapes, expansion ratio bombs, and Unicode normalisation collisions).
 
-# Availability
+# Availability and Licensing
 
-URU and the `.zur` specification are dual-licensed under the permissive MIT and Apache-2.0 licences. Source code, cross-platform binaries, C99 reference code, and documentation are available at [https://github.com/saleesh4u/uru](https://github.com/saleesh4u/uru).
+URU, ZUR, and DungBeetle26 are decoupled into distinct open-source products with tailored licensing architectures:
+* **ZUR Container Format (v0.3.0-beta.1):** The container specification, format validation suite (`zur-spec`), and zero-allocation C99 reference reader (`libzur-minimal`) are dual-licensed under permissive Apache-2.0 and MIT licenses with explicit patent retaliation protection (§3).
+* **URU Archiving Utility (v0.4.0-beta.1):** The reference Rust implementation (`uru-core`, `uru-cli`, `uru-vfs`, and Slint/WPF graphical interfaces) is licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later) with an explicit commercial exception granted by the author.
+* **DungBeetle26 Benchmark Corpus (v0.2.0):** The reproducible evaluation datasets and benchmark harnesses are released under the Creative Commons Attribution 4.0 International license (CC-BY-4.0).
+
+Source code, cross-platform pre-compiled binaries, C99 reference libraries, and interactive documentation are openly accessible at [https://github.com/saleesh4u/uru](https://github.com/saleesh4u/uru). Digital Object Identifiers (DOIs) and archival snapshots are indexed via Zenodo.
 
 # References
 

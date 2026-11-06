@@ -213,10 +213,19 @@ echo "=== URU GUI v{VERSION} successfully installed! ==="
     # Install binaries into Contents/MacOS/
     macos_bin = app_target / "Contents" / "MacOS"
     macos_bin.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(uru_gui_src, macos_bin / "uru-gui")
-    shutil.copy2(ROOT_DIR / "URU Utility" / "target" / "aarch64-apple-darwin" / "release" / "uru", macos_bin / "uru")
+    macos_gui_src = macos_src / "Contents" / "MacOS" / "uru-gui"
+    if not macos_gui_src.exists():
+        macos_gui_src = uru_gui_src
+    shutil.copy2(macos_gui_src, macos_bin / "uru-gui")
+    
+    macos_cli_arm64 = ROOT_DIR / "URU Utility" / "target" / "aarch64-apple-darwin" / "release" / "uru"
+    if not macos_cli_arm64.exists():
+        macos_cli_arm64 = macos_src / "Contents" / "MacOS" / "uru"
+    if macos_cli_arm64.exists():
+        shutil.copy2(macos_cli_arm64, macos_bin / "uru")
     os.chmod(macos_bin / "uru-gui", 0o755)
-    os.chmod(macos_bin / "uru", 0o755)
+    if (macos_bin / "uru").exists():
+        os.chmod(macos_bin / "uru", 0o755)
 
     # macOS Installer scripts
     (macos_arm64_tree / "install.sh").write_text(f"""#!/usr/bin/env bash
@@ -264,10 +273,19 @@ echo "=== URU GUI successfully uninstalled from /Applications. ==="
 
     macos_bin_x64 = app_target_x64 / "Contents" / "MacOS"
     macos_bin_x64.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(uru_gui_src, macos_bin_x64 / "uru-gui")
-    shutil.copy2(ROOT_DIR / "URU Utility" / "target" / "x86_64-apple-darwin" / "release" / "uru", macos_bin_x64 / "uru")
+    macos_gui_x64 = macos_src / "Contents" / "MacOS" / "uru-gui"
+    if not macos_gui_x64.exists():
+        macos_gui_x64 = uru_gui_src
+    shutil.copy2(macos_gui_x64, macos_bin_x64 / "uru-gui")
+    
+    macos_cli_x64 = ROOT_DIR / "URU Utility" / "target" / "x86_64-apple-darwin" / "release" / "uru"
+    if not macos_cli_x64.exists():
+        macos_cli_x64 = macos_src / "Contents" / "MacOS" / "uru"
+    if macos_cli_x64.exists():
+        shutil.copy2(macos_cli_x64, macos_bin_x64 / "uru")
     os.chmod(macos_bin_x64 / "uru-gui", 0o755)
-    os.chmod(macos_bin_x64 / "uru", 0o755)
+    if (macos_bin_x64 / "uru").exists():
+        os.chmod(macos_bin_x64 / "uru", 0o755)
 
     shutil.copy2(macos_arm64_tree / "install.sh", macos_x64_tree / "install.sh")
     shutil.copy2(macos_arm64_tree / "uninstall.sh", macos_x64_tree / "uninstall.sh")
