@@ -10,20 +10,20 @@ class Uru < Formula
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/saleesh4u/URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-aarch64-apple-darwin.tar.gz"
-      sha256 "69f90e3fded0114a4763204f7bd6f8656722f41f7019e8159220564625de1bd5" # Updated on release
+      sha256 "009f9f1eccd7dcdb7e94ba03f09022186c9c973e3f386dd0b80278b8d4328bc5" # Updated on release
     else
       url "https://github.com/saleesh4u/URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-x86_64-apple-darwin.tar.gz"
-      sha256 "ad94950ca291bdec247087303b7eea62dba20e77ea458b6d0559a04c6652116a" # Updated on release
+      sha256 "bdac4499af17124046e02f7e4e999e7af442604de24e3fc6b84c1f18abbf549b" # Updated on release
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
       url "https://github.com/saleesh4u/URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "d02eb16ff363e9e60017e2f3f68ac76044a1fbdf8baeef03330c96ca975bcbdb"
+      sha256 "65fcd8ed6536945dd9a9727885e67f843e95790fa0086f88087ef4ff37bfbf3a"
     else
       url "https://github.com/saleesh4u/URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "b4e9c34f4c16b1077c40687844221e6681f9c6bc750182c7c435825d8ab1852d"
+      sha256 "f8ea7d96f5526cc823a813e63455f044db4a1b980dcb00c2ff5cddcf5477c773"
     end
   end
 
