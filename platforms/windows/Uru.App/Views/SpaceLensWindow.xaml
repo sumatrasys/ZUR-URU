@@ -132,7 +132,7 @@
         <!-- 4. Footer Actions -->
         <DockPanel Grid.Row="3" LastChildFill="False">
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
-                <Button Content="Highlight Inefficient (>90% Ratio)" Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="12,6" Margin="0,0,8,0" Click="BtnHighlightInefficient_Click" />
+                <Button Content="Highlight Bloat &amp; Inefficient" Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="12,6" Margin="0,0,8,0" Click="BtnHighlightInefficient_Click" />
                 <Button Content="✂ Surgical Trim &amp; Repack..." Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="12,6" Click="BtnSurgicalTrim_Click" ToolTip="Re-encodes container omitting bloated or duplicate uncompressed files" />
             </StackPanel>
 
