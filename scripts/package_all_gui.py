@@ -87,11 +87,18 @@ def assemble_gui_distributions():
 
     # AppImage
     appimage_src = DIST_DIR / f"Uru-v{VERSION}-x86_64.AppImage"
-    if appimage_src.exists():
-        shutil.copy2(appimage_src, linux_tree / f"Uru-v{VERSION}-x86_64.AppImage")
-        shutil.copy2(appimage_src, DIST_GUI_DIR / f"Uru-v{VERSION}-x86_64.AppImage")
-        os.chmod(linux_tree / f"Uru-v{VERSION}-x86_64.AppImage", 0o755)
-        os.chmod(DIST_GUI_DIR / f"Uru-v{VERSION}-x86_64.AppImage", 0o755)
+    if not appimage_src.exists():
+        appimage_script = ROOT_DIR / "platforms/linux/build_appimage.sh"
+        if appimage_script.exists():
+            print("  * Compiling fresh AppImage...")
+            subprocess.run(["bash", str(appimage_script)], check=True)
+    if not appimage_src.exists():
+        raise RuntimeError(f"[-] AppImage not found at {appimage_src}!")
+    
+    shutil.copy2(appimage_src, linux_tree / f"Uru-v{VERSION}-x86_64.AppImage")
+    shutil.copy2(appimage_src, DIST_GUI_DIR / f"Uru-v{VERSION}-x86_64.AppImage")
+    os.chmod(linux_tree / f"Uru-v{VERSION}-x86_64.AppImage", 0o755)
+    os.chmod(DIST_GUI_DIR / f"Uru-v{VERSION}-x86_64.AppImage", 0o755)
 
     # Linux GUI Launcher & Installer
     launcher = linux_tree / "launch_gui.sh"
@@ -147,10 +154,11 @@ echo "=== URU GUI v{VERSION} successfully installed! ==="
 
     # Copy Inno Setup Installer
     setup_win64 = DIST_INSTALLER / f"UruSetup-v{VERSION}-win64.exe"
-    if setup_win64.exists():
-        shutil.copy2(setup_win64, win_tree / "UruSetup.exe")
-        shutil.copy2(setup_win64, DIST_GUI_DIR / f"UruSetup-v{VERSION}-win64.exe")
-        print(f"  + Integrated Windows x86_64 Production Installer ({setup_win64.stat().st_size:,} bytes)")
+    if not setup_win64.exists():
+        raise RuntimeError(f"[-] Required Windows installer missing: {setup_win64}")
+    shutil.copy2(setup_win64, win_tree / "UruSetup.exe")
+    shutil.copy2(setup_win64, DIST_GUI_DIR / f"UruSetup-v{VERSION}-win64.exe")
+    print(f"  + Integrated Windows x86_64 Production Installer ({setup_win64.stat().st_size:,} bytes)")
 
     # Package Windows x86_64 GUI zip
     win_zip = DIST_GUI_DIR / f"Uru-v{VERSION}-windows-x86_64-GUI.zip"
@@ -181,10 +189,11 @@ echo "=== URU GUI v{VERSION} successfully installed! ==="
                 shutil.copytree(item, target)
 
     setup_arm64 = DIST_INSTALLER / f"UruSetup-v{VERSION}-arm64.exe"
-    if setup_arm64.exists():
-        shutil.copy2(setup_arm64, win_arm64_tree / "UruSetup-arm64.exe")
-        shutil.copy2(setup_arm64, DIST_GUI_DIR / f"UruSetup-v{VERSION}-arm64.exe")
-        print(f"  + Integrated Windows ARM64 Production Installer ({setup_arm64.stat().st_size:,} bytes)")
+    if not setup_arm64.exists():
+        raise RuntimeError(f"[-] Required Windows ARM64 installer missing: {setup_arm64}")
+    shutil.copy2(setup_arm64, win_arm64_tree / "UruSetup-arm64.exe")
+    shutil.copy2(setup_arm64, DIST_GUI_DIR / f"UruSetup-v{VERSION}-arm64.exe")
+    print(f"  + Integrated Windows ARM64 Production Installer ({setup_arm64.stat().st_size:,} bytes)")
 
     win_arm64_zip = DIST_GUI_DIR / f"Uru-v{VERSION}-windows-arm64-GUI.zip"
     print(f"  * Packaging {win_arm64_zip.name}...")
@@ -366,6 +375,14 @@ This folder contains the complete desktop GUI releases for URU across all major 
     print(f"  + Generated dist_gui/SHA256SUMS.txt ({len(checksum_lines)} archives)")
     print(f"  + Generated dist_gui/GUI_DISTRIBUTION_MANIFEST.md")
     print(f"  + Generated dist_gui/README.md")
+
+    # Automated Timestamp & Freshness Cross-Check
+    freshness_script = ROOT_DIR / "scripts/verify_distribution_freshness.py"
+    if freshness_script.exists():
+        print("\n[*] Running mandatory timestamp and architecture freshness verification...")
+        res = subprocess.run([sys.executable, str(freshness_script), "60"])
+        if res.returncode != 0:
+            raise RuntimeError("[-] GUI distribution packaging FAILED freshness verification!")
 
 if __name__ == "__main__":
     assemble_gui_distributions()

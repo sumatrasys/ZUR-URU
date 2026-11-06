@@ -20,7 +20,7 @@ class Uru < Formula
   on_linux do
     if Hardware::CPU.arm?
       url "https://github.com/saleesh4u/URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "65fcd8ed6536945dd9a9727885e67f843e95790fa0086f88087ef4ff37bfbf3a"
+      sha256 "f89c80d6197138bc9f79829042cd98d29eec1b438c312d02a7b57bead67310cf"
     else
       url "https://github.com/saleesh4u/URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-x86_64-unknown-linux-musl.tar.gz"
       sha256 "f8ea7d96f5526cc823a813e63455f044db4a1b980dcb00c2ff5cddcf5477c773"

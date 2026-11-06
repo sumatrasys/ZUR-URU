@@ -38,16 +38,36 @@ def sha256_file(filepath: Path) -> str:
 def make_executable(filepath: Path):
     filepath.chmod(filepath.stat().st_mode | 0o755)
 
+def compile_inno_installer(iss_name: str, expected_output: Path):
+    """Compiles Windows Inno Setup 7 installer with zero tolerance for failure."""
+    iscc_paths = [
+        Path("/mnt/c/Program Files/Inno Setup 7/ISCC.exe"),
+        Path("/mnt/c/Program Files (x86)/Inno Setup 7/ISCC.exe"),
+        Path("/mnt/c/Program Files/Inno Setup 6/ISCC.exe"),
+    ]
+    iscc_bin = next((p for p in iscc_paths if p.exists()), None)
+    if not iscc_bin:
+        raise RuntimeError(f"[-] Inno Setup compiler (ISCC.exe) not found! Cannot build {expected_output.name}")
+    
+    iss_file = REPO_ROOT / "platforms/windows/installer" / iss_name
+    win_iss_path = f"\\\\wsl$\\Debian{iss_file.resolve().as_posix()}"
+    print(f"    [*] Compiling {iss_name} using Inno Setup 7 ({iscc_bin.name})...")
+    res = subprocess.run([str(iscc_bin), win_iss_path], cwd="/mnt/c", stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"[-] ISCC compilation failed for {iss_name}:\n{res.stderr or res.stdout}")
+    if not expected_output.exists():
+        raise RuntimeError(f"[-] ISCC succeeded but expected file was not created: {expected_output}")
+    print(f"    [✓] Inno Setup installer freshly compiled: {expected_output.name} ({expected_output.stat().st_size // (1024*1024)} MB)")
+
 def build_windows_x86_64():
     print("[*] 1/7: Packaging Windows 11 x86-64 distribution...")
-    # 1. Copy Installer
     installer_src = REPO_ROOT / f"dist_installer/UruSetup-v{VERSION}-win64.exe"
     installer_dest = DIST_DIR / f"UruSetup-v{VERSION}-win64.exe"
-    if installer_src.exists():
-        shutil.copy2(installer_src, installer_dest)
-        print(f"    [✓] Inno Setup installer staged: {installer_dest.name} ({installer_dest.stat().st_size // (1024*1024)} MB)")
-    else:
-        print(f"    [!] Warning: installer {installer_src} not found")
+    
+    # 1. Compile or update Installer
+    compile_inno_installer("uru_setup.iss", installer_src)
+    shutil.copy2(installer_src, installer_dest)
+    print(f"    [✓] Inno Setup installer staged: {installer_dest.name} ({installer_dest.stat().st_size // (1024*1024)} MB)")
 
     # 2. Portable Zip
     zip_path = DIST_DIR / f"uru-v{VERSION}-windows-x86_64.zip"
@@ -86,11 +106,10 @@ def build_windows_arm64():
     print("[*] 2/7: Packaging Windows 11 ARM64 distribution (100% Native ARM64 GUI & Shell Extensions)...")
     installer_src = REPO_ROOT / f"dist_installer/UruSetup-v{VERSION}-arm64.exe"
     installer_dest = DIST_DIR / f"UruSetup-v{VERSION}-arm64.exe"
-    if installer_src.exists():
-        shutil.copy2(installer_src, installer_dest)
-        print(f"    [✓] Inno Setup ARM64 installer staged: {installer_dest.name} ({installer_dest.stat().st_size // (1024*1024)} MB)")
-    else:
-        print(f"    [!] Warning: ARM64 installer {installer_src} not found")
+
+    compile_inno_installer("uru_setup_arm64.iss", installer_src)
+    shutil.copy2(installer_src, installer_dest)
+    print(f"    [✓] Inno Setup ARM64 installer staged: {installer_dest.name} ({installer_dest.stat().st_size // (1024*1024)} MB)")
 
     zip_path = DIST_DIR / f"uru-v{VERSION}-windows-arm64.zip"
     arm_dir = REPO_ROOT / "release_windows_arm64"
@@ -307,12 +326,12 @@ def build_linux_debian():
 def build_linux_appimage():
     print(f"[*] 5b/7: Packaging Standalone Linux AppImage (Uru-v{VERSION}-x86_64.AppImage)...")
     appimage_dest = DIST_DIR / f"Uru-v{VERSION}-x86_64.AppImage"
-    if appimage_dest.exists() and appimage_dest.stat().st_size > 10_000_000:
-        print(f"    [✓] Reusing verified AppImage ({appimage_dest.stat().st_size // (1024*1024)} MB)")
-        return
     appimage_script = REPO_ROOT / "platforms/linux/build_appimage.sh"
     if appimage_script.exists():
         subprocess.run(["bash", str(appimage_script)], check=True)
+    if not appimage_dest.exists():
+        raise RuntimeError(f"[-] AppImage build failed: {appimage_dest} does not exist!")
+    print(f"    [✓] Fresh AppImage compiled and verified: {appimage_dest.name} ({appimage_dest.stat().st_size // (1024*1024)} MB)")
 
 def build_linux_arch():
     print("[*] 6/7: Packaging Linux Arch based distribution (.pkg.tar.zst & PKGBUILD)...")
@@ -754,6 +773,14 @@ def main():
         size_str = f"{p.stat().st_size / (1024*1024):.1f} MB" if p.stat().st_size >= 1024*1024 else f"{p.stat().st_size / 1024:.1f} KB"
         print(f"  - {p.name:<40} {size_str:>10}")
     print("======================================================================")
+
+    # Automated Timestamp & Freshness Cross-Check
+    freshness_script = REPO_ROOT / "scripts/verify_distribution_freshness.py"
+    if freshness_script.exists():
+        print("\n[*] Running mandatory timestamp and architecture freshness verification...")
+        res = subprocess.run([sys.executable, str(freshness_script), "60"])
+        if res.returncode != 0:
+            raise RuntimeError("[-] Distribution packaging FAILED freshness verification!")
 
 if __name__ == "__main__":
     main()
