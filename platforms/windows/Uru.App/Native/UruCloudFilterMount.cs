@@ -28,7 +28,7 @@ namespace UruApp.Native
         private readonly string m_archivePath;
         private readonly string m_mountFolder;
         private readonly string? m_driveLetter;
-        private readonly long m_connectionKey;
+        private long m_connectionKey;
         private readonly GCHandle m_callbackTableHandle;
         private readonly CF_CALLBACK m_fetchDataDelegate;
         private readonly CF_CALLBACK m_cancelFetchDelegate;
@@ -83,7 +83,7 @@ namespace UruApp.Native
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         private struct CF_REGISTRATION
         {
-            public ushort StructSize;
+            public uint StructSize;
             public string ProviderName;
             public string ProviderVersion;
             public IntPtr SyncRootIdentity;
@@ -108,40 +108,23 @@ namespace UruApp.Native
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        private struct CF_INSYNC_POLICY
-        {
-            public uint Policy;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct CF_HARDLINK_POLICY
-        {
-            public uint Policy;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct CF_PLACEHOLDER_MANAGEMENT_POLICY
-        {
-            public uint Policy;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
         private struct CF_SYNC_POLICIES
         {
-            public ushort StructSize;
+            public uint StructSize;
             public CF_HYDRATION_POLICY Hydration;
             public CF_POPULATION_POLICY Population;
-            public CF_INSYNC_POLICY InSync;
-            public CF_HARDLINK_POLICY HardLink;
-            public CF_PLACEHOLDER_MANAGEMENT_POLICY PlaceholderManagement;
+            public uint InSync;
+            public uint HardLink;
+            public uint PlaceholderManagement;
         }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         private struct CF_PLACEHOLDER_CREATE_INFO
         {
-            public string FileIdentity;
-            public uint FileIdentityLength;
+            public string RelativeFileName;
             public CF_FS_METADATA FsMetadata;
+            public IntPtr FileIdentity;
+            public uint FileIdentityLength;
             public uint Flags;
             public int Result;
             public long CreateUsn;
@@ -380,7 +363,7 @@ namespace UruApp.Native
         {
             var reg = new CF_REGISTRATION
             {
-                StructSize = (ushort)Marshal.SizeOf<CF_REGISTRATION>(),
+                StructSize = (uint)Marshal.SizeOf<CF_REGISTRATION>(),
                 ProviderName = "URU Universal Archiving Utility",
                 ProviderVersion = "0.4.0",
                 SyncRootIdentity = IntPtr.Zero,
@@ -392,12 +375,12 @@ namespace UruApp.Native
 
             var policies = new CF_SYNC_POLICIES
             {
-                StructSize = (ushort)Marshal.SizeOf<CF_SYNC_POLICIES>(),
+                StructSize = (uint)Marshal.SizeOf<CF_SYNC_POLICIES>(),
                 Hydration = new CF_HYDRATION_POLICY { Primary = 0 /* FULL */, Modifier = 0 },
-                Population = new CF_POPULATION_POLICY { Primary = 1 /* ALWAYS_FULL */, Modifier = 0 },
-                InSync = new CF_INSYNC_POLICY { Policy = 0 },
-                HardLink = new CF_HARDLINK_POLICY { Policy = 0 },
-                PlaceholderManagement = new CF_PLACEHOLDER_MANAGEMENT_POLICY { Policy = 0 }
+                Population = new CF_POPULATION_POLICY { Primary = 0 /* FULL */, Modifier = 0 },
+                InSync = 0,
+                HardLink = 0,
+                PlaceholderManagement = 0
             };
 
             int hr = CfRegisterSyncRoot(
@@ -406,10 +389,22 @@ namespace UruApp.Native
                 policies,
                 CF_REGISTER_FLAG_MARK_IN_SYNC_ON_ROOT);
 
-            // If already registered or registered with different options, continue
+            // If already registered or registered with different options, unregister first and retry
             if (hr != 0 && (uint)hr != 0x8007018B) // ERROR_ALREADY_EXISTS / SYNC_ROOT_ALREADY_REGISTERED
             {
-                Debug.WriteLine($"CfRegisterSyncRoot returned HRESULT: 0x{hr:X8}");
+                CfUnregisterSyncRoot(m_mountFolder);
+                hr = CfRegisterSyncRoot(
+                    m_mountFolder,
+                    reg,
+                    policies,
+                    CF_REGISTER_FLAG_MARK_IN_SYNC_ON_ROOT);
+            }
+
+            if (hr != 0 && (uint)hr != 0x8007018B)
+            {
+                throw new InvalidOperationException(
+                    $"Failed to register Cloud Filter Sync Root for '{m_mountFolder}' (HRESULT: 0x{hr:X8}). " +
+                    "Ensure target folder is on an NTFS/ReFS volume with Windows Cloud Files support.");
             }
 
             int connHr = CfConnectSyncRoot(
@@ -426,22 +421,13 @@ namespace UruApp.Native
                     "Ensure target folder is on an NTFS volume with Windows Cloud Files support.");
             }
 
-            UnsafeSetConnectionKey(connectionKey);
-        }
-
-        private void UnsafeSetConnectionKey(long key)
-        {
-            typeof(UruCloudFilterMount)
-                .GetField("m_connectionKey", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
-                .SetValue(this, key);
+            m_connectionKey = connectionKey;
         }
 
         private void CreatePlaceholderTree()
         {
-            var fileList = new List<CF_PLACEHOLDER_CREATE_INFO>();
-
-            // First ensure subdirectories exist
-            var createdDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // Group files by parent directory so CfCreatePlaceholders can be called per directory
+            var dirs = new Dictionary<string, List<ArchiveEntryMeta>>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var kvp in m_entries)
             {
@@ -452,41 +438,75 @@ namespace UruApp.Native
                 if (meta.IsDir)
                 {
                     Directory.CreateDirectory(fullPath);
-                    createdDirs.Add(meta.RelativePath);
                 }
                 else
                 {
-                    string? dir = Path.GetDirectoryName(fullPath);
-                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                    string dirPath = Path.GetDirectoryName(fullPath) ?? m_mountFolder;
+                    if (!Directory.Exists(dirPath))
                     {
-                        Directory.CreateDirectory(dir);
+                        Directory.CreateDirectory(dirPath);
                     }
 
-                    fileList.Add(new CF_PLACEHOLDER_CREATE_INFO
+                    if (!dirs.TryGetValue(dirPath, out var list))
                     {
-                        FileIdentity = meta.RelativePath,
-                        FileIdentityLength = (uint)(Encoding.Unicode.GetByteCount(meta.RelativePath)),
-                        Flags = 0,
-                        FsMetadata = new CF_FS_METADATA
-                        {
-                            BasicInfo_FileAttributes = 0x00000080 /* FILE_ATTRIBUTE_NORMAL */,
-                            FileSize = meta.Size,
-                            BasicInfo_CreationTime = meta.LastModified.ToFileTimeUtc(),
-                            BasicInfo_LastWriteTime = meta.LastModified.ToFileTimeUtc(),
-                            BasicInfo_LastAccessTime = meta.LastModified.ToFileTimeUtc(),
-                            BasicInfo_ChangeTime = meta.LastModified.ToFileTimeUtc()
-                        }
-                    });
+                        list = new List<ArchiveEntryMeta>();
+                        dirs[dirPath] = list;
+                    }
+                    list.Add(meta);
                 }
             }
 
-            if (fileList.Count > 0)
+            var allocatedHandles = new List<IntPtr>();
+            try
             {
-                var arr = fileList.ToArray();
-                int hr = CfCreatePlaceholders(m_mountFolder, arr, (uint)arr.Length, CF_CREATE_FLAG_NONE, out uint processed);
-                if (hr != 0)
+                foreach (var kvp in dirs)
                 {
-                    Debug.WriteLine($"CfCreatePlaceholders warning: HRESULT 0x{hr:X8}, processed {processed}/{arr.Length}");
+                    string dirPath = kvp.Key;
+                    var entriesInDir = kvp.Value;
+
+                    var fileList = new List<CF_PLACEHOLDER_CREATE_INFO>(entriesInDir.Count);
+                    foreach (var meta in entriesInDir)
+                    {
+                        string fileName = Path.GetFileName(meta.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+                        byte[] idBytes = Encoding.Unicode.GetBytes(meta.RelativePath);
+                        IntPtr idPtr = Marshal.AllocHGlobal(idBytes.Length);
+                        Marshal.Copy(idBytes, 0, idPtr, idBytes.Length);
+                        allocatedHandles.Add(idPtr);
+
+                        fileList.Add(new CF_PLACEHOLDER_CREATE_INFO
+                        {
+                            RelativeFileName = fileName,
+                            FsMetadata = new CF_FS_METADATA
+                            {
+                                BasicInfo_FileAttributes = 0x00000080 /* FILE_ATTRIBUTE_NORMAL */,
+                                FileSize = meta.Size,
+                                BasicInfo_CreationTime = meta.LastModified.ToFileTimeUtc(),
+                                BasicInfo_LastWriteTime = meta.LastModified.ToFileTimeUtc(),
+                                BasicInfo_LastAccessTime = meta.LastModified.ToFileTimeUtc(),
+                                BasicInfo_ChangeTime = meta.LastModified.ToFileTimeUtc()
+                            },
+                            FileIdentity = idPtr,
+                            FileIdentityLength = (uint)idBytes.Length,
+                            Flags = 0
+                        });
+                    }
+
+                    if (fileList.Count > 0)
+                    {
+                        var arr = fileList.ToArray();
+                        int hr = CfCreatePlaceholders(dirPath, arr, (uint)arr.Length, CF_CREATE_FLAG_NONE, out uint processed);
+                        if (hr != 0)
+                        {
+                            Debug.WriteLine($"CfCreatePlaceholders warning in '{dirPath}': HRESULT 0x{hr:X8}, processed {processed}/{arr.Length}");
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                foreach (var ptr in allocatedHandles)
+                {
+                    try { Marshal.FreeHGlobal(ptr); } catch { }
                 }
             }
         }
