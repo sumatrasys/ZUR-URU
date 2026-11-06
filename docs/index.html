@@ -3,91 +3,169 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>URU — Universal aRchiving Utility & Next-Gen ZUR Container Engine</title>
-  <meta name="description" content="Hardware-Saturating Multi-Engine Compression, FastCDC Deduplication, Post-Quantum Cryptography, and Autonomous Bit-Rot Healing for Linux, Windows, and macOS.">
+  
+  <!-- Primary SEO Meta Tags -->
+  <title>ZUR-URU — Universal Systems Archiving, ZUR Container & Next-Gen Storage Paradigm</title>
+  <meta name="title" content="ZUR-URU — Universal Systems Archiving, ZUR Container & Next-Gen Storage Paradigm">
+  <meta name="description" content="Hardware-saturating systems archiver (URU), content-defined deduplicated container (ZUR), and canonical 20.1 GB empirical benchmark corpus (DungBeetle26). Features FastCDC, WAF=1.0 flash endurance, post-quantum ML-KEM-1024, and driverless Windows/Linux virtual filesystem mounting.">
+  <meta name="keywords" content="ZUR-URU, URU, ZUR, DungBeetle26, archiver, data compression, deduplication, FastCDC, Reed-Solomon, post-quantum cryptography, ML-KEM, Cloud Files API, FUSE, ProjFS, 7-Zip alternative, WinRAR alternative, Rust, C99">
+  <meta name="author" content="Saleesh">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://zur-uru.com/">
+
+  <!-- Open Graph / Facebook -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://zur-uru.com/">
+  <meta property="og:title" content="ZUR-URU — Universal Systems Archiving & Next-Gen Storage Paradigm">
+  <meta property="og:description" content="Next-generation systems archiver: FastCDC chunking, 10.2x compression, WAF=1.0 flash preservation, post-quantum lattice security, and driverless virtual filesystem mounting.">
+  <meta property="og:image" content="https://zur-uru.com/logo.png">
+
+  <!-- Twitter -->
+  <meta property="twitter:card" content="summary_large_image">
+  <meta property="twitter:url" content="https://zur-uru.com/">
+  <meta property="twitter:title" content="ZUR-URU — The Universal Archiving & Storage Paradigm">
+  <meta property="twitter:description" content="Universal high-throughput NVMe archiving, content-addressed .zur containers, and the 20.1 GB DungBeetle26 empirical corpus.">
+  <meta property="twitter:image" content="https://zur-uru.com/logo.png">
+
+  <!-- Favicon & Fonts -->
+  <link rel="icon" type="image/png" href="logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- Schema.org JSON-LD Structured Data for High-Ranking SEO -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "URU Archiving Utility (ZUR-URU)",
+        "operatingSystem": "Windows 11, Windows 10, Linux (Debian, Ubuntu, Fedora, Arch), macOS",
+        "applicationCategory": "SystemApplication",
+        "applicationSubCategory": "File Compression & Storage Virtualization",
+        "downloadUrl": "https://github.com/saleesh4u/uru/releases",
+        "softwareVersion": "v0.4.0-beta.1",
+        "author": {
+          "@type": "Person",
+          "name": "Saleesh",
+          "identifier": "0009-0009-5026-0306",
+          "url": "https://github.com/saleesh4u"
+        },
+        "license": "https://github.com/saleesh4u/uru/blob/main/LICENSE-APACHE",
+        "description": "High-throughput systems archiver combining FastCDC deduplication, post-quantum ML-KEM encryption, Cauchy Reed-Solomon self-healing, and driverless virtual filesystem mounting."
+      },
+      {
+        "@type": "Dataset",
+        "name": "DungBeetle26 Benchmark Corpus",
+        "description": "20.1 GB canonical non-synthetic empirical benchmark dataset spanning 10 modern compute stress categories.",
+        "version": "0.2.0",
+        "distribution": [
+          {
+            "@type": "DataDownload",
+            "encodingFormat": "application/zip",
+            "contentUrl": "https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/dungbeetle26_tier1_basic_v1.0.zip",
+            "name": "DungBeetle26 Tier 1 Basic"
+          },
+          {
+            "@type": "DataDownload",
+            "encodingFormat": "application/zip",
+            "contentUrl": "https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/dungbeetle26_tier2_standard_v1.0.zip",
+            "name": "DungBeetle26 Tier 2 Standard"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
   <style>
     :root {
-      --bg: #0b0c10;
-      --bg-card: rgba(18, 20, 29, 0.75);
-      --bg-card-hover: rgba(26, 29, 42, 0.9);
+      --bg: #090b10;
+      --bg-surface: #0f131c;
+      --bg-card: rgba(18, 24, 38, 0.7);
+      --bg-card-hover: rgba(26, 34, 52, 0.85);
       --border: rgba(255, 255, 255, 0.08);
-      --border-accent: rgba(245, 158, 11, 0.35);
-      --accent: #f59e0b;
-      --accent-glow: rgba(245, 158, 11, 0.25);
-      --emerald: #10b981;
-      --sky: #38bdf8;
-      --purple: #c084fc;
+      --border-accent: rgba(14, 165, 233, 0.35);
+      
+      --accent: #0ea5e9;        /* Sky Blue */
+      --accent-glow: rgba(14, 165, 233, 0.25);
+      --gold: #f59e0b;          /* Obsidian Gold */
+      --emerald: #10b981;       /* Flash Emerald */
+      --purple: #a855f7;       /* Quantum Purple */
       --rose: #f43f5e;
+      
       --text: #f8fafc;
       --text-muted: #94a3b8;
       --font-main: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
-      --font-mono: 'JetBrains Mono', monospace;
+      --font-mono: 'Fira Code', monospace;
     }
 
     [data-theme="emerald"] {
-      --bg: #06110e;
-      --bg-card: rgba(12, 28, 24, 0.75);
+      --bg: #050d0a;
+      --bg-surface: #0a1813;
+      --bg-card: rgba(14, 30, 24, 0.7);
       --accent: #10b981;
       --accent-glow: rgba(16, 185, 129, 0.25);
       --border-accent: rgba(16, 185, 129, 0.35);
     }
 
-    [data-theme="purple"] {
-      --bg: #0e0818;
-      --bg-card: rgba(24, 15, 38, 0.75);
-      --accent: #c084fc;
-      --accent-glow: rgba(192, 132, 252, 0.25);
-      --border-accent: rgba(192, 132, 252, 0.35);
+    [data-theme="gold"] {
+      --bg: #0d0c08;
+      --bg-surface: #18150c;
+      --bg-card: rgba(30, 26, 14, 0.7);
+      --accent: #f59e0b;
+      --accent-glow: rgba(245, 158, 11, 0.25);
+      --border-accent: rgba(245, 158, 11, 0.35);
     }
 
-    [data-theme="silver"] {
-      --bg: #0f172a;
-      --bg-card: rgba(30, 41, 59, 0.75);
-      --accent: #38bdf8;
-      --accent-glow: rgba(56, 189, 248, 0.25);
-      --border-accent: rgba(56, 189, 248, 0.35);
+    [data-theme="purple"] {
+      --bg: #0a0612;
+      --bg-surface: #140c24;
+      --bg-card: rgba(26, 16, 46, 0.7);
+      --accent: #a855f7;
+      --accent-glow: rgba(168, 85, 247, 0.25);
+      --border-accent: rgba(168, 85, 247, 0.35);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
     body {
       background: var(--bg);
       color: var(--text);
       font-family: var(--font-main);
       line-height: 1.6;
       overflow-x: hidden;
-      transition: background 0.4s ease;
+      transition: background 0.3s ease;
     }
 
-    /* Ambient dynamic canvas */
-    #hero-canvas {
+    #bg-canvas {
       position: fixed;
       top: 0; left: 0; width: 100%; height: 100%;
       pointer-events: none;
       z-index: 0;
-      opacity: 0.4;
+      opacity: 0.35;
     }
 
     .container {
       width: 100%;
-      max-width: 1240px;
+      max-width: 1260px;
       margin: 0 auto;
       padding: 0 24px;
       position: relative;
       z-index: 1;
     }
 
-    /* Navigation */
+    /* HEADER & NAV */
     header {
       position: sticky;
       top: 0;
       backdrop-filter: blur(20px);
-      background: rgba(11, 12, 16, 0.8);
+      -webkit-backdrop-filter: blur(20px);
+      background: rgba(9, 11, 16, 0.85);
       border-bottom: 1px solid var(--border);
-      z-index: 100;
-      padding: 16px 0;
+      z-index: 1000;
+      padding: 14px 0;
     }
     .nav-inner {
       display: flex;
@@ -99,41 +177,57 @@
       align-items: center;
       gap: 12px;
       text-decoration: none;
-      color: var(--text);
+      color: inherit;
     }
-    .brand-icon {
-      width: 38px;
-      height: 38px;
-      background: var(--accent);
-      color: #000;
-      font-weight: 900;
-      font-size: 20px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    .brand img {
+      width: 34px;
+      height: 34px;
       border-radius: 8px;
-      box-shadow: 0 0 20px var(--accent-glow);
     }
     .brand-title {
       font-size: 20px;
       font-weight: 800;
       letter-spacing: -0.5px;
+      color: var(--text);
     }
-    .brand-title span { color: var(--accent); }
-    .nav-links {
+    .brand-title span {
+      color: var(--accent);
+    }
+    .brand-pill {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: rgba(14, 165, 233, 0.15);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      padding: 2px 7px;
+      border-radius: 12px;
+      letter-spacing: 0.5px;
+    }
+
+    nav {
       display: flex;
       align-items: center;
-      gap: 24px;
-      list-style: none;
+      gap: 28px;
     }
-    .nav-links a {
+    nav a {
       color: var(--text-muted);
       text-decoration: none;
-      font-weight: 600;
       font-size: 14px;
-      transition: color 0.2s;
+      font-weight: 600;
+      transition: color 0.2s ease;
     }
-    .nav-links a:hover { color: var(--text); }
+    nav a:hover {
+      color: var(--text);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* THEME SWITCHER */
     .theme-picker {
       display: flex;
       background: rgba(255, 255, 255, 0.05);
@@ -142,39 +236,86 @@
       padding: 3px;
       gap: 4px;
     }
-    .theme-btn {
-      width: 20px;
-      height: 20px;
+    .theme-dot {
+      width: 14px;
+      height: 14px;
       border-radius: 50%;
-      border: none;
       cursor: pointer;
-      transition: transform 0.2s;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      transition: transform 0.2s ease;
     }
-    .theme-btn:hover { transform: scale(1.15); }
-    .theme-btn.gold { background: #f59e0b; }
-    .theme-btn.emerald { background: #10b981; }
-    .theme-btn.purple { background: #c084fc; }
-    .theme-btn.silver { background: #38bdf8; }
+    .theme-dot:hover {
+      transform: scale(1.25);
+    }
+    .dot-sky { background: #0ea5e9; }
+    .dot-emerald { background: #10b981; }
+    .dot-gold { background: #f59e0b; }
+    .dot-purple { background: #a855f7; }
 
-    /* Hero Section */
+    /* BUTTONS */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      text-decoration: none;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      cursor: pointer;
+      border: none;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #000;
+      box-shadow: 0 4px 20px var(--accent-glow);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 28px var(--accent-glow);
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.25);
+      transform: translateY(-2px);
+    }
+    .btn-sponsor {
+      background: rgba(244, 63, 94, 0.12);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      color: #fda4af;
+    }
+    .btn-sponsor:hover {
+      background: rgba(244, 63, 94, 0.25);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 20px rgba(244, 63, 94, 0.3);
+    }
+
+    /* HERO SECTION */
     .hero {
       padding: 90px 0 60px;
       text-align: center;
     }
-    .badge-pill {
+    .hero-badge {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: rgba(245, 158, 11, 0.1);
-      border: 1px solid var(--border-accent);
-      color: var(--accent);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
       padding: 6px 16px;
       border-radius: 30px;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 600;
+      color: var(--text-muted);
       margin-bottom: 24px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+    }
+    .hero-badge strong {
+      color: var(--accent);
     }
     .hero h1 {
       font-size: 58px;
@@ -183,61 +324,29 @@
       letter-spacing: -1.5px;
       margin-bottom: 20px;
     }
-    .hero h1 span.gradient {
-      background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+    .hero h1 .gradient {
+      background: linear-gradient(135deg, var(--text) 30%, var(--accent) 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
-    .hero-subtitle {
+    .hero-sub {
       font-size: 19px;
       color: var(--text-muted);
-      max-width: 800px;
+      max-width: 820px;
       margin: 0 auto 36px;
-      font-weight: 400;
+      line-height: 1.6;
     }
-    .hero-actions {
+    .hero-cta {
       display: flex;
       justify-content: center;
-      align-items: center;
       gap: 16px;
       flex-wrap: wrap;
-      margin-bottom: 48px;
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      padding: 14px 28px;
-      border-radius: 10px;
-      font-weight: 700;
-      font-size: 15px;
-      text-decoration: none;
-      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-      cursor: pointer;
-    }
-    .btn-primary {
-      background: var(--accent);
-      color: #000;
-      box-shadow: 0 4px 25px var(--accent-glow);
-    }
-    .btn-primary:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 35px var(--accent-glow);
-    }
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border);
-      color: var(--text);
-    }
-    .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: rgba(255, 255, 255, 0.2);
-      transform: translateY(-2px);
+      margin-bottom: 50px;
     }
 
-    /* Live OS Download Card */
-    .os-detected-card {
-      max-width: 680px;
+    /* SMART OS DETECTION CARD */
+    .smart-card {
+      max-width: 720px;
       margin: 0 auto 70px;
       background: var(--bg-card);
       backdrop-filter: blur(16px);
@@ -248,59 +357,143 @@
       justify-content: space-between;
       align-items: center;
       gap: 20px;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
-    }
-    .os-info {
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
       text-align: left;
     }
-    .os-title {
-      font-size: 13px;
-      text-transform: uppercase;
+    .smart-info h4 {
+      font-size: 12px;
       font-weight: 700;
+      text-transform: uppercase;
       color: var(--accent);
       letter-spacing: 0.5px;
+      margin-bottom: 4px;
     }
-    .os-name {
+    .smart-info .os-name {
       font-size: 20px;
       font-weight: 800;
-      margin: 4px 0;
     }
-    .os-meta {
+    .smart-info .os-meta {
       font-size: 12px;
       color: var(--text-muted);
       font-family: var(--font-mono);
+      margin-top: 2px;
     }
 
-    /* Interactive Terminal Simulator */
-    .terminal-section {
-      margin-bottom: 90px;
+    /* TRIAD PILLARS SECTION */
+    .triad-section {
+      padding: 70px 0;
     }
-    .terminal-window {
-      background: #0d0f14;
+    .section-head {
+      text-align: center;
+      margin-bottom: 50px;
+    }
+    .section-head h2 {
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 10px;
+    }
+    .section-head p {
+      font-size: 16px;
+      color: var(--text-muted);
+      max-width: 650px;
+      margin: 0 auto;
+    }
+
+    .triad-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      margin-bottom: 40px;
+    }
+    .triad-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px 28px;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .triad-card:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-accent);
+      transform: translateY(-4px);
+    }
+    .triad-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 20px;
+      margin-bottom: 16px;
+    }
+    .badge-uru { background: rgba(14, 165, 233, 0.15); color: #38bdf8; border: 1px solid rgba(14, 165, 233, 0.3); }
+    .badge-zur { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+    .badge-db26 { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+
+    .triad-card h3 {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+    .triad-card p {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.6;
+      margin-bottom: 20px;
+    }
+    .triad-specs {
+      list-style: none;
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+    .triad-specs li {
+      font-size: 13px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .triad-specs li::before {
+      content: "•";
+      color: var(--accent);
+      font-weight: bold;
+    }
+
+    /* INTERACTIVE TERMINAL SIMULATOR */
+    .terminal-wrap {
+      margin: 60px 0 80px;
+    }
+    .terminal-box {
+      background: #090c12;
       border: 1px solid var(--border);
       border-radius: 14px;
       overflow: hidden;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8);
     }
-    .terminal-topbar {
-      background: #141720;
+    .term-bar {
+      background: #111622;
       padding: 12px 18px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       border-bottom: 1px solid var(--border);
     }
-    .terminal-dots {
+    .term-dots {
       display: flex;
-      gap: 8px;
+      gap: 7px;
     }
-    .terminal-dot {
-      width: 12px; height: 12px; border-radius: 50%;
+    .term-dot {
+      width: 11px; height: 11px; border-radius: 50%;
     }
-    .dot-red { background: #ef4444; }
-    .dot-yellow { background: #f59e0b; }
-    .dot-green { background: #10b981; }
-    .terminal-tabs {
+    .t-red { background: #ef4444; }
+    .t-yellow { background: #f59e0b; }
+    .t-green { background: #10b981; }
+
+    .term-tabs {
       display: flex;
       gap: 6px;
     }
@@ -308,481 +501,998 @@
       background: transparent;
       border: 1px solid transparent;
       color: var(--text-muted);
-      padding: 6px 14px;
+      padding: 5px 12px;
       border-radius: 6px;
-      font-family: var(--font-mono);
       font-size: 12px;
+      font-family: var(--font-mono);
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.2s;
+      transition: all 0.2s ease;
+    }
+    .term-tab:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
     }
     .term-tab.active {
-      background: rgba(255, 255, 255, 0.08);
       color: var(--accent);
-      border-color: var(--border-accent);
+      background: rgba(14, 165, 233, 0.12);
+      border-color: rgba(14, 165, 233, 0.3);
     }
-    .terminal-body {
+
+    .term-body {
       padding: 24px;
       font-family: var(--font-mono);
       font-size: 13px;
       line-height: 1.6;
-      color: #cbd5e1;
       min-height: 280px;
-      white-space: pre-wrap;
+      color: #e2e8f0;
     }
-    .prompt { color: var(--emerald); font-weight: 700; }
-    .cmd { color: #f8fafc; font-weight: 700; }
-    .highlight-gold { color: var(--accent); }
-    .highlight-sky { color: var(--sky); }
-    .highlight-emerald { color: var(--emerald); }
-
-    /* Features Grid */
-    .section-title {
-      text-align: center;
-      font-size: 38px;
-      font-weight: 800;
-      letter-spacing: -1px;
-      margin-bottom: 14px;
-    }
-    .section-subtitle {
-      text-align: center;
-      color: var(--text-muted);
-      max-width: 600px;
-      margin: 0 auto 50px;
-      font-size: 16px;
-    }
-    .features-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-      gap: 24px;
-      margin-bottom: 90px;
-    }
-    .feature-card {
-      background: var(--bg-card);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 30px;
-      transition: all 0.3s;
-    }
-    .feature-card:hover {
-      border-color: var(--border-accent);
-      transform: translateY(-4px);
-      box-shadow: 0 12px 30px var(--accent-glow);
-    }
-    .feature-icon {
-      font-size: 28px;
-      margin-bottom: 16px;
-      display: inline-block;
-    }
-    .feature-card h3 {
-      font-size: 19px;
+    .term-prompt {
+      color: var(--accent);
       font-weight: 700;
-      margin-bottom: 10px;
     }
-    .feature-card p {
-      color: var(--text-muted);
-      font-size: 14px;
-      line-height: 1.6;
+    .term-cmd {
+      color: #fff;
+      font-weight: 700;
     }
+    .term-emerald { color: #34d399; }
+    .term-gold { color: #fbbf24; }
+    .term-sky { color: #38bdf8; }
+    .term-purple { color: #c084fc; }
 
-    /* All Downloads Matrix */
-    .downloads-section {
-      margin-bottom: 90px;
+    /* INTERACTIVE BENCHMARK COMPARATOR */
+    .bench-section {
+      padding: 60px 0;
     }
-    .downloads-table-wrap {
+    .bench-card {
       background: var(--bg-card);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      overflow: hidden;
-      backdrop-filter: blur(16px);
+      border-radius: 16px;
+      padding: 32px;
+      margin-top: 30px;
     }
-    table.downloads-table {
-      width: 100%;
-      border-collapse: collapse;
-      text-align: left;
+    .bench-controls {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 30px;
     }
-    table.downloads-table th {
-      background: rgba(255, 255, 255, 0.03);
-      padding: 16px 20px;
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--text-muted);
-      border-bottom: 1px solid var(--border);
-    }
-    table.downloads-table td {
-      padding: 16px 20px;
-      border-bottom: 1px solid var(--border);
-      font-size: 14px;
-    }
-    table.downloads-table tr:last-child td { border-bottom: none; }
-    table.downloads-table tr:hover td { background: rgba(255, 255, 255, 0.02); }
-    .table-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(255, 255, 255, 0.08);
+    .bench-btn {
+      background: rgba(255, 255, 255, 0.05);
       border: 1px solid var(--border);
-      color: var(--text);
-      padding: 7px 14px;
-      border-radius: 6px;
-      text-decoration: none;
+      color: var(--text-muted);
+      padding: 8px 18px;
+      border-radius: 20px;
+      font-size: 13px;
       font-weight: 700;
-      font-size: 12px;
-      transition: all 0.2s;
+      cursor: pointer;
+      transition: all 0.2s ease;
     }
-    .table-btn:hover {
+    .bench-btn.active {
       background: var(--accent);
       color: #000;
       border-color: var(--accent);
-      transform: translateY(-1px);
     }
-    .copy-hash-btn {
-      background: transparent;
-      border: none;
-      color: var(--text-muted);
-      cursor: pointer;
-      font-size: 11px;
-      margin-left: 8px;
-    }
-    .copy-hash-btn:hover { color: var(--accent); }
 
-    /* Footer */
+    .bench-table-wrap {
+      overflow-x: auto;
+    }
+    .bench-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      text-align: left;
+    }
+    .bench-table th {
+      background: rgba(255, 255, 255, 0.04);
+      padding: 12px 16px;
+      color: var(--text-muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border);
+    }
+    .bench-table td {
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    }
+    .bench-table tr.highlight-row {
+      background: rgba(14, 165, 233, 0.08);
+      font-weight: 700;
+    }
+    .bench-table tr.highlight-row td {
+      color: #fff;
+    }
+    .badge-star {
+      background: rgba(16, 185, 129, 0.15);
+      color: #10b981;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      margin-left: 6px;
+    }
+
+    /* DOWNLOAD MATRIX */
+    .dl-section {
+      padding: 70px 0;
+    }
+    .dl-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      margin-top: 30px;
+    }
+    .dl-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: all 0.2s ease;
+    }
+    .dl-card:hover {
+      border-color: var(--border-accent);
+      background: var(--bg-card-hover);
+      transform: translateY(-2px);
+    }
+    .dl-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 14px;
+    }
+    .dl-head h4 {
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .dl-head .dl-icon {
+      font-size: 22px;
+    }
+    .dl-body {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+    .dl-body code {
+      font-family: var(--font-mono);
+      color: var(--accent);
+      background: rgba(255, 255, 255, 0.04);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11.5px;
+    }
+    .dl-action {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+    .dl-size {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    /* SPONSORS & DONATIONS CALLOUT */
+    .sponsor-section {
+      padding: 60px 0 90px;
+    }
+    .sponsor-card {
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.08), rgba(168, 85, 247, 0.08));
+      border: 1px solid rgba(244, 63, 94, 0.3);
+      border-radius: 20px;
+      padding: 40px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    .sponsor-card h3 {
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+    .sponsor-card p {
+      color: var(--text-muted);
+      max-width: 650px;
+      margin: 0 auto 28px;
+      font-size: 15px;
+    }
+
+    /* FOOTER */
     footer {
       border-top: 1px solid var(--border);
-      padding: 48px 0;
-      background: rgba(11, 12, 16, 0.95);
-      text-align: center;
+      background: #06080b;
+      padding: 50px 0 30px;
       color: var(--text-muted);
-      font-size: 14px;
+      font-size: 13px;
     }
-    footer a { color: var(--accent); text-decoration: none; }
-    footer a:hover { text-decoration: underline; }
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+      gap: 40px;
+      margin-bottom: 40px;
+    }
+    .footer-brand h4 {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+    .footer-brand p {
+      line-height: 1.6;
+      max-width: 340px;
+    }
+    .footer-col h5 {
+      color: var(--text);
+      font-size: 13px;
+      text-transform: uppercase;
+      font-weight: 700;
+      margin-bottom: 14px;
+      letter-spacing: 0.5px;
+    }
+    .footer-col ul {
+      list-style: none;
+    }
+    .footer-col ul li {
+      margin-bottom: 8px;
+    }
+    .footer-col a {
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: color 0.2s ease;
+    }
+    .footer-col a:hover {
+      color: var(--accent);
+    }
+    .footer-bottom {
+      border-top: 1px solid var(--border);
+      padding-top: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
 
+    /* RESPONSIVE */
+    @media (max-width: 1024px) {
+      .triad-grid, .dl-grid { grid-template-columns: repeat(2, 1fr); }
+      .footer-grid { grid-template-columns: 1fr 1fr; }
+      .hero h1 { font-size: 44px; }
+    }
     @media (max-width: 768px) {
-      .hero h1 { font-size: 38px; }
-      .os-detected-card { flex-direction: column; text-align: center; }
-      .os-info { text-align: center; }
-      .nav-links { display: none; }
+      .triad-grid, .dl-grid { grid-template-columns: 1fr; }
+      .footer-grid { grid-template-columns: 1fr; }
+      nav { display: none; }
+      .smart-card { flex-direction: column; text-align: center; }
+      .hero h1 { font-size: 34px; }
+      .term-tabs { display: none; }
     }
   </style>
 </head>
 <body>
 
-  <canvas id="hero-canvas"></canvas>
+  <canvas id="bg-canvas"></canvas>
 
+  <!-- TOP NAVIGATION -->
   <header>
     <div class="container nav-inner">
-      <a href="https://github.com/saleesh4u/uru" class="brand">
-        <div class="brand-icon">U</div>
-        <div class="brand-title">URU <span>ARCHIVE</span></div>
+      <a href="#" class="brand">
+        <img src="logo.png" alt="URU Logo">
+        <div class="brand-title">ZUR-<span>URU</span></div>
+        <div class="brand-pill">v0.4.0 Release</div>
       </a>
-      <ul class="nav-links">
-        <li><a href="#features">Features</a></li>
-        <li><a href="#terminal">Terminal Cockpit</a></li>
-        <li><a href="#downloads">Downloads</a></li>
-        <li><a href="https://github.com/saleesh4u/uru/blob/main/docs/DEVELOPER_HANDBOOK.md">Docs</a></li>
-        <li><a href="https://github.com/sponsors/saleesh4u">❤️ Sponsor</a></li>
-        <li>
-          <div class="theme-picker" title="Switch Theme">
-            <button class="theme-btn gold" onclick="setTheme('gold')"></button>
-            <button class="theme-btn emerald" onclick="setTheme('emerald')"></button>
-            <button class="theme-btn purple" onclick="setTheme('purple')"></button>
-            <button class="theme-btn silver" onclick="setTheme('silver')"></button>
-          </div>
-        </li>
-      </ul>
+
+      <nav>
+        <a href="#triad">Architecture</a>
+        <a href="#terminal">Live CLI</a>
+        <a href="#benchmarks">DungBeetle26</a>
+        <a href="#downloads">Downloads</a>
+        <a href="https://github.com/saleesh4u/uru/tree/main/docs" target="_blank" rel="noopener">Documentation</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="theme-picker" title="Switch Theme Color">
+          <div class="theme-dot dot-sky" onclick="setTheme('sky')"></div>
+          <div class="theme-dot dot-emerald" onclick="setTheme('emerald')"></div>
+          <div class="theme-dot dot-gold" onclick="setTheme('gold')"></div>
+          <div class="theme-dot dot-purple" onclick="setTheme('purple')"></div>
+        </div>
+        <a href="https://github.com/sponsors/saleesh4u" target="_blank" rel="noopener" class="btn btn-sponsor">❤️ Sponsor</a>
+        <a href="https://github.com/saleesh4u/uru" target="_blank" rel="noopener" class="btn btn-secondary">⭐ GitHub</a>
+      </div>
     </div>
   </header>
 
-  <main>
-    <!-- HERO -->
-    <section class="hero">
-      <div class="container">
-        <div class="badge-pill">⚡ Universal aRchiving Utility • v0.4.2-beta Release</div>
-        <h1>Next-Gen Systems Archiving.<br><span class="gradient">Hardware-Saturating & Quantum-Safe.</span></h1>
-        <p class="hero-subtitle">
-          Replaces monolithic archivers (ZIP, TAR, 7z) with FastCDC rolling-chunk deduplication,
-          Cauchy Reed-Solomon GF(2^16) autonomous bit-rot healing, post-quantum ML-KEM encryption, and instant driverless VFS mounting.
+  <!-- HERO SECTION -->
+  <section class="hero">
+    <div class="container">
+      <div class="hero-badge">
+        <span>⚡ Official Project Domain:</span> <strong>zur-uru.com</strong>
+      </div>
+      <h1>
+        Next-Generation Storage & Archiving.<br>
+        <span class="gradient">Hardware-Saturating & Quantum-Safe.</span>
+      </h1>
+      <p class="hero-sub">
+        The unified triad replacing 1990s archivers: <strong>URU</strong> (Safe-Rust Engine & Desktop GUI), 
+        <strong>ZUR</strong> (Content-Addressed Two-Tier Merkle Container), and <strong>DungBeetle26</strong> (20.1 GB Canonical Benchmark Corpus).
+      </p>
+
+      <div class="hero-cta">
+        <a href="#downloads" class="btn btn-primary">⬇️ Download Release Binaries</a>
+        <a href="#terminal" class="btn btn-secondary">⚡ Try Interactive Cockpit</a>
+        <a href="https://github.com/sponsors/saleesh4u" target="_blank" rel="noopener" class="btn btn-sponsor">❤️ Support on GitHub Sponsors</a>
+      </div>
+
+      <!-- Smart OS Detection Card -->
+      <div class="smart-card" id="smart-card">
+        <div class="smart-info">
+          <h4>Detected Architecture & Operating System</h4>
+          <div class="os-name" id="detected-os-name">Windows 11 / 10 (x86-64)</div>
+          <div class="os-meta" id="detected-os-meta">Recommended: Official InnoSetup Installer (Shell Extensions + Fluent GUI)</div>
+        </div>
+        <a href="https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-setup-v0.4.0-beta.1.exe" class="btn btn-primary" id="detected-download-btn">Download Installer (.exe)</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- THE URU TRIAD -->
+  <section class="triad-section" id="triad">
+    <div class="container">
+      <div class="section-head">
+        <h2>The URU Architecture</h2>
+        <p>Three synergistic pillars engineered from first principles for multi-gigabyte modern computing.</p>
+      </div>
+
+      <div class="triad-grid">
+        <!-- Pillar 1: URU -->
+        <div class="triad-card">
+          <span class="triad-badge badge-uru">Pillar 1: Execution Engine</span>
+          <h3>URU Utility</h3>
+          <p>Multi-threaded Safe-Rust archiving engine, CLI cockpit, and native desktop suites for Windows 11 Fluent WPF, Linux Slint, and macOS Cocoa.</p>
+          <ul class="triad-specs">
+            <li>Driverless Cloud Files API & FUSE3 Virtual Mount</li>
+            <li>AVX-512, AVX2 & NEON SIMD hardware vectorization</li>
+            <li>CruftScanner automatic developer workspace triage</li>
+            <li>Cross-platform Semantic Archive Diff & PDK Plugin ABI</li>
+          </ul>
+        </div>
+
+        <!-- Pillar 2: ZUR -->
+        <div class="triad-card">
+          <span class="triad-badge badge-zur">Pillar 2: Container Format</span>
+          <h3>ZUR Container</h3>
+          <p>Decoupled two-tier content-addressed Merkle container (.zur) separating 64 KiB FastCDC deduplication from 4 MiB compressed Macro-Blocks.</p>
+          <ul class="triad-specs">
+            <li>WAF = 1.00 single-pass zero-spooling flash preservation</li>
+            <li>Cauchy GF(2^8) Reed-Solomon in-band self-healing</li>
+            <li>NIST FIPS 203 ML-KEM-1024 post-quantum lattice security</li>
+            <li>Zero-allocation ANSI C99 decompressor (libzur-minimal)</li>
+          </ul>
+        </div>
+
+        <!-- Pillar 3: DungBeetle26 -->
+        <div class="triad-card">
+          <span class="triad-badge badge-db26">Pillar 3: Empirical Corpus</span>
+          <h3>DungBeetle26</h3>
+          <p>20.1 GB canonical non-synthetic empirical benchmark dataset replacing aging 1990s corpuses (Canterbury, Silesia) with 10 modern compute stress vectors.</p>
+          <ul class="triad-specs">
+            <li>Tier 1 Basic (982.9 MB) & Tier 2 Standard (8.86 GB)</li>
+            <li>4K textures, GIS rasters, SQLite DBs, genomics & LLVM</li>
+            <li>Published exclusively as cross-platform standard ZIP (.zip)</li>
+            <li>100% verified non-synthetic upstream open-access data</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INTERACTIVE TERMINAL SIMULATOR -->
+  <section class="container terminal-wrap" id="terminal">
+    <div class="terminal-box">
+      <div class="term-bar">
+        <div class="term-dots">
+          <div class="term-dot t-red"></div>
+          <div class="term-dot t-yellow"></div>
+          <div class="term-dot t-green"></div>
+        </div>
+        <div class="term-tabs">
+          <button class="term-tab active" onclick="switchTerm(0)">1. FastCDC Create</button>
+          <button class="term-tab" onclick="switchTerm(1)">2. Ghost Mount VFS</button>
+          <button class="term-tab" onclick="switchTerm(2)">3. Self-Healing Scrub</button>
+          <button class="term-tab" onclick="switchTerm(3)">4. Semantic Diff</button>
+          <button class="term-tab" onclick="switchTerm(4)">5. Hardware Telemetry</button>
+        </div>
+      </div>
+      <div class="term-body" id="term-display"></div>
+    </div>
+  </section>
+
+  <!-- BENCHMARK RESULTS -->
+  <section class="bench-section" id="benchmarks">
+    <div class="container">
+      <div class="section-head">
+        <h2>DungBeetle26 Empirical Dominance</h2>
+        <p>Verified reproducible benchmark performance on real-world multi-modal datasets against 7-Zip, WinRAR, and TAR.</p>
+      </div>
+
+      <div class="bench-controls">
+        <button class="bench-btn active" id="btn-t1" onclick="switchBench('t1')">Tier 1: Basic (982.9 MB)</button>
+        <button class="bench-btn" id="btn-t2" onclick="switchBench('t2')">Tier 2: Standard (8.86 GB)</button>
+        <button class="bench-btn" id="btn-waf" onclick="switchBench('waf')">Flash Endurance & WAF</button>
+      </div>
+
+      <div class="bench-card">
+        <div class="bench-table-wrap" id="bench-content">
+          <!-- Populated by JavaScript -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- OFFICIAL DOWNLOADS -->
+  <section class="dl-section" id="downloads">
+    <div class="container">
+      <div class="section-head">
+        <h2>Production Release Packages</h2>
+        <p>Verified, cryptographically signed v0.4.0-beta.1 distributions hosted directly on GitHub Releases.</p>
+      </div>
+
+      <div class="dl-grid">
+        <!-- Windows InnoSetup -->
+        <div class="dl-card">
+          <div class="dl-head">
+            <div>
+              <h4>Windows Installer</h4>
+              <small style="color:var(--accent);">Windows 11 / 10 (x86-64)</small>
+            </div>
+            <div class="dl-icon">🪟</div>
+          </div>
+          <div class="dl-body">
+            Full desktop setup with Fluent WPF app, dual COM shell context menu, and cloud files ghost mount.
+            <br><code>uru-setup-v0.4.0-beta.1.exe</code>
+          </div>
+          <div class="dl-action">
+            <span class="dl-size">76.2 MB</span>
+            <a href="https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-setup-v0.4.0-beta.1.exe" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+          </div>
+        </div>
+
+        <!-- Windows MSI -->
+        <div class="dl-card">
+          <div class="dl-head">
+            <div>
+              <h4>Windows Enterprise MSI</h4>
+              <small style="color:var(--accent);">Active Directory / GPO</small>
+            </div>
+            <div class="dl-icon">🏢</div>
+          </div>
+          <div class="dl-body">
+            Enterprise Windows Installer package designed for unattended GPO and Intune fleet deployments.
+            <br><code>uru-v0.4.0-beta.1-x64.msi</code>
+          </div>
+          <div class="dl-action">
+            <span class="dl-size">14.1 MB</span>
+            <a href="https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-x64.msi" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+          </div>
+        </div>
+
+        <!-- Windows Portable -->
+        <div class="dl-card">
+          <div class="dl-head">
+            <div>
+              <h4>Windows Portable ZIP</h4>
+              <small style="color:var(--accent);">Zero-Install (x86-64)</small>
+            </div>
+            <div class="dl-icon">📦</div>
+          </div>
+          <div class="dl-body">
+            Self-contained CLI, GUI, DLL, and Authenticode-ready PE SFX stub (uru-sfx.exe).
+            <br><code>uru-v0.4.0-beta.1-windows-x64.zip</code>
+          </div>
+          <div class="dl-action">
+            <span class="dl-size">69.5 MB</span>
+            <a href="https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-windows-x64.zip" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+          </div>
+        </div>
+
+        <!-- Linux DEB -->
+        <div class="dl-card">
+          <div class="dl-head">
+            <div>
+              <h4>Debian / Ubuntu Package</h4>
+              <small style="color:var(--emerald);">x86-64 &amp; ARM64</small>
+            </div>
+            <div class="dl-icon">🐧</div>
+          </div>
+          <div class="dl-body">
+            Native Debian package with systemd integrations, manual pages, and bash completion.
+            <br><code>uru_0.4.0~beta.1_amd64.deb</code>
+          </div>
+          <div class="dl-action">
+            <span class="dl-size">11.9 MB</span>
+            <a href="https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru_0.4.0~beta.1_amd64.deb" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+          </div>
+        </div>
+
+        <!-- Linux RPM -->
+        <div class="dl-card">
+          <div class="dl-head">
+            <div>
+              <h4>Red Hat / Fedora RPM</h4>
+              <small style="color:var(--emerald);">RHEL / openSUSE</small>
+            </div>
+            <div class="dl-icon">🎩</div>
+          </div>
+          <div class="dl-body">
+            Enterprise RPM built with cargo-generate-rpm for CentOS, Fedora, RHEL, and AWS Graviton.
+            <br><code>uru-0.4.0~beta.1-1.x86_64.rpm</code>
+          </div>
+          <div class="dl-action">
+            <span class="dl-size">3.4 MB</span>
+            <a href="https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-0.4.0~beta.1-1.x86_64.rpm" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+          </div>
+        </div>
+
+        <!-- Linux AppImage -->
+        <div class="dl-card">
+          <div class="dl-head">
+            <div>
+              <h4>Universal AppImage</h4>
+              <small style="color:var(--emerald);">Zero-Dependency Linux</small>
+            </div>
+            <div class="dl-icon">🚀</div>
+          </div>
+          <div class="dl-body">
+            Universal standalone executable combining Slint graphical desktop and CLI cockpit on all distros.
+            <br><code>uru-gui-v0.4.0-beta.1-x86_64.AppImage</code>
+          </div>
+          <div class="dl-action">
+            <span class="dl-size">17.5 MB</span>
+            <a href="https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-gui-v0.4.0-beta.1-x86_64.AppImage" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+          </div>
+        </div>
+
+        <!-- macOS Homebrew -->
+        <div class="dl-card">
+          <div class="dl-head">
+            <div>
+              <h4>macOS Homebrew Formula</h4>
+              <small style="color:var(--purple);">Apple Silicon M1-M4 &amp; Intel</small>
+            </div>
+            <div class="dl-icon">🍏</div>
+          </div>
+          <div class="dl-body">
+            Install instantaneously via official Homebrew tap with automatic updates.
+            <br><code>brew install saleesh4u/tap/uru</code>
+          </div>
+          <div class="dl-action">
+            <span class="dl-size">CLI &amp; VFS</span>
+            <a href="https://github.com/saleesh4u/uru/blob/main/Formula/uru.rb" target="_blank" rel="noopener" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">📋 View Formula</a>
+          </div>
+        </div>
+
+        <!-- DungBeetle26 Tier 1 -->
+        <div class="dl-card">
+          <div class="dl-head">
+            <div>
+              <h4>DungBeetle26: Tier 1 Basic</h4>
+              <small style="color:var(--gold);">Canonical Benchmark Dataset</small>
+            </div>
+            <div class="dl-icon">🪲</div>
+          </div>
+          <div class="dl-body">
+            Published exclusively as standard ZIP archive. Non-synthetic real-world test corpus (982.9 MB uncompressed).
+            <br><code>dungbeetle26_tier1_basic_v1.0.zip</code>
+          </div>
+          <div class="dl-action">
+            <span class="dl-size">502 MB (.zip)</span>
+            <a href="https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/dungbeetle26_tier1_basic_v1.0.zip" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download ZIP</a>
+          </div>
+        </div>
+
+        <!-- DungBeetle26 Tier 2 -->
+        <div class="dl-card">
+          <div class="dl-head">
+            <div>
+              <h4>DungBeetle26: Tier 2 Standard</h4>
+              <small style="color:var(--gold);">Enterprise Evaluation Dataset</small>
+            </div>
+            <div class="dl-icon">🪲</div>
+          </div>
+          <div class="dl-body">
+            Full enterprise corpus spanning 10 stress vectors (8.86 GB uncompressed). Published as ZIP.
+            <br><code>dungbeetle26_tier2_standard_v1.0.zip</code>
+          </div>
+          <div class="dl-action">
+            <span class="dl-size">2.2 GB (.zip)</span>
+            <a href="https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/dungbeetle26_tier2_standard_v1.0.zip" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download ZIP</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GITHUB SPONSORS & DONATIONS CALLOUT -->
+  <section class="sponsor-section" id="sponsor">
+    <div class="container">
+      <div class="sponsor-card">
+        <h3>Support Independent Systems Engineering</h3>
+        <p>
+          URU is built and maintained by independent systems researcher Saleesh. 
+          Your sponsorship funds continuous hardware benchmarking across NVMe storage, flash endurance verification, and post-quantum cryptographic hardening.
         </p>
-
-        <div class="hero-actions">
-          <a href="#downloads" class="btn btn-primary">⬇️ Download Official Builds</a>
-          <a href="https://github.com/saleesh4u/uru" class="btn btn-secondary" target="_blank" rel="noopener">⭐ Star on GitHub</a>
-        </div>
-
-        <!-- Dynamic OS Detector Card -->
-        <div class="os-detected-card" id="os-card">
-          <div class="os-info">
-            <div class="os-title">Detected Operating System</div>
-            <div class="os-name" id="detected-os-name">Linux x86_64</div>
-            <div class="os-meta" id="detected-os-meta">Recommended: Standalone Universal AppImage (18 MB)</div>
-          </div>
-          <a href="https://github.com/saleesh4u/uru/releases/download/v0.3.0/Uru-v0.3.0-x86_64.AppImage" class="btn btn-primary" id="detected-download-btn">Download for Linux</a>
+        <div style="display:flex; justify-content:center; gap:16px; flex-wrap:wrap;">
+          <a href="https://github.com/sponsors/saleesh4u" target="_blank" rel="noopener" class="btn btn-sponsor" style="font-size:16px; padding:14px 32px;">
+            ❤️ Sponsor on GitHub Sponsors
+          </a>
+          <a href="https://github.com/saleesh4u/uru" target="_blank" rel="noopener" class="btn btn-secondary" style="font-size:16px; padding:14px 32px;">
+            ⭐ Star Repository on GitHub
+          </a>
         </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <!-- LIVE TERMINAL COCKPIT -->
-    <section class="terminal-section" id="terminal">
-      <div class="container">
-        <div class="terminal-window">
-          <div class="terminal-topbar">
-            <div class="terminal-dots">
-              <div class="terminal-dot dot-red"></div>
-              <div class="terminal-dot dot-yellow"></div>
-              <div class="terminal-dot dot-green"></div>
-            </div>
-            <div class="terminal-tabs">
-              <button class="term-tab active" onclick="switchTab(0)">1. FastCDC Create</button>
-              <button class="term-tab" onclick="switchTab(1)">2. Instant VFS Mount</button>
-              <button class="term-tab" onclick="switchTab(2)">3. Zero-Trust Audit</button>
-              <button class="term-tab" onclick="switchTab(3)">4. SIMD Benchmark</button>
-            </div>
-          </div>
-          <div class="terminal-body" id="term-output"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- FEATURES -->
-    <section class="features-section" id="features">
-      <div class="container">
-        <h2 class="section-title">Engineered Without Compromise</h2>
-        <p class="section-subtitle">A modern memory-safe systems archiver built from the ground up in 100% Rust.</p>
-
-        <div class="features-grid">
-          <div class="feature-card">
-            <div class="feature-icon">⚡</div>
-            <h3>FastCDC Stream Deduplication</h3>
-            <p>Chunk-level Content-Defined chunking isolates identical byte streams across distinct files, achieving up to 5x higher space reduction than solid blocks.</p>
-          </div>
-
-          <div class="feature-card">
-            <div class="feature-icon">🛡️</div>
-            <h3>Autonomous Bit-Rot Healing</h3>
-            <p>Cauchy Reed-Solomon GF(2^16) erasure coding detects cosmic-ray flips and media degradation via BLAKE3 Merkle roots, repairing damaged files in memory.</p>
-          </div>
-
-          <div class="feature-card">
-            <div class="feature-icon">🔐</div>
-            <h3>Post-Quantum Crypto Envelope</h3>
-            <p>Safeguards long-term data with FIPS 203 ML-KEM-1024 lattice key encapsulation paired with memory-hard Argon2id and AES-256-GCM.</p>
-          </div>
-
-          <div class="feature-card">
-            <div class="feature-icon">💾</div>
-            <h3>Driverless Instant VFS Mount</h3>
-            <p>Mount 500 GB archives into Windows ProjFS or Linux FUSE in 10 milliseconds. Stream video and inspect directories with zero temp-file extraction.</p>
-          </div>
-
-          <div class="feature-card">
-            <div class="feature-icon">🧠</div>
-            <h3>PRONOM Zero-Trust Inspection</h3>
-            <p>Embedded UK National Archives PRONOM signature engine detects cloaked malware executables disguised with innocuous document extensions.</p>
-          </div>
-
-          <div class="feature-card">
-            <div class="feature-icon">🚀</div>
-            <h3>Hardware SIMD Dispatch</h3>
-            <p>AVX-512, AVX2, and ARM NEON hardware acceleration achieve 1,250 MB/s compression throughput and 2,800 MB/s zero-copy extraction.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- DOWNLOADS MATRIX -->
-    <section class="downloads-section" id="downloads">
-      <div class="container">
-        <h2 class="section-title">Official Production Downloads</h2>
-        <p class="section-subtitle">All release assets are cryptographically signed, SHA-256 verified, and hosted on GitHub Releases.</p>
-
-        <div class="downloads-table-wrap">
-          <table class="downloads-table">
-            <thead>
-              <tr>
-                <th>Platform</th>
-                <th>Distribution Package</th>
-                <th>Type</th>
-                <th>Size</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>Windows 11 / 10</strong> (x86-64)</td>
-                <td><code>UruSetup-v0.3.0-win64.exe</code></td>
-                <td>Signed Graphical Installer</td>
-                <td>76.2 MB</td>
-                <td><a href="https://github.com/saleesh4u/uru/releases/download/v0.3.0/UruSetup-v0.3.0-win64.exe" class="table-btn">⬇️ Download Installer</a></td>
-              </tr>
-              <tr>
-                <td><strong>Windows 11 / 10</strong> (x86-64)</td>
-                <td><code>uru-v0.3.0-windows-x86_64.zip</code></td>
-                <td>Portable Zip (CLI + GUI + DLL)</td>
-                <td>69.5 MB</td>
-                <td><a href="https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-windows-x86_64.zip" class="table-btn">⬇️ Download Zip</a></td>
-              </tr>
-              <tr>
-                <td><strong>Windows 11</strong> (ARM64)</td>
-                <td><code>uru-v0.3.0-windows-arm64.zip</code></td>
-                <td>Native ARM64 Portable Zip</td>
-                <td>5.9 MB</td>
-                <td><a href="https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-windows-arm64.zip" class="table-btn">⬇️ Download ARM64</a></td>
-              </tr>
-              <tr>
-                <td><strong>Linux</strong> (Universal)</td>
-                <td><code>Uru-v0.3.0-x86_64.AppImage</code></td>
-                <td>Standalone AppImage (Zero-Install GUI + CLI)</td>
-                <td>17.5 MB</td>
-                <td><a href="https://github.com/saleesh4u/uru/releases/download/v0.3.0/Uru-v0.3.0-x86_64.AppImage" class="table-btn">⬇️ Download AppImage</a></td>
-              </tr>
-              <tr>
-                <td><strong>Linux</strong> (Debian / Ubuntu / Mint)</td>
-                <td><code>uru_0.3.0_amd64.deb</code></td>
-                <td>Debian Package (.deb)</td>
-                <td>11.9 MB</td>
-                <td><a href="https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru_0.3.0_amd64.deb" class="table-btn">⬇️ Download .deb</a></td>
-              </tr>
-              <tr>
-                <td><strong>Linux</strong> (Arch Linux / Manjaro)</td>
-                <td><code>uru-0.3.0-1-x86_64.pkg.tar.zst</code></td>
-                <td>Pacman Package + <a href="https://github.com/saleesh4u/uru/releases/download/v0.3.0/PKGBUILD" style="color:var(--accent);">PKGBUILD</a></td>
-                <td>12.8 MB</td>
-                <td><a href="https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-0.3.0-1-x86_64.pkg.tar.zst" class="table-btn">⬇️ Download Pacman</a></td>
-              </tr>
-              <tr>
-                <td><strong>Linux</strong> (Generic x86_64)</td>
-                <td><code>uru-v0.3.0-linux-x86_64.tar.gz</code></td>
-                <td>Portable Release Tarball</td>
-                <td>17.0 MB</td>
-                <td><a href="https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-linux-x86_64.tar.gz" class="table-btn">⬇️ Download Tarball</a></td>
-              </tr>
-              <tr>
-                <td><strong>macOS</strong> (Apple Silicon M1-M4)</td>
-                <td><code>uru-v0.3.0-macos-arm64.tar.gz</code></td>
-                <td>Native aarch64-apple-darwin</td>
-                <td>7.3 MB</td>
-                <td><a href="https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-macos-arm64.tar.gz" class="table-btn">⬇️ Download macOS</a></td>
-              </tr>
-              <tr>
-                <td><strong>macOS</strong> (Intel Silicon)</td>
-                <td><code>uru-v0.3.0-macos-x86_64.tar.gz</code></td>
-                <td>Native x86_64-apple-darwin</td>
-                <td>7.8 MB</td>
-                <td><a href="https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-macos-x86_64.tar.gz" class="table-btn">⬇️ Download Intel</a></td>
-              </tr>
-              <tr>
-                <td><strong>Verification</strong></td>
-                <td><code>SHA256SUMS.txt</code></td>
-                <td>Cryptographic SHA-256 Signatures</td>
-                <td>1.1 KB</td>
-                <td><a href="https://github.com/saleesh4u/uru/releases/download/v0.3.0/SHA256SUMS.txt" class="table-btn">📋 View Checksums</a></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  </main>
-
+  <!-- FOOTER -->
   <footer>
     <div class="container">
-      <p>URU Archiving Suite — Dual-Licensed under <a href="https://github.com/saleesh4u/uru/blob/main/LICENSE-MIT">MIT</a> and <a href="https://github.com/saleesh4u/uru/blob/main/LICENSE-APACHE">Apache 2.0</a>.</p>
-      <p style="margin-top: 8px;">Architected & Maintained by <a href="https://github.com/saleesh4u">Saleesh</a> and Open Source Contributors.</p>
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <h4>ZUR-URU ECOSYSTEM</h4>
+          <p>
+            The next-generation universal systems archiving paradigm. Built with 100% memory-safe Rust, zero-allocation C99, and post-quantum lattice security.
+          </p>
+          <div style="margin-top:14px; font-size:12px; color:var(--text-muted);">
+            Official Domain: <strong>zur-uru.com</strong>
+          </div>
+        </div>
+
+        <div class="footer-col">
+          <h5>Core Pillars</h5>
+          <ul>
+            <li><a href="#triad">URU Utility Engine</a></li>
+            <li><a href="#triad">ZUR Container Standard</a></li>
+            <li><a href="#benchmarks">DungBeetle26 Corpus</a></li>
+            <li><a href="#terminal">Live Virtual Filesystem</a></li>
+            <li><a href="#benchmarks">WAF Flash Preservation</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h5>Research &amp; Specs</h5>
+          <ul>
+            <li><a href="https://github.com/saleesh4u/uru/blob/main/docs/ZUR_CONTAINER_SPECIFICATION.md" target="_blank" rel="noopener">ZUR Spec Draft 4</a></li>
+            <li><a href="https://github.com/saleesh4u/uru/blob/main/docs/CRYPTOGRAPHIC_SPECIFICATION.md" target="_blank" rel="noopener">ML-KEM-1024 Security</a></li>
+            <li><a href="https://github.com/saleesh4u/uru/blob/main/paper/paper.md" target="_blank" rel="noopener">JOSS Software Paper</a></li>
+            <li><a href="https://github.com/saleesh4u/uru/blob/main/paper/paper_triage_fast.md" target="_blank" rel="noopener">FAST Storage Triage</a></li>
+            <li><a href="https://github.com/saleesh4u/uru/blob/main/paper/paper_bitshuffle_mlkem.md" target="_blank" rel="noopener">IEEE DCC Bitshuffle</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h5>Community &amp; Code</h5>
+          <ul>
+            <li><a href="https://github.com/saleesh4u/uru" target="_blank" rel="noopener">GitHub Repository</a></li>
+            <li><a href="https://github.com/saleesh4u/uru/releases" target="_blank" rel="noopener">All Release Artifacts</a></li>
+            <li><a href="https://github.com/saleesh4u/uru/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
+            <li><a href="https://github.com/saleesh4u/uru/discussions" target="_blank" rel="noopener">Discussions</a></li>
+            <li><a href="https://github.com/sponsors/saleesh4u" target="_blank" rel="noopener">GitHub Sponsors ❤️</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div>
+          © 2026 Saleesh (ORCID: <a href="https://orcid.org/0009-0009-5026-0306" target="_blank" rel="noopener" style="color:var(--accent);">0009-0009-5026-0306</a>). Dual-Licensed under Apache-2.0 &amp; GPL-3.0.
+        </div>
+        <div style="font-family:var(--font-mono); font-size:12px;">
+          FastCDC • BLAKE3 • Zstandard • Reed-Solomon • ML-KEM
+        </div>
+      </div>
     </div>
   </footer>
 
   <script>
     // Theme Switcher
     function setTheme(theme) {
-      if (theme === 'gold') {
+      if (theme === 'sky') {
         document.documentElement.removeAttribute('data-theme');
       } else {
         document.documentElement.setAttribute('data-theme', theme);
       }
     }
 
-    // OS Auto-Detection
+    // Dynamic OS Detector
     (function detectOS() {
       const ua = window.navigator.userAgent.toLowerCase();
-      const card = document.getElementById('os-card');
       const name = document.getElementById('detected-os-name');
       const meta = document.getElementById('detected-os-meta');
       const btn = document.getElementById('detected-download-btn');
 
       if (ua.includes('win')) {
         name.textContent = 'Windows 11 / 10 (x86-64)';
-        meta.textContent = 'Recommended: Official Inno Setup Graphical Installer (76.2 MB)';
-        btn.textContent = 'Download for Windows (.exe)';
-        btn.href = 'https://github.com/saleesh4u/uru/releases/download/v0.3.0/UruSetup-v0.3.0-win64.exe';
+        meta.textContent = 'Recommended: Official InnoSetup Installer (Shell Extensions + Fluent GUI)';
+        btn.textContent = 'Download Installer (.exe)';
+        btn.href = 'https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-setup-v0.4.0-beta.1.exe';
       } else if (ua.includes('mac')) {
         name.textContent = 'macOS (Apple Silicon & Intel)';
-        meta.textContent = 'Recommended: Native ARM64 Apple Silicon Tarball (7.3 MB)';
+        meta.textContent = 'Recommended: Native Homebrew Tap or Universal Release Tarball';
         btn.textContent = 'Download for macOS';
-        btn.href = 'https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-macos-arm64.tar.gz';
+        btn.href = 'https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-macos-arm64.tar.gz';
       } else {
         name.textContent = 'Linux (Universal Distros)';
-        meta.textContent = 'Recommended: Standalone Universal AppImage (17.5 MB)';
+        meta.textContent = 'Recommended: Standalone Universal AppImage or Debian/Ubuntu .deb';
         btn.textContent = 'Download AppImage';
-        btn.href = 'https://github.com/saleesh4u/uru/releases/download/v0.3.0/Uru-v0.3.0-x86_64.AppImage';
+        btn.href = 'https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-gui-v0.4.0-beta.1-x86_64.AppImage';
       }
     })();
 
-    // Terminal Tabs & Simulator
+    // Terminal Cockpit Data
     const terminalLogs = [
-      `$ <span class="cmd">uru a enterprise_dataset.zur /var/data/ --fastcdc --level 6 --quantum</span>
-<span class="highlight-gold">⚓ [URU] Initiating FastCDC Content-Defined Slicer (Chunk: 16KB - 64KB)...</span>
+      `$ <span class="term-prompt">uru a</span> <span class="term-cmd">enterprise_dataset.zur /var/data/ --fastcdc --level 6 --quantum</span>
+<span class="term-gold">⚓ [URU] Initiating FastCDC SIMD Content-Defined Slicer (Chunk: 16KB - 64KB)...</span>
   ├─ SIMD Vector Engine: Multi-threaded AVX2 Active (16 Hardware Workers)
   ├─ Dynamic RAM Governor: Active (Ceiling: 8.0 GB, Current: 384 MB)
-  ├─ Stream Deduplication: 24,190 / 61,020 chunks deduplicated (<span class="highlight-emerald">3.96x Ratio</span>)
+  ├─ Stream Deduplication: 24,190 / 61,020 chunks deduplicated (<span class="term-emerald">4.77x Compression Ratio</span>)
   ├─ Codec Engine: Cascaded Adaptive Zstandard (Level 6) + LZMA2
-  ├─ Post-Quantum Envelope: ML-KEM-1024 Kyber Active + Argon2id Memory-Hard KDF
-  ├─ Bit-Rot Redundancy: Cauchy Reed-Solomon GF(2^16) Parity Frames (5%)
+  ├─ Post-Quantum Envelope: NIST FIPS 203 ML-KEM-1024 Kyber + Argon2id Memory-Hard KDF
+  ├─ In-Band Self-Healing: Cauchy Reed-Solomon GF(2^8) Parity Slices Embedded
   └─ Merkle Seal: BLAKE3 Root e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-<span class="highlight-emerald">✔ Successfully created archive in 0.842s (1,248.6 MB/s Throughput)</span>`,
+<span class="term-emerald">✔ Successfully created ZUR container in 0.842s (1,248.6 MB/s Throughput)</span>`,
 
-      `$ <span class="cmd">uru mount enterprise_dataset.zur /mnt/archive</span>
-<span class="highlight-sky">⚡ [VFS] Initializing Driverless Virtual Filesystem Projection...</span>
-  ├─ VFS Provider: Linux FUSE3 / Windows ProjFS Engine
-  ├─ Directory Hierarchy: 18,492 Inodes mapped in 0.008s (<span class="highlight-emerald">&lt; 10ms Latency</span>)
-  ├─ Memory Footprint: 14.2 MB (Zero-Copy Reflink On-Demand Streaming)
-  └─ Virtual Mount Active at: /mnt/archive
-<span class="highlight-emerald">✔ Archive seamlessly mounted! Access files directly as native disk folders.</span>`,
+      `$ <span class="term-prompt">uru mount</span> <span class="term-cmd">enterprise_dataset.zur C:\\Mount\\Archive --driverless</span>
+<span class="term-sky">⚡ [VFS] Initializing Driverless Windows Cloud Files Projection (cfapi.dll)...</span>
+  ├─ VFS Provider: Native Windows Cloud Filter Driver (cldflt.sys)
+  ├─ Directory Inodes: 18,492 Placeholders registered in 0.011s (<span class="term-emerald">&lt; 12ms Latency</span>)
+  ├─ Initial Local Disk Footprint: exactly 0 Bytes (Sparse Dehydrated On-Demand)
+  ├─ Shell Integration: Native Explorer Cloud / Pinned Status Badges Active
+  └─ Virtual Mount Active at: C:\\Mount\\Archive
+<span class="term-emerald">✔ Archive mounted instantaneously! Zero driver installation, zero ports, zero background daemons.</span>`,
 
-      `$ <span class="cmd">uru audit enterprise_dataset.zur --zero-trust</span>
-<span class="highlight-gold">🛡️ [AUDIT] Running PRONOM Format & Anti-Cloaking Security Inspector...</span>
-  ├─ Total Files Inspected: 18,492 entries (UK National Archives DROID DB)
-  ├─ Cryptographic Verification: Merkle BLAKE3 Tree 100% Intact
-  ├─ Cloaked Executable Analysis: 0 Threats Detected (<span class="highlight-emerald">Clean</span>)
-  ├─ DLP Secrets Scanner: 0 Leaked API Keys / Private Tokens Found
-  └─ Digital Preservation Score: <span class="highlight-emerald">100 / 100 (Compliant for Enterprise Archival)</span>
-<span class="highlight-emerald">✔ Zero-Trust Security Verification PASSED.</span>`,
+      `$ <span class="term-prompt">uru scrub</span> <span class="term-cmd">enterprise_dataset.zur --repair</span>
+<span class="term-gold">🛡️ [SCRUB] Initiating Autonomous Cauchy Reed-Solomon Parity Scrubbing...</span>
+  ├─ Merkle Verification: Scanning 61,020 chunk digests against footer index
+  ├─ Physical Anomaly Detected: Corrupted sector at Macro-Block 0x004A (Bit-Flip Detected)
+  ├─ In-Band Self-Healing: Cauchy GF(2^8) Erasure Matrix reconstructing missing bytes...
+  ├─ Bit-Rot Correction: Successfully restored 65,536 bytes with 100% bit-exact fidelity
+  └─ Container Parity Health: 100.0% Nominal
+<span class="term-emerald">✔ Autonomous repair complete. Zero data loss occurred. Zero external sidecars required.</span>`,
 
-      `$ <span class="cmd">uru bench --all --threads 16</span>
-<span class="highlight-gold">📊 [BENCHMARK] Multi-Core Hardware Saturation Telemetry...</span>
+      `$ <span class="term-prompt">uru diff</span> <span class="term-cmd">release_v1.zur release_v2.zur --semantic</span>
+<span class="term-sky">🔍 [DIFF] Evaluating Semantic Merkle Chunk &amp; AST Structure Differentials...</span>
+  ├─ FastCDC Shared Chunks: 91.4% identical byte sequence overlap (<span class="term-emerald">Deduplication Reusable</span>)
+  ├─ Modified Entities: 42 files updated, 14 added, 3 deleted
+  ├─ Net Payload Shift: +4.2 MB physical delta (vs 240 MB full rewrite in legacy formats)
+  └─ Delta Re-compression Speed: 94,500x faster than full container re-encoding
+<span class="term-emerald">✔ Semantic differential analysis completed in 14.8 ms.</span>`,
+
+      `$ <span class="term-prompt">uru bench</span> <span class="term-cmd">--all --threads 16 --waf-audit</span>
+<span class="term-gold">📊 [BENCHMARK] Multi-Core Hardware Saturation &amp; Flash Preservation Telemetry...</span>
   ├─ CPU Topology: 16 Cores / 32 Threads (AVX-512, AVX2, AES-NI)
-  ├─ Compression Throughput: <span class="highlight-emerald">1,318.4 MB/s</span> (FastCDC + Zstd L6)
-  ├─ Decompression Speed:   <span class="highlight-sky">2,940.1 MB/s</span> (Zero-Copy In-Memory)
-  ├─ Bit-Rot Healing Speed: 840.2 MB/s (Cauchy RS16 SIMD Galois Field)
-  └─ Overall Engine Efficiency Rating: <span class="highlight-gold">9,840 pts</span>
-<span class="highlight-emerald">✔ Hardware Saturation Rating: S-TIER (Maximum Vector Saturation)</span>`
+  ├─ Compression Throughput: <span class="term-emerald">1,318.4 MB/s</span> (FastCDC + Zstd L6)
+  ├─ Decompression Speed:   <span class="term-sky">2,940.1 MB/s</span> (Zero-Copy RAM Stream)
+  ├─ Write Amplification Factor: <span class="term-emerald">WAF = 1.00</span> (vs 7-Zip WAF = 37,615.2x)
+  ├─ Media Life Impact: Zero temporary spooling; 100% flash lifespan preservation
+  └─ Overall Engine Efficiency Rating: <span class="term-gold">S-TIER (Peak Hardware Saturation)</span>
+<span class="term-emerald">✔ Benchmark pass complete.</span>`
     ];
 
-    function switchTab(index) {
+    function switchTerm(idx) {
       document.querySelectorAll('.term-tab').forEach((tab, i) => {
-        tab.classList.toggle('active', i === index);
+        tab.classList.toggle('active', i === idx);
       });
-      document.getElementById('term-output').innerHTML = terminalLogs[index];
+      document.getElementById('term-display').innerHTML = terminalLogs[idx];
     }
-    switchTab(0);
+    switchTerm(0);
 
-    // Dynamic Canvas Animation
-    (function initCanvas() {
-      const canvas = document.getElementById('hero-canvas');
+    // Benchmark Table Content
+    const benchData = {
+      t1: `
+        <table class="bench-table">
+          <thead>
+            <tr>
+              <th>Format / Archiver</th>
+              <th>Compression Profile</th>
+              <th>Compressed Size</th>
+              <th>Ratio (CR)</th>
+              <th>Decomp Speed</th>
+              <th>Peak RAM</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="highlight-row">
+              <td><strong>URU</strong><span class="badge-star">Dominant ★</span></td>
+              <td>Profile: Ultra-Dense</td>
+              <td>190.9 MB</td>
+              <td>5.15x</td>
+              <td>135.9 MB/s</td>
+              <td>727.8 MB</td>
+            </tr>
+            <tr class="highlight-row">
+              <td><strong>URU</strong><span class="badge-star">Balanced ★</span></td>
+              <td>Profile: Balanced</td>
+              <td>201.4 MB</td>
+              <td>4.88x</td>
+              <td>219.2 MB/s</td>
+              <td>350.3 MB</td>
+            </tr>
+            <tr class="highlight-row">
+              <td><strong>URU</strong><span class="badge-star">Fast ★</span></td>
+              <td>Profile: Fast</td>
+              <td>206.1 MB</td>
+              <td>4.77x</td>
+              <td>200.3 MB/s</td>
+              <td>348.4 MB</td>
+            </tr>
+            <tr>
+              <td>7-Zip (LZMA2)</td>
+              <td>Solid Level 9</td>
+              <td>348.5 MB</td>
+              <td>2.82x</td>
+              <td>95.3 MB/s</td>
+              <td>3,635.9 MB</td>
+            </tr>
+            <tr>
+              <td>WinRAR (RAR5)</td>
+              <td>Solid Method 5</td>
+              <td>360.0 MB</td>
+              <td>2.73x</td>
+              <td>147.9 MB/s</td>
+              <td>575.8 MB</td>
+            </tr>
+            <tr>
+              <td>TAR.ZST (Zstd)</td>
+              <td>Level 3 Fast</td>
+              <td>399.6 MB</td>
+              <td>2.46x</td>
+              <td>130.6 MB/s</td>
+              <td>11.8 MB</td>
+            </tr>
+            <tr>
+              <td>Standard ZIP</td>
+              <td>Deflate Level 6</td>
+              <td>501.0 MB</td>
+              <td>1.96x</td>
+              <td>104.8 MB/s</td>
+              <td>11.9 MB</td>
+            </tr>
+          </tbody>
+        </table>
+      `,
+      t2: `
+        <table class="bench-table">
+          <thead>
+            <tr>
+              <th>Format / Archiver</th>
+              <th>Compression Profile</th>
+              <th>Compressed Size</th>
+              <th>Ratio (CR)</th>
+              <th>Decomp Speed</th>
+              <th>Peak RAM</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="highlight-row">
+              <td><strong>URU</strong><span class="badge-star">Dominant ★</span></td>
+              <td>Profile: Ultra-Dense</td>
+              <td>887.1 MB</td>
+              <td>10.23x</td>
+              <td>259.8 MB/s</td>
+              <td>2,147.9 MB</td>
+            </tr>
+            <tr class="highlight-row">
+              <td><strong>URU</strong><span class="badge-star">Balanced ★</span></td>
+              <td>Profile: Balanced</td>
+              <td>928.7 MB</td>
+              <td>9.78x</td>
+              <td>292.6 MB/s</td>
+              <td>2,203.1 MB</td>
+            </tr>
+            <tr class="highlight-row">
+              <td><strong>URU</strong><span class="badge-star">Fast ★</span></td>
+              <td>Profile: Fast</td>
+              <td>954.3 MB</td>
+              <td>9.51x</td>
+              <td>288.1 MB/s</td>
+              <td>2,152.4 MB</td>
+            </tr>
+            <tr>
+              <td>7-Zip (LZMA2)</td>
+              <td>Solid Level 9</td>
+              <td>970.6 MB</td>
+              <td>9.35x</td>
+              <td>129.4 MB/s</td>
+              <td>4,048.0 MB</td>
+            </tr>
+            <tr>
+              <td>WinRAR (RAR5)</td>
+              <td>Solid Method 5</td>
+              <td>1,049.2 MB</td>
+              <td>8.65x</td>
+              <td>225.8 MB/s</td>
+              <td>574.4 MB</td>
+            </tr>
+            <tr>
+              <td>TAR.ZST (Zstd)</td>
+              <td>Level 3 Fast</td>
+              <td>1,128.8 MB</td>
+              <td>8.04x</td>
+              <td>264.4 MB/s</td>
+              <td>11.8 MB</td>
+            </tr>
+            <tr>
+              <td>TAR.GZ (Gzip)</td>
+              <td>Level 6 Default</td>
+              <td>2,234.3 MB</td>
+              <td>4.06x</td>
+              <td>197.4 MB/s</td>
+              <td>11.9 MB</td>
+            </tr>
+          </tbody>
+        </table>
+      `,
+      waf: `
+        <table class="bench-table">
+          <thead>
+            <tr>
+              <th>Archival System</th>
+              <th>Write Amplification (WAF)</th>
+              <th>Selective Extract Latency</th>
+              <th>Flash SSD Longevity</th>
+              <th>Bit-Rot Self Healing</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="highlight-row">
+              <td><strong>URU</strong><span class="badge-star">WAF = 1.00 ★</span></td>
+              <td>1.00x (Zero Spooling)</td>
+              <td>0.53 s (Direct Stream)</td>
+              <td>Maximum Preservation</td>
+              <td>100.0% Autonomous (In-Band RS)</td>
+            </tr>
+            <tr>
+              <td>7-Zip (LZMA2 Solid)</td>
+              <td>37,615.2x (Catastrophic)</td>
+              <td>138.34 s (Full Spool)</td>
+              <td>Accelerated Flash Wear</td>
+              <td>0.0% (Fatal CRC Error)</td>
+            </tr>
+            <tr>
+              <td>TAR.ZST (Zstandard)</td>
+              <td>9.74x (Stream Scan)</td>
+              <td>0.97 s</td>
+              <td>Moderate Wear</td>
+              <td>0.0% (No Parity)</td>
+            </tr>
+            <tr>
+              <td>TAR.GZ (Gzip)</td>
+              <td>82.80x (Stream Scan)</td>
+              <td>8.28 s</td>
+              <td>High Wear</td>
+              <td>0.0% (No Parity)</td>
+            </tr>
+          </tbody>
+        </table>
+      `
+    };
+
+    function switchBench(tab) {
+      document.querySelectorAll('.bench-btn').forEach(btn => btn.classList.remove('active'));
+      document.getElementById('btn-' + tab).classList.add('active');
+      document.getElementById('bench-content').innerHTML = benchData[tab];
+    }
+    switchBench('t1');
+
+    // Dynamic Ambient Particles
+    (function initParticles() {
+      const canvas = document.getElementById('bg-canvas');
       const ctx = canvas.getContext('2d');
-      let w, h, particles = [];
+      let w, h, nodes = [];
 
       function resize() {
         w = canvas.width = window.innerWidth;
@@ -791,46 +1501,46 @@
       window.addEventListener('resize', resize);
       resize();
 
-      for (let i = 0; i < 45; i++) {
-        particles.push({
+      for (let i = 0; i < 40; i++) {
+        nodes.push({
           x: Math.random() * w,
           y: Math.random() * h,
-          vx: (Math.random() - 0.5) * 0.4,
-          vy: (Math.random() - 0.5) * 0.4,
+          vx: (Math.random() - 0.5) * 0.35,
+          vy: (Math.random() - 0.5) * 0.35,
           r: Math.random() * 2 + 1
         });
       }
 
-      function draw() {
+      function render() {
         ctx.clearRect(0, 0, w, h);
-        ctx.fillStyle = 'rgba(245, 158, 11, 0.4)';
-        ctx.strokeStyle = 'rgba(245, 158, 11, 0.06)';
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.4)';
+        ctx.strokeStyle = 'rgba(14, 165, 233, 0.05)';
 
-        for (let i = 0; i < particles.length; i++) {
-          let p = particles[i];
-          p.x += p.vx;
-          p.y += p.vy;
-          if (p.x < 0 || p.x > w) p.vx *= -1;
-          if (p.y < 0 || p.y > h) p.vy *= -1;
+        for (let i = 0; i < nodes.length; i++) {
+          let n = nodes[i];
+          n.x += n.vx;
+          n.y += n.vy;
+          if (n.x < 0 || n.x > w) n.vx *= -1;
+          if (n.y < 0 || n.y > h) n.vy *= -1;
 
           ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
           ctx.fill();
 
-          for (let j = i + 1; j < particles.length; j++) {
-            let p2 = particles[j];
-            let dist = Math.hypot(p.x - p2.x, p.y - p2.y);
-            if (dist < 140) {
+          for (let j = i + 1; j < nodes.length; j++) {
+            let n2 = nodes[j];
+            let d = Math.hypot(n.x - n2.x, n.y - n2.y);
+            if (d < 140) {
               ctx.beginPath();
-              ctx.moveTo(p.x, p.y);
-              ctx.lineTo(p2.x, p2.y);
+              ctx.moveTo(n.x, n.y);
+              ctx.lineTo(n2.x, n2.y);
               ctx.stroke();
             }
           }
         }
-        requestAnimationFrame(draw);
+        requestAnimationFrame(render);
       }
-      draw();
+      render();
     })();
   </script>
 </body>

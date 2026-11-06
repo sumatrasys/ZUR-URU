@@ -57,40 +57,29 @@ def package_tier(tier: str, parity: int = 0):
 
     entries = [p.name for p in sorted(tier_dir.iterdir())]
 
-    # 1. Package as standard TAR.ZST using URU
-    tar_zst_path = target_dir / f"{pkg_base}.tar.zst"
-    print(f"  → Creating {tar_zst_path.name}...")
-    cmd_tar = [str(URU_BIN), "a", "-l", "6", str(tar_zst_path)] + entries
-    subprocess.check_call(cmd_tar, cwd=str(tier_dir))
+    # 1. Package as universal cross-platform ZIP
+    zip_path = target_dir / f"{pkg_base}.zip"
+    print(f"  → Creating published distribution package {zip_path.name}...")
+    cmd_zip = ["zip", "-r", "-q", "-6", str(zip_path)] + entries
+    subprocess.check_call(cmd_zip, cwd=str(tier_dir))
 
-    # 2. Package as URU ZUR container
-    zur_path = target_dir / f"{pkg_base}.zur"
-    print(f"  → Creating resilient {zur_path.name} (ZUR container, profile: balanced)...")
-    cmd_zur = [str(URU_BIN), "a", "--profile", "balanced"]
-    if parity > 0:
-        cmd_zur.extend(["-p", str(parity)])
-    cmd_zur.extend([str(zur_path)] + entries)
-    subprocess.check_call(cmd_zur, cwd=str(tier_dir))
-
-    # 3. Create SHA-256 Checksums
+    # 2. Create SHA-256 Checksums
     checksum_file = target_dir / f"{pkg_base}.sha256"
     lines = [
-        f"{sha256_of_file(tar_zst_path)}  {tar_zst_path.name}",
-        f"{sha256_of_file(zur_path)}  {zur_path.name}"
+        f"{sha256_of_file(zip_path)}  {zip_path.name}"
     ]
     checksum_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     # Symlink into PACKAGES_DIR if staged externally
     if target_dir != PACKAGES_DIR:
-        for f in [tar_zst_path, zur_path, checksum_file]:
+        for f in [zip_path, checksum_file]:
             link = PACKAGES_DIR / f.name
             if link.is_symlink() or link.exists():
                 link.unlink()
             link.symlink_to(f)
 
-    print(f"\n✔ Packages created successfully:")
-    print(f"   • TAR.ZST: {tar_zst_path} ({tar_zst_path.stat().st_size / (1024*1024):.2f} MB)")
-    print(f"   • ZUR:     {zur_path} ({zur_path.stat().st_size / (1024*1024):.2f} MB)")
+    print(f"\n✔ Published package created successfully:")
+    print(f"   • ZIP:     {zip_path} ({zip_path.stat().st_size / (1024*1024):.2f} MB)")
     print(f"   • Hashes:  {checksum_file}")
 
 

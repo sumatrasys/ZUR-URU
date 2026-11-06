@@ -10,29 +10,35 @@ fn main() {
     if target.contains("windows") {
         let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
         let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
-        let res_path = out_dir.join("sfx.res");
         let rc_path = manifest_dir.join("sfx.rc");
+        let obj_path = out_dir.join("sfx.o");
 
-        // Try compiling with llvm-rc or rc.exe
-        let rc_compiler = if which_exists("llvm-rc") {
-            "llvm-rc"
-        } else if which_exists("rc.exe") {
-            "rc.exe"
+        let windres_bin = if which_exists("llvm-windres-19") {
+            "llvm-windres-19"
+        } else if which_exists("llvm-windres") {
+            "llvm-windres"
+        } else if which_exists("x86_64-w64-mingw32-windres") {
+            "x86_64-w64-mingw32-windres"
+        } else if which_exists("windres") {
+            "windres"
         } else {
-            "llvm-rc"
+            "llvm-windres"
         };
 
-        let status = Command::new(rc_compiler)
+        let status = Command::new(windres_bin)
             .current_dir(&manifest_dir)
-            .arg("/fo")
-            .arg(&res_path)
             .arg(&rc_path)
+            .arg(&obj_path)
             .status();
 
         if let Ok(s) = status {
             if s.success() {
-                println!("cargo:rustc-link-arg={}", res_path.display());
+                println!("cargo:rustc-link-arg={}", obj_path.display());
+            } else {
+                eprintln!("Warning: Failed to compile sfx.rc using {}", windres_bin);
             }
+        } else {
+            eprintln!("Warning: Could not execute windres binary: {}", windres_bin);
         }
     }
 }

@@ -93,6 +93,14 @@ Unlike legacy benchmarks that treat every file as an undifferentiated bag of byt
 
 All components in `DungBeetle26` originate from verified public domain, CC0, US Government Open Data, or permissive open-source licenses (Apache 2.0 / MIT). Upstream assets and their authoritative URLs are locked in [`manifest.sha256`](manifest.sha256).
 
+### Official Published Distribution Archives (.ZIP Only)
+To ensure unconditional universal cross-platform compatibility across all operating systems, runtimes, and benchmarking scripts, official frozen release datasets are **published exclusively as standard ZIP archives (.zip)**:
+
+* **Tier 1 (Basic / Compact):** [`dungbeetle26_tier1_basic_v1.0.zip`](packages/dungbeetle26_tier1_basic_v1.0.zip) (502 MB)  
+  `SHA-256: e5b4732192d1b2d74d0d33f00527336ca73c4179f3486fbaeaa2fff9963933d2`
+* **Tier 2 (Standard Enterprise):** [`dungbeetle26_tier2_standard_v1.0.zip`](packages/dungbeetle26_tier2_standard_v1.0.zip) (2.2 GB)  
+  `SHA-256: 48ece5bcdbb41fcd1333e7dd41332b35298e8ed9a8fac8b7e33e3b1de9adfab0`
+
 ---
 
 ## 6. Quickstart & Execution Automation

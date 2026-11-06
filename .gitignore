@@ -103,6 +103,8 @@ docs/THE_URU_BIBLE.docx
 docs/RECENT_UPDATES.docx
 docs/PATENT_AND_RESEARCH_SPECIFICATION.md
 docs/PROJECT_CONTINUITY_AND_IP_DOSSIER.md
+docs/*Patent*.md
+docs/*brainstorm*.md
 scripts/generate_recent_updates_doc.py
 scripts/update_uru_bible.py
 

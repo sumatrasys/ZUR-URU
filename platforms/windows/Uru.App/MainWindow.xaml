@@ -42,6 +42,7 @@
                             <MenuItem x:Name="MenuOpenArchive" Header="_Open Archive..." Click="MenuOpen_Click" InputGestureText="Ctrl+O" />
                             <MenuItem Header="Open _Inside" Click="BtnView_Click" InputGestureText="Enter" />
                             <MenuItem Header="Open _Outside" Click="MenuOpenOutside_Click" InputGestureText="Shift+Enter" />
+                            <MenuItem x:Name="MenuMountArchive" Header="_Ghost Mount Virtual Drive..." Click="MenuMountArchive_Click" InputGestureText="Ctrl+M" />
                             <Separator />
                             <MenuItem Header="_View / Preview" Click="BtnView_Click" InputGestureText="F3" />
                             <MenuItem Header="_Edit File" Click="MenuEditFile_Click" InputGestureText="F4" />
@@ -113,6 +114,7 @@
                         <!-- TOOLS -->
                         <MenuItem x:Name="MenuTools" Header="_Tools">
                             <MenuItem x:Name="MenuPlugins" Header="_Plugins &amp; Hardware Acceleration Packs..." Click="MenuPlugins_Click" InputGestureText="Ctrl+Shift+P" />
+                            <MenuItem x:Name="MenuGhostMountTools" Header="⚡ _Ghost Mount Virtual Drive (Cloud Files / ProjFS)..." Click="MenuMountArchive_Click" InputGestureText="Ctrl+Shift+M" />
                             <Separator />
                             <MenuItem x:Name="MenuCreateSfx" Header="_Create Self-Extracting Archive (SFX)..." Click="MenuCreateSfx_Click" InputGestureText="Ctrl+Shift+X" />
                             <MenuItem x:Name="MenuIntelligenceAudit" Header="_Archive Intelligence &amp; Preservation Audit..." Click="MenuIntelligenceAudit_Click" InputGestureText="Ctrl+Shift+A" />
@@ -180,6 +182,14 @@
                     <StackPanel Orientation="Horizontal">
                         <Path Data="{StaticResource PathIconTest}" Fill="{DynamicResource GoldBrush}" Width="15" Height="15" Stretch="Uniform" Margin="0,0,7,0" />
                         <TextBlock x:Name="TxtToolbarTest" Text="Test" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <!-- Ghost Mount -->
+                <Button x:Name="BtnToolbarMount" Style="{StaticResource FluentToolbarButtonStyle}" Click="BtnMount_Click" ToolTip="Ghost-Mount archive as a virtual folder or drive letter (Ctrl+M)">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="M12,2A10,10 0 0,0 2,12C2,17.5 6.5,22 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 20,12C20,13.8 19.4,15.5 18.3,16.8L16.2,14.7C16.7,13.9 17,13 17,12A5,5 0 0,0 12,7A5,5 0 0,0 7,12C7,13 7.3,13.9 7.8,14.7L5.7,16.8C4.6,15.5 4,13.8 4,12A8,8 0 0,1 12,4M12,9A3,3 0 0,1 15,12C15,12.8 14.7,13.5 14.1,14.1C13.5,14.7 12.8,15 12,15A3,3 0 0,1 9,12C9,11.2 9.3,10.5 9.9,9.9C10.5,9.3 11.2,9 12,9Z" Fill="{DynamicResource EmeraldBrush}" Width="15" Height="15" Stretch="Uniform" Margin="0,0,7,0" />
+                        <TextBlock x:Name="TxtToolbarMount" Text="Ghost Mount" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource EmeraldBrush}" />
                     </StackPanel>
                 </Button>
 
@@ -400,6 +410,7 @@
                     <DataGrid.ContextMenu>
                         <ContextMenu Background="{DynamicResource BgCardBrush}" Foreground="{DynamicResource TextPrimaryBrush}">
                             <MenuItem Header="Open" Click="BtnView_Click" FontWeight="SemiBold" />
+                            <MenuItem Header="⚡ Ghost-Mount Virtual Drive (Instant)..." Click="BtnMount_Click" FontWeight="SemiBold" Foreground="{DynamicResource EmeraldBrush}" />
                             <MenuItem Header="Extract files..." Click="BtnExtract_Click" />
                             <MenuItem Header="Extract Here" Click="MenuExtractHere_Click" />
                             <MenuItem Header="Extract to subfolder" Click="MenuExtractToFolder_Click" />

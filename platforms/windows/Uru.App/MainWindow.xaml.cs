@@ -317,6 +317,11 @@ namespace UruApp
                 e.Handled = true;
                 BtnTogglePreview_Click(sender, e);
             }
+            else if (e.Key == Key.M && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                e.Handled = true;
+                OpenMountDialog();
+            }
             else if (e.Key == Key.D && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
             {
                 e.Handled = true;
@@ -2802,10 +2807,39 @@ namespace UruApp
 
         private void BtnMount_Click(object sender, RoutedEventArgs e)
         {
-            MessageBox.Show(this,
-                "Virtual Drive filesystem mounting has been designated as an optional, experimental plugin package.\n\n" +
-                "To install or configure extensions, navigate to Tools -> Plugins & Hardware Acceleration Packs.",
-                "Plugin Extension", MessageBoxButton.OK, MessageBoxImage.Information);
+            OpenMountDialog();
+        }
+
+        private void MenuMountArchive_Click(object sender, RoutedEventArgs e)
+        {
+            OpenMountDialog();
+        }
+
+        private void OpenMountDialog()
+        {
+            try
+            {
+                string targetArchive = m_isInsideArchive ? m_currentArchivePath : "";
+                if (string.IsNullOrEmpty(targetArchive))
+                {
+                    var sel = DataGridFiles.SelectedItems.Cast<ArchiveItem>().FirstOrDefault(x => !x.IsDirectory);
+                    if (sel != null && (sel.FullPath.EndsWith(".zur", StringComparison.OrdinalIgnoreCase) ||
+                                        sel.FullPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+                                        sel.FullPath.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase) ||
+                                        sel.FullPath.EndsWith(".tar", StringComparison.OrdinalIgnoreCase) ||
+                                        sel.FullPath.EndsWith(".7z", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        targetArchive = sel.FullPath;
+                    }
+                }
+
+                var win = new MountDriveWindow(targetArchive) { Owner = this };
+                win.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Failed to launch Ghost-Mount Virtual Drive: {ex.Message}", "Ghost Mount", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private void MenuArchiveDiff_Click(object sender, RoutedEventArgs e)
