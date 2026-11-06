@@ -405,7 +405,13 @@ def create_dist_archives():
     # 4. Build Debian package for arm64
     build_deb_arm64()
 
-    # 5. Build Arch Linux pkg.tar.zst package
+    # 5. Build RPM package for x86_64
+    build_rpm_x86_64()
+
+    # 6. Build RPM package for aarch64
+    build_rpm_arm64()
+
+    # 7. Build Arch Linux pkg.tar.zst package
     build_arch_package()
 
     # Generate Manifest & SHA256SUMS in dist/
@@ -536,6 +542,43 @@ def build_deb_arm64():
     subprocess.run(["dpkg-deb", "--build", "--root-owner-group", str(staging), str(deb_output)], check=True)
     shutil.rmtree(staging)
     print(f"    -> {deb_output.name} ({deb_output.stat().st_size:,} bytes)")
+
+def build_rpm_x86_64():
+    print("  * Packaging RPM package for x86_64 (Fedora/RHEL/openSUSE)...")
+    rpm_output = DIST_DIR / f"uru-{DEB_VERSION}-1.x86_64.rpm"
+    cmd = [
+        "cargo", "generate-rpm",
+        "--target-dir", str(ROOT_DIR / "URU Utility" / "target"),
+        "-a", "x86_64",
+        "--auto-req", "disabled",
+        "-s", f'version = "{DEB_VERSION}"',
+        "-s", f'package.metadata.generate-rpm.assets = ['
+              f'{{ source = "{TARGET_BINARIES["linux-x86_64"]["uru"]}", dest = "/usr/bin/uru", mode = "755" }},'
+              f'{{ source = "{TARGET_BINARIES["linux-x86_64"]["uru-sfx"]}", dest = "/usr/bin/uru-sfx", mode = "755" }}'
+              f']',
+        "-o", str(rpm_output)
+    ]
+    subprocess.run(cmd, cwd=str(ROOT_DIR / "URU Utility" / "crates" / "uru-cli"), check=True)
+    print(f"    -> {rpm_output.name} ({rpm_output.stat().st_size:,} bytes)")
+
+def build_rpm_arm64():
+    print("  * Packaging RPM package for aarch64 (Fedora/RHEL/openSUSE)...")
+    rpm_output = DIST_DIR / f"uru-{DEB_VERSION}-1.aarch64.rpm"
+    cmd = [
+        "cargo", "generate-rpm",
+        "--target", "aarch64-unknown-linux-gnu",
+        "--target-dir", str(ROOT_DIR / "URU Utility" / "target"),
+        "-a", "aarch64",
+        "--auto-req", "disabled",
+        "-s", f'version = "{DEB_VERSION}"',
+        "-s", f'package.metadata.generate-rpm.assets = ['
+              f'{{ source = "{TARGET_BINARIES["linux-arm64"]["uru"]}", dest = "/usr/bin/uru", mode = "755" }},'
+              f'{{ source = "{TARGET_BINARIES["linux-arm64"]["uru-sfx"]}", dest = "/usr/bin/uru-sfx", mode = "755" }}'
+              f']',
+        "-o", str(rpm_output)
+    ]
+    subprocess.run(cmd, cwd=str(ROOT_DIR / "URU Utility" / "crates" / "uru-cli"), check=True)
+    print(f"    -> {rpm_output.name} ({rpm_output.stat().st_size:,} bytes)")
 
 def build_arch_package():
     print("  * Packaging Arch Linux (.pkg.tar.xz) package...")

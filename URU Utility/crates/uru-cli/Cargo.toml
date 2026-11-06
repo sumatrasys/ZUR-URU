@@ -52,3 +52,16 @@ priority = "optional"
 assets = [
     ["target/release/uru", "usr/bin/uru", "755"],
 ]
+
+[package.metadata.generate-rpm]
+summary = "URU Universal Archiving & Deduplication Utility"
+description = """
+URU is a Universal aRchiving Utility built in Rust.
+Features hardware-saturating asynchronous I/O, SIMD multi-hashing, zero-trust sandboxing,
+and the ZUR content-defined deduplicated Merkle container format.
+"""
+license = "MIT OR Apache-2.0"
+assets = [
+    { source = "../../target/release/uru", dest = "/usr/bin/uru", mode = "755" },
+    { source = "../../target/release/uru-sfx", dest = "/usr/bin/uru-sfx", mode = "755" },
+]

@@ -1,8 +1,8 @@
 # Windows Subsystem Architecture, Shell Extension & Installer Guide
 
-> **Document Version:** `1.0.0`  
-> **Project Version:** `0.3.0`  
-> **Target OS:** Windows 10 (1809+) & Windows 11 (21H2+) x64  
+> **Document Version:** `1.1.0`  
+> **Project Version:** `0.4.0-beta.1`  
+> **Target OS:** Windows 10 (1809+) & Windows 11 (21H2+) x64 / ARM64  
 > **Author & Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
 > **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`
 
@@ -416,5 +416,29 @@ URU features 100% native execution on Windows 11 ARM64 devices (such as Snapdrag
    ```
 2. **Native ARM64 Shell Extension (`UruShellExt_arm64.dll`):**
    Cross-compiled with `clang-cl` targeting `aarch64-pc-windows-msvc` and linked against MSVC ARM64 CRT/SDK libraries.
-3. **ARM64 Inno Setup Installer (`UruSetup-v0.3.0-arm64.exe`):**
+3. **ARM64 Inno Setup Installer (`UruSetup-v0.4.0-beta.1-arm64.exe`):**
    Compiled via `platforms/windows/installer/uru_setup_arm64.iss` with `ArchitecturesAllowed=arm64` and `ArchitecturesInstallIn64BitMode=arm64`, providing true native 64-bit registry and filesystem staging.
+
+---
+
+## ⚡ Windows Cloud Files API (`cfapi.dll`) Serverless & Driverless Ghost Mount
+
+### 1. Architectural Evolution: Why WebDAV Loopback & WinFsp Were Abandoned
+Early prototypes of Windows virtual archive mounting evaluated:
+- **WinFsp / Dokany:** Required installing third-party kernel-mode filesystem filter drivers (`.sys`), triggering SmartScreen driver signing warnings, UAC prompts, and installation friction in corporate environments.
+- **WebDAV Loopback (`127.0.0.1:port`):** Required running an in-process HTTP/WebDAV server on a TCP port. This triggered Windows Defender Firewall prompts, depended on the legacy Windows `WebClient` service being active, suffered from WebDAV payload size limits (e.g. 50 MB registry key limits), and lacked reliable directory caching.
+
+### 2. The Solution: Windows Cloud Files API (`cldflt.sys` + `cfapi.dll`)
+Implemented in `platforms/windows/Uru.App/Native/UruCloudFilterMount.cs`, URU utilizes the official Windows Cloud Files API (the same user-mode virtualization architecture powering OneDrive and iCloud for Windows):
+1. **Zero External Drivers & Zero Open Ports:** Relies exclusively on `cldflt.sys` (shipped and enabled out-of-the-box in all editions of Windows 10 1809+ and Windows 11). Operates entirely in user mode with no TCP sockets.
+2. **Instant Ghost Placeholder Injection:** Calls `CfRegisterSyncRoot` and `CfCreatePlaceholders` to project the complete archive directory tree within milliseconds. File entries appear in Windows Explorer with full file attributes, exact file sizes, timestamps, and cloud status icons (`FILE_ATTRIBUTE_PINNED` / `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`).
+3. **On-Demand Block Hydration:** When a user or application opens or reads a file, the Windows Cloud Filter driver fires `CF_CALLBACK_TYPE_FETCH_DATA`. `UruCloudFilterMount` extracts only the requested byte ranges directly from the underlying ZUR/ZIP/7z archive via `UruNative.ExtractArchiveEntryToStream` and returns them through `CfExecute(CF_OPERATION_TYPE_TRANSFER_DATA)`.
+4. **Virtual Drive Letter Mapping:** Optionally maps the projected ghost folder to an available drive letter (e.g. `Z:`) using the Win32 `DefineDosDevice` API for seamless compatibility with legacy applications that require absolute drive roots.
+
+---
+
+## 🪟 Windows PE Self-Extracting Archive Resource Stamping (`uru-sfx.exe`)
+
+The URU SFX generator (`uru sfx <archive.zur>`) embeds a standalone native PE executable stub (`uru-sfx.exe`):
+1. **Embedded PE Header & Version Resource:** Contains compiled Win32 PE resources (`RT_ICON` and `RT_VERSION` via `sfx.rc`) providing high-resolution application branding (multi-layer `uru_sfx.ico` from 16x16 to 256x256), product version metadata (`0.4.0-beta.1`), and company attribution.
+2. **Payload Concatenation & PE Overlay Offset:** The SFX stub automatically locates the appended archive stream via the PE image end offset or the ZUR magic marker (`ZUR\x01`), decompressing and extracting without requiring external runtimes, Python, or .NET dependencies.

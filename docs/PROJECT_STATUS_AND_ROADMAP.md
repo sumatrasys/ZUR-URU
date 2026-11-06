@@ -35,7 +35,8 @@ The URU ecosystem has achieved full end-to-end functionality across core systems
 | **Desktop Application** | `platforms/windows/Uru.App` (.NET 10 WPF) | **Production-Ready** | Standalone **68 MB** self-contained single-file executable. Live search, column customizer, SpaceLens analyzer, FileUnlocker tool. |
 | **Virtual Filesystem** | `uru-vfs` (`projfs.rs`, `winfsp.rs`) | **Production-Ready** | Driverless Windows ProjFS virtual filesystem mounting and drive letter mapping (`DefineDosDeviceW`). |
 | **Shell Extension** | `platforms/windows/Uru.ShellExt` (C++ COM) | **Production-Ready** | Dual COM implementation (`IShellExtInit` + `IContextMenu3` + `IExplorerCommand`), dynamic icons, silent CLI execution, taskbar jump list shielding. |
-| **Installer Suite** | `platforms/windows/installer` (Inno Setup 7) | **Production-Ready** | Native x86-64 & ARM64 single-file installers (`UruSetup-v0.3.0-win64.exe`, `UruSetup-v0.3.0-arm64.exe`). |
+| **Installer Suite** | `platforms/windows/installer` (Inno Setup 7) | **Production-Ready** | Native x86-64 & ARM64 single-file installers (`UruSetup-v0.4.0-beta.1-win64.exe`, `UruSetup-v0.4.0-beta.1-arm64.exe`). |
+| **Linux Packaging** | `scripts/package_distributions.py` | **Production-Ready** | Debian/Ubuntu (`.deb`), Fedora/RHEL/openSUSE (`.rpm`), Arch Linux (`.pkg.tar.zst`), and portable tarballs for both x86_64 and AArch64. |
 | **Plugin Subsystem** | `pdk/` & 6 Capability Packs | **Production-Ready** | C-ABI frozen header (`uru_plugin.h`), `.npack` container format, 6 official plugins compiled and tested. |
 | **Python Wrapper** | `URU Utility/bindings/python` | **Production-Ready** | `ctypes` bindings for Python 3.9+ covering extraction, creation, and integrity verification. |
 

@@ -549,6 +549,51 @@ def build_linux_arm():
     shutil.rmtree(tar_staging, ignore_errors=True)
     print(f"    [✓] Portable ARM64 tarball built: {tar_path.name} ({tar_path.stat().st_size // (1024*1024)} MB)")
 
+def build_linux_rpm():
+    print("[*] Packaging Linux RPM distributions (Fedora / RHEL / openSUSE / Rocky Linux)...")
+    deb_version = VERSION.replace("-", "~")
+    
+    # 1. RPM x86_64
+    rpm_x86_dest = DIST_DIR / f"uru-{deb_version}-1.x86_64.rpm"
+    x86_bin = REPO_ROOT / "URU Utility/target/release/uru"
+    x86_sfx = REPO_ROOT / "URU Utility/target/release/uru-sfx"
+    
+    cmd_x86 = [
+        "cargo", "generate-rpm",
+        "--target-dir", str(REPO_ROOT / "URU Utility/target"),
+        "-a", "x86_64",
+        "--auto-req", "disabled",
+        "-s", f'version = "{deb_version}"',
+        "-s", f'package.metadata.generate-rpm.assets = ['
+              f'{{ source = "{x86_bin}", dest = "/usr/bin/uru", mode = "755" }},'
+              f'{{ source = "{x86_sfx}", dest = "/usr/bin/uru-sfx", mode = "755" }}'
+              f']',
+        "-o", str(rpm_x86_dest)
+    ]
+    subprocess.run(cmd_x86, cwd=str(REPO_ROOT / "URU Utility/crates/uru-cli"), check=True)
+    print(f"    [✓] RPM x86_64 package built: {rpm_x86_dest.name} ({rpm_x86_dest.stat().st_size // (1024*1024)} MB)")
+    
+    # 2. RPM aarch64
+    rpm_arm_dest = DIST_DIR / f"uru-{deb_version}-1.aarch64.rpm"
+    arm_bin = REPO_ROOT / "URU Utility/target/aarch64-unknown-linux-gnu/release/uru"
+    arm_sfx = REPO_ROOT / "URU Utility/target/aarch64-unknown-linux-gnu/release/uru-sfx"
+    
+    cmd_arm = [
+        "cargo", "generate-rpm",
+        "--target", "aarch64-unknown-linux-gnu",
+        "--target-dir", str(REPO_ROOT / "URU Utility/target"),
+        "-a", "aarch64",
+        "--auto-req", "disabled",
+        "-s", f'version = "{deb_version}"',
+        "-s", f'package.metadata.generate-rpm.assets = ['
+              f'{{ source = "{arm_bin}", dest = "/usr/bin/uru", mode = "755" }},'
+              f'{{ source = "{arm_sfx}", dest = "/usr/bin/uru-sfx", mode = "755" }}'
+              f']',
+        "-o", str(rpm_arm_dest)
+    ]
+    subprocess.run(cmd_arm, cwd=str(REPO_ROOT / "URU Utility/crates/uru-cli"), check=True)
+    print(f"    [✓] RPM aarch64 package built: {rpm_arm_dest.name} ({rpm_arm_dest.stat().st_size // (1024*1024)} MB)")
+
 def generate_checksums_and_manifest():
     print("[*] Generating SHA-256 checksums and Distribution Manifest...")
     all_files = sorted([f for f in DIST_DIR.iterdir() if f.is_file() and f.name not in ["SHA256SUMS.txt", "README.md", "DISTRIBUTION_MANIFEST.md"]])
@@ -699,6 +744,7 @@ def main():
     build_linux_appimage()
     build_linux_arch()
     build_linux_arm()
+    build_linux_rpm()
     generate_checksums_and_manifest()
     
     print("\n======================================================================")

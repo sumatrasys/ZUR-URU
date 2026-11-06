@@ -1,8 +1,8 @@
 1 ICON "uru_sfx.ico"
 
 1 VERSIONINFO
-FILEVERSION 0,3,0,0
-PRODUCTVERSION 0,3,0,0
+FILEVERSION 0,4,0,0
+PRODUCTVERSION 0,4,0,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x0L
 FILEOS 0x40004L
@@ -15,12 +15,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Saleesh (https://github.com/saleesh4u)"
             VALUE "FileDescription", "URU Standalone Self-Extracting Archive (ZUR / Universal Container)"
-            VALUE "FileVersion", "0.3.0.0"
+            VALUE "FileVersion", "0.4.0.0"
             VALUE "InternalName", "uru-sfx"
             VALUE "LegalCopyright", "Copyright (C) 2026 Saleesh. Licensed under MIT / Apache-2.0."
             VALUE "OriginalFilename", "uru-sfx.exe"
             VALUE "ProductName", "URU Archiving & Deduplication Suite"
-            VALUE "ProductVersion", "0.3.0.0"
+            VALUE "ProductVersion", "0.4.0-beta.1"
             VALUE "Comments", "Standalone auto-extracting archive package. Decompresses ZUR deduplicated containers and standard archives with SIMD acceleration."
         END
     END
