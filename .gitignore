@@ -86,3 +86,26 @@ DungBeetle26/tiers
 DungBeetle26/tiers/
 DungBeetle26/packages/
 DungBeetle26/*.zip
+
+# ==============================================================================
+# PROPRIETARY INTELLECTUAL PROPERTY & INTERNAL DEVELOPMENT ARTIFACTS
+# (Strictly quarantined from public git distribution / GitHub publication)
+# ==============================================================================
+*.docx
+*.pdf
+*.pptx
+*.xlsx
+private_ip/
+internal_ip/
+discussions/
+*.dossier*
+docs/THE_URU_BIBLE.docx
+docs/RECENT_UPDATES.docx
+docs/PATENT_AND_RESEARCH_SPECIFICATION.md
+docs/PROJECT_CONTINUITY_AND_IP_DOSSIER.md
+scripts/generate_recent_updates_doc.py
+scripts/update_uru_bible.py
+
+# Cryptographic Private Keys & Signatures
+*.key
+pdk/keys/
