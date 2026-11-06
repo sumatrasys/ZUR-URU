@@ -90,7 +90,10 @@
 
         <!-- Bottom Controls -->
         <Border Grid.Row="3" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,16,0,0" Margin="0,14,0,0">
-            <Button Content="Close" Style="{StaticResource PrimaryGoldButtonStyle}" HorizontalAlignment="Right" Click="BtnClose_Click" Width="100" />
+            <DockPanel LastChildFill="False">
+                <Button Content="📁 Audit Another File..." Style="{StaticResource SecondaryOutlineButtonStyle}" HorizontalAlignment="Left" Click="BtnBrowse_Click" DockPanel.Dock="Left" Padding="14,6" />
+                <Button Content="Close" Style="{StaticResource PrimaryGoldButtonStyle}" HorizontalAlignment="Right" Click="BtnClose_Click" Width="100" DockPanel.Dock="Right" />
+            </DockPanel>
         </Border>
     </Grid>
 </Window>

@@ -8,6 +8,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
+using Microsoft.Win32;
 using UruApp.Native;
 
 namespace UruApp.Views
@@ -88,6 +89,20 @@ namespace UruApp.Views
             catch (Exception ex)
             {
                 MessageBox.Show(this, $"Error: {ex.Message}", "Analysis Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnBrowse_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFileDialog
+            {
+                Title = "Select File or Archive to Audit Shannon Entropy",
+                Filter = "All Supported Files (*.*)|*.*|Archives (*.zur;*.zip;*.7z;*.tar;*.gz;*.zst)|*.zur;*.zip;*.7z;*.tar;*.gz;*.zst|Executables & Binaries (*.exe;*.dll;*.so;*.bin)|*.exe;*.dll;*.so;*.bin"
+            };
+            if (dlg.ShowDialog(this) == true)
+            {
+                TxtFileName.Text = Path.GetFileName(dlg.FileName);
+                Analyze(dlg.FileName);
             }
         }
 

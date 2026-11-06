@@ -860,25 +860,25 @@ begin
   CustomWelcomeTitle.Left := TargetLeft;
   CustomWelcomeTitle.Top := ScaleY(12);
   CustomWelcomeTitle.Width := AvailWidth;
-  CustomWelcomeTitle.Height := ScaleY(46);
+  CustomWelcomeTitle.Height := ScaleY(26);
 
   CustomWelcomeDesc.Left := TargetLeft;
-  CustomWelcomeDesc.Top := ScaleY(62);
+  CustomWelcomeDesc.Top := ScaleY(42);
   CustomWelcomeDesc.Width := AvailWidth;
-  CustomWelcomeDesc.Height := ScaleY(36);
+  CustomWelcomeDesc.Height := ScaleY(44);
 
   if PnlThemeSelector <> nil then
   begin
     PnlThemeSelector.Left := TargetLeft;
-    PnlThemeSelector.Top := ScaleY(102);
+    PnlThemeSelector.Top := ScaleY(90);
     PnlThemeSelector.Width := AvailWidth;
     PnlThemeSelector.Height := ScaleY(28);
   end;
 
   BbPanel.Left := TargetLeft;
-  BbPanel.Top := ScaleY(134);
+  BbPanel.Top := ScaleY(124);
   BbPanel.Width := AvailWidth;
-  BbPanel.Height := ScaleY(156);
+  BbPanel.Height := ScaleY(166);
 
   if BbTitleLabel <> nil then
   begin
@@ -904,7 +904,7 @@ begin
     BbDescLabel.Left := ScaleX(12);
     BbDescLabel.Top := ScaleY(32);
     BbDescLabel.Width := BbPanel.Width - ScaleX(24);
-    BbDescLabel.Height := ScaleY(74);
+    BbDescLabel.Height := ScaleY(84);
     BbDescLabel.WordWrap := True;
     BbDescLabel.ShowAccelChar := False;
   end;
@@ -912,7 +912,7 @@ begin
   if BbPrevBtn <> nil then
   begin
     BbPrevBtn.Left := ScaleX(12);
-    BbPrevBtn.Top := ScaleY(116);
+    BbPrevBtn.Top := ScaleY(124);
     BbPrevBtn.Width := ScaleX(76);
     BbPrevBtn.Height := ScaleY(28);
   end;
@@ -920,7 +920,7 @@ begin
   if BbNextBtn <> nil then
   begin
     BbNextBtn.Left := ScaleX(96);
-    BbNextBtn.Top := ScaleY(116);
+    BbNextBtn.Top := ScaleY(124);
     BbNextBtn.Width := ScaleX(76);
     BbNextBtn.Height := ScaleY(28);
   end;
@@ -1255,7 +1255,7 @@ begin
   CustomWelcomeTitle.Left := ScaleX(176);
   CustomWelcomeTitle.Top := ScaleY(12);
   CustomWelcomeTitle.Width := ScaleX(300);
-  CustomWelcomeTitle.Height := ScaleY(46);
+  CustomWelcomeTitle.Height := ScaleY(26);
   CustomWelcomeTitle.Font.Size := 12;
   CustomWelcomeTitle.Font.Style := [fsBold];
   CustomWelcomeTitle.Caption := 'Welcome to the URU Setup Wizard';
@@ -1266,9 +1266,9 @@ begin
   CustomWelcomeDesc.WordWrap := True;
   CustomWelcomeDesc.ShowAccelChar := False;
   CustomWelcomeDesc.Left := ScaleX(176);
-  CustomWelcomeDesc.Top := ScaleY(62);
+  CustomWelcomeDesc.Top := ScaleY(42);
   CustomWelcomeDesc.Width := ScaleX(300);
-  CustomWelcomeDesc.Height := ScaleY(36);
+  CustomWelcomeDesc.Height := ScaleY(44);
   CustomWelcomeDesc.Caption :=
     'This will install URU - Universal aRchiving Utility {#AppVersion} on your computer.' + #13#10 +
     'Click Next to continue, or Cancel to exit Setup.';
@@ -1277,7 +1277,7 @@ begin
   PnlThemeSelector := TPanel.Create(WizardForm.WelcomePage);
   PnlThemeSelector.Parent := WizardForm.WelcomePage;
   PnlThemeSelector.Left := ScaleX(176);
-  PnlThemeSelector.Top := ScaleY(102);
+  PnlThemeSelector.Top := ScaleY(90);
   PnlThemeSelector.Width := ScaleX(300);
   PnlThemeSelector.Height := ScaleY(28);
   PnlThemeSelector.BevelKind := bkFlat;
@@ -1346,9 +1346,9 @@ begin
   BbPanel := TPanel.Create(WizardForm.WelcomePage);
   BbPanel.Parent := WizardForm.WelcomePage;
   BbPanel.Left := ScaleX(176);
-  BbPanel.Top := ScaleY(134);
+  BbPanel.Top := ScaleY(124);
   BbPanel.Width := ScaleX(300);
-  BbPanel.Height := ScaleY(148);
+  BbPanel.Height := ScaleY(166);
   BbPanel.BevelKind := bkFlat;
   BbPanel.BevelOuter := bvNone;
   BbPanel.ParentBackground := False;
@@ -1382,26 +1382,26 @@ begin
   BbDescLabel.WordWrap := True;
   BbDescLabel.ShowAccelChar := False;
   BbDescLabel.Left := ScaleX(12);
-  BbDescLabel.Top := ScaleY(30);
+  BbDescLabel.Top := ScaleY(32);
   BbDescLabel.Width := ScaleX(276);
-  BbDescLabel.Height := ScaleY(70);
+  BbDescLabel.Height := ScaleY(84);
   BbDescLabel.Font.Size := 9;
 
   BbPrevBtn := TNewButton.Create(BbPanel);
   BbPrevBtn.Parent := BbPanel;
   BbPrevBtn.Left := ScaleX(12);
-  BbPrevBtn.Top := ScaleY(110);
-  BbPrevBtn.Width := ScaleX(72);
-  BbPrevBtn.Height := ScaleY(26);
+  BbPrevBtn.Top := ScaleY(124);
+  BbPrevBtn.Width := ScaleX(76);
+  BbPrevBtn.Height := ScaleY(28);
   BbPrevBtn.Caption := '◀ Prev';
   BbPrevBtn.OnClick := @OnPrevSlideClick;
 
   BbNextBtn := TNewButton.Create(BbPanel);
   BbNextBtn.Parent := BbPanel;
-  BbNextBtn.Left := ScaleX(90);
-  BbNextBtn.Top := ScaleY(110);
-  BbNextBtn.Width := ScaleX(72);
-  BbNextBtn.Height := ScaleY(26);
+  BbNextBtn.Left := ScaleX(96);
+  BbNextBtn.Top := ScaleY(124);
+  BbNextBtn.Width := ScaleX(76);
+  BbNextBtn.Height := ScaleY(28);
   BbNextBtn.Caption := 'Next ▶';
   BbNextBtn.OnClick := @OnNextSlideClick;
 

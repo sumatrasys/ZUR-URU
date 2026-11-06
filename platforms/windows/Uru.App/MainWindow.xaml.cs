@@ -2055,8 +2055,19 @@ namespace UruApp
 
             if (string.IsNullOrEmpty(target))
             {
-                MessageBox.Show(this, "Please select an archive or file to audit Shannon entropy.", "Entropy Audit", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
+                var dlg = new OpenFileDialog
+                {
+                    Title = "Select File or Archive to Audit Shannon Entropy",
+                    Filter = "All Supported Files (*.*)|*.*|Archives (*.zur;*.zip;*.7z;*.tar;*.gz;*.zst)|*.zur;*.zip;*.7z;*.tar;*.gz;*.zst|Executables & Binaries (*.exe;*.dll;*.so;*.bin)|*.exe;*.dll;*.so;*.bin"
+                };
+                if (dlg.ShowDialog(this) == true)
+                {
+                    target = dlg.FileName;
+                }
+                else
+                {
+                    return;
+                }
             }
 
             var win = new EntropyWindow(target) { Owner = this };

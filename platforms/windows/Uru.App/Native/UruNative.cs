@@ -517,6 +517,7 @@ namespace UruApp.Native
         }
 
         private const int URU_OK = 0;
+        private const int URU_ERR_BUFFER_TOO_SMALL = -4;
 
         [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern IntPtr uru_version();
