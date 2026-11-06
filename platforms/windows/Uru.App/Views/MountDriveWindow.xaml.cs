@@ -112,18 +112,22 @@ namespace UruApp.Views
         {
             if (PnlProjFsTarget == null || PnlDriveTarget == null) return;
 
-            bool isWebDav = RbWebDav?.IsChecked == true;
+            bool isCloudFiles = RbCloudFiles?.IsChecked == true;
             bool isProjFs = RbProjFs?.IsChecked == true;
             bool isWinFsp = RbWinFsp?.IsChecked == true;
 
-            PnlProjFsTarget.Visibility = isProjFs ? Visibility.Visible : Visibility.Collapsed;
-            BtnBrowseFolder.Visibility = isProjFs ? Visibility.Visible : Visibility.Collapsed;
-            PnlDriveTarget.Visibility = (isWebDav || isWinFsp) ? Visibility.Visible : Visibility.Collapsed;
-            LblTarget.Text = isProjFs ? "Target Folder:" : "Drive Letter:";
+            PnlProjFsTarget.Visibility = (isCloudFiles || isProjFs) ? Visibility.Visible : Visibility.Collapsed;
+            BtnBrowseFolder.Visibility = (isCloudFiles || isProjFs) ? Visibility.Visible : Visibility.Collapsed;
+            if (PnlOptionalDriveLetter != null)
+            {
+                PnlOptionalDriveLetter.Visibility = isCloudFiles ? Visibility.Visible : Visibility.Collapsed;
+            }
+            PnlDriveTarget.Visibility = isWinFsp ? Visibility.Visible : Visibility.Collapsed;
+            LblTarget.Text = isWinFsp ? "Drive Letter:" : "Target Folder:";
 
             if (BannerDriverlessHelper != null)
             {
-                BannerDriverlessHelper.Visibility = isWebDav ? Visibility.Visible : Visibility.Collapsed;
+                BannerDriverlessHelper.Visibility = isCloudFiles ? Visibility.Visible : Visibility.Collapsed;
             }
 
             CheckVfsPrerequisites();
@@ -227,6 +231,7 @@ namespace UruApp.Views
         private void PopulateDriveLetters()
         {
             CmbDriveLetter.Items.Clear();
+            if (CmbWinFspDriveLetter != null) CmbWinFspDriveLetter.Items.Clear();
 
             // Find all occupied drive letters
             var usedDrives = DriveInfo.GetDrives()
@@ -236,9 +241,9 @@ namespace UruApp.Views
             // Also check our currently tracked active mounts
             foreach (var m in s_activeMounts)
             {
-                if (m.Engine == "WinFsp")
+                string letter = m.MountPoint.TrimEnd(':', '\\').ToUpperInvariant();
+                if (letter.Length == 1)
                 {
-                    string letter = m.MountPoint.TrimEnd(':', '\\').ToUpperInvariant();
                     usedDrives.Add(letter);
                 }
             }
@@ -250,12 +255,17 @@ namespace UruApp.Views
                 if (!usedDrives.Contains(c.ToString()))
                 {
                     CmbDriveLetter.Items.Add($"{c}:");
+                    if (CmbWinFspDriveLetter != null) CmbWinFspDriveLetter.Items.Add($"{c}:");
                 }
             }
 
             if (CmbDriveLetter.Items.Count > 0)
             {
                 CmbDriveLetter.SelectedIndex = 0;
+            }
+            if (CmbWinFspDriveLetter != null && CmbWinFspDriveLetter.Items.Count > 0)
+            {
+                CmbWinFspDriveLetter.SelectedIndex = 0;
             }
         }
 
@@ -344,11 +354,25 @@ namespace UruApp.Views
                 return;
             }
 
-            bool useWebDav = RbWebDav?.IsChecked == true;
+            bool useCloudFiles = RbCloudFiles?.IsChecked == true;
             bool useProjFs = RbProjFs?.IsChecked == true;
             string mountPoint;
+            string? mappedDrive = null;
 
-            if (useProjFs)
+            if (useCloudFiles)
+            {
+                mountPoint = TxtMountFolder.Text.Trim();
+                if (string.IsNullOrWhiteSpace(mountPoint))
+                {
+                    MessageBox.Show(this, "Please specify an empty target folder for Cloud Files ghost mount.", "No Target Folder", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                if (ChkMapDriveLetter?.IsChecked == true && CmbDriveLetter?.SelectedItem is string drv)
+                {
+                    mappedDrive = drv;
+                }
+            }
+            else if (useProjFs)
             {
                 mountPoint = TxtMountFolder.Text.Trim();
                 if (string.IsNullOrWhiteSpace(mountPoint))
@@ -359,7 +383,7 @@ namespace UruApp.Views
             }
             else
             {
-                string? driveLetter = CmbDriveLetter.SelectedItem as string;
+                string? driveLetter = CmbWinFspDriveLetter?.SelectedItem as string ?? CmbDriveLetter?.SelectedItem as string;
                 if (string.IsNullOrEmpty(driveLetter))
                 {
                     MessageBox.Show(this, "Please select an available drive letter.", "No Drive Letter", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -381,9 +405,9 @@ namespace UruApp.Views
             {
                 await Task.Run(() =>
                 {
-                    if (useWebDav)
+                    if (useCloudFiles)
                     {
-                        UruWebDavMount.Mount(archivePath, mountPoint);
+                        UruCloudFilterMount.Mount(archivePath, mountPoint, mappedDrive);
                     }
                     else if (useProjFs)
                     {
@@ -402,21 +426,22 @@ namespace UruApp.Views
                     }
                 });
 
-                string engineName = useWebDav ? "Driverless (Zero-Driver)" : (useProjFs ? "ProjFS" : "WinFsp");
+                string engineName = useCloudFiles ? "Cloud Files (Serverless)" : (useProjFs ? "ProjFS" : "WinFsp");
+                string displayPoint = !string.IsNullOrEmpty(mappedDrive) ? $"{mountPoint} ({mappedDrive})" : mountPoint;
                 var mount = new MountedDriveInfo
                 {
                     MountPoint = mountPoint,
                     Engine = engineName,
                     ArchivePath = isCloud ? $"[Cloud] {archivePath}" : archivePath,
                     AccessMode = "Read-Only",
-                    Status = isCloud ? "Cloud Streaming" : "Active"
+                    Status = isCloud ? "Cloud Streaming" : (!string.IsNullOrEmpty(mappedDrive) ? $"Active ({mappedDrive})" : "Active")
                 };
                 s_activeMounts.Add(mount);
                 SyncPersistedMounts();
                 PopulateDriveLetters();
 
                 var res = MessageBox.Show(this,
-                    $"{(isCloud ? "Cloud archive" : "Archive")} successfully mounted to:\n{mountPoint} via {engineName}\n\nWould you like to open it in Windows Explorer now?",
+                    $"{(isCloud ? "Cloud archive" : "Archive")} successfully mounted to:\n{displayPoint} via {engineName}\n\nWould you like to open it in Windows Explorer now?",
                     "Virtual Filesystem Mounted", MessageBoxButton.YesNo, MessageBoxImage.Information);
 
                 if (res == MessageBoxResult.Yes)
@@ -470,9 +495,9 @@ namespace UruApp.Views
             {
                 try
                 {
-                    if (sel.Engine.Contains("Driverless") || sel.Engine.Contains("WebDAV"))
+                    if (sel.Engine.Contains("Cloud") || sel.Engine.Contains("Serverless"))
                     {
-                        UruWebDavMount.Unmount(sel.MountPoint);
+                        UruCloudFilterMount.Unmount(sel.MountPoint);
                     }
                     else if (sel.Engine == "ProjFS")
                     {
