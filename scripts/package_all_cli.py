@@ -32,7 +32,9 @@ TARGET_BINARIES = {
         "libzur.a": ROOT_DIR / "ZUR Format" / "libzur-minimal" / "libzur.a",
     },
     "linux-arm64": {
-        "uru": ROOT_DIR / "platforms" / "linux" / "debian" / "usr" / "bin" / "uru",
+        "uru": ROOT_DIR / "URU Utility" / "target" / "aarch64-unknown-linux-gnu" / "release" / "uru",
+        "uru-sfx": ROOT_DIR / "URU Utility" / "target" / "aarch64-unknown-linux-gnu" / "release" / "uru-sfx",
+        "liburu.so": ROOT_DIR / "URU Utility" / "target" / "aarch64-unknown-linux-gnu" / "release" / "liburu.so",
     },
     "windows-x86_64": {
         "uru.exe": ROOT_DIR / "release_windows" / "uru.exe",
@@ -482,7 +484,21 @@ def build_deb_arm64():
     shutil.copy2(TARGET_BINARIES["linux-arm64"]["uru"], bin_target / "uru")
     os.chmod(bin_target / "uru", 0o755)
 
-    # Update control file version
+    if "uru-sfx" in TARGET_BINARIES["linux-arm64"] and TARGET_BINARIES["linux-arm64"]["uru-sfx"].exists():
+        shutil.copy2(TARGET_BINARIES["linux-arm64"]["uru-sfx"], bin_target / "uru-sfx")
+        os.chmod(bin_target / "uru-sfx", 0o755)
+
+    if (bin_target / "uru-gui").exists():
+        (bin_target / "uru-gui").unlink()
+
+    # Multiarch lib directory
+    arm_lib = staging / "usr" / "lib" / "aarch64-linux-gnu"
+    arm_lib.mkdir(parents=True, exist_ok=True)
+    if "liburu.so" in TARGET_BINARIES["linux-arm64"] and TARGET_BINARIES["linux-arm64"]["liburu.so"].exists():
+        shutil.copy2(TARGET_BINARIES["linux-arm64"]["liburu.so"], arm_lib / "liburu.so")
+        os.chmod(arm_lib / "liburu.so", 0o755)
+
+    # Update control file version and architecture
     ctrl_file = staging / "DEBIAN" / "control"
     lines = []
     for l in ctrl_file.read_text().splitlines():
@@ -490,9 +506,28 @@ def build_deb_arm64():
             lines.append(f"Version: {VERSION}")
         elif l.startswith("Architecture:"):
             lines.append("Architecture: arm64")
+        elif l.startswith("Installed-Size:"):
+            continue
         else:
             lines.append(l)
+
+    installed_kb = sum(f.stat().st_size for f in staging.glob("**/*") if f.is_file()) // 1024
+    lines.append(f"Installed-Size: {installed_kb}")
     ctrl_file.write_text("\n".join(lines) + "\n")
+
+    # Re-calculate md5sums
+    md5_file = staging / "DEBIAN" / "md5sums"
+    with open(md5_file, "w") as mf:
+        for f in sorted(staging.glob("usr/**/*")):
+            if f.is_file():
+                rel = f.relative_to(staging)
+                h = hashlib.md5(f.read_bytes()).hexdigest()
+                mf.write(f"{h}  {rel}\n")
+        for f in sorted(staging.glob("etc/**/*")):
+            if f.is_file():
+                rel = f.relative_to(staging)
+                h = hashlib.md5(f.read_bytes()).hexdigest()
+                mf.write(f"{h}  {rel}\n")
 
     subprocess.run(["chmod", "-R", "0755", str(staging / "DEBIAN")], check=True)
     subprocess.run(["chmod", "0644", str(staging / "DEBIAN" / "control")], check=True)

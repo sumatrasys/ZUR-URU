@@ -432,9 +432,6 @@ def build_linux_arm():
     print("[*] 7/7: Packaging Linux ARM Silicon distribution (.deb & portable tarball)...")
     arm_deb_dest = DIST_DIR / f"uru_{VERSION}_arm64.deb"
     arm_tar_dest = DIST_DIR / f"uru-v{VERSION}-linux-arm64.tar.gz"
-    if arm_deb_dest.exists() and arm_tar_dest.exists() and arm_deb_dest.stat().st_size > 1_000_000:
-        print(f"    [✓] Reusing verified Linux ARM64 distribution ({arm_deb_dest.stat().st_size // (1024*1024)} MB)")
-        return
     arm_gnu_dir = REPO_ROOT / "URU Utility/target/aarch64-unknown-linux-gnu/release"
     arm_musl_dir = REPO_ROOT / "URU Utility/target/aarch64-unknown-linux-musl/release"
     
