@@ -10,7 +10,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 DIST_DIR="${ROOT_DIR}/dist"
-VERSION="0.3.0"
+VERSION="0.4.5beta"
 TARGET_ARCH="${1:-arm64}" # arm64 or x86_64
 
 echo "======================================================================"

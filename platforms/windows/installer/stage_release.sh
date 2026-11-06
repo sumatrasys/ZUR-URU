@@ -15,26 +15,37 @@ echo "======================================================================"
 mkdir -p "${STAGE_DIR}"
 
 # -----------------------------------------------------------------------------
-# 1. Native Rust MSVC Binaries Validation
+# 1. Native Rust MSVC / GNU Binaries Validation
 # -----------------------------------------------------------------------------
-CARGO_TARGET="${REPO_ROOT}/URU Utility/target/x86_64-pc-windows-msvc/release"
+CARGO_TARGET="${REPO_ROOT}/URU Utility/target/x86_64-pc-windows-gnu/release"
+if [ ! -d "${CARGO_TARGET}" ]; then
+    CARGO_TARGET="${REPO_ROOT}/URU Utility/target/x86_64-pc-windows-msvc/release"
+fi
 
 if [ ! -f "${CARGO_TARGET}/uru.exe" ]; then
-    echo "[-] FATAL ERROR: ${CARGO_TARGET}/uru.exe not found! Run cargo xwin build first." >&2
+    echo "[-] FATAL ERROR: uru.exe not found in ${CARGO_TARGET}!" >&2
     exit 1
 fi
-if [ ! -f "${CARGO_TARGET}/uru.dll" ]; then
-    echo "[-] FATAL ERROR: ${CARGO_TARGET}/uru.dll not found! Run cargo xwin build first." >&2
+
+URU_DLL_SRC=""
+if [ -f "${CARGO_TARGET}/uru.dll" ]; then
+    URU_DLL_SRC="${CARGO_TARGET}/uru.dll"
+elif [ -f "${REPO_ROOT}/platforms/windows/Uru.App/uru.dll" ]; then
+    URU_DLL_SRC="${REPO_ROOT}/platforms/windows/Uru.App/uru.dll"
+fi
+if [ -z "${URU_DLL_SRC}" ] || [ ! -f "${URU_DLL_SRC}" ]; then
+    echo "[-] FATAL ERROR: uru.dll not found in ${CARGO_TARGET} or Uru.App!" >&2
     exit 1
 fi
+
 if [ ! -f "${CARGO_TARGET}/uru-sfx.exe" ]; then
-    echo "[-] FATAL ERROR: ${CARGO_TARGET}/uru-sfx.exe not found! Run cargo xwin build first." >&2
+    echo "[-] FATAL ERROR: ${CARGO_TARGET}/uru-sfx.exe not found!" >&2
     exit 1
 fi
 
 # Size assertions for Rust binaries (minimum expected release size)
 URU_EXE_SZ=$(stat -c%s "${CARGO_TARGET}/uru.exe" 2>/dev/null || stat -f%z "${CARGO_TARGET}/uru.exe")
-URU_DLL_SZ=$(stat -c%s "${CARGO_TARGET}/uru.dll" 2>/dev/null || stat -f%z "${CARGO_TARGET}/uru.dll")
+URU_DLL_SZ=$(stat -c%s "${URU_DLL_SRC}" 2>/dev/null || stat -f%z "${URU_DLL_SRC}")
 URU_SFX_SZ=$(stat -c%s "${CARGO_TARGET}/uru-sfx.exe" 2>/dev/null || stat -f%z "${CARGO_TARGET}/uru-sfx.exe")
 
 if [ "${URU_EXE_SZ}" -lt 4000000 ]; then
@@ -51,8 +62,7 @@ if [ "${URU_SFX_SZ}" -lt 500000 ]; then
 fi
 
 cp -f "${CARGO_TARGET}/uru.exe" "${STAGE_DIR}/uru.exe"
-cp -f "${CARGO_TARGET}/uru.dll" "${STAGE_DIR}/uru.dll"
-cp -f "${CARGO_TARGET}/uru.dll" "${REPO_ROOT}/platforms/windows/Uru.App/uru.dll"
+cp -f "${URU_DLL_SRC}" "${STAGE_DIR}/uru.dll"
 cp -f "${CARGO_TARGET}/uru-sfx.exe" "${STAGE_DIR}/uru-sfx.exe"
 echo "[+] Verified & Staged Rust native binaries (uru.exe: ${URU_EXE_SZ} B, uru.dll: ${URU_DLL_SZ} B, uru-sfx.exe: ${URU_SFX_SZ} B)"
 
