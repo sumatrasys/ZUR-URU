@@ -17,7 +17,7 @@ mod view;
 #[command(
     name = "uru",
     author = "Saleesh (https://github.com/saleesh4u) and URU Project Contributors",
-    version = "0.4.2-beta",
+    version = "0.4.5beta",
     about = "Universal aRchiving Utility",
     long_about = "Universal aRchiving Utility (URU) is an ultra-modern systems utility built in Rust.\nFeatures hardware-saturating asynchronous I/O, SIMD multi-hashing, and zero-trust sandboxing.\n\nSupport Open-Source Development: https://github.com/sponsors/saleesh4u",
     after_help = "SUPPORT & DONATIONS:\n  URU (Universal aRchiving Utility) is free and open-source software built for high-performance systems.\n  If URU saves you time, hardware bandwidth, or storage, please support ongoing development:\n  👉 https://github.com/sponsors/saleesh4u\n\n  Run 'uru donate' to open the donation page directly."

@@ -87,6 +87,7 @@ impl<'a> VectorCdc<'a> {
         {
             return VectorCdcArch::Neon;
         }
+        #[allow(unreachable_code)]
         VectorCdcArch::UnrolledScalar
     }
 

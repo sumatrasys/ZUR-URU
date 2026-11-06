@@ -13,7 +13,7 @@
     <Product>URU - Universal aRchiving Utility</Product>
     <Description>Universal aRchiving Utility</Description>
     <Copyright>Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and URU Project Contributors</Copyright>
-    <Version>0.4.2</Version>
+    <Version>0.4.5</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>

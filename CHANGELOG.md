@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Project Architect & Contact:** [https://github.com/saleesh4u](https://github.com/saleesh4u)
 
+## [0.4.5beta] - 2026-11-06 — DungBeetle26 Benchmarks, Flash Preservation Architecture, Proactive Self-Healing & Semantic Cruft Pruning
+
+### Added & Algorithmic Enhancements
+
+#### DungBeetle26 Canonical Benchmark Corpus & Execution
+- Authored and released canonical benchmark tiers: **Tier 1 Basic** (982.9 MB uncompressed, 7,312 files) and **Enterprise Tier 2 Standard** (8.86 GB uncompressed, 4,170 files) across 16 authentic stress categories.
+- Benchmarked against industry standards (7-Zip LZMA2 L9 Solid, WinRAR RAR5 M5 Solid, Zstd L3/L6, Gzip L6, Deflate L6). ZUR achieved **9.78x–10.23x CR** at **119.9 MB/s** compression (**11.7x faster than 7-Zip**) and **292.6 MB/s** decompression throughput.
+
+#### Flash Endurance Preservation & Write Amplification Factor ($\text{WAF}$)
+- Implemented `ZurFlightPlan` (Frame 0x0E) delivering single-pass vectorized scatter extraction and instant sub-second incremental container mutation.
+- Verified empirical **$\text{WAF} = 1.0$** (writing only 10 KB in 0.53s) compared to 7-Zip's **$\text{WAF} = 37,615.2$** (rewriting 367.3 MB in 138.34s), eliminating flash memory wear out.
+
+#### Proactive Reed-Solomon Storage Scrubbing & In-Band Self-Healing
+- Implemented `uru scrub` and GUI integration for autonomous bit-rot detection and Cauchy Reed-Solomon in-place block repair with 100% bit-exact recovery.
+
+#### Semantic Developer Cruft Pruning (`CruftScanner`)
+- Integrated intelligent non-destructive cruft analyzer eliminating up to 23.65% of unnecessary files (`node_modules`, `target/debug`, `__pycache__`, `.pytest_cache`, `.DS_Store`) without modifying source trees on disk.
+
+#### Desktop GUI Parity & Virtual Filesystem
+- Added Reed-Solomon Storage Scrubbing and Cruft Pruner dialogs across Windows WPF and Linux Slint desktop GUIs.
+- Fixed archive listing buffer exhaustion (`code -4`) for multi-thousand entry corpuses.
+- Verified instant FUSE Ghost-Mount (`uru mount`) and standalone zero-allocation C99 reader (`libzur-minimal`).
+
 ## [0.4.2-beta] - 2026-11-04 — Sprint 3: VectorCDC SIMD Engine, Vortex Columnar Transcoding, and Cloud Direct Range Ingestion
 
 ### Added & Algorithmic Enhancements

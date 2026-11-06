@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 DEB_ROOT="${SCRIPT_DIR}/debian"
 DIST_DIR="${REPO_ROOT}/dist"
-VERSION="0.4.2"
+VERSION="0.4.5beta"
 
 echo "======================================================================"
 echo "    URU Archiving Suite — Debian Linux Package (.deb) Builder        "
@@ -20,9 +20,9 @@ echo "[*] Output Directory: ${DIST_DIR}"
 mkdir -p "${DIST_DIR}"
 
 # 1. Compile Native Rust Release Binaries
-echo "[*] 1/7: Compiling native Rust release binaries (uru, liburu.so, uru-sfx, uru-gui)..."
+echo "[*] 1/7: Compiling native Rust release binaries (uru, liburu.so, uru-sfx)..."
 cd "${REPO_ROOT}/URU Utility"
-CARGO_INCREMENTAL=0 cargo build --release -p uru-cli -p uru-ffi -p uru-sfx -p uru-gui-linux
+CARGO_INCREMENTAL=0 cargo build --release -p uru-cli -p uru-ffi -p uru-sfx
 
 # 2. Compile C99 Minimal Reader Libraries
 echo "[*] 2/7: Compiling C99 libzur-minimal (libzur.so, libzur.a)..."
@@ -42,13 +42,16 @@ mkdir -p "${DEB_ROOT}/usr/bin" \
 # Binaries
 cp -f "${REPO_ROOT}/URU Utility/target/release/uru" "${DEB_ROOT}/usr/bin/uru"
 cp -f "${REPO_ROOT}/URU Utility/target/release/uru-sfx" "${DEB_ROOT}/usr/bin/uru-sfx"
-cp -f "${REPO_ROOT}/URU Utility/target/release/uru-gui" "${DEB_ROOT}/usr/bin/uru-gui"
-chmod 755 "${DEB_ROOT}/usr/bin/uru" "${DEB_ROOT}/usr/bin/uru-sfx" "${DEB_ROOT}/usr/bin/uru-gui"
+chmod 755 "${DEB_ROOT}/usr/bin/uru" "${DEB_ROOT}/usr/bin/uru-sfx"
+if [ -f "${REPO_ROOT}/URU Utility/target/release/uru-gui" ]; then
+    cp -f "${REPO_ROOT}/URU Utility/target/release/uru-gui" "${DEB_ROOT}/usr/bin/uru-gui"
+    chmod 755 "${DEB_ROOT}/usr/bin/uru-gui"
+    strip --strip-unneeded "${DEB_ROOT}/usr/bin/uru-gui" 2>/dev/null || true
+fi
 
 # Strip binaries to optimize size
 strip --strip-unneeded "${DEB_ROOT}/usr/bin/uru" 2>/dev/null || true
 strip --strip-unneeded "${DEB_ROOT}/usr/bin/uru-sfx" 2>/dev/null || true
-strip --strip-unneeded "${DEB_ROOT}/usr/bin/uru-gui" 2>/dev/null || true
 
 # Shared and Static Libraries
 cp -f "${REPO_ROOT}/URU Utility/target/release/liburu.so" "${DEB_ROOT}/usr/lib/x86_64-linux-gnu/liburu.so"

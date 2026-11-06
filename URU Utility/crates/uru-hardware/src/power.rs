@@ -49,7 +49,9 @@ impl Default for PowerGovernor {
 impl PowerGovernor {
     /// Probes the host system's power state and thermal conditions.
     pub fn probe(dynamic_throttling_enabled: bool) -> Self {
+        #[allow(unused_mut)]
         let mut power_source = PowerSource::Unknown;
+        #[allow(unused_mut)]
         let mut battery_percent = None;
         let thermal_status = ThermalStatus::Nominal;
 

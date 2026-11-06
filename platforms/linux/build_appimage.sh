@@ -10,7 +10,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 DEB_ROOT="${SCRIPT_DIR}/debian"
 DIST_DIR="${REPO_ROOT}/dist"
 APPDIR="${REPO_ROOT}/platforms/linux/Uru.AppDir"
-VERSION="0.4.2"
+VERSION="0.4.5beta"
 
 echo "======================================================================"
 echo "    URU Archiving Suite — Standalone Linux AppImage Builder           "

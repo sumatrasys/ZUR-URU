@@ -15,12 +15,12 @@
 ---
 
 [![Website](https://img.shields.io/badge/Showcase-Live%20Web%20Landing%20Page-FFB300?style=for-the-badge&logo=googlechrome&logoColor=black)](https://saleesh4u.github.io/uru/)
-[![Release](https://img.shields.io/badge/Release-v0.3.0--Production-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/saleesh4u/uru/releases/tag/v0.3.0)
+[![Release](https://img.shields.io/badge/Release-v0.4.5beta-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/saleesh4u/uru/releases/tag/v0.4.5beta)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20Edition%202024-F74C00?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-MIT%20%2F%20Apache--2.0-00E676?style=for-the-badge&logo=open-source-initiative&logoColor=black)](LICENSE-MIT)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%E2%80%A2%20macOS%20%E2%80%A2%20Linux-7C4DFF?style=for-the-badge&logo=linux&logoColor=white)](#platform-distributions--downloads)
 [![Security](https://img.shields.io/badge/Security-Post--Quantum%20Safe-FF0055?style=for-the-badge&logo=securityscorecards&logoColor=white)](#quantum-resilient-security--zero-trust)
-[![Tests](https://img.shields.io/badge/Tests-114%2F114%20Passing-00E676?style=for-the-badge&logo=checkmarx&logoColor=white)](#test-suite--quality-engineering)
+[![Tests](https://img.shields.io/badge/Tests-138%2F138%20Passing-00E676?style=for-the-badge&logo=checkmarx&logoColor=white)](#test-suite--quality-engineering)
 
 [🌐 Web Showcase](https://saleesh4u.github.io/uru/) • [⚡ Key Features](#key-features) • [🌐 Architecture](#systems-architecture) • [📊 Benchmarks](#competitive-benchmarks) • [📦 Downloads](#platform-distributions--downloads) • [💻 Terminal Cockpit](#visual-terminal-cockpit) • [🛡️ Security](#quantum-resilient-security--zero-trust) • [🔌 PDK](#plugin-development-kit-pdk) • [📖 Docs](#technical-documentation)
 
@@ -152,7 +152,7 @@ The `.ZUR` container format utilizes a bidirectional seekable binary framing sch
 URU features a hardware-monitoring terminal dashboard designed for system engineers, datacenter operators, and forensic analysts:
 
 ```
-┌─ URU v0.3.0 TERMINAL COCKPIT ───────────────────────────────────────────────┐
+┌─ URU v0.4.5beta TERMINAL COCKPIT ──────────────────────────────────────────┐
 │ Target: /srv/data/archive_production.zur                      Format: ZUR v3 │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ SPEED & COMPRESSION GAUGE                                                   │
@@ -192,6 +192,7 @@ All official production release packages are hosted on [GitHub Releases (v0.3.0)
 |:---|:---|:---:|:---|
 | **Windows 11 (x86-64)** | [`UruSetup-v0.3.0-win64.exe`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/UruSetup-v0.3.0-win64.exe) | Signed Inno Setup GUI + ShellExt | Double-click installer wizard |
 | **Windows 11 (x86-64)** | [`uru-v0.3.0-windows-x86_64.zip`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-windows-x86_64.zip) | Portable Zip (CLI + GUI + DLL) | Extract & run `install.bat` |
+| **Windows 11 (ARM64)** | [`UruSetup-v0.3.0-arm64.exe`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/UruSetup-v0.3.0-arm64.exe) | Signed Inno Setup Native ARM64 GUI | Double-click installer wizard |
 | **Windows 11 (ARM64)** | [`uru-v0.3.0-windows-arm64.zip`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-windows-arm64.zip) | Native ARM64 Portable Zip | Extract & run `install.bat` |
 
 ### 🍏 macOS (Apple Silicon & Intel)
@@ -225,17 +226,18 @@ curl -sLO https://github.com/saleesh4u/uru/releases/download/v0.3.0/SHA256SUMS.t
 
 ```
 98f113c5b6bd97d59c7a0584f9d334da0378ce69fe4275481488ec9e135d668c  PKGBUILD
-89e948bbf676f0faea5b54b642d38d655b3f69e8eaec164a57787430ae3919b4  Uru-v0.3.0-x86_64.AppImage
+5a7e9f21d7f3ac6258024b4d2277b3d899f04daaf555b737efe026cc46fd4912  Uru-v0.3.0-x86_64.AppImage
+4733002ab75af4684a9fc4fac6909d5f3dcdb48a6eb4fc1ddee74dd3d32a6e72  UruSetup-v0.3.0-arm64.exe
 63a5fd702681e9af6d3a60cc594cab31f9da3ce64039305f2ced68e8d2f61a38  UruSetup-v0.3.0-win64.exe
-9f3f56a692f85557cabf9639ddeeab3c0f9e50bb292f22dec37da982c8c7a066  uru-0.3.0-1-x86_64.pkg.tar.zst
+7e52e7554e62f9e089959c3a1ffa0a2c5070c00acae4b7fa9c5bcc0161915b67  uru-0.3.0-1-x86_64.pkg.tar.zst
 f9b904afc433f3475ef9ca8ffea0d2d2675e0603f500202f5f67fdf893f4901a  uru-v0.3.0-linux-arm64.tar.gz
-3ff5e5e73127b65b0f730912954663cf9ccc63d4fcd2664434ad207b9bfd71f4  uru-v0.3.0-linux-x86_64.tar.gz
-d9f593ea22e4e2e501a679136eea7e40e93612f40f61f7db25af133469ddb823  uru-v0.3.0-macos-arm64.tar.gz
+0add3cfea105555a1e8878ac979fcb1f9c454145f3bede9a9e31d0c4aadb4152  uru-v0.3.0-linux-x86_64.tar.gz
+0491eaa1d8427e45dd53b3ec1302a525a1e85bc6a8aa6bbcc97c519aeeed1648  uru-v0.3.0-macos-arm64.tar.gz
 65414f920747391e064a32446573965a6ad36bda2f5e360b1d01c36d4d8c9bf2  uru-v0.3.0-macos-x86_64.tar.gz
-c1865f4bf14047e4379bd349db45bbd6c0c88e59b760d07ac493013b131015bd  uru-v0.3.0-windows-arm64.zip
+254a99d69156390e8ec061083a1676169856d2c77e3d52ed5254363b79fcc35d  uru-v0.3.0-windows-arm64.zip
 0c74102544f25f54655ef349703c0aa4e50eca22058240c3438ceae490d4f018  uru-v0.3.0-windows-x86_64.zip
-e4539a6d78a41071afc9923de8f20f03e396c5a280fd21d2d85fd407f9985226  uru_0.3.0_amd64.deb
-ce8f9e49d7a0dcd28bcffa4622ffdb3cd0ff7a3832b71869c792e9722f544c07  uru_0.3.0_arm64.deb
+6650022485fd54b6e4f1a4a3c7584b9a79cf713b90b92c71b94d6d122e3bec46  uru_0.3.0_amd64.deb
+31918c43341bb072b43e64531e72993f55d7bc1dc1872c117094cb9c40052947  uru_0.3.0_arm64.deb
 ```
 
 </details>
@@ -249,7 +251,7 @@ URU maintains rigorous verification standards with continuous automated regressi
 
 * **114 Passing Unit & Integration Tests**: Comprehensive coverage spanning codec round-trips (FastCDC, Zstandard, LZMA2, Deflate, Bzip2), cryptographic key derivation (Argon2id, ML-KEM-1024), RS16 bit-rot repair, VFS projections, and cross-platform GUI controllers.
 * **Property-Based Fuzz Testing**: Cauchy Reed-Solomon erasure coding and FastCDC chunking fuzzing via `cargo-fuzz` and `quickcheck`.
-* **Zero Memory Leaks & Zero Warnings**: Enforced by `#![deny(unsafe_op_in_unsafe_fn)]` and Rust's strict memory safety guarantees.
+* **Memory Safety & Zero Warnings**: Memory-safe architecture by default with explicitly audited unsafe boundaries enforced by `#![deny(unsafe_op_in_unsafe_fn)]` and strict compiler warnings (`-D warnings`).
 
 ---
 
@@ -352,6 +354,7 @@ Comprehensive engineering manuals and architectural specifications are maintaine
 | **Windows Shell Integration** | Windows 11 `IExplorerCommand` context menu & Inno Setup scripts | [📖 Read Guide](docs/WINDOWS_INTEGRATION_AND_INSTALLER.md) |
 | **Distributed Computing Spec** | Peer-to-peer cluster backup, chunk swarms & Raft consensus | [📖 Read Guide](docs/DISTRIBUTED_COMPUTING_SPEC.md) |
 | **Licensing & IP Strategy** | Dual-licensing model, commercial terms, patents & trademarks | [📖 Read Guide](docs/LICENSING_AND_IP_STRATEGY.md) |
+| **Patent & Research Spec** | Deep technical patent claim specifications & academic publication designs | [📖 Read Guide](docs/PATENT_AND_RESEARCH_SPECIFICATION.md) |
 | **Project Status & Roadmap** | Production milestone tracker, readiness checklist & v1.0.0 roadmap | [📖 Read Guide](docs/PROJECT_STATUS_AND_ROADMAP.md) |
 
 ---

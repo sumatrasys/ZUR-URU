@@ -15,7 +15,7 @@
 ---
 
 [![Website](https://img.shields.io/badge/Showcase-Live%20Web%20Landing%20Page-FFB300?style=for-the-badge&logo=googlechrome&logoColor=black)](https://saleesh4u.github.io/uru/)
-[![Release](https://img.shields.io/badge/Release-v0.4.2--beta-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/saleesh4u/uru/releases/tag/v0.4.2-beta)
+[![Release](https://img.shields.io/badge/Release-v0.4.5beta-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/saleesh4u/uru/releases/tag/v0.4.5beta)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20Edition%202024-F74C00?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-MIT%20%2F%20Apache--2.0-00E676?style=for-the-badge&logo=open-source-initiative&logoColor=black)](LICENSE-MIT)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%E2%80%A2%20macOS%20%E2%80%A2%20Linux-7C4DFF?style=for-the-badge&logo=linux&logoColor=white)](#platform-distributions--downloads)
@@ -152,7 +152,7 @@ The `.ZUR` container format utilizes a bidirectional seekable binary framing sch
 URU features a hardware-monitoring terminal dashboard designed for system engineers, datacenter operators, and forensic analysts:
 
 ```
-┌─ URU v0.4.2-beta TERMINAL COCKPIT ──────────────────────────────────────────┐
+┌─ URU v0.4.5beta TERMINAL COCKPIT ──────────────────────────────────────────┐
 │ Target: /srv/data/archive_production.zur                      Format: ZUR v3 │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ SPEED & COMPRESSION GAUGE                                                   │

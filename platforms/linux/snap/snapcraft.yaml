@@ -1,6 +1,6 @@
 name: uru
 base: core24
-version: '0.4.2'
+version: '0.4.5beta'
 summary: Universal aRchiving Utility and Next-Gen ZUR Container Format
 description: |
   URU is an ultra-modern, memory-safe, hardware-saturating systems archiver

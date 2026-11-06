@@ -424,6 +424,7 @@ impl UruEngine {
             ArchiveFormat::Zip => {
                 // Phase 1: stream the raw archive bytes once to feed the hash tee
                 // and collect safe item metadata — avoids full-file heap allocation.
+                #[allow(dead_code)]
                 struct SafeZipItem {
                     index: usize,
                     target_path: PathBuf,

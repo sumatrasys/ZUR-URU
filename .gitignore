@@ -61,6 +61,7 @@ desktop.ini
 
 # Distribution & Staging Packages (Built by CI / Release pipeline)
 dist/
+dist_cli_binaries/
 build/
 dist_installer/
 dist_linux/

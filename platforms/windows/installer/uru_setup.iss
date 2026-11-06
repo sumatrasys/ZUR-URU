@@ -7,7 +7,7 @@
 
 #define AppName "URU - Universal aRchiving Utility"
 #define ShortAppName "URU"
-#define AppVersion "0.4.2"
+#define AppVersion "0.4.5beta"
 #define AppPublisher "Saleesh"
 #define AppURL "https://github.com/saleesh4u"
 #define AppSponsorURL "https://github.com/sponsors/saleesh4u"
