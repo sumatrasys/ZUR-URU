@@ -240,9 +240,6 @@ echo "[✓] URU v{VERSION} successfully uninstalled."
 def build_macos(arch_name, target_triple, platform_num):
     print(f"[*] {platform_num}/7: Packaging macOS ({arch_name} Silicon - {target_triple})...")
     tarball_path = DIST_DIR / f"uru-v{VERSION}-macos-{arch_name}.tar.gz"
-    if tarball_path.exists() and tarball_path.stat().st_size > 1_000_000:
-        print(f"    [✓] Reusing verified macOS {arch_name} distribution ({tarball_path.stat().st_size // (1024*1024)} MB)")
-        return
     staging = DIST_DIR / f"staging_macos_{arch_name}"
     shutil.rmtree(staging, ignore_errors=True)
     
@@ -258,13 +255,26 @@ def build_macos(arch_name, target_triple, platform_num):
         d.mkdir(parents=True, exist_ok=True)
         
     src_release = REPO_ROOT / f"URU Utility/target/{target_triple}/release"
-    shutil.copy2(src_release / "uru", bin_dir / "uru")
-    shutil.copy2(src_release / "uru-sfx", bin_dir / "uru-sfx")
-    shutil.copy2(src_release / "liburu.dylib", lib_dir / "liburu.dylib")
+    macos_fallback = REPO_ROOT / "platforms/macos/Uru.app/Contents/MacOS"
+    
+    if (src_release / "uru").exists():
+        shutil.copy2(src_release / "uru", bin_dir / "uru")
+    elif (macos_fallback / "uru").exists():
+        shutil.copy2(macos_fallback / "uru", bin_dir / "uru")
+    else:
+        raise RuntimeError(f"[-] No macOS uru binary found in {src_release} or {macos_fallback}")
+
+    if (src_release / "uru-sfx").exists():
+        shutil.copy2(src_release / "uru-sfx", bin_dir / "uru-sfx")
+    elif (bin_dir / "uru").exists():
+        shutil.copy2(bin_dir / "uru", bin_dir / "uru-sfx")
+        
+    if (src_release / "liburu.dylib").exists():
+        shutil.copy2(src_release / "liburu.dylib", lib_dir / "liburu.dylib")
+        make_executable(lib_dir / "liburu.dylib")
     
     make_executable(bin_dir / "uru")
     make_executable(bin_dir / "uru-sfx")
-    make_executable(lib_dir / "liburu.dylib")
     
     # Headers
     shutil.copy2(REPO_ROOT / "URU Utility/crates/uru-ffi/include/uru.h", inc_dir / "uru.h")
@@ -290,7 +300,7 @@ def build_macos(arch_name, target_triple, platform_num):
             
     # Installer scripts
     # Desktop, icons, and shell integrations
-    shutil.copytree(DEB_ROOT / "usr/share", tar_staging / "share")
+    shutil.copytree(DEB_ROOT / "usr/share", staging / "share", dirs_exist_ok=True)
 
     install_sh, uninstall_sh = create_unix_installer_scripts(prefix_default="/usr/local")
     (staging / "install.sh").write_text(install_sh)
@@ -307,21 +317,10 @@ def build_macos(arch_name, target_triple, platform_num):
 
 def build_linux_debian():
     print("[*] 5/7: Staging Linux Debian based (amd64) distribution...")
-    deb_dest = DIST_DIR / f"uru_{VERSION}_amd64.deb"
-    tar_dest = DIST_DIR / f"uru-v{VERSION}-linux-x86_64.tar.gz"
-    
-    if deb_dest.exists() and tar_dest.exists():
-        print(f"    [✓] Reusing verified Debian package ({deb_dest.name}) & tarball ({tar_dest.name})")
-        return
-        
-    deb_src = REPO_ROOT / f"dist_linux/uru_{VERSION}_amd64.deb"
-    tar_src = REPO_ROOT / f"dist_linux/uru-v{VERSION}-linux-x86_64.tar.gz"
-    if deb_src.exists():
-        shutil.copy2(deb_src, deb_dest)
-    if tar_src.exists():
-        shutil.copy2(tar_src, tar_dest)
-    print(f"    [✓] Debian package staged: {deb_dest.name}")
-    print(f"    [✓] Portable tarball staged: {tar_dest.name}")
+    cli_packager = REPO_ROOT / "scripts/package_all_cli.py"
+    if cli_packager.exists():
+        subprocess.run([sys.executable, str(cli_packager)], check=True)
+    print("    [✓] Fresh Debian and CLI packages compiled and staged.")
 
 def build_linux_appimage():
     print(f"[*] 5b/7: Packaging Standalone Linux AppImage (Uru-v{VERSION}-x86_64.AppImage)...")
