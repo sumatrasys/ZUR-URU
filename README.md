@@ -17,7 +17,7 @@
 [![Website](https://img.shields.io/badge/Showcase-Live%20Web%20Landing%20Page-FFB300?style=for-the-badge&logo=googlechrome&logoColor=black)](https://saleesh4u.github.io/uru/)
 [![Release](https://img.shields.io/badge/Release-v0.4.5beta-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/saleesh4u/uru/releases/tag/v0.4.5beta)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20Edition%202024-F74C00?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![License](https://img.shields.io/badge/License-MIT%20%2F%20Apache--2.0-00E676?style=for-the-badge&logo=open-source-initiative&logoColor=black)](LICENSE-MIT)
+[![License](https://img.shields.io/badge/License-GPL--3.0%20%2F%20Apache--2.0-00E676?style=for-the-badge&logo=open-source-initiative&logoColor=black)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%E2%80%A2%20macOS%20%E2%80%A2%20Linux-7C4DFF?style=for-the-badge&logo=linux&logoColor=white)](#platform-distributions--downloads)
 [![Security](https://img.shields.io/badge/Security-Post--Quantum%20Safe-FF0055?style=for-the-badge&logo=securityscorecards&logoColor=white)](#quantum-resilient-security--zero-trust)
 [![Tests](https://img.shields.io/badge/Tests-138%2F138%20Passing-00E676?style=for-the-badge&logo=checkmarx&logoColor=white)](#test-suite--quality-engineering)
@@ -362,8 +362,12 @@ Comprehensive engineering manuals and architectural specifications are maintaine
 <a id="license--compliance"></a><a id="-license--compliance"></a><a id="license"></a>
 ## 📜 License & Compliance
 
-URU is dual-licensed under:
-* **MIT License** ([`LICENSE-MIT`](LICENSE-MIT))
-* **Apache License, Version 2.0** ([`LICENSE-APACHE`](LICENSE-APACHE))
+URU and the ZUR Container Format use a **Decoupled 3-Tier Licensing Architecture**:
 
-*Architected & Maintained by Saleesh and Open Source Contributors.*
+* **Tier 1 (The Open Format & Reader):** The `.zur` specification and the zero-allocation C99 decompressor library (`libzur-minimal`) are licensed under the **Apache License, Version 2.0** ([`LICENSE-APACHE`](LICENSE-APACHE)) or **MIT License** ([`LICENSE-MIT`](LICENSE-MIT)) with express patent protection grants to ensure friction-free universal ecosystem adoption across operating systems, `libarchive`, and kernel tools.
+* **Tier 2 (The Core Engine & Archiver):** The `uru` archiving engine, deduplication core, and GUI suites are licensed under the **GNU General Public License, Version 3.0 or later** ([`LICENSE-GPL`](LICENSE-GPL)). Commercial entities requiring closed-source embedding may purchase a commercial dual-licensing exemption from the copyright holder.
+* **Tier 3 (Brand, Trademarks & Educational IP):** The "URU"™ and "ZUR"™ trademarks, conformance test suite, and definitive engineering textbooks are **All Rights Reserved** (Proprietary Author Copyright).
+
+See [`LICENSE`](LICENSE) and [`docs/LICENSING_AND_IP_STRATEGY.md`](docs/LICENSING_AND_IP_STRATEGY.md) for full legal frameworks and grant eligibility.
+
+*Architected & Maintained by Saleesh.*

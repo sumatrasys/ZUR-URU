@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-title: "URU & ZUR: A High-Throughput, Content-Addressed, Self-Healing Archival Suite"
+title: "URU & ZUR: High-Throughput Content-Addressed Self-Healing Archival Suite"
 message: "If you use URU or the .zur container format in your research or software, please cite this software using the metadata below."
 type: software
 authors:
@@ -8,17 +8,16 @@ authors:
     orcid: "https://orcid.org/0009-0009-5026-0306"
 repository-code: "https://github.com/saleesh4u/uru"
 url: "https://github.com/saleesh4u/uru"
-license: "MIT OR Apache-2.0"
-version: "0.3.3"
-date-released: "2026-10-30"
+license: "GPL-3.0-or-later AND Apache-2.0"
+version: "0.4.5-beta"
+date-released: "2026-11-06"
 keywords:
   - archive-format
   - content-defined-chunking
-  - fastcdc
+  - vectorcdc
   - data-deduplication
   - erasure-coding
   - reed-solomon
   - post-quantum-cryptography
-  - locality-sensitive-hashing
+  - flash-preservation
   - rust
-

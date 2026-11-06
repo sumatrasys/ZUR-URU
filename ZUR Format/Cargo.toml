@@ -10,7 +10,7 @@ version = "0.4.5-beta"
 edition = "2021"
 # Project Architect & Contact: https://github.com/saleesh4u
 authors = ["Saleesh <https://github.com/saleesh4u>"]
-license = "MIT OR Apache-2.0"
+license = "Apache-2.0 OR MIT"
 repository = "https://github.com/saleesh4u"
 
 [workspace.dependencies]

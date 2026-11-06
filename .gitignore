@@ -5,6 +5,8 @@
 # Rust Build Outputs & Intermediates
 target/
 **/target/
+target
+**/target
 Cargo.lock.backup
 
 # .NET / C# / Visual Studio Intermediates

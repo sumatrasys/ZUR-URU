@@ -1,0 +1,38 @@
+# URU & ZUR Licensing Terms
+
+URU and the ZUR Container Format use a **Decoupled 3-Tier Licensing Architecture** designed to maximize open standard adoption for archive interoperability while protecting algorithmic innovations and author intellectual property.
+
+---
+
+### Tier 1: The Open Container Standard & Minimal Reader
+- **Components:**
+  - ZUR Container Binary Specification (`docs/ZUR_CONTAINER_SPECIFICATION.md`)
+  - Standalone Zero-Allocation C99 Reader (`ZUR Format/libzur-minimal/`)
+- **License:** **Apache License, Version 2.0** ([`LICENSE-APACHE`](LICENSE-APACHE)) OR **MIT License** ([`LICENSE-MIT`](LICENSE-MIT))
+- **Intent:** Unrestricted, patent-protected integration for host operating system kernels, `libarchive`, `tar`, BSD/Linux distributions, browsers, and embedded hardware. Anyone may read, decompress, and inspect `.zur` archives in open-source or proprietary software without licensing friction.
+
+---
+
+### Tier 2: The High-Performance Core Engine & Archiver
+- **Components:**
+  - URU Utility (`URU Utility/`, `crates/uru-core`, `crates/uru-cli`, `crates/uru-codec`, `crates/uru-crypto`, `crates/uru-hardware`, `crates/uru-policy`, `crates/uru-vfs`)
+  - Linux Desktop GUI (`crates/uru-gui-linux`)
+  - Windows Desktop GUI (`platforms/windows/Uru.App`)
+  - macOS Desktop GUI (`crates/uru-gui-macos`)
+- **License:** **GNU General Public License, Version 3.0 or later** ([`LICENSE-GPL`](LICENSE-GPL))
+- **Intent:** Strong copyleft protection for proprietary algorithmic breakthroughs (VectorCDC deduplication, Galois field Reed-Solomon storage scrubbing, flash memory preservation scheduling, and stream carving).
+- **Commercial Dual-Licensing Exception:**
+  As the sole copyright holder, the author retains the right to grant non-GPL commercial licensing exceptions to enterprises requiring proprietary closed-source integration without reciprocal copyleft obligations. Contact: `saleesh@uru.dev`.
+
+---
+
+### Tier 3: Brand Identity, Educational IP & Trademarks
+- **Components:**
+  - Trademarks: "URU"™, "ZUR"™, and official brand marks
+  - Definitive Technical Manual, Academic Monographs, and Courseware
+- **Terms:** **All Rights Reserved** (Proprietary Author Copyright)
+- **Intent:** Protects against unauthorized, substandard, or confusingly similar forks masquerading as official releases. Governs conformance compliance and academic publication priority.
+
+---
+
+*Copyright (C) 2026 Saleesh. All rights reserved.*
