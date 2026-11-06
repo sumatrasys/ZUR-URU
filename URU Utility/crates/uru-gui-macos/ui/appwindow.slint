@@ -89,6 +89,27 @@ export struct SpaceLensSlintItem {
     is_dir: bool,
 }
 
+export struct DiffEntrySlint {
+    name: string,
+    change_type: string,
+    size_a_str: string,
+    size_b_str: string,
+    delta_str: string,
+    is_migration: bool,
+    migration_note: string,
+}
+
+export struct PluginSlintItem {
+    name: string,
+    version: string,
+    author: string,
+    description: string,
+    category: string,
+    status_badge: string,
+    is_active: bool,
+    file_path: string,
+}
+
 component TrafficLightDot inherits Rectangle {
     in property <color> base-color;
     in property <color> hover-color;
@@ -280,9 +301,26 @@ export component AppWindow inherits Window {
     in-out property <bool> show-audit: false;
     in-out property <bool> show-entropy: false;
     in-out property <bool> show-mount: false;
+    in-out property <bool> show-diff: false;
+    in-out property <bool> show-plugins: false;
     in-out property <bool> show-settings: false;
     in-out property <bool> show-knowledge: false;
     in-out property <bool> show-info: false;
+
+    // Semantic Diff Modal Data
+    in-out property <string> diff-archive-a-path: "";
+    in-out property <string> diff-archive-b-path: "";
+    in-out property <string> diff-archive-a-name: "Select Baseline Container...";
+    in-out property <string> diff-archive-b-name: "Select Target Container...";
+    in-out property <string> diff-summary-added: "0";
+    in-out property <string> diff-summary-removed: "0";
+    in-out property <string> diff-summary-modified: "0";
+    in-out property <string> diff-summary-delta: "0 B";
+    in-out property <string> diff-similarity-str: "0.0%";
+    in-out property <[DiffEntrySlint]> diff-entries: [];
+
+    // PDK Plugin Manager Modal Data
+    in-out property <[PluginSlintItem]> plugin-items: [];
 
     // Benchmark Modal Data
     in-out property <string> benchmark-speed: "0.0 MB/s";
@@ -352,6 +390,12 @@ export component AppWindow inherits Window {
     callback run-audit-action();
     callback run-entropy-action();
     callback toggle-mount-action();
+    callback run-diff-action(string, string);
+    callback browse-diff-a-action();
+    callback browse-diff-b-action();
+    callback open-diff-dialog();
+    callback refresh-plugins-action();
+    callback install-plugin-dialog-action();
     callback change-theme-action(int);
     callback navigate-folder(string);
     callback navigate-up();
@@ -668,6 +712,26 @@ export component AppWindow inherits Window {
                     btn-border: border-col;
                     text-color: text-main;
                     clicked => { root.show-mount = true; }
+                }
+
+                MacToolbarButton {
+                    icon-text: "⚖️";
+                    text: "Diff";
+                    accent-color: #BF5AF2;
+                    btn-bg: active-theme == 0 ? #2C2C2E : (active-theme == 1 ? #FFFFFF : #1A1C24);
+                    btn-border: border-col;
+                    text-color: text-main;
+                    clicked => { root.open-diff-dialog(); }
+                }
+
+                MacToolbarButton {
+                    icon-text: "🧩";
+                    text: "Plugins";
+                    accent-color: #64D2FF;
+                    btn-bg: active-theme == 0 ? #2C2C2E : (active-theme == 1 ? #FFFFFF : #1A1C24);
+                    btn-border: border-col;
+                    text-color: text-main;
+                    clicked => { root.refresh-plugins-action(); }
                 }
 
                 MacToolbarButton {
@@ -2598,6 +2662,232 @@ export component AppWindow inherits Window {
                         text: "Close Knowledge Center";
                         accent-color: accent-primary;
                         clicked => { root.show-knowledge = false; }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- MODAL 13: ARCHIVE SEMANTIC DIFF (MACOS FLUID STYLE) ---
+    if root.show-diff : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000088;
+
+        Rectangle {
+            width: 780px;
+            height: 520px;
+            background: bg-win;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: #BF5AF2;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+
+                Text { text: "⚖️ Archive Semantic Diff & Delta Inspector"; color: #BF5AF2; font-size: 15px; font-weight: 800; }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Rectangle {
+                        height: 32px; background: active-theme == 0 ? #2C2C2E : #FFFFFF; border-radius: 6px; border-width: 1px; border-color: border-col; horizontal-stretch: 1;
+                        HorizontalLayout {
+                            padding-left: 8px; padding-right: 8px;
+                            Text { text: "Base (A): " + root.diff-archive-a-name; color: text-main; font-size: 11px; vertical-alignment: center; overflow: elide; }
+                        }
+                    }
+                    MacToolbarButton {
+                        text: "Browse A...";
+                        clicked => { root.browse-diff-a-action(); }
+                    }
+
+                    Rectangle {
+                        height: 32px; background: active-theme == 0 ? #2C2C2E : #FFFFFF; border-radius: 6px; border-width: 1px; border-color: border-col; horizontal-stretch: 1;
+                        HorizontalLayout {
+                            padding-left: 8px; padding-right: 8px;
+                            Text { text: "Target (B): " + root.diff-archive-b-name; color: text-main; font-size: 11px; vertical-alignment: center; overflow: elide; }
+                        }
+                    }
+                    MacToolbarButton {
+                        text: "Browse B...";
+                        clicked => { root.browse-diff-b-action(); }
+                    }
+
+                    MacToolbarButton {
+                        text: "Compare";
+                        accent-color: #BF5AF2;
+                        clicked => { root.run-diff-action(root.diff-archive-a-path, root.diff-archive-b-path); }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Rectangle {
+                        height: 48px; background: active-theme == 0 ? #2C2C2E : #FFFFFF; border-radius: 6px; border-width: 1px; border-color: border-col; horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 6px; alignment: center;
+                            Text { text: "ADDED"; color: #30D158; font-size: 10px; font-weight: 700; }
+                            Text { text: "+" + root.diff-summary-added + " files"; color: text-main; font-size: 12px; font-weight: 700; }
+                        }
+                    }
+                    Rectangle {
+                        height: 48px; background: active-theme == 0 ? #2C2C2E : #FFFFFF; border-radius: 6px; border-width: 1px; border-color: border-col; horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 6px; alignment: center;
+                            Text { text: "REMOVED"; color: #FF453A; font-size: 10px; font-weight: 700; }
+                            Text { text: "-" + root.diff-summary-removed + " files"; color: text-main; font-size: 12px; font-weight: 700; }
+                        }
+                    }
+                    Rectangle {
+                        height: 48px; background: active-theme == 0 ? #2C2C2E : #FFFFFF; border-radius: 6px; border-width: 1px; border-color: border-col; horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 6px; alignment: center;
+                            Text { text: "MODIFIED"; color: #FF9F0A; font-size: 10px; font-weight: 700; }
+                            Text { text: root.diff-summary-modified + " files"; color: text-main; font-size: 12px; font-weight: 700; }
+                        }
+                    }
+                    Rectangle {
+                        height: 48px; background: active-theme == 0 ? #2C2C2E : #FFFFFF; border-radius: 6px; border-width: 1px; border-color: border-col; horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 6px; alignment: center;
+                            Text { text: "NET DELTA"; color: #64D2FF; font-size: 10px; font-weight: 700; }
+                            Text { text: root.diff-summary-delta; color: text-main; font-size: 12px; font-weight: 700; }
+                        }
+                    }
+                    Rectangle {
+                        height: 48px; background: active-theme == 0 ? #2C2C2E : #FFFFFF; border-radius: 6px; border-width: 1px; border-color: border-col; horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 6px; alignment: center;
+                            Text { text: "SIMILARITY"; color: #BF5AF2; font-size: 10px; font-weight: 700; }
+                            Text { text: root.diff-similarity-str; color: text-main; font-size: 12px; font-weight: 700; }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    background: active-theme == 0 ? #2C2C2E : #FFFFFF; border-radius: 6px; border-width: 1px; border-color: border-col; vertical-stretch: 1;
+                    ScrollView {
+                        VerticalLayout {
+                            spacing: 2px; padding: 4px;
+                            for entry in root.diff-entries : Rectangle {
+                                height: 28px; background: active-theme == 0 ? #1C1C1E : #F2F2F7; border-radius: 4px;
+                                HorizontalLayout {
+                                    padding-left: 8px; padding-right: 8px; spacing: 8px;
+                                    Rectangle {
+                                        width: 75px; height: 18px; border-radius: 3px; y: 5px;
+                                        background: entry.change_type == "ADDED" ? #064e3b : (entry.change_type == "REMOVED" ? #4c0519 : #451a03);
+                                        Text {
+                                            text: entry.change_type;
+                                            color: entry.change_type == "ADDED" ? #6ee7b7 : (entry.change_type == "REMOVED" ? #fda4af : #fde68a);
+                                            font-size: 9px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center;
+                                        }
+                                    }
+                                    Text { text: entry.name; color: text-main; font-size: 11px; font-weight: 600; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+                                    Text { text: entry.size_a_str + " -> " + entry.size_b_str; color: text-muted; font-size: 10px; vertical-alignment: center; }
+                                    Text { text: entry.delta_str; color: entry.change_type == "ADDED" ? #30D158 : (entry.change_type == "REMOVED" ? #FF453A : #FF9F0A); font-size: 10px; font-weight: 700; vertical-alignment: center; }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    MacToolbarButton {
+                        text: "Close";
+                        clicked => { root.show-diff = false; }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- MODAL 14: PDK C-ABI PLUGIN MANAGER (MACOS FLUID STYLE) ---
+    if root.show-plugins : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000088;
+
+        Rectangle {
+            width: 760px;
+            height: 520px;
+            background: bg-win;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: #64D2FF;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+
+                Text { text: "🧩 PDK C-ABI Plugin Manager & Hardware Accelerators"; color: #64D2FF; font-size: 15px; font-weight: 800; }
+
+                Rectangle {
+                    height: 36px; background: active-theme == 0 ? #2C2C2E : #FFFFFF; border-radius: 6px; border-width: 1px; border-color: border-col;
+                    HorizontalLayout {
+                        padding-left: 12px; padding-right: 12px; spacing: 10px;
+                        Text { text: "⚡ Apple Silicon / SIMD Vectors:"; color: text-muted; font-size: 11px; vertical-alignment: center; }
+                        Text { text: root.simd-badge-text; color: #30D158; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        Rectangle { width: 1px; height: 16px; background: border-col; y: 10px; }
+                        Text { text: "🛡️ Integrity:"; color: text-muted; font-size: 11px; vertical-alignment: center; }
+                        Text { text: "Ed25519 Cryptographically Enforced"; color: #0A84FF; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                    }
+                }
+
+                Rectangle {
+                    background: active-theme == 0 ? #2C2C2E : #FFFFFF; border-radius: 6px; border-width: 1px; border-color: border-col; vertical-stretch: 1;
+                    ScrollView {
+                        VerticalLayout {
+                            spacing: 6px; padding: 6px;
+                            for p in root.plugin-items : Rectangle {
+                                height: 56px; background: active-theme == 0 ? #1C1C1E : #F2F2F7; border-radius: 6px; border-width: 1px; border-color: border-col;
+                                HorizontalLayout {
+                                    padding: 8px; spacing: 10px;
+                                    VerticalLayout {
+                                        horizontal-stretch: 1; spacing: 2px;
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            Text { text: p.name; color: text-main; font-size: 12px; font-weight: 700; }
+                                            Text { text: "v" + p.version; color: text-muted; font-size: 10px; vertical-alignment: center; }
+                                            Rectangle {
+                                                height: 16px; border-radius: 3px; background: #083344;
+                                                HorizontalLayout {
+                                                    padding-left: 6px; padding-right: 6px;
+                                                    Text { text: p.status-badge; color: #64D2FF; font-size: 9px; font-weight: 700; vertical-alignment: center; }
+                                                }
+                                            }
+                                        }
+                                        Text { text: p.description; color: text-muted; font-size: 10px; overflow: elide; }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 70px; height: 26px; border-radius: 4px;
+                                            background: p.is-active ? #064e3b : #27272a;
+                                            Text { text: p.is-active ? "Active" : "Disabled"; color: p.is-active ? #6ee7b7 : text-muted; font-size: 10px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    MacToolbarButton {
+                        text: "➕ Install Plugin Package (.npack / .dylib)...";
+                        accent-color: #64D2FF;
+                        clicked => { root.install-plugin-dialog-action(); }
+                    }
+                    MacToolbarButton {
+                        text: "Close";
+                        clicked => { root.show-plugins = false; }
                     }
                 }
             }

@@ -73,10 +73,16 @@
                 <!-- Row 1: Mount Engine Selection & Helper Action -->
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Mount Engine:" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10" />
                 <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,10">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="RbProjFs" Content="Windows ProjFS (Driverless, Windows 10/11 Built-in)" IsChecked="True" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" Margin="0,0,16,0" Checked="RbMountEngine_Changed" />
-                        <RadioButton x:Name="RbWinFsp" Content="WinFsp Virtual Drive Letter" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,16,0" Checked="RbMountEngine_Changed" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <RadioButton x:Name="RbWebDav" Content="⚡ Driverless Ghost Drive (Zero Driver / Recommended)" IsChecked="True" Foreground="{DynamicResource GoldBrush}" FontWeight="Bold" Margin="0,0,16,0" Checked="RbMountEngine_Changed" />
+                        <RadioButton x:Name="RbProjFs" Content="Windows ProjFS (Folder)" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,16,0" Checked="RbMountEngine_Changed" />
+                        <RadioButton x:Name="RbWinFsp" Content="WinFsp Driver (Legacy)" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,16,0" Checked="RbMountEngine_Changed" />
                     </StackPanel>
+
+                    <!-- Driverless Ghost Drive Info -->
+                    <Border x:Name="BannerDriverlessHelper" Background="#16382B" BorderBrush="{DynamicResource EmeraldBrush}" BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,4,0,0">
+                        <TextBlock Text="✔ Zero drivers and zero administrator privileges required. Mounts instantly as a native Windows drive letter." FontSize="11" Foreground="{DynamicResource EmeraldBrush}" />
+                    </Border>
                     
                     <!-- ProjFS Enable Helper (Visible if ProjFS not enabled) -->
                     <Border x:Name="BannerProjFsHelper" Background="#261E10" BorderBrush="{DynamicResource GoldBrush}" BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,8,0,0" Visibility="Collapsed">
@@ -98,17 +104,17 @@
                     </Border>
                 </StackPanel>
 
-                <!-- Row 2: Target (Folder for ProjFS or Drive Letter for WinFsp) -->
-                <TextBlock Grid.Row="2" Grid.Column="0" x:Name="LblTarget" Text="Target Folder:" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10" />
+                <!-- Row 2: Target (Folder for ProjFS or Drive Letter for WebDAV/WinFsp) -->
+                <TextBlock Grid.Row="2" Grid.Column="0" x:Name="LblTarget" Text="Drive Letter:" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10" />
                 
-                <!-- ProjFS Target Folder Panel -->
-                <Grid Grid.Row="2" Grid.Column="1" x:Name="PnlProjFsTarget" Margin="0,0,8,10">
+                <!-- ProjFS Target Folder Panel (Collapsed by default) -->
+                <Grid Grid.Row="2" Grid.Column="1" x:Name="PnlProjFsTarget" Margin="0,0,8,10" Visibility="Collapsed">
                     <TextBox x:Name="TxtMountFolder" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderBrush}" Padding="8,5" />
                 </Grid>
-                <Button Grid.Row="2" Grid.Column="2" x:Name="BtnBrowseFolder" Content="Select Folder..." Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="10,5" Margin="0,0,0,10" VerticalAlignment="Top" Click="BtnBrowseFolder_Click" />
+                <Button Grid.Row="2" Grid.Column="2" x:Name="BtnBrowseFolder" Content="Select Folder..." Style="{DynamicResource SecondaryOutlineButtonStyle}" Padding="10,5" Margin="0,0,0,10" VerticalAlignment="Top" Visibility="Collapsed" Click="BtnBrowseFolder_Click" />
 
-                <!-- WinFsp Target Drive Panel (Collapsed by default) -->
-                <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="PnlWinFspTarget" Orientation="Horizontal" Margin="0,0,0,10" Visibility="Collapsed">
+                <!-- Driverless / WinFsp Target Drive Panel (Visible by default) -->
+                <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="PnlDriveTarget" Orientation="Horizontal" Margin="0,0,0,10" Visibility="Visible">
                     <ComboBox x:Name="CmbDriveLetter" Width="100" Margin="0,0,16,0" />
                     <CheckBox x:Name="ChkReadOnly" Content="Mount Read-Only (Recommended)" IsChecked="True" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,16,0" />
                 </StackPanel>

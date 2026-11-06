@@ -110,13 +110,21 @@ namespace UruApp.Views
 
         private void RbMountEngine_Changed(object sender, RoutedEventArgs e)
         {
-            if (PnlProjFsTarget == null || PnlWinFspTarget == null) return;
+            if (PnlProjFsTarget == null || PnlDriveTarget == null) return;
 
-            bool isProjFs = RbProjFs.IsChecked == true;
+            bool isWebDav = RbWebDav?.IsChecked == true;
+            bool isProjFs = RbProjFs?.IsChecked == true;
+            bool isWinFsp = RbWinFsp?.IsChecked == true;
+
             PnlProjFsTarget.Visibility = isProjFs ? Visibility.Visible : Visibility.Collapsed;
             BtnBrowseFolder.Visibility = isProjFs ? Visibility.Visible : Visibility.Collapsed;
-            PnlWinFspTarget.Visibility = isProjFs ? Visibility.Collapsed : Visibility.Visible;
+            PnlDriveTarget.Visibility = (isWebDav || isWinFsp) ? Visibility.Visible : Visibility.Collapsed;
             LblTarget.Text = isProjFs ? "Target Folder:" : "Drive Letter:";
+
+            if (BannerDriverlessHelper != null)
+            {
+                BannerDriverlessHelper.Visibility = isWebDav ? Visibility.Visible : Visibility.Collapsed;
+            }
 
             CheckVfsPrerequisites();
         }
@@ -150,13 +158,15 @@ namespace UruApp.Views
                 bool winFspInstalled = IsWinFspInstalled();
 
                 bool isProjFsSelected = RbProjFs?.IsChecked == true;
+                bool isWinFspSelected = RbWinFsp?.IsChecked == true;
+
                 if (BannerProjFsHelper != null)
                 {
                     BannerProjFsHelper.Visibility = (isProjFsSelected && !projFsSupported) ? Visibility.Visible : Visibility.Collapsed;
                 }
                 if (BannerWinFspHelper != null)
                 {
-                    BannerWinFspHelper.Visibility = (!isProjFsSelected && !winFspInstalled) ? Visibility.Visible : Visibility.Collapsed;
+                    BannerWinFspHelper.Visibility = (isWinFspSelected && !winFspInstalled) ? Visibility.Visible : Visibility.Collapsed;
                 }
             }
             catch { }
@@ -334,7 +344,8 @@ namespace UruApp.Views
                 return;
             }
 
-            bool useProjFs = RbProjFs.IsChecked == true;
+            bool useWebDav = RbWebDav?.IsChecked == true;
+            bool useProjFs = RbProjFs?.IsChecked == true;
             string mountPoint;
 
             if (useProjFs)
@@ -370,7 +381,11 @@ namespace UruApp.Views
             {
                 await Task.Run(() =>
                 {
-                    if (useProjFs)
+                    if (useWebDav)
+                    {
+                        UruWebDavMount.Mount(archivePath, mountPoint);
+                    }
+                    else if (useProjFs)
                     {
                         UruNative.MountProjFs(archivePath, mountPoint);
                     }
@@ -387,10 +402,11 @@ namespace UruApp.Views
                     }
                 });
 
+                string engineName = useWebDav ? "Driverless (Zero-Driver)" : (useProjFs ? "ProjFS" : "WinFsp");
                 var mount = new MountedDriveInfo
                 {
                     MountPoint = mountPoint,
-                    Engine = useProjFs ? "ProjFS" : "WinFsp",
+                    Engine = engineName,
                     ArchivePath = isCloud ? $"[Cloud] {archivePath}" : archivePath,
                     AccessMode = "Read-Only",
                     Status = isCloud ? "Cloud Streaming" : "Active"
@@ -400,7 +416,7 @@ namespace UruApp.Views
                 PopulateDriveLetters();
 
                 var res = MessageBox.Show(this,
-                    $"{(isCloud ? "Cloud archive" : "Archive")} successfully mounted to:\n{mountPoint} via {(useProjFs ? "Windows ProjFS (Driverless)" : "WinFsp")}\n\nWould you like to open it in Windows Explorer now?",
+                    $"{(isCloud ? "Cloud archive" : "Archive")} successfully mounted to:\n{mountPoint} via {engineName}\n\nWould you like to open it in Windows Explorer now?",
                     "Virtual Filesystem Mounted", MessageBoxButton.YesNo, MessageBoxImage.Information);
 
                 if (res == MessageBoxResult.Yes)
@@ -454,7 +470,11 @@ namespace UruApp.Views
             {
                 try
                 {
-                    if (sel.Engine == "ProjFS")
+                    if (sel.Engine.Contains("Driverless") || sel.Engine.Contains("WebDAV"))
+                    {
+                        UruWebDavMount.Unmount(sel.MountPoint);
+                    }
+                    else if (sel.Engine == "ProjFS")
                     {
                         UruNative.UnmountProjFs(sel.MountPoint);
                     }

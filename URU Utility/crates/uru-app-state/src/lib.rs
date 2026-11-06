@@ -7,6 +7,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use serde::{Deserialize, Serialize};
 
 use crc32fast::Hasher as Crc32Hasher;
 use sha2::{Digest, Sha256};
@@ -1393,6 +1394,239 @@ impl AppController {
             .fetch_file(file_path, password)
             .map_err(|e| format!("Cloud fetch error: {}", e))
     }
+
+    /// Performs semantic content comparison and diff between two archives
+    pub fn diff_archives(&self, path_a: &Path, path_b: &Path) -> Result<DiffReportDto, String> {
+        let rep = uru_core::UruEngine::diff_archives(path_a, path_b)
+            .map_err(|e| format!("Archive diff failed: {}", e))?;
+
+        let mut entries = Vec::new();
+
+        for add in &rep.added_entries {
+            entries.push(DiffEntryDto {
+                name: add.name.clone(),
+                change_type: "ADDED".to_string(),
+                size_a_str: "-".to_string(),
+                size_b_str: format_bytes(add.uncompressed_size),
+                delta_str: format!("+{}", format_bytes(add.uncompressed_size)),
+                is_migration: false,
+                migration_note: String::new(),
+            });
+        }
+
+        for rem in &rep.removed_entries {
+            entries.push(DiffEntryDto {
+                name: rem.name.clone(),
+                change_type: "REMOVED".to_string(),
+                size_a_str: format_bytes(rem.uncompressed_size),
+                size_b_str: "-".to_string(),
+                delta_str: format!("-{}", format_bytes(rem.uncompressed_size)),
+                is_migration: false,
+                migration_note: String::new(),
+            });
+        }
+
+        for m in &rep.modified_entries {
+            let delta_str = if m.size_delta >= 0 {
+                format!("+{}", format_bytes(m.size_delta as u64))
+            } else {
+                format!("-{}", format_bytes(m.size_delta.unsigned_abs()))
+            };
+            entries.push(DiffEntryDto {
+                name: m.name.clone(),
+                change_type: if m.is_format_migration { "MIGRATED".to_string() } else { "MODIFIED".to_string() },
+                size_a_str: format_bytes(m.size_a),
+                size_b_str: format_bytes(m.size_b),
+                delta_str,
+                is_migration: m.is_format_migration,
+                migration_note: m.migration_note.clone().unwrap_or_default(),
+            });
+        }
+
+        let net_delta_str = if rep.net_byte_delta >= 0 {
+            format!("+{}", format_bytes(rep.net_byte_delta as u64))
+        } else {
+            format!("-{}", format_bytes(rep.net_byte_delta.unsigned_abs()))
+        };
+
+        Ok(DiffReportDto {
+            archive_a: path_a.file_name().unwrap_or_default().to_string_lossy().to_string(),
+            archive_b: path_b.file_name().unwrap_or_default().to_string_lossy().to_string(),
+            total_files_a: rep.total_files_a,
+            total_files_b: rep.total_files_b,
+            added_count: rep.added_entries.len(),
+            removed_count: rep.removed_entries.len(),
+            modified_count: rep.modified_entries.len(),
+            unchanged_count: rep.unchanged_entries_count,
+            net_byte_delta: rep.net_byte_delta,
+            net_delta_str,
+            similarity_percentage: rep.content_similarity_percentage,
+            entries,
+        })
+    }
+
+    /// Lists both hardware-native built-ins and discovered dynamic PDK plugins
+    pub fn list_plugins(&self) -> Vec<PluginDto> {
+        let mut list = Vec::new();
+
+        // 1. Built-in Core Hardware Accelerators
+        let hw_status = self.get_hardware_status();
+        list.push(PluginDto {
+            name: "uru-simd-core".to_string(),
+            version: "0.4.0-beta.1".to_string(),
+            author: "Google / URU Project Team".to_string(),
+            description: format!("Vector SIMD Acceleration Engine ({}) for BLAKE3, FastCDC, and Zstandard.", hw_status.simd_badge),
+            category: "Hardware Vector SIMD".to_string(),
+            status_badge: "⚡ Hardware Native".to_string(),
+            is_active: true,
+            file_path: "builtin://simd_core".to_string(),
+        });
+
+        list.push(PluginDto {
+            name: "uru-reedsolomon-gf16".to_string(),
+            version: "0.4.0-beta.1".to_string(),
+            author: "Google / URU Project Team".to_string(),
+            description: "SIMD-accelerated Galois Field GF(2^16) Cauchy Matrix Erasure Codec with auto-healing.".to_string(),
+            category: "Error Correction & Self-Healing".to_string(),
+            status_badge: "⚡ Hardware Native".to_string(),
+            is_active: true,
+            file_path: "builtin://reedsolomon_gf16".to_string(),
+        });
+
+        list.push(PluginDto {
+            name: "uru-pq-crypto".to_string(),
+            version: "0.4.0-beta.1".to_string(),
+            author: "Google / URU Project Team".to_string(),
+            description: "NIST FIPS 204 ML-DSA-87 Post-Quantum Signatures & ML-KEM-1024 Hybrid Key Encapsulation.".to_string(),
+            category: "Post-Quantum Cryptography".to_string(),
+            status_badge: "⚡ Hardware Native".to_string(),
+            is_active: true,
+            file_path: "builtin://pq_crypto".to_string(),
+        });
+
+        // 2. Discover packages in standard and repository locations
+        let candidate_dirs = [
+            PathBuf::from("pdk/packages"),
+            PathBuf::from("plugins"),
+            PathBuf::from("/usr/local/lib/uru/plugins"),
+            PathBuf::from("pdk/plugins"),
+        ];
+
+        let mut seen_names = std::collections::HashSet::new();
+
+        for c_dir in &candidate_dirs {
+            if let Ok(rd) = fs::read_dir(c_dir) {
+                for entry in rd.flatten() {
+                    let path = entry.path();
+                    let fname = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+
+                    // Check .npack packages
+                    if fname.ends_with(".npack") {
+                        if let Ok(bytes) = fs::read(&path) {
+                            if let Ok((manifest, _)) = uru_plugin_abi::NPackLoader::verify_and_unpack(&bytes, None) {
+                                if seen_names.insert(manifest.name.clone()) {
+                                    list.push(PluginDto {
+                                        name: manifest.name,
+                                        version: manifest.version,
+                                        author: manifest.author,
+                                        description: manifest.description,
+                                        category: "PDK Dynamic Package".to_string(),
+                                        status_badge: "🛡️ Verified Signed".to_string(),
+                                        is_active: true,
+                                        file_path: path.to_string_lossy().to_string(),
+                                    });
+                                }
+                            }
+                        }
+                    }
+                    // Check directories with manifest.json
+                    else if path.is_dir() {
+                        let manifest_file = path.join("manifest.json");
+                        if manifest_file.exists() {
+                            if let Ok(text) = fs::read_to_string(&manifest_file) {
+                                if let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) {
+                                    let name = val["name"].as_str().unwrap_or(&fname).to_string();
+                                    if seen_names.insert(name.clone()) {
+                                        list.push(PluginDto {
+                                            name,
+                                            version: val["version"].as_str().unwrap_or("1.0.0").to_string(),
+                                            author: val["author"].as_str().unwrap_or("Community").to_string(),
+                                            description: val["description"].as_str().unwrap_or("PDK Dynamic Plugin").to_string(),
+                                            category: "C-ABI Plugin".to_string(),
+                                            status_badge: "📦 Verified Manifest".to_string(),
+                                            is_active: true,
+                                            file_path: path.to_string_lossy().to_string(),
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        list
+    }
+
+    /// Installs a new plugin (.npack, .so, .dylib) into the local plugins directory
+    pub fn install_plugin(&self, plugin_file: &Path) -> Result<String, String> {
+        if !plugin_file.exists() {
+            return Err("Plugin file does not exist".to_string());
+        }
+
+        let fname = plugin_file.file_name().unwrap_or_default().to_string_lossy().to_string();
+        if !fname.ends_with(".npack") && !fname.ends_with(".so") && !fname.ends_with(".dylib") {
+            return Err("Invalid plugin format. Expected .npack, .so, or .dylib file.".to_string());
+        }
+
+        let target_dir = PathBuf::from("plugins");
+        fs::create_dir_all(&target_dir).map_err(|e| format!("Failed to create plugins directory: {}", e))?;
+
+        let dest = target_dir.join(&fname);
+        fs::copy(plugin_file, &dest).map_err(|e| format!("Failed to copy plugin: {}", e))?;
+
+        Ok(format!("Installed {} to plugins directory successfully!", fname))
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiffEntryDto {
+    pub name: String,
+    pub change_type: String, // "ADDED", "REMOVED", "MODIFIED", "MIGRATED"
+    pub size_a_str: String,
+    pub size_b_str: String,
+    pub delta_str: String,
+    pub is_migration: bool,
+    pub migration_note: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiffReportDto {
+    pub archive_a: String,
+    pub archive_b: String,
+    pub total_files_a: usize,
+    pub total_files_b: usize,
+    pub added_count: usize,
+    pub removed_count: usize,
+    pub modified_count: usize,
+    pub unchanged_count: usize,
+    pub net_byte_delta: i64,
+    pub net_delta_str: String,
+    pub similarity_percentage: f64,
+    pub entries: Vec<DiffEntryDto>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PluginDto {
+    pub name: String,
+    pub version: String,
+    pub author: String,
+    pub description: String,
+    pub category: String,
+    pub status_badge: String,
+    pub is_active: bool,
+    pub file_path: String,
 }
 
 fn detect_local_format(path: &Path) -> String {

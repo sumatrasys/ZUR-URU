@@ -11,6 +11,7 @@ uru-core = { path = "../uru-core" }
 uru-vfs = { path = "../uru-vfs" }
 uru-hardware = { path = "../uru-hardware" }
 uru-pronom = { path = "../uru-pronom" }
+uru-plugin-abi = { path = "../uru-plugin-abi" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 anyhow = "1.0"

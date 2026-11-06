@@ -1571,7 +1571,7 @@ fn main() -> anyhow::Result<()> {
                 mountpoint.display()
             );
 
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             {
                 use fuser::MountOption;
                 let options = vec![
@@ -1580,12 +1580,12 @@ fn main() -> anyhow::Result<()> {
                 ];
                 fuser::mount2(vfs, &mountpoint, &options)?;
             }
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(not(any(target_os = "linux", target_os = "macos")))]
             {
                 eprintln!(
-                    "Notice: Ghost-Mount VFS is currently supported on Linux via kernel FUSE."
+                    "Notice: Direct kernel FUSE mounting requires Linux (kernel FUSE) or macOS (macFUSE)."
                 );
-                eprintln!("On Windows, browse and open archives directly in the URU GUI or extract via 'uru x'.");
+                eprintln!("On Windows, use Universal Driverless Ghost Mount directly in URU GUI or extract via 'uru x'.");
                 return Ok(());
             }
         }

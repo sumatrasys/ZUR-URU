@@ -566,6 +566,169 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
+    // Archive Semantic Diff Controller
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+        app.on_open_diff_dialog({
+            let controller = controller.clone();
+            let app_weak = app_weak.clone();
+            move || {
+                if let Some(app) = app_weak.upgrade() {
+                    if let Some(arc) = controller.get_current_archive_path() {
+                        let fname = Path::new(&arc).file_name().unwrap_or_default().to_string_lossy().to_string();
+                        app.set_diff_archive_a_path(arc.into());
+                        app.set_diff_archive_a_name(fname.into());
+                    }
+                    app.set_show_diff(true);
+                }
+            }
+        });
+
+        app.on_browse_diff_a_action({
+            let app_weak = app_weak.clone();
+            move || {
+                let file = rfd::FileDialog::new()
+                    .set_title("Select Baseline Archive A - URU")
+                    .add_filter("Archives (*.zur, *.zip, *.tar, *.7z)", &["zur", "zip", "tar", "gz", "zst", "7z"])
+                    .pick_file();
+                if let Some(p) = file {
+                    if let Some(app) = app_weak.upgrade() {
+                        let fname = p.file_name().unwrap_or_default().to_string_lossy().to_string();
+                        app.set_diff_archive_a_path(p.to_string_lossy().to_string().into());
+                        app.set_diff_archive_a_name(fname.into());
+                    }
+                }
+            }
+        });
+
+        app.on_browse_diff_b_action({
+            let app_weak = app_weak.clone();
+            move || {
+                let file = rfd::FileDialog::new()
+                    .set_title("Select Target Archive B - URU")
+                    .add_filter("Archives (*.zur, *.zip, *.tar, *.7z)", &["zur", "zip", "tar", "gz", "zst", "7z"])
+                    .pick_file();
+                if let Some(p) = file {
+                    if let Some(app) = app_weak.upgrade() {
+                        let fname = p.file_name().unwrap_or_default().to_string_lossy().to_string();
+                        app.set_diff_archive_b_path(p.to_string_lossy().to_string().into());
+                        app.set_diff_archive_b_name(fname.into());
+                    }
+                }
+            }
+        });
+
+        app.on_run_diff_action({
+            let controller = controller.clone();
+            let app_weak = app_weak.clone();
+            move |path_a, path_b| {
+                if let Some(app) = app_weak.upgrade() {
+                    let p_a = PathBuf::from(path_a.as_str());
+                    let p_b = PathBuf::from(path_b.as_str());
+                    if !p_a.exists() || !p_b.exists() {
+                        app.set_status_message("Both Archive A and Archive B must be selected and exist on disk.".into());
+                        return;
+                    }
+
+                    match controller.diff_archives(&p_a, &p_b) {
+                        Ok(report) => {
+                            app.set_diff_summary_added(format!("{}", report.added_count).into());
+                            app.set_diff_summary_removed(format!("{}", report.removed_count).into());
+                            app.set_diff_summary_modified(format!("{}", report.modified_count).into());
+                            app.set_diff_summary_delta(report.net_delta_str.into());
+                            app.set_diff_similarity_str(format!("{:.1}%", report.similarity_percentage).into());
+
+                            let diff_model = Rc::new(VecModel::default());
+                            for e in report.entries {
+                                diff_model.push(DiffEntrySlint {
+                                    name: e.name.into(),
+                                    change_type: e.change_type.into(),
+                                    size_a_str: e.size_a_str.into(),
+                                    size_b_str: e.size_b_str.into(),
+                                    delta_str: e.delta_str.into(),
+                                    is_migration: e.is_migration,
+                                    migration_note: e.migration_note.into(),
+                                });
+                            }
+                            app.set_diff_entries(ModelRc::from(diff_model));
+                            app.set_status_message(format!("Semantic comparison completed with {:.1}% similarity.", report.similarity_percentage).into());
+                        }
+                        Err(e) => {
+                            app.set_status_message(format!("Diff comparison error: {}", e).into());
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // PDK C-ABI Plugin Manager Controller
+    {
+        let controller = controller.clone();
+        let app_weak = app.as_weak();
+
+        let refresh_plugins = {
+            let controller = controller.clone();
+            let app_weak = app_weak.clone();
+            move || {
+                if let Some(app) = app_weak.upgrade() {
+                    let plugins = controller.list_plugins();
+                    let p_model = Rc::new(VecModel::default());
+                    for p in plugins {
+                        p_model.push(PluginSlintItem {
+                            name: p.name.into(),
+                            version: p.version.into(),
+                            author: p.author.into(),
+                            description: p.description.into(),
+                            category: p.category.into(),
+                            status_badge: p.status_badge.into(),
+                            is_active: p.is_active,
+                            file_path: p.file_path.into(),
+                        });
+                    }
+                    app.set_plugin_items(ModelRc::from(p_model));
+                    app.set_show_plugins(true);
+                }
+            }
+        };
+
+        app.on_refresh_plugins_action({
+            let refresh = refresh_plugins.clone();
+            move || {
+                refresh();
+            }
+        });
+
+        app.on_install_plugin_dialog_action({
+            let controller = controller.clone();
+            let app_weak = app_weak.clone();
+            let refresh = refresh_plugins.clone();
+            move || {
+                let file = rfd::FileDialog::new()
+                    .set_title("Select Plugin Package to Install - URU")
+                    .add_filter("URU Plugin Packages (*.npack, *.so, *.dylib)", &["npack", "so", "dylib"])
+                    .pick_file();
+
+                if let Some(path) = file {
+                    match controller.install_plugin(&path) {
+                        Ok(msg) => {
+                            if let Some(app) = app_weak.upgrade() {
+                                app.set_status_message(msg.into());
+                            }
+                            refresh();
+                        }
+                        Err(e) => {
+                            if let Some(app) = app_weak.upgrade() {
+                                app.set_status_message(format!("Plugin install failed: {}", e).into());
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
     // Theme Switcher Action
     {
         let controller = controller.clone();
