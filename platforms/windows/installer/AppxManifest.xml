@@ -19,7 +19,7 @@
     <DisplayName>URU - Universal aRchiving Utility</DisplayName>
     <PublisherDisplayName>Saleesh (URU Project)</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <Description>Modern, high-performance universal archiving utility with FastCDC deduplication and driverless ProjFS virtual filesystem.</Description>
+    <Description>Modern, high-performance universal archiving utility with FastCDC deduplication and driverless Windows Cloud Files virtual filesystem.</Description>
   </Properties>
 
   <Dependencies>

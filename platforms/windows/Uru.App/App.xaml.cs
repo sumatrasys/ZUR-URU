@@ -112,6 +112,16 @@ namespace UruApp
             }
         }
 
+        private void Application_Exit(object sender, ExitEventArgs e)
+        {
+            try
+            {
+                UruApp.Native.UruCloudFilterMount.UnmountAll();
+                UruApp.Native.UruNative.CleanupDanglingVirtualDrives();
+            }
+            catch { }
+        }
+
         private static string[] NormalizeArgs(string[] rawArgs)
         {
             var list = new List<string>();

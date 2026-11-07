@@ -144,6 +144,7 @@
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <CheckBox x:Name="ChkPluginEnabled" Content="Enable this plugin" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Click="ChkPluginEnabled_Click" Margin="0,0,12,0" />
                                     <Button x:Name="BtnInstallSelected" Content="⚡ Install This Capability Pack" Style="{DynamicResource PrimaryGoldButtonStyle}" Click="BtnInstallSelected_Click" Padding="14,5" Height="30" FontSize="11" Visibility="Collapsed" />
+                                    <Button x:Name="BtnLaunchSelected" Content="⚡ Launch Ghost-Mount Tool..." Style="{DynamicResource PrimaryGoldButtonStyle}" Click="BtnLaunchSelected_Click" Padding="14,5" Height="30" FontSize="11" Margin="8,0,0,0" Visibility="Collapsed" />
                                     <Button x:Name="BtnUninstallSelected" Content="🗑️ Uninstall" Style="{DynamicResource DangerActionRedButtonStyle}" Click="BtnUninstallSelected_Click" Padding="12,4" Height="28" FontSize="11" Margin="8,0,0,0" Visibility="Collapsed" />
                                 </StackPanel>
                                 <TextBlock x:Name="TxtSignatureBadge" Text="✓ Signed (Ed25519 Verified)" HorizontalAlignment="Right" Foreground="{DynamicResource EmeraldBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />

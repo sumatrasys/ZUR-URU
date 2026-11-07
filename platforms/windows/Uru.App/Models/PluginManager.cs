@@ -118,20 +118,51 @@ namespace UruApp.Models
 
     public static class PluginManager
     {
+        private static bool IsDirectoryWritable(string dir)
+        {
+            try
+            {
+                if (!Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+                string testFile = Path.Combine(dir, $".uru_perm_test_{Guid.NewGuid():N}.tmp");
+                File.WriteAllText(testFile, "test");
+                File.Delete(testFile);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         private static string GetPluginsDirectory()
         {
             try
             {
-                string localPlugins = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins");
-                Directory.CreateDirectory(localPlugins);
-                return localPlugins;
+                // In installed mode (under Program Files or read-only locations),
+                // plugins and user configs MUST be stored in %APPDATA%\URU\plugins
+                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+                string programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+
+                bool isProgramFiles = (!string.IsNullOrEmpty(programFiles) && baseDir.StartsWith(programFiles, StringComparison.OrdinalIgnoreCase)) ||
+                                      (!string.IsNullOrEmpty(programFilesX86) && baseDir.StartsWith(programFilesX86, StringComparison.OrdinalIgnoreCase));
+
+                string localPlugins = Path.Combine(baseDir, "plugins");
+
+                if (!isProgramFiles && IsDirectoryWritable(localPlugins))
+                {
+                    return localPlugins;
+                }
             }
-            catch
-            {
-                string fallback = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "URU", "plugins");
-                Directory.CreateDirectory(fallback);
-                return fallback;
-            }
+            catch { }
+
+            // Default safe user-writable path
+            string userPlugins = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "URU", "plugins");
+            try { Directory.CreateDirectory(userPlugins); } catch { }
+            return userPlugins;
         }
 
         public static string PluginsDirectory => GetPluginsDirectory();
@@ -484,28 +515,56 @@ namespace UruApp.Models
 
         public static List<PluginInfo> GetInstalledPlugins()
         {
-            string pluginsDir = GetPluginsDirectory();
             var disabledList = LoadDisabledList();
             var plugins = new List<PluginInfo>();
+            var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+            var candidateDirs = new List<string> { GetPluginsDirectory() };
+
+            // Also check bundled plugins in base directory if different from user directory
             try
             {
-                if (Directory.Exists(pluginsDir))
+                string localPlugins = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins");
+                if (!candidateDirs.Any(d => d.Equals(localPlugins, StringComparison.OrdinalIgnoreCase)) && Directory.Exists(localPlugins))
                 {
-                    foreach (var file in Directory.GetFiles(pluginsDir, "*.npack"))
-                    {
-                        var info = ReadPluginMetadata(file, disabledList, isInstalled: true);
-                        if (info != null) plugins.Add(info);
-                    }
-
-                    foreach (var file in Directory.GetFiles(pluginsDir, "*.dll"))
-                    {
-                        var info = ReadPluginMetadata(file, disabledList, isInstalled: true);
-                        if (info != null) plugins.Add(info);
-                    }
+                    candidateDirs.Add(localPlugins);
                 }
             }
             catch { }
+
+            foreach (var pluginsDir in candidateDirs)
+            {
+                try
+                {
+                    if (Directory.Exists(pluginsDir))
+                    {
+                        foreach (var file in Directory.GetFiles(pluginsDir, "*.npack"))
+                        {
+                            string id = Path.GetFileNameWithoutExtension(file);
+                            if (seenIds.Contains(id)) continue;
+                            var info = ReadPluginMetadata(file, disabledList, isInstalled: true);
+                            if (info != null)
+                            {
+                                plugins.Add(info);
+                                seenIds.Add(info.Id);
+                            }
+                        }
+
+                        foreach (var file in Directory.GetFiles(pluginsDir, "*.dll"))
+                        {
+                            string id = Path.GetFileNameWithoutExtension(file);
+                            if (seenIds.Contains(id)) continue;
+                            var info = ReadPluginMetadata(file, disabledList, isInstalled: true);
+                            if (info != null)
+                            {
+                                plugins.Add(info);
+                                seenIds.Add(info.Id);
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
 
             // Sort: Active plugins on top, then other enabled plugins, then standby/disabled plugins
             return plugins
@@ -545,11 +604,20 @@ namespace UruApp.Models
                         foreach (var file in Directory.GetFiles(dir, "*.npack", SearchOption.AllDirectories))
                         {
                             string id = Path.GetFileNameWithoutExtension(file);
+                            if (id.StartsWith("uru_vfs", StringComparison.OrdinalIgnoreCase)) continue; // Core utility on Windows
                             if (installedIds.Contains(id)) continue;
                             if (available.Any(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase))) continue;
 
                             var p = ReadPluginMetadata(file, disabledList, isInstalled: false);
-                            if (p != null) available.Add(p);
+                            if (p != null)
+                            {
+                                if (p.Capabilities.Contains("VFS_MOUNT", StringComparer.OrdinalIgnoreCase) ||
+                                    p.Id.StartsWith("uru_vfs", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    continue;
+                                }
+                                available.Add(p);
+                            }
                         }
                     }
                 }
@@ -565,6 +633,7 @@ namespace UruApp.Models
                     foreach (var sub in Directory.GetDirectories(pluginsRoot))
                     {
                         string id = Path.GetFileName(sub);
+                        if (id.StartsWith("uru_vfs", StringComparison.OrdinalIgnoreCase)) continue; // Core utility on Windows
                         if (installedIds.Contains(id)) continue;
                         if (available.Any(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase))) continue;
 
@@ -573,7 +642,15 @@ namespace UruApp.Models
                         {
                             string dummyPath = Path.Combine(root, "pdk", "packages", $"{id}.npack");
                             var p = ReadPluginMetadata(dummyPath, disabledList, isInstalled: false);
-                            if (p != null) available.Add(p);
+                            if (p != null)
+                            {
+                                if (p.Capabilities.Contains("VFS_MOUNT", StringComparer.OrdinalIgnoreCase) ||
+                                    p.Id.StartsWith("uru_vfs", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    continue;
+                                }
+                                available.Add(p);
+                            }
                         }
                     }
                 }
@@ -630,10 +707,22 @@ namespace UruApp.Models
                 }
 
                 string pDir = GetPluginsDirectory();
-                Directory.CreateDirectory(pDir);
-                string dest = Path.Combine(pDir, Path.GetFileName(sourcePath));
-                File.Copy(sourcePath, dest, overwrite: true);
-                return true;
+                try
+                {
+                    Directory.CreateDirectory(pDir);
+                    string dest = Path.Combine(pDir, Path.GetFileName(sourcePath));
+                    File.Copy(sourcePath, dest, overwrite: true);
+                    return true;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // Fallback to user AppData plugins directory if Program Files is non-elevated
+                    string userPlugins = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "URU", "plugins");
+                    Directory.CreateDirectory(userPlugins);
+                    string dest = Path.Combine(userPlugins, Path.GetFileName(sourcePath));
+                    File.Copy(sourcePath, dest, overwrite: true);
+                    return true;
+                }
             }
             catch (Exception ex)
             {
@@ -648,10 +737,27 @@ namespace UruApp.Models
             try
             {
                 string pDir = GetPluginsDirectory();
-                foreach (var file in Directory.GetFiles(pDir, $"{pluginId}.*"))
+                if (Directory.Exists(pDir))
                 {
-                    File.Delete(file);
+                    foreach (var file in Directory.GetFiles(pDir, $"{pluginId}.*"))
+                    {
+                        try { File.Delete(file); } catch { }
+                    }
                 }
+
+                // If installed under local base dir, try deleting there if writable
+                try
+                {
+                    string localPlugins = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins");
+                    if (Directory.Exists(localPlugins) && !localPlugins.Equals(pDir, StringComparison.OrdinalIgnoreCase))
+                    {
+                        foreach (var file in Directory.GetFiles(localPlugins, $"{pluginId}.*"))
+                        {
+                            try { File.Delete(file); } catch { }
+                        }
+                    }
+                }
+                catch { }
 
                 var disabled = LoadDisabledList();
                 if (disabled.Contains(pluginId))

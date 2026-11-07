@@ -1,7 +1,8 @@
 <Application x:Class="UruApp.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Startup="Application_Startup">
+             Startup="Application_Startup"
+             Exit="Application_Exit">
     <Application.Resources>
         <!-- Windows 11 Fluent Dark Palette with URU Gold Branding -->
         <Color x:Key="ColorBgWindow">#18191d</Color>

@@ -351,7 +351,7 @@ python3 scripts/package_distributions.py
 
 ## 📜 Intellectual Property, Patents & Academic Publications
 
-URU contains multiple high-novelty algorithmic and systems contributions. Complete technical specifications, patent claims, prior art differentiations, and academic research paper methodologies are formally documented in [`docs/PATENT_AND_RESEARCH_SPECIFICATION.md`](docs/PATENT_AND_RESEARCH_SPECIFICATION.md).
+URU contains multiple high-novelty algorithmic and systems contributions. Complete technical specifications, patent claims, prior art differentiations, and academic research paper methodologies are formally documented in [`Academic Research/Methodology/PATENT_AND_RESEARCH_SPECIFICATION.md`](../Academic%20Research/Methodology/PATENT_AND_RESEARCH_SPECIFICATION.md).
 
 ### 1. Patent-Worthy Algorithmic Inventions:
 1. **Semantic Storage Triage with Reversible Eviction Stubs (`uru-core/src/triage.rs`):** Heuristic identification of deterministic build/cache bloat, automated `.zur` compression, and atomic `.uru-evicted.json` restoration metadata.

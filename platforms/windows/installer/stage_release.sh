@@ -85,12 +85,14 @@ echo "[+] Verified & Staged Windows Explorer Shell Extension (UruShellExt.dll: $
 # -----------------------------------------------------------------------------
 # 3. .NET 10 WPF GUI Executable (Strict Self-Contained Single-File Assertion)
 # -----------------------------------------------------------------------------
-# Check both potential publish locations: C:\Temp\UruSelfContained and C:\Temp\UruPublish
+# Check publish locations in priority order: true self-contained single-file first
 GUI_EXE=""
 if [ -f "/mnt/c/Temp/UruSelfContained/UruApp.exe" ]; then
     GUI_EXE="/mnt/c/Temp/UruSelfContained/UruApp.exe"
 elif [ -f "/mnt/c/Temp/UruPublish/UruApp.exe" ]; then
     GUI_EXE="/mnt/c/Temp/UruPublish/UruApp.exe"
+elif [ -f "/mnt/c/Temp/uru_wpf_build/out_win64/UruApp.exe" ]; then
+    GUI_EXE="/mnt/c/Temp/uru_wpf_build/out_win64/UruApp.exe"
 fi
 
 if [ -z "${GUI_EXE}" ]; then

@@ -591,7 +591,7 @@ enum PluginCommands {
         /// Name of the plugin (e.g. 'cuda-accelerator')
         name: String,
 
-        /// Template type: 'c', 'cuda', or 'rust'
+        /// Template type: 'c', 'cuda', 'rust', 'fintech', 'healthcare', 'geospatial', 'ai', or 'security'
         #[arg(short = 't', long = "template", default_value = "c")]
         template: String,
 
@@ -1571,7 +1571,7 @@ fn main() -> anyhow::Result<()> {
                 mountpoint.display()
             );
 
-            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            #[cfg(target_os = "linux")]
             {
                 use fuser::MountOption;
                 let options = vec![
@@ -1580,12 +1580,21 @@ fn main() -> anyhow::Result<()> {
                 ];
                 fuser::mount2(vfs, &mountpoint, &options)?;
             }
-            #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+            #[cfg(target_os = "macos")]
             {
                 eprintln!(
-                    "Notice: Direct kernel FUSE mounting requires Linux (kernel FUSE) or macOS (macFUSE)."
+                    "Notice: On macOS, Virtual File System and Ghost-Mount is available as an optional PDK plugin (uru_vfs_macos.npack)."
                 );
-                eprintln!("On Windows, use Universal Driverless Ghost Mount directly in URU GUI or extract via 'uru x'.");
+                eprintln!(
+                    "Install the macOS VFS plugin from the URU Plugin Catalog, or extract archives directly using 'uru x'."
+                );
+                return Ok(());
+            }
+            #[cfg(target_os = "windows")]
+            {
+                eprintln!(
+                    "Notice: On Windows, use the built-in Windows Cloud Files Virtual Folder via the URU GUI (File -> Virtual File System & Ghost Mount), or extract archives directly using 'uru x'."
+                );
                 return Ok(());
             }
         }
@@ -2038,6 +2047,107 @@ fn main() -> anyhow::Result<()> {
                             target_dir.display()
                         );
                         println!("  - Created Cargo.toml, src/lib.rs, manifest.json");
+                    }
+                    "fintech" | "finance" => {
+                        let c_src =
+                            include_str!("../../../../pdk/templates/fintech_orderbook_tick/plugin_main.c")
+                                .replace("uru-fin-orderbook", &name);
+                        let cmake_src =
+                            include_str!("../../../../pdk/templates/fintech_orderbook_tick/CMakeLists.txt")
+                                .replace("uru_fin_orderbook", &name);
+                        std::fs::write(target_dir.join("plugin_main.c"), c_src)?;
+                        std::fs::write(target_dir.join("CMakeLists.txt"), cmake_src)?;
+                        println!(
+                            "✔ Scaffolding FinTech / HFT order book starter plugin in '{}'",
+                            target_dir.display()
+                        );
+                        println!("  - Created manifest.json, plugin_main.c, CMakeLists.txt");
+                    }
+                    "healthcare" | "medical" | "dicom" => {
+                        let c_src =
+                            include_str!("../../../../pdk/templates/healthcare_dicom_imaging/plugin_main.c")
+                                .replace("uru-med-dicom", &name);
+                        let cmake_src =
+                            include_str!("../../../../pdk/templates/healthcare_dicom_imaging/CMakeLists.txt")
+                                .replace("uru_med_dicom", &name);
+                        std::fs::write(target_dir.join("plugin_main.c"), c_src)?;
+                        std::fs::write(target_dir.join("CMakeLists.txt"), cmake_src)?;
+                        println!(
+                            "✔ Scaffolding Healthcare DICOM imaging starter plugin in '{}'",
+                            target_dir.display()
+                        );
+                        println!("  - Created manifest.json, plugin_main.c, CMakeLists.txt");
+                    }
+                    "geospatial" | "gis" | "lidar" => {
+                        let c_src =
+                            include_str!("../../../../pdk/templates/geospatial_lidar_las/plugin_main.c")
+                                .replace("uru-geo-lidar", &name);
+                        let cmake_src =
+                            include_str!("../../../../pdk/templates/geospatial_lidar_las/CMakeLists.txt")
+                                .replace("uru_geo_lidar", &name);
+                        std::fs::write(target_dir.join("plugin_main.c"), c_src)?;
+                        std::fs::write(target_dir.join("CMakeLists.txt"), cmake_src)?;
+                        println!(
+                            "✔ Scaffolding Geospatial LiDAR point cloud starter plugin in '{}'",
+                            target_dir.display()
+                        );
+                        println!("  - Created manifest.json, plugin_main.c, CMakeLists.txt");
+                    }
+                    "ai" | "tensors" | "ml" => {
+                        let c_src =
+                            include_str!("../../../../pdk/templates/ai_tensor_quantizer/plugin_main.c")
+                                .replace("uru-ai-tensor-shuffler", &name);
+                        let cmake_src =
+                            include_str!("../../../../pdk/templates/ai_tensor_quantizer/CMakeLists.txt")
+                                .replace("uru_ai_tensor_shuffler", &name);
+                        std::fs::write(target_dir.join("plugin_main.c"), c_src)?;
+                        std::fs::write(target_dir.join("CMakeLists.txt"), cmake_src)?;
+                        println!(
+                            "✔ Scaffolding AI / Safetensors neural weight starter plugin in '{}'",
+                            target_dir.display()
+                        );
+                        println!("  - Created manifest.json, plugin_main.c, CMakeLists.txt");
+                    }
+                    "security" | "hsm" => {
+                        let c_src =
+                            include_str!("../../../../pdk/templates/security_hsm_signer/plugin_main.c")
+                                .replace("uru-sec-hsm", &name);
+                        let cmake_src =
+                            include_str!("../../../../pdk/templates/security_hsm_signer/CMakeLists.txt")
+                                .replace("uru_sec_hsm", &name);
+                        std::fs::write(target_dir.join("plugin_main.c"), c_src)?;
+                        std::fs::write(target_dir.join("CMakeLists.txt"), cmake_src)?;
+                        println!(
+                            "✔ Scaffolding Security HSM & PKCS#11 starter plugin in '{}'",
+                            target_dir.display()
+                        );
+                        println!("  - Created manifest.json, plugin_main.c, CMakeLists.txt");
+                    }
+                    "cpp" | "c++" => {
+                        let cpp_src =
+                            include_str!("../../../../pdk/examples/cpp_starter/plugin_main.cpp")
+                                .replace("uru-fin-tick", &name);
+                        let cmake_src =
+                            include_str!("../../../../pdk/examples/cpp_starter/CMakeLists.txt")
+                                .replace("uru_fin_tick", &name);
+                        std::fs::write(target_dir.join("plugin_main.cpp"), cpp_src)?;
+                        std::fs::write(target_dir.join("CMakeLists.txt"), cmake_src)?;
+                        println!(
+                            "✔ Scaffolding Modern C++20 (std::span & RAII) starter plugin in '{}'",
+                            target_dir.display()
+                        );
+                        println!("  - Created manifest.json, plugin_main.cpp, CMakeLists.txt");
+                    }
+                    "python" | "py" => {
+                        let py_src =
+                            include_str!("../../../../pdk/examples/python_starter/genomics_plugin.py")
+                                .replace("uru-bio-genomics", &name);
+                        std::fs::write(target_dir.join("plugin.py"), py_src)?;
+                        println!(
+                            "✔ Scaffolding Python rapid prototyping plugin in '{}'",
+                            target_dir.display()
+                        );
+                        println!("  - Created manifest.json, plugin.py");
                     }
                     _ => {
                         let c_src =

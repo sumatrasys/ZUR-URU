@@ -366,7 +366,7 @@ Comprehensive engineering manuals and architectural specifications are maintaine
 | **Windows Shell Integration** | Windows 11 `IExplorerCommand` context menu & Inno Setup scripts | [📖 Read Guide](docs/WINDOWS_INTEGRATION_AND_INSTALLER.md) |
 | **Distributed Computing Spec** | Peer-to-peer cluster backup, chunk swarms & Raft consensus | [📖 Read Guide](docs/DISTRIBUTED_COMPUTING_SPEC.md) |
 | **Licensing & IP Strategy** | Dual-licensing model, commercial terms, patents & trademarks | [📖 Read Guide](docs/LICENSING_AND_IP_STRATEGY.md) |
-| **Patent & Research Spec** | Deep technical patent claim specifications & academic publication designs | [📖 Read Guide](docs/PATENT_AND_RESEARCH_SPECIFICATION.md) |
+| **Patent & Research Spec** | Deep technical patent claim specifications & academic publication designs | [📖 Read Guide](Academic%20Research/Methodology/PATENT_AND_RESEARCH_SPECIFICATION.md) |
 | **Project Status & Roadmap** | Production milestone tracker, readiness checklist & v1.0.0 roadmap | [📖 Read Guide](docs/PROJECT_STATUS_AND_ROADMAP.md) |
 
 ---

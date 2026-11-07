@@ -197,6 +197,7 @@ namespace UruApp.Views
                 TxtPluginPath.Text = PluginManager.PluginsDirectory;
                 ChkPluginEnabled.Visibility = Visibility.Collapsed;
                 BtnInstallSelected.Visibility = Visibility.Collapsed;
+                BtnLaunchSelected.Visibility = Visibility.Collapsed;
                 BtnUninstallSelected.Visibility = Visibility.Collapsed;
                 WrapExtensions.Children.Clear();
                 WrapCapabilities.Children.Clear();
@@ -216,6 +217,7 @@ namespace UruApp.Views
             TxtPluginPath.Text = "—";
             ChkPluginEnabled.Visibility = Visibility.Collapsed;
             BtnInstallSelected.Visibility = Visibility.Collapsed;
+            BtnLaunchSelected.Visibility = Visibility.Collapsed;
             BtnUninstallSelected.Visibility = Visibility.Collapsed;
             WrapExtensions.Children.Clear();
             WrapCapabilities.Children.Clear();
@@ -239,6 +241,7 @@ namespace UruApp.Views
                 TxtPluginStatus.Foreground = p.StatusBrush;
                 TxtPluginPath.Text = p.FilePath;
 
+                bool isVfsPlugin = p.Id.Equals("uru_vfs_mount", StringComparison.OrdinalIgnoreCase) || p.Capabilities.Contains("VFS_MOUNT");
                 if (p.IsInstalled)
                 {
                     ChkPluginEnabled.Visibility = Visibility.Visible;
@@ -246,12 +249,14 @@ namespace UruApp.Views
                     ChkPluginEnabled.IsChecked = p.IsEnabled;
                     BtnUninstallSelected.Visibility = Visibility.Visible;
                     BtnInstallSelected.Visibility = Visibility.Collapsed;
+                    BtnLaunchSelected.Visibility = (isVfsPlugin && p.IsEnabled) ? Visibility.Visible : Visibility.Collapsed;
                 }
                 else
                 {
                     ChkPluginEnabled.Visibility = Visibility.Collapsed;
                     BtnUninstallSelected.Visibility = Visibility.Collapsed;
                     BtnInstallSelected.Visibility = Visibility.Visible;
+                    BtnLaunchSelected.Visibility = Visibility.Collapsed;
                 }
 
                 // Populate Supported Extensions Pills
@@ -338,7 +343,23 @@ namespace UruApp.Views
                 TxtPluginStatus.Text = tryingToEnable ? p.Status : "Disabled by User";
                 TxtPluginStatus.Foreground = p.StatusBrush;
 
+                bool isVfsPlugin = p.Id.Equals("uru_vfs_mount", StringComparison.OrdinalIgnoreCase) || p.Capabilities.Contains("VFS_MOUNT");
+                BtnLaunchSelected.Visibility = (isVfsPlugin && tryingToEnable) ? Visibility.Visible : Visibility.Collapsed;
+
                 ApplyFilter();
+            }
+        }
+
+        private void BtnLaunchSelected_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var win = new MountDriveWindow("") { Owner = this };
+                win.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Failed to launch Ghost-Mount Tool: {ex.Message}", "Ghost Mount", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 

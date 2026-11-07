@@ -30,7 +30,7 @@ bash "${SCRIPT_DIR}/stage_release.sh"
 echo "[*] Compiling URU Single-File Installer..."
 "${ISCC_WIN_PATH}" "${ISS_WIN_PATH}" </dev/null
 
-SETUP_EXE="${REPO_ROOT}/dist_installer/UruSetup-v0.3.0-win64.exe"
+SETUP_EXE="${REPO_ROOT}/dist_installer/UruSetup-v0.4.0-beta.1-win64.exe"
 if [ -f "${SETUP_EXE}" ]; then
     cp -f "${SETUP_EXE}" "${REPO_ROOT}/release_windows/UruSetup.exe"
     echo "[+] Installer built successfully!"

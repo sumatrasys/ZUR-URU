@@ -121,9 +121,9 @@
                             <!-- Pillar 3 -->
                             <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,4,6,0">
                                 <StackPanel>
-                                    <TextBlock Text="3. O(1) Instant Random-Access &amp; ProjFS/WinFsp VFS" FontWeight="SemiBold" Foreground="{StaticResource SkyBrush}" Margin="0,0,0,4" />
+                                    <TextBlock Text="3. O(1) Instant Random-Access &amp; Windows Cloud Files VFS" FontWeight="SemiBold" Foreground="{StaticResource SkyBrush}" Margin="0,0,0,4" />
                                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" LineHeight="18">
-                                        Unlike solid archives (.7z) which must decompress all preceding megabytes, .ZUR stores an explicit chunk index. Any individual file or byte range can be retrieved in O(1) time, powering driverless Windows Projected File System (ProjFS) and WinFsp virtual drives without disk writes.
+                                        Unlike solid archives (.7z) which must decompress all preceding megabytes, .ZUR stores an explicit chunk index. Any individual file or byte range can be retrieved in O(1) time, powering driverless Windows Cloud Files and FUSE virtual folders without extracting to disk.
                                     </TextBlock>
                                 </StackPanel>
                             </Border>
@@ -199,7 +199,7 @@
 
                                 <!-- Row 2: VFS Virtual Drive Mount -->
                                 <TextBlock Grid.Row="2" Grid.Column="0" Text="Virtual Drive Mount" FontWeight="SemiBold" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextPrimaryBrush}" />
-                                <TextBlock Grid.Row="2" Grid.Column="1" Text="ProjFS &amp; WinFsp Native" FontWeight="Bold" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource EmeraldBrush}" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="Windows Cloud Files &amp; FUSE" FontWeight="Bold" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource EmeraldBrush}" />
                                 <TextBlock Grid.Row="2" Grid.Column="2" Text="Third-party only" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
                                 <TextBlock Grid.Row="2" Grid.Column="3" Text="Slow (Solid penalty)" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
                                 <TextBlock Grid.Row="2" Grid.Column="4" Text="Slow (Solid penalty)" FontSize="11" Margin="4,4,0,4" Foreground="{StaticResource TextSecondaryBrush}" />
@@ -244,7 +244,7 @@
                             <StackPanel>
                                 <TextBlock Text="• .ZUR (Next-Gen Container)" FontWeight="Bold" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,2" />
                                 <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10">
-                                    Engineered in Rust (zur-core, zur-spec). Best for: Large collections, repositories, virtual machines, database backups, game assets. Provides sub-file FastCDC deduplication, instant random-access seeking, BLAKE3 Merkle integrity, Reed-Solomon erasure recovery, and native ProjFS/WinFsp virtual drive mountability.
+                                    Engineered in Rust (zur-core, zur-spec). Best for: Large collections, repositories, virtual machines, database backups, game assets. Provides sub-file FastCDC deduplication, instant random-access seeking, BLAKE3 Merkle integrity, Reed-Solomon erasure recovery, and native Windows Cloud Files virtual folder mountability.
                                 </TextBlock>
 
                                 <TextBlock Text="• .ZIP (PKWARE Universal Standard)" FontWeight="Bold" Foreground="{StaticResource SkyBrush}" Margin="0,0,0,2" />

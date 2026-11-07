@@ -281,6 +281,11 @@ namespace UruApp
                 TxtSearch?.Focus();
                 TxtSearch?.SelectAll();
             }
+            else if (e.Key == Key.M && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                e.Handled = true;
+                MenuMountVirtualFolder_Click(sender, e);
+            }
             else if (e.Key == Key.N && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
             {
                 e.Handled = true;
@@ -316,11 +321,6 @@ namespace UruApp
             {
                 e.Handled = true;
                 BtnTogglePreview_Click(sender, e);
-            }
-            else if (e.Key == Key.M && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
-            {
-                e.Handled = true;
-                OpenMountDialog();
             }
             else if (e.Key == Key.D && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
             {
@@ -1714,7 +1714,7 @@ namespace UruApp
         }
 
         // ====================================================================
-        // Toolbar Actions: Add, Extract, Test, Benchmark, Entropy, Mount
+        // Toolbar Actions: Add, Extract, Test, Benchmark, Entropy
         // ====================================================================
 
         private void BtnAdd_Click(object sender, RoutedEventArgs e)
@@ -2464,6 +2464,38 @@ namespace UruApp
             }
         }
 
+        private void MenuMountVirtualFolder_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string? initialArchive = null;
+                if (DataGridFiles.SelectedItem is ArchiveItem sel && !sel.IsDirectory)
+                {
+                    string ext = Path.GetExtension(sel.FullPath).ToLowerInvariant();
+                    if (ext == ".zur" || ext == ".zip" || ext == ".tar" || ext == ".gz" || ext == ".7z")
+                    {
+                        initialArchive = sel.FullPath;
+                    }
+                }
+
+                if (string.IsNullOrEmpty(initialArchive) && !string.IsNullOrEmpty(m_currentPath))
+                {
+                    string ext = Path.GetExtension(m_currentPath).ToLowerInvariant();
+                    if (ext == ".zur" || ext == ".zip" || ext == ".tar" || ext == ".gz" || ext == ".7z")
+                    {
+                        initialArchive = m_currentPath;
+                    }
+                }
+
+                var win = new Views.MountDriveWindow(initialArchive) { Owner = this };
+                win.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Failed to open Virtual File System & Ghost Mount: {ex.Message}", "Ghost Mount", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
         private void MenuEditFile_Click(object sender, RoutedEventArgs e)
         {
             if (DataGridFiles.SelectedItem is ArchiveItem sel && !sel.IsDirectory && File.Exists(sel.FullPath))
@@ -2803,43 +2835,6 @@ namespace UruApp
         private void MenuAbout_Click(object sender, RoutedEventArgs e)
         {
             new AboutWindow { Owner = this }.ShowDialog();
-        }
-
-        private void BtnMount_Click(object sender, RoutedEventArgs e)
-        {
-            OpenMountDialog();
-        }
-
-        private void MenuMountArchive_Click(object sender, RoutedEventArgs e)
-        {
-            OpenMountDialog();
-        }
-
-        private void OpenMountDialog()
-        {
-            try
-            {
-                string targetArchive = m_isInsideArchive ? m_currentArchivePath : "";
-                if (string.IsNullOrEmpty(targetArchive))
-                {
-                    var sel = DataGridFiles.SelectedItems.Cast<ArchiveItem>().FirstOrDefault(x => !x.IsDirectory);
-                    if (sel != null && (sel.FullPath.EndsWith(".zur", StringComparison.OrdinalIgnoreCase) ||
-                                        sel.FullPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
-                                        sel.FullPath.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase) ||
-                                        sel.FullPath.EndsWith(".tar", StringComparison.OrdinalIgnoreCase) ||
-                                        sel.FullPath.EndsWith(".7z", StringComparison.OrdinalIgnoreCase)))
-                    {
-                        targetArchive = sel.FullPath;
-                    }
-                }
-
-                var win = new MountDriveWindow(targetArchive) { Owner = this };
-                win.ShowDialog();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, $"Failed to launch Ghost-Mount Virtual Drive: {ex.Message}", "Ghost Mount", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
         }
 
         private void MenuArchiveDiff_Click(object sender, RoutedEventArgs e)

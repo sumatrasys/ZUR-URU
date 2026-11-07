@@ -161,15 +161,15 @@ def create_methodology_doc():
          "Targets the Journal of Open Source Software. Focuses on the formal specification of the ZUR container, "
          "the Rust core engine (uru-core), zero-driver virtual filesystem projection, and reproducible open benchmarks. "
          "Evaluates end-to-end throughput across Linux, Windows (WPF/cldapi), and macOS environments."),
-        ("Pillar II: Semantic Storage Triage & Reflink Rehydration (USENIX FAST)",
+        ("Pillar II: Semantic Storage Triage & Workspaces (USENIX FAST)",
          "Targets the USENIX Conference on File and Storage Technologies. Introduces 'Semantic Triage' (uru sweep) "
-         "which categorizes developer workspace files into Ephemeral, Regenerable, and Source tiers. Leverages copy-on-write "
-         "reflinks (FICLONE on Linux, clonefile on macOS) to achieve zero-copy workspace reclamation, slashing Flash Write "
-         "Amplification Factor (WAF) from 4.8x down to 1.05x."),
-        ("Pillar III: AI Tensor Bitshuffle & Post-Quantum Cryptography (IEEE DCC)",
-         "Targets the IEEE Data Compression Conference. Explores SIMD-vectorized float splitting (AVX-512/NEON Bitshuffle) "
-         "on IEEE-754 FP32/FP16 tensor distributions in combination with NIST Post-Quantum Cryptography (ML-KEM-1024 / "
-         "Kyber and ML-DSA-87 / Dilithium) and homomorphic LtHash16_1024 integrity seals.")
+         "which categorizes developer workspace files into Ephemeral, Regenerable, and Source tiers. Leverages Copy-on-Write "
+         "reflinks (FICLONE on Linux, clonefile on macOS) for uncompressed staging tiers and direct streaming decompression "
+         "from .zur containers to eliminate redundant rewrite cycles on single-file mutations."),
+        ("Pillar III: AI Tensor Bitshuffle Pre-Filtering (IEEE DCC)",
+         "Targets the IEEE Data Compression Conference. Explores SIMD-vectorized bit-plane transposition (AVX2 Bitshuffle) "
+         "on IEEE-754 FP16/BF16 tensor distributions, approaching the theoretical Shannon entropy bound (~1.52x on BF16) "
+         "without loss of precision.")
     ]
 
     for title, desc in pillars:
@@ -211,11 +211,11 @@ def create_methodology_doc():
         r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
 
     data_corp = [
-        ("DB26 Tier 1: Basic", "General & Mixed Developer", "1.8 GB", "C/Rust sources, JSON, text, mixed binaries, docs"),
-        ("DB26 Tier 2: Standard", "Full Multi-Class Corpus", "16.0 GB", "AI weights, web assets, build outputs, media"),
-        ("AI / ML Shards", "Dense FP32/FP16 Tensors", "4.2 GB", "safetensors, PyTorch checkpoints, GGUF quants"),
-        ("Developer Workspace", "High Inode / Cruft Graph", "5.1 GB", "node_modules (280k files), target/, .git repos"),
-        ("Silesia Standard", "Historical Academic Baseline", "211 MB", "dickens, mozilla, ooffice, reymont, samba")
+        ("DB26 Tier 1: Basic", "General & Mixed Developer", "982.9 MiB", "C/Rust sources, JSON, text, mixed binaries, docs"),
+        ("DB26 Tier 2: Standard", "Full Multi-Class Corpus", "8.86 GiB", "AI weights, web assets, build outputs, media"),
+        ("AI / ML Shards", "Dense FP16/BF16 Tensors", "1.2 GiB", "safetensors, PyTorch checkpoints, GGUF quants"),
+        ("Developer Workspace", "High Inode / Cruft Graph", "2.1 GiB", "node_modules, target/, .git repo trees"),
+        ("Silesia Standard", "Historical Academic Baseline", "211.9 MiB", "dickens, mozilla, ooffice, reymont, samba")
     ]
 
     for row_idx, data in enumerate(data_corp, start=1):
@@ -248,11 +248,11 @@ def create_methodology_doc():
     )
 
     protocols = [
-        ("Core Isolation & Affinity", "Benchmarks run pinned to dedicated performance cores using taskset / numactl to prevent OS thread migration and cache invalidation."),
-        ("Direct NVMe Storage & Flush", "All I/O operations execute against raw NVMe PCIe 4.0 storage partitions with kernel page caches cleared (echo 3 > /proc/sys/vm/drop_caches) before every single trial."),
-        ("Statistical Significance", "Each trial consists of 10 warmup runs followed by 50 timed iterations. We report mean, standard deviation, and 95% bootstrap confidence intervals. Statistical divergence is tested via Welch's two-sample t-test (p < 0.001)."),
-        ("Thermal Throttling Elimination", "A 10-second thermal cooldown precedes each iteration; CPU frequency scaling is fixed to 'performance' mode via cpufreq-set."),
-        ("Multi-Engine Baselines", "URU is benchmarked head-to-head against 7zz (v24.08), zstd (v1.5.6), tar.gz (GNU tar + gzip), pigz (multithreaded gzip), DwarFS, and Restic.")
+        ("Core Isolation & Affinity", "Benchmarks run pinned to a dedicated performance core via taskset -c 2 to prevent OS thread migration and cache thrashing."),
+        ("I/O Decoupling via RAM Disk", "All benchmarking executes inside a tmpfs RAM disk (/dev/shm) to isolate algorithmic compression and decompression throughput from physical NVMe garbage collection or controller caching jitter."),
+        ("Statistical Significance", "Each trial consists of discarding warm-up Run 0 followed by N=5 to 10 timed iterations. We report medians and Interquartile Ranges (IQR) to guard against transient system interrupts."),
+        ("Bit-Exact Integrity Verification", "Every decompressed file tree is verified against independent SHA-256 ground truth digests; zero mismatches occurred across all trials."),
+        ("Multi-Engine Baselines", "URU is benchmarked head-to-head against 7zz (v24.08), zstd (v1.5.5/v1.5.6), tar.gz (GNU tar + gzip L6), and WinRAR (RAR5 solid).")
     ]
 
     for k, v in protocols:

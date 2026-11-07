@@ -473,7 +473,7 @@ namespace UruApp.Native
         {
             try
             {
-                // Purge any orphan/stale virtual drive letters left by terminated WinFsp/ProjFS sessions
+                // Purge any orphan/stale virtual drive letters left by legacy sessions
                 foreach (char letter in "ZYXWVUTSR")
                 {
                     string driveName = $"{letter}:";
@@ -690,24 +690,6 @@ namespace UruApp.Native
         [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         private static extern int uru_vfs_unmount_archive(
             string mount_point,
-            byte[] err_buf,
-            UIntPtr err_buf_len
-        );
-
-        [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        private static extern int uru_vfs_is_projfs_supported();
-
-        [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        private static extern int uru_vfs_mount_projfs(
-            string archive_path,
-            string mount_dir,
-            byte[] err_buf,
-            UIntPtr err_buf_len
-        );
-
-        [DllImport("uru.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        private static extern int uru_vfs_unmount_projfs(
-            string mount_dir,
             byte[] err_buf,
             UIntPtr err_buf_len
         );
@@ -1017,40 +999,6 @@ namespace UruApp.Native
             {
                 string errMsg = Encoding.UTF8.GetString(errBuf).TrimEnd('\0');
                 throw new Exception(string.IsNullOrWhiteSpace(errMsg) ? $"Cloud VFS mount failed ({rc})" : errMsg);
-            }
-        }
-
-        public static bool IsProjFsSupported()
-        {
-            try
-            {
-                return uru_vfs_is_projfs_supported() != 0;
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        public static void MountProjFs(string archivePath, string mountDir)
-        {
-            byte[] errBuf = new byte[4096];
-            int rc = uru_vfs_mount_projfs(archivePath, mountDir, errBuf, (UIntPtr)errBuf.Length);
-            if (rc != URU_OK)
-            {
-                string errMsg = Encoding.UTF8.GetString(errBuf).TrimEnd('\0');
-                throw new Exception(string.IsNullOrWhiteSpace(errMsg) ? $"ProjFS mount failed ({rc})" : errMsg);
-            }
-        }
-
-        public static void UnmountProjFs(string mountDir)
-        {
-            byte[] errBuf = new byte[4096];
-            int rc = uru_vfs_unmount_projfs(mountDir, errBuf, (UIntPtr)errBuf.Length);
-            if (rc != URU_OK)
-            {
-                string errMsg = Encoding.UTF8.GetString(errBuf).TrimEnd('\0');
-                throw new Exception(string.IsNullOrWhiteSpace(errMsg) ? $"ProjFS unmount failed ({rc})" : errMsg);
             }
         }
 
