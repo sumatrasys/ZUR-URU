@@ -171,6 +171,14 @@ namespace UruApp.Models
         // 9. Active Ghost Virtual Mounts Persistence
         public List<PersistedMountInfo> ActiveMounts { get; set; } = new();
 
+        // 10. Edition & System State
+        public bool IsMasterEdition { get; set; } = false;
+        public string MasterEditionPledgeSigner { get; set; } = "";
+        public DateTime FirstInstalledUtc { get; set; } = DateTime.UtcNow;
+        public bool MatrixUnlocked { get; set; } = false;
+        public bool MatrixThemeActive { get; set; } = false;
+        public bool MatrixSequencePlayed { get; set; } = false;
+
         private static string GetConfigPath()
         {
             try

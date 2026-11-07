@@ -1,0 +1,15 @@
+{
+  "name": "uru-ship-of-theseus",
+  "version": "1.0.0",
+  "author": "Saleesh <https://github.com/saleesh4u>",
+  "license": "MIT OR Apache-2.0",
+  "homepage": "https://github.com/saleesh4u/URU",
+  "target_os": "any",
+  "target_arch": "any",
+  "capabilities": ["METAPHYSICAL_BATCH_RENAME", "ZERO_COPY_CONTAINER_CLONE", "IDENTITY_PRESERVATION"],
+  "supported_extensions": [".zur", ".tar", ".zip"],
+  "description": "Zero-copy metaphysical archive transformer that renames container entries while preserving 100% bitwise chunk identity.",
+  "detailed_description": "The Ship of Theseus Paradox applied to data archiving:\n'If an archive has all of its file names replaced with new names, but every single underlying compressed chunk and Blake3 hash remains entirely identical, is it still the same archive?'\n\nThis plugin demonstrates the pure content-addressable architecture of URU. By transforming entry namespaces while maintaining bitwise chunk references, entire archives can be renamed with zero recompression, zero I/O duplication, and in sub-second time.\n\nUpon execution, it produces Plutarch's Metaphysical Identity Certificate evaluating Aristotle's Four Causes:\n1. Causa Materialis (Material Cause): Identical byte chunks.\n2. Causa Formalis (Formal Cause): Altered namespace taxonomy.\n3. Causa Efficiens (Efficient Cause): FastCDC and Content-Defined Chunking.\n4. Causa Finalis (Final Cause): Continuous data accessibility across eternity.",
+  "how_to_use": "CLI Usage:\n  uru ship-of-theseus <archive.zur> --prefix <prefix> --suffix <suffix> -o <output.zur>\n  uru plugin ship-of-theseus <archive.zur> --prefix 'theseus_'",
+  "payload_hash_blake3": ""
+}

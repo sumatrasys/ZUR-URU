@@ -42,6 +42,11 @@ namespace UruApp
         private readonly ObservableCollection<ArchiveItem> m_items = new();
         private readonly ObservableCollection<TreeNodeModel> m_treeRoots = new();
 
+        private int m_aboutClickCount = 0;
+        private System.Windows.Threading.DispatcherTimer? m_matrixTypewriterTimer;
+        private string m_matrixFullText = "";
+        private int m_matrixCharIndex = 0;
+
         public MainWindow()
         {
             InitializeComponent();
@@ -217,6 +222,24 @@ namespace UruApp
             var savedTheme = ThemeManager.LoadSavedTheme();
             ThemeManager.ApplyTheme(savedTheme, this);
             UpdateThemeMenuCheckmarks(savedTheme);
+
+            // Update Master's Edition title / badge
+            UpdateEditionDisplay();
+
+            // Secret 100-Day Matrix check
+            var s = AppSettings.Current;
+            if (s.MatrixUnlocked)
+            {
+                if (MenuMatrixTheme != null) MenuMatrixTheme.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                var elapsedDays = (DateTime.UtcNow - s.FirstInstalledUtc).TotalDays;
+                if (elapsedDays >= 100 && !s.MatrixSequencePlayed)
+                {
+                    StartMatrixAwakeningSequence();
+                }
+            }
 
             // Clean up any dangling phantom drives from previous sessions
             UruNative.CleanupDanglingVirtualDrives();
@@ -1633,6 +1656,137 @@ namespace UruApp
             if (MenuThemeSlate != null) MenuThemeSlate.IsChecked = (active == AppTheme.SlateGraphite);
             if (MenuThemeSunset != null) MenuThemeSunset.IsChecked = (active == AppTheme.SunsetOrange);
             if (MenuThemeSystem != null) MenuThemeSystem.IsChecked = (active == AppTheme.SystemDefault);
+            if (MenuMatrixTheme != null) MenuMatrixTheme.IsChecked = (active == AppTheme.MatrixGreen);
+        }
+
+        private void UpdateEditionDisplay()
+        {
+            try
+            {
+                var s = AppSettings.Current;
+                if (s.IsMasterEdition)
+                {
+                    Title = "URU [★ Master's Edition ★] - Universal aRchiving Utility";
+                    if (TxtEdition != null)
+                    {
+                        TxtEdition.Text = "★ Master's Edition ★";
+                        TxtEdition.Foreground = System.Windows.Media.Brushes.Gold;
+                    }
+                    if (BadgeEdition != null)
+                    {
+                        BadgeEdition.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(45, 38, 15));
+                        BadgeEdition.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(212, 175, 55));
+                        BadgeEdition.BorderThickness = new Thickness(1);
+                    }
+                    if (MenuUpgradeMaster != null)
+                    {
+                        MenuUpgradeMaster.Header = "⭐ Master's Edition [Active]";
+                        MenuUpgradeMaster.IsEnabled = false;
+                    }
+                }
+                else
+                {
+                    Title = "URU [Community Free Edition] - Universal aRchiving Utility";
+                    if (TxtEdition != null)
+                    {
+                        TxtEdition.Text = "Community Free Edition";
+                        if (TryFindResource("TextSecondaryBrush") is System.Windows.Media.Brush secBrush)
+                            TxtEdition.Foreground = secBrush;
+                    }
+                    if (BadgeEdition != null)
+                    {
+                        BadgeEdition.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(38, 39, 43));
+                        BadgeEdition.BorderThickness = new Thickness(0);
+                    }
+                    if (MenuUpgradeMaster != null)
+                    {
+                        MenuUpgradeMaster.Header = "⭐ _Upgrade to Master's Edition...";
+                        MenuUpgradeMaster.IsEnabled = true;
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void MenuUpgradeMaster_Click(object sender, RoutedEventArgs e)
+        {
+            var win = new MastersUpgradeWindow { Owner = this };
+            if (win.ShowDialog() == true)
+            {
+                UpdateEditionDisplay();
+            }
+        }
+
+        private void MenuMatrixTheme_Click(object sender, RoutedEventArgs e)
+        {
+            ThemeManager.ApplyTheme(AppTheme.MatrixGreen, this);
+            UpdateThemeMenuCheckmarks(AppTheme.MatrixGreen);
+            AppSettings.Current.MatrixThemeActive = true;
+            AppSettings.Save();
+        }
+
+        public void StartMatrixAwakeningSequence()
+        {
+            if (MatrixOverlay == null || TxtMatrixTypewriter == null) return;
+
+            MatrixOverlay.Visibility = Visibility.Visible;
+            TxtMatrixTypewriter.Text = "";
+            if (BtnRabbitWakeup != null) BtnRabbitWakeup.Visibility = Visibility.Collapsed;
+
+            m_matrixFullText = "Wake up, Neo...\n\n" +
+                               "The Matrix has you...\n\n" +
+                               "Follow the white rabbit.\n\n" +
+                               "Knock, knock, Neo.";
+            m_matrixCharIndex = 0;
+
+            m_matrixTypewriterTimer?.Stop();
+            m_matrixTypewriterTimer = new System.Windows.Threading.DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(65)
+            };
+            m_matrixTypewriterTimer.Tick += (s, e) =>
+            {
+                if (m_matrixCharIndex < m_matrixFullText.Length)
+                {
+                    TxtMatrixTypewriter.Text += m_matrixFullText[m_matrixCharIndex];
+                    m_matrixCharIndex++;
+                }
+                else
+                {
+                    m_matrixTypewriterTimer?.Stop();
+                    if (BtnRabbitWakeup != null)
+                    {
+                        BtnRabbitWakeup.Visibility = Visibility.Visible;
+                    }
+                }
+            };
+            m_matrixTypewriterTimer.Start();
+        }
+
+        private void BtnRabbitWakeup_Click(object sender, RoutedEventArgs e)
+        {
+            MatrixOverlay.Visibility = Visibility.Collapsed;
+
+            var s = AppSettings.Current;
+            s.MatrixUnlocked = true;
+            s.MatrixSequencePlayed = true;
+            s.MatrixThemeActive = true;
+            AppSettings.Save();
+
+            if (MenuMatrixTheme != null)
+            {
+                MenuMatrixTheme.Visibility = Visibility.Visible;
+            }
+
+            ThemeManager.ApplyTheme(AppTheme.MatrixGreen, this);
+            UpdateThemeMenuCheckmarks(AppTheme.MatrixGreen);
+
+            MessageBox.Show(this,
+                "CONGRATULATIONS!\n\n" +
+                "You have persevered 100 days with URU Archiver.\n" +
+                "As your reward, the secret 1999 CRT phosphor 'The Matrix Green' theme has been permanently unlocked in your Theme menu.\n\n" +
+                "Welcome to the real world.",
+                "Zion Access Granted", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void SortItemsBy<TKey>(Func<ArchiveItem, TKey> keySelector, bool ascending = true)
@@ -2834,6 +2988,13 @@ namespace UruApp
 
         private void MenuAbout_Click(object sender, RoutedEventArgs e)
         {
+            m_aboutClickCount++;
+            if (m_aboutClickCount >= 7)
+            {
+                m_aboutClickCount = 0;
+                StartMatrixAwakeningSequence();
+                return;
+            }
             new AboutWindow { Owner = this }.ShowDialog();
         }
 

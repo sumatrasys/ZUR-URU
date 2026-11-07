@@ -24,6 +24,7 @@ namespace UruApp.Models
         SolarGold,        // Warm Golden Amber Light Mode
         SlateGraphite,    // Industrial Slate Greyish Mode
         SunsetOrange,     // Molten Copper & Orange Dark Mode
+        MatrixGreen,      // Secret 1999 Phosphor Matrix Green Mode
         SystemDefault     // Sync with Windows Light/Dark setting
     }
 
@@ -208,6 +209,21 @@ namespace UruApp.Models
                     textSecondary = Color.FromRgb(0xfd, 0xba, 0x74); // Soft apricot
                     textMuted = Color.FromRgb(0xa1, 0x6e, 0x50);
                     accent = Color.FromRgb(0xf9, 0x73, 0x16); // Radiant Molten Blaze Orange
+                    isDark = true;
+                    break;
+
+                case AppTheme.MatrixGreen: // Secret 1999 Phosphor Matrix Mode
+                    bgWindow = Color.FromRgb(0x05, 0x0b, 0x05);
+                    bgSidebar = Color.FromRgb(0x02, 0x06, 0x02);
+                    bgCard = Color.FromRgb(0x08, 0x14, 0x08);
+                    bgCardHover = Color.FromRgb(0x0d, 0x22, 0x0d);
+                    bgInput = Color.FromRgb(0x02, 0x06, 0x02);
+                    border = Color.FromRgb(0x00, 0x4d, 0x1a);
+                    borderLight = Color.FromRgb(0x00, 0x80, 0x2b);
+                    textPrimary = Color.FromRgb(0x00, 0xff, 0x41);
+                    textSecondary = Color.FromRgb(0x00, 0xc8, 0x32);
+                    textMuted = Color.FromRgb(0x00, 0x7a, 0x1e);
+                    accent = Color.FromRgb(0x00, 0xff, 0x41);
                     isDark = true;
                     break;
 

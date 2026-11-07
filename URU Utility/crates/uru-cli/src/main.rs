@@ -12,6 +12,7 @@ use uru_core::{
 use uru_core::cockpit::{self, calculate_shannon_entropy, render_entropy_blocks};
 
 mod view;
+mod easter_eggs;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -149,6 +150,18 @@ enum Commands {
         /// Automatically approve semantic cruft pruning without interactive confirmation
         #[arg(short = 'y', long = "yes", default_value = "false")]
         yes: bool,
+
+        /// Middle-Out compression mode (Pied Piper certified)
+        #[arg(long = "middle-out", hide = true, default_value = "false")]
+        middle_out: bool,
+
+        /// Middle-Out Gilfoyle engineering log commentary
+        #[arg(long = "gilfoyle", hide = true, default_value = "false")]
+        gilfoyle: bool,
+
+        /// Middle-Out Erlich Bachman philosophical monologue
+        #[arg(long = "erlich", hide = true, default_value = "false")]
+        erlich: bool,
     },
 
     /// Data Loss Prevention (DLP): scan directory or file for leaked credentials, tokens, or private keys
@@ -573,6 +586,52 @@ enum Commands {
         #[arg(short = 'y', long = "yes", default_value = "false")]
         yes: bool,
     },
+
+    /// Secret Zion terminal interface
+    #[command(name = "neo", hide = true)]
+    Neo {
+        #[arg(long = "red-pill", hide = true, default_value = "false")]
+        red_pill: bool,
+        #[arg(long = "force", hide = true, default_value = "false")]
+        force: bool,
+    },
+
+    /// System stress diagnostics
+    #[command(name = "aunt-irma", hide = true)]
+    AuntIrma,
+
+    /// Official IT Crowd support protocol
+    #[command(name = "turn-it-off-and-on-again", hide = true)]
+    TurnItOffAndOnAgain,
+
+    /// Guild of the Uru Maestri elevation
+    #[command(name = "upgrade-master", alias = "upgrade", hide = true)]
+    UpgradeMaster {
+        #[arg(long = "name", hide = true)]
+        name: Option<String>,
+        #[arg(long = "force", hide = true, default_value = "false")]
+        force: bool,
+    },
+
+    /// Ship of Theseus zero-copy metaphysical archive entry transformer
+    #[command(name = "ship-of-theseus", alias = "theseus", hide = true)]
+    ShipOfTheseus {
+        /// Source archive path (.zur, .zip, .tar)
+        #[arg(hide = true)]
+        archive: PathBuf,
+
+        /// Prefix to add to entries
+        #[arg(short = 'p', long = "prefix", hide = true, default_value = "")]
+        prefix: String,
+
+        /// Suffix to add to entries
+        #[arg(short = 's', long = "suffix", hide = true, default_value = "")]
+        suffix: String,
+
+        /// Output archive path (defaults to <archive>_theseus.<ext>)
+        #[arg(short = 'o', long = "output", hide = true)]
+        output: Option<PathBuf>,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -876,6 +935,9 @@ fn main() -> anyhow::Result<()> {
             check_secrets,
             clean,
             yes,
+            middle_out,
+            gilfoyle,
+            erlich,
         } => {
             if sources.is_empty() {
                 eprintln!(
@@ -883,6 +945,13 @@ fn main() -> anyhow::Result<()> {
                 );
                 std::process::exit(1);
             }
+
+            let raw_input_bytes = if middle_out {
+                easter_eggs::MiddleOutEngine::render_header();
+                easter_eggs::calculate_sources_byte_size(&sources)
+            } else {
+                0
+            };
 
             let pruned_paths = if clean {
                 println!("🔍 [Cruft Scanner] Evaluating sources for cached/regenerable dependencies and residue...");
@@ -1188,6 +1257,10 @@ fn main() -> anyhow::Result<()> {
                     sfx_path.display(),
                     sfx_size as f64 / (1024.0 * 1024.0)
                 );
+            }
+
+            if middle_out {
+                easter_eggs::MiddleOutEngine::render_summary(raw_input_bytes, out_size, gilfoyle, erlich);
             }
 
             sniff_clipboard_match(&[
@@ -3233,6 +3306,31 @@ fn main() -> anyhow::Result<()> {
                 (savings as f64 / in_size.max(1) as f64) * 100.0
             );
             println!("  └─ Output:   {}", out_path.display());
+        }
+        Commands::Neo { red_pill, force } => {
+            easter_eggs::MatrixEngine::run(red_pill, force)?;
+        }
+        Commands::AuntIrma => {
+            easter_eggs::ItCrowdEngine::run_aunt_irma();
+        }
+        Commands::TurnItOffAndOnAgain => {
+            easter_eggs::ItCrowdEngine::run_turn_it_off_and_on_again();
+        }
+        Commands::UpgradeMaster { name, force } => {
+            easter_eggs::MastersGuildEngine::run_upgrade(name, force)?;
+        }
+        Commands::ShipOfTheseus {
+            archive,
+            prefix,
+            suffix,
+            output,
+        } => {
+            easter_eggs::TheseusEngine::transform_archive(
+                &archive,
+                &prefix,
+                &suffix,
+                output.as_deref(),
+            )?;
         }
     }
 
