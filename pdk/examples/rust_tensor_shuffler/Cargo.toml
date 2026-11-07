@@ -1,0 +1,13 @@
+[package]
+name = "uru-tensor-shuffler"
+version = "1.0.0"
+edition = "2021"
+authors = ["Saleesh <https://github.com/saleesh4u>"]
+description = "AI/ML Tensor Plane Shuffler for FP16 and BF16 model weights"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+uru-pdk = { path = "../../rust/uru-pdk" }
+

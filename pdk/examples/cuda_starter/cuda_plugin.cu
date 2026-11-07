@@ -113,9 +113,15 @@ static int32_t cuda_sample_process_chunk(
 static const UruPluginInterface g_cuda_plugin = {
     URU_PLUGIN_ABI_VERSION,
     PLUGIN_NAME,
+    URU_DOMAIN_GENERAL,
     cuda_sample_init,
     cuda_sample_shutdown,
-    cuda_sample_process_chunk
+    cuda_sample_process_chunk,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL
 };
 
 URU_PLUGIN_EXPORT const UruPluginInterface* uru_plugin_entry(void) {

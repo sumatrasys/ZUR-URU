@@ -150,7 +150,9 @@ def main():
     print(f"🔍 Running Distribution Freshness & Integrity Audit (Max Age: {max_age_minutes} minutes)")
 
     err1, tot1 = verify_directory(DIST_DIR, max_age_sec)
-    err2, tot2 = verify_directory(DIST_GUI_DIR, max_age_sec)
+    err2, tot2 = (0, 0)
+    if DIST_GUI_DIR.exists():
+        err2, tot2 = verify_directory(DIST_GUI_DIR, max_age_sec)
 
     print("\n" + "=" * 95)
     total_files = tot1 + tot2

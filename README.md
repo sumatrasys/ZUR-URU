@@ -359,8 +359,10 @@ Comprehensive engineering manuals and architectural specifications are maintaine
 |:---|:---|:---:|
 | **Systems Architecture** | Hardware SIMD pipeline, FastCDC chunking engine & virtual filesystem | [📖 Read Guide](docs/SYSTEMS_ARCHITECTURE.md) |
 | **ZUR Container Specification** | Byte-level container format, Reed-Solomon RS16 framing & Merkle roots | [📖 Read Guide](docs/ZUR_CONTAINER_SPECIFICATION.md) |
+| **Project Continuity & IP Dossier** | Comprehensive engineering ledger, mathematical models & system invariants | [📖 Read Guide](docs/PROJECT_CONTINUITY_AND_IP_DOSSIER.md) |
+| **Academic Research & Methodology** | Publication trilogy (JOSS, FAST, DCC), benchmark data & experimental rigor | [📖 Read Guide](Academic%20Research/README.md) |
 | **Developer Handbook** | Contributor setup, test harnesses, libFuzzer fuzzing & CI/CD workflows | [📖 Read Guide](docs/DEVELOPER_HANDBOOK.md) |
-| **Plugin Development Guide** | Authoring native C-ABI dynamic capability packs and compression engines | [📖 Read Guide](docs/PLUGIN_DEVELOPMENT_GUIDE.md) |
+| **Plugin Development Guide (PDK)** | Authoring native C-ABI dynamic capability packs and specialized domain codecs | [📖 Read Guide](pdk/README.md) |
 | **Windows Shell Integration** | Windows 11 `IExplorerCommand` context menu & Inno Setup scripts | [📖 Read Guide](docs/WINDOWS_INTEGRATION_AND_INSTALLER.md) |
 | **Distributed Computing Spec** | Peer-to-peer cluster backup, chunk swarms & Raft consensus | [📖 Read Guide](docs/DISTRIBUTED_COMPUTING_SPEC.md) |
 | **Licensing & IP Strategy** | Dual-licensing model, commercial terms, patents & trademarks | [📖 Read Guide](docs/LICENSING_AND_IP_STRATEGY.md) |

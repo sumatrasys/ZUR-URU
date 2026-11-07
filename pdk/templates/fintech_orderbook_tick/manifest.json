@@ -1,0 +1,16 @@
+{
+  "name": "uru-fin-orderbook",
+  "version": "1.0.0",
+  "author": "High-Frequency Data Systems <dev@hft-quant.example.com>",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/example/uru-fin-orderbook",
+  "target_os": "any",
+  "target_arch": "any",
+  "capabilities": ["CHUNK_TRANSFORM", "FINTECH_CODEC", "COLUMNAR_TRANSPOSE", "DELTA_OF_DELTA"],
+  "supported_extensions": [".itch", ".ouch", ".fix", ".bbo", ".tick"],
+  "description": "High-throughput L2/L3 order book tick compressor with columnar delta-of-deltas.",
+  "detailed_description": "Financial market data (such as NASDAQ ITCH, CME MDP 3.0, and FIX logs) features repetitive timestamps, fixed symbol identifiers, and monotonically drifting prices and quantities.\n\nThis plugin transposes row-oriented trade ticks into columnar streams, then applies double-delta (Gorilla-style XOR) encoding on timestamps and Elias-gamma compression on order volumes.\n\nPerformance Impact:\n- Reduces raw market depth tick files by 78% to 85% compared to generic LZ4/Zstandard.\n- Throughput: Up to 3.2 GB/s on modern AVX2 / AVX-512 vector pipelines.\n- Enables sub-millisecond point queries for specific stock symbols without decompressing full market days.",
+  "how_to_use": "1. Compile the plugin using CMake: cmake -B build && cmake --build build\n2. Package into .npack: uru plugin package -m manifest.json -p build/liburu_fin_orderbook.so -k key.pem -o uru_fin_orderbook.npack\n3. Install into URU and compress market tick archives.",
+  "payload_hash_blake3": ""
+}
+

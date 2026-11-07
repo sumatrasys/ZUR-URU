@@ -1,0 +1,16 @@
+{
+  "name": "uru-sec-hsm",
+  "version": "1.0.0",
+  "author": "Zero-Trust Cryptographic Enclaves <dev@enclave-security.example.com>",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/example/uru-sec-hsm",
+  "target_os": "any",
+  "target_arch": "any",
+  "capabilities": ["SECURITY_HSM", "PKCS11_SIGNING", "ENVELOPE_ENCRYPTION", "CHAIN_OF_CUSTODY"],
+  "supported_extensions": [".zur", ".enc", ".vault", ".pqc"],
+  "description": "Hardware Security Module (HSM) PKCS#11 key provider & digital signing envelope.",
+  "detailed_description": "Enterprise security policies require that master cryptographic keys never reside in host memory or on disk. This plugin integrates with PKCS#11 compliant Hardware Security Modules (YubiKey, Nitrokey, AWS CloudHSM, Azure Key Vault, Thales Luna).\n\nWhen creating an archive, URU calls the HSM to wrap the ephemeral archive content encryption key (CEK) inside the hardware key-encrypting key (KEK), signing the manifest with an Ed25519 or ECDSA hardware private key.\n\nPerformance Impact:\n- Zero host-RAM key exposure; FIPS 140-3 Level 3 compliant.\n- Hardware-anchored chain-of-custody cryptographic notarization.",
+  "how_to_use": "1. Compile the plugin using CMake: cmake -B build && cmake --build build\n2. Package into .npack: uru plugin package -m manifest.json -p build/liburu_sec_hsm.so -k key.pem -o uru_sec_hsm.npack\n3. Install into URU and configure your PKCS#11 token path in URU Settings.",
+  "payload_hash_blake3": ""
+}
+

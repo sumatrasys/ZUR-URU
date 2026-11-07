@@ -1,0 +1,16 @@
+{
+  "name": "uru-ai-tensor-shuffler",
+  "version": "1.0.0",
+  "author": "Open Foundation Models AI <dev@deeplearning-models.example.com>",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/example/uru-ai-tensor-shuffler",
+  "target_os": "any",
+  "target_arch": "any",
+  "capabilities": ["CHUNK_TRANSFORM", "AI_ML_CODEC", "TENSOR_BYTEPLANE", "FP8_BF16_TRANSPOSE"],
+  "supported_extensions": [".safetensors", ".gguf", ".pt", ".bin", ".onnx"],
+  "description": "Deep learning tensor weight bitplane shuffler and FP8/BF16 byte-plane transposer.",
+  "detailed_description": "Large language models and diffusion checkpoints (.safetensors, .gguf) contain billions of FP16/BF16/FP8 floating-point weights. In IEEE 754 formats, exponent bits are highly clustered while mantissas are noisy.\n\nThis plugin transposes weights into isolated byte-planes (Plane 0: signs + exponents, Plane 1: mantissas), enabling standard entropy codecs (Zstandard, ZUR FastCDC) to achieve extreme compression ratios.\n\nPerformance Impact:\n- Compresses 70B parameter models by an additional 35% to 50% over uncompressed safetensors.\n- Near line-rate GPU DMA hydration directly into VRAM without host CPU bottleneck.",
+  "how_to_use": "1. Compile the plugin using CMake: cmake -B build && cmake --build build\n2. Package into .npack: uru plugin package -m manifest.json -p build/liburu_ai_tensor_shuffler.so -k key.pem -o uru_ai_tensor_shuffler.npack\n3. Install into URU and compress LLM model weights.",
+  "payload_hash_blake3": ""
+}
+

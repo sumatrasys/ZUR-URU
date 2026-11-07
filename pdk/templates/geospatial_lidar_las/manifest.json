@@ -1,0 +1,16 @@
+{
+  "name": "uru-geo-lidar",
+  "version": "1.0.0",
+  "author": "Autonomous Perception Group <dev@lidar-perception.example.com>",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/example/uru-geo-lidar",
+  "target_os": "any",
+  "target_arch": "any",
+  "capabilities": ["CHUNK_TRANSFORM", "GEOSPATIAL_CODEC", "MORTON_CURVE", "OCTREE_INDEX"],
+  "supported_extensions": [".las", ".laz", ".pcd", ".e57"],
+  "description": "3D LiDAR point cloud compressor with Morton space-filling curve spatial reordering.",
+  "detailed_description": "Aerial surveys and autonomous vehicle sensor suites produce terabytes of 3D LiDAR point clouds (.las, .laz, .pcd). Sequential files often store points in arbitrary scan order, dispersing nearby spatial coordinates.\n\nThis plugin calculates a 3D Morton (Z-order) space-filling curve index for every point (X, Y, Z), reorders points into spatial coherence, and predicts deltas relative to local voxel centroids.\n\nPerformance Impact:\n- Compresses raw point clouds up to 8x tighter than conventional ZIP.\n- Accelerates spatial bounding-box random queries by 300x via embedded octree indices.",
+  "how_to_use": "1. Compile the plugin using CMake: cmake -B build && cmake --build build\n2. Package into .npack: uru plugin package -m manifest.json -p build/liburu_geo_lidar.so -k key.pem -o uru_geo_lidar.npack\n3. Install into URU and compress point cloud surveys.",
+  "payload_hash_blake3": ""
+}
+

@@ -1,0 +1,16 @@
+{
+  "name": "uru-vfs-macos",
+  "version": "1.0.0",
+  "author": "URU Open Source Initiative <developer@uru-archive.org>",
+  "license": "MIT OR Apache-2.0",
+  "homepage": "https://github.com/saleesh4u/URU",
+  "target_os": "macos",
+  "target_arch": "any",
+  "capabilities": ["VFS_MOUNT", "GHOST_MOUNT", "MACFUSE_MOUNT", "FILEPROVIDER_VFS"],
+  "supported_extensions": [".zur", ".zip", ".tar", ".7z"],
+  "description": "Optional macOS Virtual File System & Ghost-Mount extension (macFUSE & FileProvider).",
+  "detailed_description": "Allows mounting URU archives (.zur, .zip, .tar, .7z) as transparent local Finder directories or volumes on macOS on-demand.\n\nBecause Virtual Filesystem kernel extensions on macOS require specialized user approval in macOS System Settings or Apple FileProvider entitlements, this capability is isolated into an optional extension pack.\n\nSupported Engines:\n1. macFUSE: Kernel-level user-space filesystem driver for macOS.\n2. Apple FileProvider: Modern user-space cloud/virtual placeholder syncing on macOS 12+.",
+  "how_to_use": "1. Ensure macFUSE is installed (brew install --cask macfuse).\n2. Install this plugin package into ~/.uru/plugins.\n3. Run 'uru mount <archive> <mountpoint>' or right-click in Finder to mount.",
+  "payload_hash_blake3": ""
+}
+

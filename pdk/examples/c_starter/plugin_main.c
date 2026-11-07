@@ -48,9 +48,15 @@ static int32_t sample_process_chunk(
 static const UruPluginInterface g_plugin = {
     URU_PLUGIN_ABI_VERSION,
     PLUGIN_NAME,
+    URU_DOMAIN_GENERAL,
     sample_init,
     sample_shutdown,
-    sample_process_chunk
+    sample_process_chunk,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL
 };
 
 URU_PLUGIN_EXPORT const UruPluginInterface* uru_plugin_entry(void) {
