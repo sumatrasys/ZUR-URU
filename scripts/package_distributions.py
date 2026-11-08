@@ -26,6 +26,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DIST_DIR = REPO_ROOT / "dist"
 VERSION = "0.4.0-beta.1"
+DEB_VERSION = "0.4.0~beta.1"
+DIST_GUI_DIR = REPO_ROOT / "dist_gui"
 DEB_ROOT = REPO_ROOT / "platforms/linux/debian"
 
 def sha256_file(filepath: Path) -> str:
@@ -448,7 +450,8 @@ package() {{
 
 def build_linux_arm():
     print("[*] 7/7: Packaging Linux ARM Silicon distribution (.deb & portable tarball)...")
-    arm_deb_dest = DIST_DIR / f"uru_{VERSION}_arm64.deb"
+    deb_version = VERSION.replace("-", "~")
+    arm_deb_dest = DIST_DIR / f"uru_{deb_version}_arm64.deb"
     arm_tar_dest = DIST_DIR / f"uru-v{VERSION}-linux-arm64.tar.gz"
     arm_gnu_dir = REPO_ROOT / "URU Utility/target/aarch64-unknown-linux-gnu/release"
     arm_musl_dir = REPO_ROOT / "URU Utility/target/aarch64-unknown-linux-musl/release"
@@ -508,7 +511,7 @@ def build_linux_arm():
     make_executable(deb_staging / "DEBIAN/postinst")
     make_executable(deb_staging / "DEBIAN/postrm")
     
-    arm_deb_dest = DIST_DIR / f"uru_{VERSION}_arm64.deb"
+    arm_deb_dest = DIST_DIR / f"uru_{DEB_VERSION}_arm64.deb"
     subprocess.run(["dpkg-deb", "--root-owner-group", "--build", str(deb_staging), str(arm_deb_dest)], check=True)
     shutil.rmtree(deb_staging, ignore_errors=True)
     print(f"    [✓] Debian ARM64 package built: {arm_deb_dest.name} ({arm_deb_dest.stat().st_size // (1024*1024)} MB)")
@@ -612,6 +615,23 @@ def build_linux_rpm():
     subprocess.run(cmd_arm, cwd=str(REPO_ROOT / "URU Utility/crates/uru-cli"), check=True)
     print(f"    [✓] RPM aarch64 package built: {rpm_arm_dest.name} ({rpm_arm_dest.stat().st_size // (1024*1024)} MB)")
 
+def sync_gui_packages():
+    print("[*] Synchronizing GUI packages from dist_gui/ to dist/...")
+    gui_files = [
+        f"uru-gui-v{VERSION}-linux-x86_64.tar.gz",
+        f"Uru-v{VERSION}-windows-x86_64-GUI.zip",
+        f"Uru-v{VERSION}-windows-arm64-GUI.zip",
+        f"Uru-v{VERSION}-macos-arm64-GUI.tar.gz",
+        f"Uru-v{VERSION}-macos-x86_64-GUI.tar.gz",
+    ]
+    for gf in gui_files:
+        src = DIST_GUI_DIR / gf
+        if src.exists():
+            shutil.copy2(src, DIST_DIR / gf)
+            print(f"    [✓] Synced {gf} ({src.stat().st_size // (1024*1024)} MB)")
+        else:
+            print(f"    [-] Warning: {src} not found in dist_gui/")
+
 def generate_checksums_and_manifest():
     print("[*] Generating SHA-256 checksums and Distribution Manifest...")
     all_files = sorted([f for f in DIST_DIR.iterdir() if f.is_file() and f.name not in ["SHA256SUMS.txt", "README.md", "DISTRIBUTION_MANIFEST.md"]])
@@ -650,19 +670,28 @@ All 7 production target distributions are staged in this single folder (`dist/`)
 
 | # | Platform | Target Architecture | Distribution Artifact | Type | Size | SHA-256 Checksum |
 |---|---|---|---|---|---|---|
-| 1 | **Windows 11** | x86-64 | [`UruSetup-v{VERSION}-win64.exe`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/UruSetup-v{VERSION}-win64.exe) | Inno Setup Installer | ~77 MB | See SHA256SUMS.txt |
-| 1 | **Windows 11** | x86-64 | [`uru-v{VERSION}-windows-x86_64.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-windows-x86_64.zip) | Portable Zip | ~70 MB | See SHA256SUMS.txt |
-| 2 | **Windows 11** | ARM (ARM64) | [`UruSetup-v{VERSION}-arm64.exe`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/UruSetup-v{VERSION}-arm64.exe) | Inno Setup Installer | ~61 MB | See SHA256SUMS.txt |
-| 2 | **Windows 11** | ARM (ARM64) | [`uru-v{VERSION}-windows-arm64.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-windows-arm64.zip) | Portable Zip | ~63 MB | See SHA256SUMS.txt |
-| 3 | **macOS** | M Silicon (M1/M2/M3/M4) | [`uru-v{VERSION}-macos-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-macos-arm64.tar.gz) | Universal Tarball | ~7 MB | See SHA256SUMS.txt |
-| 4 | **macOS** | Intel Silicon (x86_64) | [`uru-v{VERSION}-macos-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-macos-x86_64.tar.gz) | Universal Tarball | ~8 MB | See SHA256SUMS.txt |
-| 5 | **Linux** | Universal (All Distros x86_64) | [`Uru-v{VERSION}-x86_64.AppImage`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/Uru-v{VERSION}-x86_64.AppImage) | Standalone AppImage (GUI + CLI) | ~18 MB | See SHA256SUMS.txt |
-| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru_{VERSION}_amd64.deb`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru_{VERSION}_amd64.deb) | Debian Package (.deb) | ~12 MB | See SHA256SUMS.txt |
-| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru-v{VERSION}-linux-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-linux-x86_64.tar.gz) | Portable Release Tarball | ~17 MB | See SHA256SUMS.txt |
-| 6 | **Linux** | Arch Linux / Manjaro (x86_64) | [`uru-{VERSION}-1-x86_64.pkg.tar.zst`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-{VERSION}-1-x86_64.pkg.tar.zst) | Pacman Native Package | ~13 MB | See SHA256SUMS.txt |
-| 6 | **Linux** | Arch Linux (AUR Recipe) | [`PKGBUILD`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/PKGBUILD) | Arch Build Recipe | ~2 KB | Source Recipe |
-| 7 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru_{VERSION}_arm64.deb`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru_{VERSION}_arm64.deb) | Debian Package (.deb) | ~3 MB | See SHA256SUMS.txt |
-| 7 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru-v{VERSION}-linux-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-linux-arm64.tar.gz) | Portable Release Tarball | ~6 MB | See SHA256SUMS.txt |
+| 1 | **Windows 11** | x86-64 | [`UruSetup-v{VERSION}-win64.exe`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/UruSetup-v{VERSION}-win64.exe) | Inno Setup Modern Installer | ~77 MB | See SHA256SUMS.txt |
+| 1 | **Windows 11** | x86-64 | [`Uru-v{VERSION}-windows-x86_64-GUI.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/Uru-v{VERSION}-windows-x86_64-GUI.zip) | Portable WPF GUI Bundle | ~160 MB | See SHA256SUMS.txt |
+| 1 | **Windows 11** | x86-64 | [`uru-v{VERSION}-windows-x86_64.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-windows-x86_64.zip) | Portable CLI + Shell Ext | ~5 MB | See SHA256SUMS.txt |
+| 2 | **Windows 11** | ARM (ARM64) | [`UruSetup-v{VERSION}-arm64.exe`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/UruSetup-v{VERSION}-arm64.exe) | Inno Setup Modern Installer | ~67 MB | See SHA256SUMS.txt |
+| 2 | **Windows 11** | ARM (ARM64) | [`Uru-v{VERSION}-windows-arm64-GUI.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/Uru-v{VERSION}-windows-arm64-GUI.zip) | Portable WPF GUI Bundle | ~137 MB | See SHA256SUMS.txt |
+| 2 | **Windows 11** | ARM (ARM64) | [`uru-v{VERSION}-windows-arm64.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-windows-arm64.zip) | Portable CLI + Shell Ext | ~4 MB | See SHA256SUMS.txt |
+| 3 | **macOS** | Apple Silicon (M1..M4) | [`Uru-v{VERSION}-macos-arm64-GUI.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/Uru-v{VERSION}-macos-arm64-GUI.tar.gz) | Complete Uru.app GUI Bundle | ~18 MB | See SHA256SUMS.txt |
+| 3 | **macOS** | Apple Silicon (M1..M4) | [`uru-v{VERSION}-macos-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-macos-arm64.tar.gz) | Portable CLI Tarball | ~4 MB | See SHA256SUMS.txt |
+| 4 | **macOS** | Intel Silicon (x86_64) | [`Uru-v{VERSION}-macos-x86_64-GUI.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/Uru-v{VERSION}-macos-x86_64-GUI.tar.gz) | Complete Uru.app GUI Bundle | ~18 MB | See SHA256SUMS.txt |
+| 4 | **macOS** | Intel Silicon (x86_64) | [`uru-v{VERSION}-macos-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-macos-x86_64.tar.gz) | Portable CLI Tarball | ~4 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Universal (All Distros x86_64) | [`Uru-v{VERSION}-x86_64.AppImage`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/Uru-v{VERSION}-x86_64.AppImage) | Standalone AppImage (GUI + CLI) | ~22 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru_{DEB_VERSION}_amd64.deb`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru_{DEB_VERSION}_amd64.deb) | Debian Package (.deb) | ~16 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru-gui-v{VERSION}-linux-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-gui-v{VERSION}-linux-x86_64.tar.gz) | Desktop GUI Native Bundle | ~43 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru-v{VERSION}-linux-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-linux-x86_64.tar.gz) | Portable Release Tarball | ~10 MB | See SHA256SUMS.txt |
+| 6 | **Linux** | Red Hat / Fedora / SUSE (x86_64) | [`uru-{DEB_VERSION}-1.x86_64.rpm`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-{DEB_VERSION}-1.x86_64.rpm) | RPM Package (.rpm) | ~4 MB | See SHA256SUMS.txt |
+| 6 | **Linux** | Red Hat / Fedora / SUSE (aarch64) | [`uru-{DEB_VERSION}-1.aarch64.rpm`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-{DEB_VERSION}-1.aarch64.rpm) | RPM Package (.rpm) | ~4 MB | See SHA256SUMS.txt |
+| 7 | **Linux** | Arch Linux / Manjaro (x86_64) | [`uru-{VERSION}-1-x86_64.pkg.tar.zst`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-{VERSION}-1-x86_64.pkg.tar.zst) | Pacman Native Package | ~17 MB | See SHA256SUMS.txt |
+| 7 | **Linux** | Arch Linux (AUR Recipe) | [`PKGBUILD`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/PKGBUILD) | Arch Build Recipe | ~2 KB | Source Recipe |
+| 8 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru_{DEB_VERSION}_arm64.deb`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru_{DEB_VERSION}_arm64.deb) | Debian Package (.deb) | ~6 MB | See SHA256SUMS.txt |
+| 8 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru-v{VERSION}-linux-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/uru-v{VERSION}-linux-arm64.tar.gz) | Portable Release Tarball | ~9 MB | See SHA256SUMS.txt |
+| 9 | **Benchmark** | DungBeetle26 Tier 1 Basic | [`dungbeetle26_tier1_basic_v1.0.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/dungbeetle26_tier1_basic_v1.0.zip) | Standard Benchmark Corpus | ~500 MB | See SHA256SUMS.txt |
+| 9 | **Benchmark** | DungBeetle26 Tier 2 Standard | [`dungbeetle26_tier2_standard_v1.0.zip`](https://github.com/saleesh4u/uru/releases/download/v{VERSION}/dungbeetle26_tier2_standard_v1.0.zip) | Standard Benchmark Corpus | ~2.2 GB | See SHA256SUMS.txt |
 
 ---
 
@@ -763,6 +792,7 @@ def main():
     build_linux_arch()
     build_linux_arm()
     build_linux_rpm()
+    sync_gui_packages()
     generate_checksums_and_manifest()
     
     print("\n======================================================================")

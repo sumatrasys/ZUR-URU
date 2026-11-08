@@ -12,7 +12,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
-VERSION="0.4.5beta"
+VERSION="0.4.0-beta.1"
 
 echo "================================================================================"
 echo "          URU ARCHIVING SUITE: ZERO-TOLERANCE FULL RELEASE PIPELINE"

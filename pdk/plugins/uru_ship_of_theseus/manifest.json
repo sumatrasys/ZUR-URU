@@ -13,3 +13,4 @@
   "how_to_use": "CLI Usage:\n  uru ship-of-theseus <archive.zur> --prefix <prefix> --suffix <suffix> -o <output.zur>\n  uru plugin ship-of-theseus <archive.zur> --prefix 'theseus_'",
   "payload_hash_blake3": ""
 }
+

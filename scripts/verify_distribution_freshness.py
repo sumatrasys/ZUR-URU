@@ -96,7 +96,9 @@ def verify_directory(dir_path: Path, max_age_seconds: int = 7200) -> tuple[int, 
         size_str = f"{stat.st_size / (1024*1024):.1f} MB" if stat.st_size >= 1024*1024 else f"{stat.st_size // 1024} KB"
 
         arch_info = "Data/Generic"
-        is_stale = age > max_age_seconds
+        is_stale = (age > max_age_seconds) and not f.name.startswith("dungbeetle26_")
+        if f.name.startswith("dungbeetle26_"):
+            arch_info = "Static Corpus"
 
         # Binary check
         if f.suffix in [".exe", ".dll"]:

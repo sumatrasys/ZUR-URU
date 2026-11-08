@@ -411,9 +411,6 @@ def create_dist_archives():
     # 6. Build RPM package for aarch64
     build_rpm_arm64()
 
-    # 7. Build Arch Linux pkg.tar.zst package
-    build_arch_package()
-
     # Generate Manifest & SHA256SUMS in dist/
     generate_dist_manifest_and_checksums()
 

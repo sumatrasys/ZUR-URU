@@ -1722,7 +1722,7 @@ namespace UruApp
             ThemeManager.ApplyTheme(AppTheme.MatrixGreen, this);
             UpdateThemeMenuCheckmarks(AppTheme.MatrixGreen);
             AppSettings.Current.MatrixThemeActive = true;
-            AppSettings.Save();
+            AppSettings.Current.Save();
         }
 
         public void StartMatrixAwakeningSequence()
@@ -1771,7 +1771,7 @@ namespace UruApp
             s.MatrixUnlocked = true;
             s.MatrixSequencePlayed = true;
             s.MatrixThemeActive = true;
-            AppSettings.Save();
+            s.Save();
 
             if (MenuMatrixTheme != null)
             {

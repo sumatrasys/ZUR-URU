@@ -138,6 +138,8 @@ def sync_all():
     # 9. Packaging scripts
     for py_script in ["scripts/package_all_cli.py", "scripts/package_all_gui.py", "scripts/package_distributions.py"]:
         replace_in_file(py_script, r'VERSION = "[^"]+"', f'VERSION = "{URU_VERSION}"')
+    replace_in_file("scripts/package_all_cli.py", r'DEB_VERSION = "[^"]+"', f'DEB_VERSION = "{URU_DEB_VERSION}"')
+    replace_in_file("scripts/package_all_cli.py", r'ARCH_VERSION = "[^"]+"', f'ARCH_VERSION = "{URU_ARCH_VERSION}"')
 
     # 10. DungBeetle26 Documentation
     for db_doc in ["DungBeetle26/README.md", "DungBeetle26/TIER1_BASIC_INFO.md", "DungBeetle26/TIER2_STANDARD_INFO.md"]:
