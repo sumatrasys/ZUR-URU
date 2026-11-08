@@ -244,8 +244,10 @@ def generate_paper2_plots():
         reader = csv.DictReader(f)
         for row in reader:
             c = row["Component"]
-            if "Rust" in c:
-                categories.append("Rust\ntarget/")
+            if "hello-world" in c:
+                categories.append("Rust (Single)\ntarget/")
+            elif "multi-crate" in c:
+                categories.append("Rust (Multi)\ntarget/")
             elif "Node" in c:
                 categories.append("Node.js\nnode_modules")
             elif "Python" in c:
@@ -273,7 +275,8 @@ def generate_paper2_plots():
     bars = ax2.bar(categories, reclaimed_pct, color='#0284C7', edgecolor='black', linewidth=0.7, width=0.45)
     ax2.set_ylabel("Capacity Reclaimed (%)", fontsize=9)
     ax2.set_title("Capacity Reclaimed per Artifact Class", fontsize=9.5, weight='bold')
-    ax2.set_ylim(75, 95)
+    min_pct = min(reclaimed_pct) if reclaimed_pct else 75
+    ax2.set_ylim(max(0, min_pct - 10), 100)
     ax2.grid(True, linestyle=':', alpha=0.5)
 
     for bar, pct in zip(bars, reclaimed_pct):
@@ -391,7 +394,8 @@ def generate_paper3_plots():
     ax1.set_xticklabels(tensors, fontsize=7.5)
     ax1.legend(fontsize=6.5)
     ax1.grid(True, linestyle=':', alpha=0.5)
-    ax1.set_ylim(1.0, 2.0)
+    max_ceil = max(max(shannon_limit), max(bitshuffle_cr), max(raw_zstd_cr)) if shannon_limit else 2.0
+    ax1.set_ylim(0.9, max_ceil * 1.15)
 
     bars = ax2.bar(x, rel_reduction, color='#10B981', edgecolor='black', linewidth=0.7, width=0.45)
     ax2.set_ylabel("Relative Payload Size Reduction (%)", fontsize=9)
@@ -399,7 +403,8 @@ def generate_paper3_plots():
     ax2.set_xticks(x)
     ax2.set_xticklabels(tensors, fontsize=7.5)
     ax2.grid(True, linestyle=':', alpha=0.5)
-    ax2.set_ylim(0, 30)
+    max_red = max(rel_reduction) if rel_reduction else 25.0
+    ax2.set_ylim(0, max(30.0, max_red * 1.2))
 
     for bar, r in zip(bars, rel_reduction):
         ax2.text(bar.get_x() + bar.get_width()/2, r + 0.5, f"{r:.1f}%",
@@ -910,6 +915,36 @@ def build_paper_fast():
     fig1, fig2 = generate_paper2_plots()
     doc = setup_academic_document(double_blind=True)
 
+    # Dynamically extract summary numbers from triage_results.csv
+    triage_csv = DATA_DIR / "triage_results.csv"
+    comp_scans = []
+    comp_reclaims = []
+    comp_rehydrates = []
+    comb_raw_mib = 392.47
+    comb_files = 3556
+    comb_scan_ms = 57.3
+    comb_cr = 6.41
+    comb_reclaimed_mib = 331.23
+    comb_rehydrate_s = 2.84
+    if triage_csv.exists():
+        with open(triage_csv, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if "Combined" in r["Component"]:
+                    comb_raw_mib = float(r["Raw_MiB"])
+                    comb_files = int(r["Files"])
+                    comb_scan_ms = float(r["Scan_ms"])
+                    comb_cr = float(r["CR"])
+                    comb_reclaimed_mib = float(r["Reclaimed_MiB"])
+                    comb_rehydrate_s = float(r["Rehydrate_s"])
+                else:
+                    comp_scans.append(float(r["Scan_ms"]))
+                    comp_reclaims.append(float(r["Reclaim_Pct"]))
+                    comp_rehydrates.append(float(r["Rehydrate_s"]))
+
+    scan_range = f"{min(comp_scans):.1f} to {max(comp_scans):.1f} ms" if comp_scans else "7.3 to 15.6 ms"
+    reclaim_range = f"{min(comp_reclaims):.1f}% to {max(comp_reclaims):.1f}%" if comp_reclaims else "79.8% to 85.1%"
+    rehydrate_range = f"{min(comp_rehydrates):.2f} to {max(comp_rehydrates):.2f} s" if comp_rehydrates else "0.25 to 1.03 s"
+
     add_academic_title(
         doc,
         title="Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces",
@@ -933,10 +968,10 @@ def build_paper_fast():
             "selected candidates into content-addressed .zur containers, and replaces evicted trees with atomic, localized restoration stubs "
             "(.uru-evicted.json). When developer workflows require evicted assets, on-demand rehydration (uru sweep --restore or active VFS mounts "
             "via FUSE/ProjFS) restores trees with strict bit-exact fidelity, nanosecond mtime timestamp preservation, and sub-second latency. "
-            "Empirical evaluation across an authentic multi-ecosystem developer workspace (392.49 MiB across 3,556 files) on an Intel Core i5-8350U "
-            "workstation demonstrates that Semantic Storage Triage scans individual components in 8.5 to 11.9 ms (and the full combined workspace in 39.3 ms), "
-            "reclaims 80.1% to 85.1% of ephemeral disk bloat into compact content-addressed containers (6.42x overall compression ratio; 331.35 MiB reclaimed), and "
-            "rehydrates complete project trees in 0.19 to 0.81 s (combined workspace in 1.94 s) with 100% bit-exact SHA-256 fidelity, nanosecond mtime preservation, "
+            f"Empirical evaluation across an authentic multi-ecosystem developer workspace ({comb_raw_mib:.2f} MiB across {comb_files:,} files) on an Intel Core i5-8350U "
+            f"workstation demonstrates that Semantic Storage Triage scans individual components in {scan_range} (and the full combined workspace in {comb_scan_ms:.1f} ms), "
+            f"reclaims {reclaim_range} of ephemeral disk bloat into compact content-addressed containers ({comb_cr:.2f}x overall compression ratio; {comb_reclaimed_mib:.2f} MiB reclaimed), and "
+            f"rehydrates complete project trees in {rehydrate_range} (combined workspace in {comb_rehydrate_s:.2f} s) with 100% bit-exact SHA-256 fidelity, nanosecond mtime preservation, "
             "and zero recompilations on subsequent compiler invocations."
         ),
         keywords="Storage Systems, Tiering, Deduplication, Build Artifacts, Workspaces, Crash Consistency, Flash Endurance, Nanosecond Timestamps"

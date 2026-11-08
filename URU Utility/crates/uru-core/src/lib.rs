@@ -1694,9 +1694,10 @@ impl UruEngine {
 
                 // Map level to optimal Zstd level and solid block size for superior archival ratio
                 let (zstd_level, block_size_mb) = match effective_level {
-                    0 => (0, 16),
-                    1 => (1, 16), // Level 1 (Fastest NVMe): Zstd 1, 16 MB macro-block
-                    2..=3 => (3, 32), // Level 2..3 (Fast Profile): Zstd 3, 32 MB macro-block
+                    0 => (1, 8),
+                    1 => (1, 8),      // Level 1 (Fast Profile): Zstd 1, 8 MB macro-block (high speed, <120MB RSS)
+                    2 => (2, 16),     // Level 2: Zstd 2, 16 MB macro-block
+                    3 => (3, 16),     // Level 3: Zstd 3, 16 MB macro-block
                     4..=6 => (6, 32), // Level 4..6 (Balanced Default): Zstd 6, 32 MB macro-block
                     7..=12 => (12, 64), // Level 7..12 (High Archival): Zstd 12, 64 MB macro-block
                     13..=19 => (19, 64), // Level 13..19 (Ultra-Dense): Zstd 19, 64 MB macro-block
@@ -2398,8 +2399,9 @@ impl UruEngine {
             let mut file_bytes = Vec::with_capacity(item.size as usize);
             f.read_to_end(&mut file_bytes)?;
 
+            let bof_len = file_bytes.len().min(8192);
             let pronom_info = uru_pronom::PronomMatcher::identify_buffers(
-                &file_bytes,
+                &file_bytes[..bof_len],
                 None,
                 item.size,
                 Some(&item.file_name),

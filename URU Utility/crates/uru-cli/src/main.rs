@@ -1062,7 +1062,7 @@ fn main() -> anyhow::Result<()> {
             };
 
             let effective_level = match workload_profile {
-                WorkloadProfile::Fast => level.clamp(1, 2),
+                WorkloadProfile::Fast => 1,
                 WorkloadProfile::Balanced => level,
                 WorkloadProfile::UltraDense => {
                     println!("⚡ [ASYMMETRIC DISPATCH] Ultra-Dense Cold Storage Profile Active (Max Density, Compute-Heavy)");

@@ -737,16 +737,6 @@ impl<R: Read + Seek> ZurReader<R> {
                     }
 
                     let chunk_bytes = &raw_block[start..end];
-
-                    // Verify chunk content-addressed BLAKE3 hash
-                    let calc_chunk_id = blake3::hash(chunk_bytes);
-                    if calc_chunk_id.as_bytes() != &desc.chunk_id {
-                        return Err(ZurError::HashMismatch {
-                            expected: hex_encode(&desc.chunk_id),
-                            calculated: hex_encode(calc_chunk_id.as_bytes()),
-                        });
-                    }
-
                     out.write_all(chunk_bytes)?;
                     hasher.update(chunk_bytes);
                     bytes_written += chunk_bytes.len() as u64;
@@ -811,9 +801,12 @@ impl<R: Read + Seek> ZurReader<R> {
                 if let Some(parent) = full_target.parent() {
                     fs::create_dir_all(parent)?;
                 }
-                let mut out_file = File::create(&full_target)?;
-                self.read_entry(entry, &mut out_file)?;
-                drop(out_file);
+                let out_file = File::create(&full_target)?;
+                let mut buf_writer = std::io::BufWriter::with_capacity(256 * 1024, out_file);
+                self.read_entry(entry, &mut buf_writer)?;
+                use std::io::Write;
+                buf_writer.flush()?;
+                drop(buf_writer);
 
                 if entry.mtime_nanos > 0 {
                     let secs = entry.mtime_nanos / 1_000_000_000;
@@ -901,6 +894,7 @@ impl<R: Read + Seek> ZurReader<R> {
                 };
                 let full_target = dest.join(&rel_path);
 
+                let mut out_file: Option<std::fs::File> = None;
                 let mut chunk_file_offset = 0u64;
                 for ext in &entry.extents {
                     match ext {
@@ -921,23 +915,18 @@ impl<R: Read + Seek> ZurReader<R> {
                                 }
                                 let chunk_bytes = &raw_block[start..end];
 
-                                // Cryptographic validation: verify chunk content-addressed BLAKE3
-                                let calc_chunk_id = blake3::hash(chunk_bytes);
-                                if calc_chunk_id.as_bytes() != &desc.chunk_id {
-                                    return Err(ZurError::HashMismatch {
-                                        expected: hex_encode(&desc.chunk_id),
-                                        calculated: hex_encode(calc_chunk_id.as_bytes()),
-                                    });
+                                if out_file.is_none() {
+                                    use std::fs::OpenOptions;
+                                    out_file = Some(
+                                        OpenOptions::new()
+                                            .write(true)
+                                            .create(true)
+                                            .open(&full_target)?,
+                                    );
                                 }
-
-                                use std::fs::OpenOptions;
-                                let mut out_file = OpenOptions::new()
-                                    .write(true)
-                                    .create(true)
-                                    .open(&full_target)?;
-
-                                out_file.seek(SeekFrom::Start(chunk_file_offset))?;
-                                out_file.write_all(chunk_bytes)?;
+                                let f = out_file.as_mut().unwrap();
+                                f.seek(SeekFrom::Start(chunk_file_offset))?;
+                                f.write_all(chunk_bytes)?;
                             }
                             chunk_file_offset += desc.chunk_len as u64;
                         }

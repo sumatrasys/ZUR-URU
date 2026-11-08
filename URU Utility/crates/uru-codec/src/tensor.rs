@@ -205,6 +205,82 @@ pub fn bitshuffle_decode(data: &[u8], original_len: usize) -> Result<Vec<u8>, Co
     Ok(out)
 }
 
+pub const BYTE_GROUP_MAGIC: u8 = 0x47; // 'G'
+
+/// Encodes raw buffer using ZipNN-style byte grouping (transposing byte planes without delta scrambling)
+pub fn byte_group_encode(data: &[u8], elem_size: usize) -> Result<Vec<u8>, CodecError> {
+    if elem_size != 2 && elem_size != 4 && elem_size != 8 {
+        return Err(CodecError::Unsupported(format!(
+            "Unsupported byte group element size: {} (expected 2, 4, or 8)",
+            elem_size
+        )));
+    }
+
+    let num_elements = data.len() / elem_size;
+    let remainder = data.len() % elem_size;
+
+    let mut out = Vec::with_capacity(10 + data.len());
+    out.push(BYTE_GROUP_MAGIC);
+    out.push(elem_size as u8);
+    out.extend_from_slice(&(num_elements as u32).to_le_bytes());
+    out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+
+    // Group most significant byte (exponent) down to least significant byte (mantissa)
+    for b in (0..elem_size).rev() {
+        for i in 0..num_elements {
+            out.push(data[i * elem_size + b]);
+        }
+    }
+
+    if remainder > 0 {
+        out.extend_from_slice(&data[num_elements * elem_size..]);
+    }
+
+    Ok(out)
+}
+
+/// Decodes byte-grouped tensor back to original byte order
+pub fn byte_group_decode(data: &[u8], original_len: usize) -> Result<Vec<u8>, CodecError> {
+    if data.len() < 10 {
+        return Err(CodecError::CorruptData("Byte group header too short".to_string()));
+    }
+    if data[0] != BYTE_GROUP_MAGIC {
+        return Err(CodecError::CorruptData("Invalid byte group magic".to_string()));
+    }
+    let elem_size = data[1] as usize;
+    let num_elements = u32::from_le_bytes(data[2..6].try_into().unwrap()) as usize;
+    let expected_len = u32::from_le_bytes(data[6..10].try_into().unwrap()) as usize;
+
+    if expected_len != original_len {
+        return Err(CodecError::CorruptData(format!(
+            "Byte group length mismatch: expected {}, header says {}",
+            original_len, expected_len
+        )));
+    }
+
+    let payload = &data[10..];
+    let grouped_len = num_elements * elem_size;
+    if payload.len() < grouped_len {
+        return Err(CodecError::CorruptData("Byte group payload truncated".to_string()));
+    }
+
+    let mut out = vec![0u8; original_len];
+    for (plane_idx, b) in (0..elem_size).rev().enumerate() {
+        let plane_offset = plane_idx * num_elements;
+        let plane = &payload[plane_offset..plane_offset + num_elements];
+        for i in 0..num_elements {
+            out[i * elem_size + b] = plane[i];
+        }
+    }
+
+    if original_len > grouped_len {
+        let rem_len = original_len - grouped_len;
+        out[grouped_len..].copy_from_slice(&payload[grouped_len..grouped_len + rem_len]);
+    }
+
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -215,6 +291,16 @@ mod tests {
         for &elem_size in &[1, 2, 4, 8] {
             let encoded = bitshuffle_encode(&sample, elem_size).unwrap();
             let decoded = bitshuffle_decode(&encoded, sample.len()).unwrap();
+            assert_eq!(decoded, sample);
+        }
+    }
+
+    #[test]
+    fn test_uru_codec_byte_group_roundtrip() {
+        let sample: Vec<u8> = (0..2048).map(|i| (i * 37 + 11) as u8).collect();
+        for &elem_size in &[2, 4, 8] {
+            let encoded = byte_group_encode(&sample, elem_size).unwrap();
+            let decoded = byte_group_decode(&encoded, sample.len()).unwrap();
             assert_eq!(decoded, sample);
         }
     }

@@ -24,7 +24,7 @@ pub fn float_split_encode(data: &[u8], width: u8) -> Result<Vec<u8>, ZurError> {
     out.extend_from_slice(&(num_elements as u32).to_le_bytes());
 
     if w == 2 {
-        // 16-bit floats (BF16 / FP16)
+        // 16-bit floats (BF16 / FP16): ZipNN-style byte grouping
         // Little-endian: byte 0 is mantissa low, byte 1 is sign + exponent
         let mut plane_hi = Vec::with_capacity(num_elements);
         let mut plane_lo = Vec::with_capacity(num_elements);
@@ -36,18 +36,10 @@ pub fn float_split_encode(data: &[u8], width: u8) -> Result<Vec<u8>, ZurError> {
             plane_lo.push(lo);
         }
 
-        // Delta-encode high plane (sign + exponent)
-        let mut delta_hi = Vec::with_capacity(num_elements);
-        let mut prev = 0u8;
-        for &byte in &plane_hi {
-            delta_hi.push(byte.wrapping_sub(prev));
-            prev = byte;
-        }
-
-        out.extend_from_slice(&delta_hi);
+        out.extend_from_slice(&plane_hi);
         out.extend_from_slice(&plane_lo);
     } else {
-        // 32-bit floats (FP32)
+        // 32-bit floats (FP32): Exponent planes first, then mantissa
         // Little-endian: byte 3 is sign + exponent high, byte 2 is exponent low + mantissa high, byte 1, 0 are mantissa low
         let mut plane3 = Vec::with_capacity(num_elements);
         let mut plane2 = Vec::with_capacity(num_elements);
@@ -61,23 +53,8 @@ pub fn float_split_encode(data: &[u8], width: u8) -> Result<Vec<u8>, ZurError> {
             plane3.push(data[i * 4 + 3]);
         }
 
-        // Delta-encode exponent planes (plane 3 and plane 2)
-        let mut delta3 = Vec::with_capacity(num_elements);
-        let mut prev3 = 0u8;
-        for &b in &plane3 {
-            delta3.push(b.wrapping_sub(prev3));
-            prev3 = b;
-        }
-
-        let mut delta2 = Vec::with_capacity(num_elements);
-        let mut prev2 = 0u8;
-        for &b in &plane2 {
-            delta2.push(b.wrapping_sub(prev2));
-            prev2 = b;
-        }
-
-        out.extend_from_slice(&delta3);
-        out.extend_from_slice(&delta2);
+        out.extend_from_slice(&plane3);
+        out.extend_from_slice(&plane2);
         out.extend_from_slice(&plane1);
         out.extend_from_slice(&plane0);
     }
@@ -117,17 +94,8 @@ pub fn float_split_decode(data: &[u8], original_len: usize) -> Result<Vec<u8>, Z
             ));
         }
 
-        let delta_hi = &payload[0..num_elements];
+        let plane_hi = &payload[0..num_elements];
         let plane_lo = &payload[num_elements..num_elements * 2];
-
-        // Reconstruct high plane from deltas
-        let mut plane_hi = Vec::with_capacity(num_elements);
-        let mut prev = 0u8;
-        for &d in delta_hi {
-            let byte = prev.wrapping_add(d);
-            plane_hi.push(byte);
-            prev = byte;
-        }
 
         // Interleave back into little-endian 16-bit words
         for i in 0..num_elements {
@@ -141,26 +109,10 @@ pub fn float_split_decode(data: &[u8], original_len: usize) -> Result<Vec<u8>, Z
             ));
         }
 
-        let delta3 = &payload[0..num_elements];
-        let delta2 = &payload[num_elements..num_elements * 2];
+        let plane3 = &payload[0..num_elements];
+        let plane2 = &payload[num_elements..num_elements * 2];
         let plane1 = &payload[num_elements * 2..num_elements * 3];
         let plane0 = &payload[num_elements * 3..num_elements * 4];
-
-        let mut plane3 = Vec::with_capacity(num_elements);
-        let mut prev3 = 0u8;
-        for &d in delta3 {
-            let b = prev3.wrapping_add(d);
-            plane3.push(b);
-            prev3 = b;
-        }
-
-        let mut plane2 = Vec::with_capacity(num_elements);
-        let mut prev2 = 0u8;
-        for &d in delta2 {
-            let b = prev2.wrapping_add(d);
-            plane2.push(b);
-            prev2 = b;
-        }
 
         for i in 0..num_elements {
             out[i * 4] = plane0[i];

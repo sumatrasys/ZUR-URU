@@ -13,6 +13,7 @@ pub mod tensor;
 
 pub use gdeflate::GDeflateEngine;
 pub use prefilter::{detect_executable_arch, prefilter_decode, prefilter_encode, PrefilterArch};
+pub use tensor::{bitshuffle_decode, bitshuffle_encode, byte_group_decode, byte_group_encode};
 
 #[derive(Error, Debug)]
 pub enum CodecError {

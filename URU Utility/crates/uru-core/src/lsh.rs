@@ -50,20 +50,24 @@ impl LshFingerprint {
                 }
             }
         } else {
-            // 5-byte sliding window shingle
-            for window in data.windows(5) {
+            // Adaptive sampling: cap shingles to ~512 samples across the buffer for microsecond SimHash
+            let stride = (data.len() / 512).max(1);
+            for window in data.windows(5).step_by(stride) {
                 let mut h = 0xcbf29ce484222325u64;
                 for &b in window {
                     h = (h ^ (b as u64)).wrapping_mul(0x100000001b3);
                 }
 
                 let features = expand_hash_to_256(h);
-                for i in 0..256 {
-                    let bit = (features[i / 64] >> (i % 64)) & 1;
-                    if bit == 1 {
-                        v[i] += 1;
-                    } else {
-                        v[i] -= 1;
+                for word_idx in 0..4 {
+                    let w = features[word_idx];
+                    let base = word_idx * 64;
+                    for bit_idx in 0..64 {
+                        if ((w >> bit_idx) & 1) == 1 {
+                            v[base + bit_idx] += 1;
+                        } else {
+                            v[base + bit_idx] -= 1;
+                        }
                     }
                 }
             }
@@ -80,18 +84,18 @@ impl LshFingerprint {
     }
 
     /// Computes an LSH fingerprint from a file on disk.
-    /// For files larger than 1 MB, samples 128 KB from start, middle, and end for sub-millisecond hashing.
+    /// Uses bounded head+mid+tail sampling for sub-millisecond hashing across arbitrary file sizes.
     pub fn compute_from_path(path: &Path) -> Result<Self, CoreError> {
         let mut f = File::open(path)?;
         let total_len = f.metadata()?.len();
 
-        if total_len <= 1024 * 1024 {
+        if total_len <= 32 * 1024 {
             let mut buf = Vec::with_capacity(total_len as usize);
             f.read_to_end(&mut buf)?;
             Ok(Self::compute(&buf))
         } else {
-            // Sample strategy for large files: Head (128 KB) + Middle (128 KB) + Tail (128 KB)
-            let sample_size = 128 * 1024usize;
+            // Bounded sample strategy: Head (8 KB) + Middle (8 KB) + Tail (8 KB) = 24 KB
+            let sample_size = 8 * 1024usize;
             let mut combined_samples = Vec::with_capacity(sample_size * 3);
 
             // 1. Head

@@ -96,20 +96,48 @@ impl BlockAccumulator {
         let probe_len = self.raw_buffer.len().min(64 * 1024);
         let probe = &self.raw_buffer[..probe_len];
 
-        // 1. SIMD Bitshuffle probe for tensors
+        // 1. AI Tensor probe: compare SIMD Bitshuffle vs ZipNN-style Byte-Grouping vs vanilla Zstd
         if let Some(elem_size) = self.tensor_hint {
-            let probe_bitshuffle = crate::tensor::compress_bitshuffle_zstd(probe, elem_size, 3);
             let probe_zstd = zstd::encode_all(probe, 3);
-            if let (Ok(shuffled_p), Ok(zstd_p)) = (probe_bitshuffle, probe_zstd) {
-                if (shuffled_p.len() as f64) < (zstd_p.len() as f64) * 0.95 {
-                    if let Ok(shuffled_compressed) = crate::tensor::compress_bitshuffle_zstd(
-                        &self.raw_buffer,
-                        elem_size,
-                        self.compression_level,
-                    ) {
-                        if shuffled_compressed.len() < best_compressed.len() {
-                            best_compressed = shuffled_compressed;
-                            best_codec = codecs::BITSHUFFLE_ZSTD;
+            let probe_split = crate::tensor::compress_floats_split_zstd(probe, elem_size as u8, 3);
+            let probe_bitshuffle = crate::tensor::compress_bitshuffle_zstd(probe, elem_size, 3);
+
+            if let Ok(zstd_p) = probe_zstd {
+                let mut candidate_codec = None;
+                let mut best_probe_len = zstd_p.len();
+
+                if let Ok(split_p) = probe_split {
+                    if (split_p.len() as f64) < (zstd_p.len() as f64) * 0.95 {
+                        best_probe_len = split_p.len();
+                        candidate_codec = Some(codecs::FLOAT_SPLIT);
+                    }
+                }
+
+                if let Ok(shuffled_p) = probe_bitshuffle {
+                    if shuffled_p.len() < best_probe_len && (shuffled_p.len() as f64) < (zstd_p.len() as f64) * 0.95 {
+                        candidate_codec = Some(codecs::BITSHUFFLE_ZSTD);
+                    }
+                }
+
+                if let Some(chosen_codec) = candidate_codec {
+                    let full_compressed = if chosen_codec == codecs::FLOAT_SPLIT {
+                        crate::tensor::compress_floats_split_zstd(
+                            &self.raw_buffer,
+                            elem_size as u8,
+                            self.compression_level,
+                        )
+                    } else {
+                        crate::tensor::compress_bitshuffle_zstd(
+                            &self.raw_buffer,
+                            elem_size,
+                            self.compression_level,
+                        )
+                    };
+
+                    if let Ok(compressed) = full_compressed {
+                        if compressed.len() < best_compressed.len() {
+                            best_compressed = compressed;
+                            best_codec = chosen_codec;
                         }
                     }
                 }
