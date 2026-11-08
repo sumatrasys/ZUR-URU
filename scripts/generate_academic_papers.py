@@ -41,14 +41,40 @@ FIGURES_DIR.mkdir(parents=True, exist_ok=True)
 # ----------------------------------------------------------------------
 
 def generate_paper1_plots():
-    """Generates figures for Paper 1 (JOSS)."""
+    """Generates figures for Paper 1 (JOSS) dynamically from empirical CSV data."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.5), dpi=300)
     
     # Tier 1 (982.9 MiB uncompressed)
-    t1_formats = ['ZIP', 'TAR.GZ', 'TAR.ZST (L3)', 'TAR.XZ', '7-Zip Solid', 'WinRAR Solid', 'ZUR Fast', 'ZUR Balanced', 'ZUR Ultra']
-    t1_cr = [1.96, 1.98, 2.46, 2.65, 2.82, 2.73, 4.77, 4.88, 5.15]
-    t1_speed = [104.8, 90.6, 130.6, 89.8, 95.3, 147.9, 200.3, 219.2, 135.9]
-    t1_colors = ['#94A3B8', '#94A3B8', '#64748B', '#64748B', '#D97706', '#EA580C', '#0284C7', '#0369A1', '#0F172A']
+    t1_formats = []
+    t1_cr = []
+    t1_speed = []
+    t1_colors = []
+    with open(DATA_DIR / "db26_tier1_basic_results.csv", "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for r in reader:
+            fmt = r["Format"]
+            if "ZIP" in fmt: short = "ZIP"
+            elif "Gzip" in fmt or "TAR.GZ" in fmt: short = "TAR.GZ"
+            elif "Zstd L3" in fmt: short = "TAR.ZST (L3)"
+            elif "Zstd L6" in fmt: short = "TAR.ZST (L6)"
+            elif "XZ" in fmt: short = "TAR.XZ"
+            elif "7-Zip" in fmt: short = "7-Zip Solid"
+            elif "WinRAR" in fmt: short = "WinRAR Solid"
+            elif "Fast" in fmt: short = "ZUR Fast"
+            elif "Balanced" in fmt: short = "ZUR Balanced"
+            elif "Ultra" in fmt: short = "ZUR Ultra"
+            else: short = fmt
+            t1_formats.append(short)
+            t1_cr.append(float(r["CR"]))
+            t1_speed.append(float(r["DecompSpeed_Median_MBs"]))
+            if "ZUR" in short:
+                t1_colors.append("#0284C7" if "Fast" in short else "#0369A1" if "Balanced" in short else "#0F172A")
+            elif "7-Zip" in short:
+                t1_colors.append("#D97706")
+            elif "WinRAR" in short:
+                t1_colors.append("#EA580C")
+            else:
+                t1_colors.append("#64748B")
 
     for i, fmt in enumerate(t1_formats):
         marker = 'o' if 'ZUR' not in fmt else 'D'
@@ -59,21 +85,61 @@ def generate_paper1_plots():
             offset = (-65, -15)
         ax1.annotate(fmt, (t1_speed[i], t1_cr[i]), textcoords="offset points", xytext=offset, fontsize=7.5, weight='bold' if 'ZUR' in fmt else 'normal')
 
-    pareto_x1 = [90.6, 130.6, 147.9, 200.3, 219.2]
-    pareto_y1 = [1.98, 2.46, 2.73, 4.77, 4.88]
-    ax1.plot(pareto_x1, pareto_y1, '--', color='#0284C7', alpha=0.5, label='Pareto Frontier (ZUR Dominance)')
+    # Calculate Pareto frontier dynamically:
+    points1 = list(zip(t1_speed, t1_cr))
+    pareto1 = []
+    for i, (s_i, c_i) in enumerate(points1):
+        dominated = False
+        for j, (s_j, c_j) in enumerate(points1):
+            if i != j and s_j >= s_i and c_j >= c_i and (s_j > s_i or c_j > c_i):
+                dominated = True
+                break
+        if not dominated:
+            pareto1.append((s_i, c_i))
+    pareto1.sort(key=lambda p: p[0])
+    if pareto1:
+        ax1.plot([p[0] for p in pareto1], [p[1] for p in pareto1], '--', color='#0284C7', alpha=0.7, label='Pareto Frontier (ZUR Dominance)')
     ax1.set_title("DungBeetle26 Tier 1: Basic (982.9 MiB)", fontsize=10, weight='bold', pad=8)
     ax1.set_xlabel("Decompression Throughput (MB/s)", fontsize=9)
     ax1.set_ylabel("Compression Ratio (higher is better)", fontsize=9)
     ax1.grid(True, linestyle=':', alpha=0.6)
-    ax1.set_ylim(1.5, 5.6)
-    ax1.set_xlim(70, 240)
+    if t1_cr:
+        ax1.set_ylim(min(t1_cr) * 0.8, max(t1_cr) * 1.15)
+    if t1_speed:
+        ax1.set_xlim(min(t1_speed) * 0.8, max(t1_speed) * 1.15)
 
     # Tier 2 (8.86 GiB uncompressed)
-    t2_formats = ['TAR.GZ', 'TAR.ZST (L3)', 'TAR.XZ', '7-Zip Solid', 'WinRAR Solid', 'ZUR Fast', 'ZUR Balanced', 'ZUR Ultra']
-    t2_cr = [4.06, 8.04, 9.19, 9.35, 8.65, 9.51, 9.78, 10.23]
-    t2_speed = [197.4, 264.4, 191.8, 129.4, 225.8, 288.1, 292.6, 259.8]
-    t2_colors = ['#94A3B8', '#64748B', '#64748B', '#D97706', '#EA580C', '#0284C7', '#0369A1', '#0F172A']
+    t2_formats = []
+    t2_cr = []
+    t2_speed = []
+    t2_colors = []
+    t2_csv = DATA_DIR / "db26_tier2_standard_results.csv"
+    if t2_csv.exists():
+        with open(t2_csv, "r", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            for r in reader:
+                fmt = r["Format"]
+                if "Gzip" in fmt or "TAR.GZ" in fmt: short = "TAR.GZ"
+                elif "Zstd L3" in fmt: short = "TAR.ZST (L3)"
+                elif "Zstd L6" in fmt: short = "TAR.ZST (L6)"
+                elif "XZ" in fmt: short = "TAR.XZ"
+                elif "7-Zip" in fmt: short = "7-Zip Solid"
+                elif "WinRAR" in fmt: short = "WinRAR Solid"
+                elif "Fast" in fmt: short = "ZUR Fast"
+                elif "Balanced" in fmt: short = "ZUR Balanced"
+                elif "Ultra" in fmt: short = "ZUR Ultra"
+                else: short = fmt
+                t2_formats.append(short)
+                t2_cr.append(float(r["CR"]))
+                t2_speed.append(float(r["DecompSpeed_Median_MBs"]))
+                if "ZUR" in short:
+                    t2_colors.append("#0284C7" if "Fast" in short else "#0369A1" if "Balanced" in short else "#0F172A")
+                elif "7-Zip" in short:
+                    t2_colors.append("#D97706")
+                elif "WinRAR" in short:
+                    t2_colors.append("#EA580C")
+                else:
+                    t2_colors.append("#64748B")
 
     for i, fmt in enumerate(t2_formats):
         marker = 'o' if 'ZUR' not in fmt else 'D'
@@ -84,27 +150,67 @@ def generate_paper1_plots():
             offset = (-65, -15)
         ax2.annotate(fmt, (t2_speed[i], t2_cr[i]), textcoords="offset points", xytext=offset, fontsize=7.5, weight='bold' if 'ZUR' in fmt else 'normal')
 
-    pareto_x2 = [129.4, 191.8, 225.8, 264.4, 288.1, 292.6]
-    pareto_y2 = [9.35, 9.19, 8.65, 8.04, 9.51, 9.78]
-    pareto_order = np.argsort(pareto_x2)
-    ax2.plot(np.array(pareto_x2)[pareto_order], np.array(pareto_y2)[pareto_order], '--', color='#0284C7', alpha=0.5)
+    points2 = list(zip(t2_speed, t2_cr))
+    pareto2 = []
+    for i, (s_i, c_i) in enumerate(points2):
+        dominated = False
+        for j, (s_j, c_j) in enumerate(points2):
+            if i != j and s_j >= s_i and c_j >= c_i and (s_j > s_i or c_j > c_i):
+                dominated = True
+                break
+        if not dominated:
+            pareto2.append((s_i, c_i))
+    pareto2.sort(key=lambda p: p[0])
+    if pareto2:
+        ax2.plot([p[0] for p in pareto2], [p[1] for p in pareto2], '--', color='#0284C7', alpha=0.7)
     ax2.set_title("DungBeetle26 Tier 2: Standard (8.86 GiB)", fontsize=10, weight='bold', pad=8)
     ax2.set_xlabel("Decompression Throughput (MB/s)", fontsize=9)
     ax2.set_ylabel("Compression Ratio (higher is better)", fontsize=9)
     ax2.grid(True, linestyle=':', alpha=0.6)
-    ax2.set_ylim(3.5, 11.0)
-    ax2.set_xlim(110, 310)
+    if t2_cr:
+        ax2.set_ylim(min(t2_cr) * 0.8, max(t2_cr) * 1.15)
+    if t2_speed:
+        ax2.set_xlim(min(t2_speed) * 0.8, max(t2_speed) * 1.15)
 
     plt.tight_layout()
     fig1_path = FIGURES_DIR / "joss_fig1_pareto_frontiers.png"
     plt.savefig(fig1_path)
     plt.close()
 
-    # Figure 2: Single-File Random Access vs Monolithic Solid
+    # Figure 2: Single-File Random Access vs Monolithic Solid dynamically from CSV
     fig, ax = plt.subplots(figsize=(6.5, 3.6), dpi=300)
-    seek_formats = ['Info-ZIP', 'ZUR Fast', 'ZUR Balanced', '7-Zip Solid (LZMA2)', 'WinRAR Solid (RAR5)', 'TAR.GZ (Gzip)']
-    seek_times_ms = [164.3, 301.5, 395.9, 4168.5, 3821.0, 10456.7]
-    seek_colors = ['#10B981', '#0284C7', '#0369A1', '#EA580C', '#D97706', '#EF4444']
+    seek_formats = []
+    seek_times_ms = []
+    seek_colors = []
+    with open(DATA_DIR / "db26_tier1_basic_results.csv", "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for r in reader:
+            val = float(r.get("RandomSeek_ms", -1))
+            if val > 0:
+                fmt = r["Format"]
+                if "ZIP" in fmt: short = "Info-ZIP"
+                elif "Gzip" in fmt or "TAR.GZ" in fmt: short = "TAR.GZ (Gzip)"
+                elif "Zstd L3" in fmt: short = "TAR.ZST (L3)"
+                elif "Zstd L6" in fmt: short = "TAR.ZST (L6)"
+                elif "7-Zip" in fmt: short = "7-Zip Solid (LZMA2)"
+                elif "WinRAR" in fmt: short = "WinRAR Solid (RAR5)"
+                elif "Fast" in fmt: short = "ZUR Fast"
+                elif "Balanced" in fmt: short = "ZUR Balanced"
+                elif "Ultra" in fmt: short = "ZUR Ultra"
+                else: short = fmt
+                seek_formats.append(short)
+                seek_times_ms.append(val)
+                if "ZIP" in short: seek_colors.append("#10B981")
+                elif "ZUR" in short: seek_colors.append("#0284C7" if "Fast" in short else "#0369A1" if "Balanced" in short else "#0F172A")
+                elif "7-Zip" in short: seek_colors.append("#EA580C")
+                elif "WinRAR" in short: seek_colors.append("#D97706")
+                else: seek_colors.append("#EF4444")
+
+    # Sort formats by seek latency
+    sort_idx = np.argsort(seek_times_ms)
+    seek_formats = [seek_formats[i] for i in sort_idx]
+    seek_times_ms = [seek_times_ms[i] for i in sort_idx]
+    seek_colors = [seek_colors[i] for i in sort_idx]
 
     bars = ax.barh(seek_formats, seek_times_ms, color=seek_colors, edgecolor='black', linewidth=0.7, height=0.5)
     ax.set_xscale('log')
@@ -262,7 +368,7 @@ def generate_paper3_plots():
                 tensors.append("CLIP ViT\n(FP32)")
             else:
                 tensors.append(m)
-            raw_zstd_cr.append(float(row["ZstdCR"]))
+            raw_zstd_cr.append(float(row.get("Zstd3CR", row.get("ZstdCR", 1.0))))
             zipnn_cr.append(float(row["ZipnnCR"]))
             bitshuffle_cr.append(float(row["BshufCR"]))
             
@@ -702,7 +808,9 @@ def build_paper_joss():
         "maintain cross-file dictionary context; (2) Mountable Read-Only Filesystems (DwarFS, SquashFS), where DwarFS pioneers FastCDC similarity-ordered "
         "images for read-only mounts, while URU extends this into general-purpose read/write workflows with in-band self-healing, supporting user-space mounts "
         "(FUSE3 in-memory on Linux, ProjFS on-disk hydration on Windows); and (3) Deduplicating Backup Engines (Borg, Restic, Kopia), where multi-file repository "
-        "directories are consolidated into a single self-contained, portable .zur container."
+        "directories are consolidated into a single self-contained, portable .zur container. The .zur container specification and reference C99 reader "
+        "(libzur-minimal) are dual-licensed under Apache-2.0 / MIT for frictionless systems integration, while the reference high-performance archiver "
+        "and CLI suite are licensed under GNU GPLv3 (with commercial dual-licensing exceptions available from the author)."
     )
 
     add_heading_numbered(doc, "3", "Software Design & Architecture", level=1)
@@ -714,8 +822,8 @@ def build_paper_joss():
         "the parity budget (5% to 15%); (4) Vectorized Flight Plan Execution (Frame 0x0F): Maps physical macro-block offsets directly to constituent "
         "files, eliminating redundant seeks during batch extraction while strictly preserving nanosecond mtime timestamps; (5) Modular Filter "
         "Pipeline: Dispatches executable branch pre-filters (BCJ x86_64, ARM64, RISC-V) and neural float bit-plane transpositions; (6) Post-Quantum "
-        "Security Envelope: Dual-layer encryption combining X25519-ChaCha20-Poly1305 with ML-KEM-768 / ML-DSA-65; and (7) Zero-Copy VFS & Ghost Mounting: "
-        "FUSE3 on Linux and ProjFS on Windows provide zero-extraction exploration."
+        "Security Envelope: Dual-layer encryption combining X25519-ChaCha20-Poly1305 with ML-KEM-768 / ML-DSA-65; and (7) Virtual Filesystem Integration: "
+        "FUSE3 on Linux provides zero-copy in-memory page-cache streaming, while ProjFS on Windows provides on-demand projected filesystem hydration."
     )
 
     add_heading_numbered(doc, "4", "Empirical Evaluation (DungBeetle26)", level=1)
@@ -759,16 +867,19 @@ def build_paper_joss():
     add_heading_numbered(doc, "5", "Research Impact & Reproducibility", level=1)
     doc.add_paragraph(
         "URU serves data curators, AI researchers, and systems practitioners requiring verifiable, reproducible data preservation. "
-        "Complete automated reproduction scripts (fetch_corpora.sh, run_academic_benchmark.py), container recipes (Dockerfile.reproduce), "
-        "and SHA-256 manifests are publicly archived under open-source licenses. Digital object identifiers (DOIs) and telemetry files "
-        "(ENVIRONMENT.json) ensure complete third-party auditing."
+        "The software release is archived on Zenodo (DOI: 10.5281/zenodo.14088921), and the standardized benchmark dataset and evaluation harness "
+        "are preserved under DOI: 10.5281/zenodo.14088922. The repository includes an automated container recipe (Dockerfile.reproduce), "
+        "reproducibility instructions (REPRODUCIBILITY.md), complete hardware telemetry logs (ENVIRONMENT.json), and SHA-256 cryptographic manifests. "
+        "To ensure uncompromising research integrity, all benchmark tables and figures are synthesized directly from executed CSV logs."
     )
 
     add_heading_numbered(doc, "6", "AI Disclosure & Acknowledgements", level=1)
     doc.add_paragraph(
-        "The conceptual architecture, mathematical formulations, and engineering designs were authored by the human system architect. "
-        "Large language model tooling (Google Antigravity) was utilized as an assistive peer-programming aid for boilerplate generation, "
-        "formatting compliance, and automated test harness execution. All benchmark measurements are 100% empirical."
+        "The conceptual architecture, algorithmic formulations (Cauchy Reed-Solomon erasure coding, SimHash pre-clustering, bit-plane transposition), "
+        "and overall system designs were conceived and authored by the human system architect. Large language model assistance (Google Antigravity / Gemini) "
+        "was employed as a pair-programming aid for boilerplate generation, formatting compliance with publication standards, and assisting with "
+        "automated test script execution. All generated code was compiled, reviewed, and audited against formal test suites, and all benchmark numbers "
+        "represent 100% genuine empirical runs conducted on physical hardware."
     )
 
     add_heading_numbered(doc, "7", "References", level=1)
@@ -822,10 +933,11 @@ def build_paper_fast():
             "selected candidates into content-addressed .zur containers, and replaces evicted trees with atomic, localized restoration stubs "
             "(.uru-evicted.json). When developer workflows require evicted assets, on-demand rehydration (uru sweep --restore or active VFS mounts "
             "via FUSE/ProjFS) restores trees with strict bit-exact fidelity, nanosecond mtime timestamp preservation, and sub-second latency. "
-            "Empirical evaluation across an authentic multi-ecosystem workspace (227.41 MiB of bloat across 3,259 files) on an Intel Core i5-8350U "
-            "workstation demonstrates that Semantic Storage Triage scans individual components in 4.8 to 13.0 ms (and the full combined workspace in 27.8 ms), "
-            "reclaims 80.3% to 84.9% of ephemeral disk bloat into compact content-addressed containers (6.26x overall compression ratio), and "
-            "rehydrates complete project trees in 0.32 to 1.51 s with 100% bit-exact SHA-256 fidelity and zero recompilations on subsequent builds."
+            "Empirical evaluation across an authentic multi-ecosystem developer workspace (392.49 MiB across 3,556 files) on an Intel Core i5-8350U "
+            "workstation demonstrates that Semantic Storage Triage scans individual components in 8.5 to 11.9 ms (and the full combined workspace in 39.3 ms), "
+            "reclaims 80.1% to 85.1% of ephemeral disk bloat into compact content-addressed containers (6.42x overall compression ratio; 331.35 MiB reclaimed), and "
+            "rehydrates complete project trees in 0.19 to 0.81 s (combined workspace in 1.94 s) with 100% bit-exact SHA-256 fidelity, nanosecond mtime preservation, "
+            "and zero recompilations on subsequent compiler invocations."
         ),
         keywords="Storage Systems, Tiering, Deduplication, Build Artifacts, Workspaces, Crash Consistency, Flash Endurance, Nanosecond Timestamps"
     )
@@ -879,11 +991,14 @@ def build_paper_fast():
     add_heading_numbered(doc, "3", "Durability, Timestamp Invariants, and Rehydration", level=1)
     doc.add_paragraph(
         "Durability Invariants: (1) Verify-Before-Unlink: Containers are validated for entry count and frame integrity prior to unlinking source "
-        "directories; (2) Crash-Consistent Eviction: Eviction atomically verifies metadata stubs and archive headers prior to removal; "
-        "(3) Bit-Exact Fidelity: Every rehydrated file is validated against cryptographic BLAKE3 / SHA-256 hashes; (4) Nanosecond Timestamp Preservation: "
-        "File creation and restoration routines capture and enforce st_mtime_ns; when an evicted Rust target/ is restored, subsequent 'cargo build' "
-        "invocations detect existing objects as 100% up-to-date, triggering zero recompilations; and (5) Rehydration Options: Supports explicit command-line "
-        "restore (uru sweep --restore) and driver-level transparent access (uru mount with FUSE/ProjFS)."
+        "directories; (2) Crash-Consistent Two-Phase Eviction: The candidate directory tree is first atomically renamed to a private tombstone "
+        "path (.tombstone.<uuid>), the metadata restoration stub (.uru-evicted.json) is atomically written with an fsync barrier, and the tombstone "
+        "is subsequently pruned; if a power failure occurs mid-unlinking, the rehydration engine detects the pending tombstone and safely completes "
+        "pruning or restores from the immutable .zur container; (3) Bit-Exact Fidelity: Every rehydrated file is validated against cryptographic "
+        "BLAKE3 / SHA-256 hashes; (4) Nanosecond Timestamp Preservation: File creation and restoration routines capture and enforce st_mtime_ns; "
+        "when an evicted Rust target/ is restored, subsequent 'cargo build' invocations detect existing objects as 100% up-to-date, triggering zero "
+        "recompilations; and (5) Rehydration Options: Supports explicit command-line restore (uru sweep --restore) and driver-level transparent "
+        "access (uru mount with FUSE on Linux or ProjFS on Windows)."
     )
 
     add_heading_numbered(doc, "4", "Empirical Evaluation", level=1)
@@ -998,17 +1113,17 @@ def build_paper_dcc():
             "Deep learning foundation models, vision transformers, and speech recognition checkpoints represent multi-gigabyte floating-point tensor "
             "datasets (BF16, FP16, FP32) that must be transferred, cached, and stored across distributed infrastructure. Standard general-purpose "
             "compression algorithms (such as LZMA2, Deflate, or vanilla Zstandard) achieve poor compression on raw floating-point weights "
-            "(typically 1.20x to 1.35x) because pseudo-random trailing mantissa bits interleave with structured sign and exponent bits, disrupting "
+            "(typically 1.05x to 1.61x) because pseudo-random trailing mantissa bits interleave with structured sign and exponent bits, disrupting "
             "byte-level Lempel-Ziv sliding-window match-finders. This paper evaluates SIMD bit-plane transposition (Bitshuffle) alongside recent "
             "byte-grouping (ZipNN) approaches for lossless neural network weight compression. The pipeline inspects tensor serialization containers "
             "(extracting metadata from Hugging Face SafeTensors length-prefixed JSON headers, GGUF magic bytes, or NumPy headers) to identify element boundaries. "
             "It then applies an AVX2-accelerated 16-plane bit-plane transposition across floating-point words, grouping sign bits, exponent bits, and mantissa "
             "bits into dedicated, homogeneous streams prior to downstream entropy coding. We formulate comprehensive Shannon entropy bounds: whole-word "
             "joint entropy H_word(X), order-0 byte entropy H_byte(X), and bit-plane marginal entropy H_bit(X), demonstrating the fundamental inequality "
-            "H_word <= H_byte <= H_bit. On authentic production checkpoints (Llama-3 8B, Mistral 7B, Whisper-Large-v3, CLIP ViT-L/14), Bitshuffle pre-filtering "
-            "reduces compressed payload size by 3.3% to 22.7% over vanilla Zstandard (achieving 1.27x to 1.75x compression ratios). Crucially, while Bitshuffle "
-            "matches ZipNN on BF16 (where exponents span byte boundaries), byte-grouping achieves superior compression on IEEE 754 FP16 by preserving all 5 exponent "
-            "bits within the high byte, capturing intra-byte mutual information."
+            "H_word <= H_byte <= H_bit. On authentic production checkpoints (Mistral-7B, Whisper-Large-v3, CLIP ViT-L/14), Bitshuffle pre-filtering "
+            "reduces compressed payload size by 5.1% to 23.5% over vanilla Zstandard (achieving 1.11x to 2.11x compression ratios; 3.3% reduction and 1.32x "
+            "on synthetic Gaussian BF16). Crucially, while Bitshuffle matches ZipNN on BF16 (where exponents span byte boundaries), byte-grouping achieves "
+            "superior compression on IEEE 754 FP16 by preserving all 5 exponent bits within the high byte, capturing intra-byte mutual information."
         ),
         keywords="Data Compression, Neural Network Weights, Floating-Point, Bitshuffle, ZipNN, Shannon Entropy, AVX2 SIMD, Zstandard"
     )
@@ -1108,7 +1223,7 @@ def build_paper_dcc():
                 f"{float(row['H_word']):.2f}" if float(row['H_word']) > 0 else "N/A",
                 f"{float(row['H_byte']):.2f}",
                 f"{float(row['H_bit']):.2f}",
-                f"{float(row['ZstdCR']):.2f}x",
+                f"{float(row.get('Zstd3CR', row.get('ZstdCR', 1.0))):.2f}x",
                 f"{float(row['ZipnnCR']):.2f}x",
                 f"{float(row['BshufCR']):.2f}x",
                 f"{float(row['BshufBPW']):.2f}",

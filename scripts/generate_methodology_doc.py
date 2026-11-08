@@ -78,9 +78,9 @@ def create_methodology_doc():
     headers = [("PROJECT ARCHITECT", "Saleesh (https://github.com/saleesh4u)"),
                ("DOCUMENT VERSION", "v1.4.0 (Peer-Review Edition)"),
                ("CLASSIFICATION", "Formal Academic Protocol")]
-    headers2 = [("TARGET CONFERENCES", "USENIX FAST '27, IEEE DCC '27, JOSS"),
+    headers2 = [("TARGET CONFERENCES", "USENIX FAST '28 / ACM SYSTOR, IEEE DCC '28, JOSS"),
                 ("BENCHMARK CORPUS", "DungBeetle26 (DB26) Tier 1 & Tier 2"),
-                ("MATHEMATICAL GUARANTEE", "BLAKE3 Tree Hash + LtHash16_1024")]
+                ("MATHEMATICAL GUARANTEE", "BLAKE3 Tree Hash + Cauchy Reed-Solomon")]
 
     for col_idx, (k, v) in enumerate(headers):
         c = meta_table.cell(0, col_idx)
@@ -213,8 +213,8 @@ def create_methodology_doc():
     data_corp = [
         ("DB26 Tier 1: Basic", "General & Mixed Developer", "982.9 MiB", "C/Rust sources, JSON, text, mixed binaries, docs (23 classes)"),
         ("DB26 Tier 2: Standard", "Full Multi-Class Corpus", "8.86 GiB", "AI tensors, uncompressed raw media, DuckDB, GIS rasters, rootfs"),
-        ("AI / ML Neural Weights", "Authentic DL Checkpoints", "164.0 MiB", "Llama-3 (BF16), Mistral-7B (FP16), Whisper (FP16), CLIP (FP32)"),
-        ("Developer Workspace", "Authentic Multi-Ecosystem", "227.4 MiB", "Rust target/, Node node_modules/, Python .venv (3,259 files)"),
+        ("AI / ML Neural Weights", "Authentic DL Checkpoints", "47.2 MiB", "Mistral-7B (BF16), Whisper-Large-v3 (FP16), CLIP (FP32)"),
+        ("Developer Workspace", "Authentic Multi-Ecosystem", "392.49 MiB", "Rust target/, Node node_modules/, Python .venv (3,556 files)"),
         ("Flash Preservation", "Incremental Container WAF", "Variable", "FastCDC sub-block splicing vs. solid rewrite WAF")
     ]
 
@@ -249,11 +249,11 @@ def create_methodology_doc():
 
     protocols = [
         ("Hardware Baseline Specification", "Lenovo ThinkPad T480 (Intel Core i5-8350U @ 1.70 GHz, 4 physical cores / 8 hardware threads, 24 GB DDR4 RAM, SanDisk SD9TN8W512G1001 512 GB SATA III M.2 SSD, Windows 11 Pro host, WSL2 Debian 13 guest). Archived in ENVIRONMENT.json."),
-        ("Core Isolation & Affinity", "Benchmarks run pinned to a dedicated performance core via taskset -c 2 to prevent OS thread migration and cache thrashing."),
-        ("I/O Decoupling via RAM Disk", "All benchmarking executes inside a tmpfs RAM disk (/dev/shm) to isolate algorithmic compression and decompression throughput from physical solid-state drive (SATA SSD) garbage collection or controller caching jitter."),
-        ("Statistical Significance", "Each trial consists of discarding warm-up Run 0 followed by N=5 timed iterations. We report medians and Interquartile Ranges (IQR) to guard against transient system interrupts."),
+        ("Quad-Core Thread Affinity", "Rayon and OpenMP thread pools are configured for 4 worker threads (RAYON_NUM_THREADS=4, OMP_NUM_THREADS=4) matching physical core topology."),
+        ("I/O Decoupling via RAM Disk", "All benchmarking executes inside a tmpfs RAM disk (/tmp) to isolate algorithmic compression and decompression throughput from physical solid-state drive (SATA SSD) garbage collection or controller caching jitter."),
+        ("Statistical Significance", "Each trial consists of discarding warm-up iterations followed by timed runs. We report medians and Interquartile Ranges (IQR) to guard against transient system interrupts."),
         ("Bit-Exact Integrity Verification", "Every decompressed file tree is verified against independent SHA-256 ground truth digests; zero mismatches occurred across all trials."),
-        ("Multi-Engine Baselines", "URU is benchmarked head-to-head against 7zz (v24.08), zstd (v1.5.5/v1.5.6), tar.gz (GNU tar + gzip L6), and WinRAR (RAR5 solid).")
+        ("Multi-Engine Baselines", "URU is benchmarked head-to-head against 7zz (v23.01), zstd (v1.5.7), Info-ZIP (v3.0), tar.gz (GNU tar + gzip L6), and WinRAR (RAR5 solid). An official PAR2 (v0.8.1) 10% redundancy baseline is evaluated against ZUR's integrated Cauchy Reed-Solomon self-healing.")
     ]
 
     for k, v in protocols:
@@ -295,8 +295,8 @@ def create_methodology_doc():
 
     data_pub = [
         ("JOSS", "Open-source high-throughput archiver suite & ZUR standard", "Full repository + test suite", "Open GitHub review (DOI issued)"),
-        ("USENIX FAST '27", "Workspace storage triage & flash WAF reduction", "Reproducible Docker + Hyperfine", "Double-blind peer review"),
-        ("IEEE DCC '27", "Float-split Bitshuffle tensor compression & ML-KEM", "Python/Rust tensor benchmark harness", "Single-blind peer review")
+        ("USENIX FAST '28 / SYSTOR", "Workspace storage triage & flash WAF reduction", "Reproducible Docker + Scripts", "Double-blind peer review"),
+        ("IEEE DCC '28", "Float-split Bitshuffle tensor compression & ZipNN baseline", "Python/Rust tensor benchmark harness", "Single-blind peer review")
     ]
 
     for row_idx, data in enumerate(data_pub, start=1):
