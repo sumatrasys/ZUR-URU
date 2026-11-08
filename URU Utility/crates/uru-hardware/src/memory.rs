@@ -164,7 +164,29 @@ impl MemoryGovernor {
                 }
 
                 if total_kb > 0 {
-                    return (total_kb * 1024, avail_kb * 1024);
+                    let mut total_bytes = total_kb * 1024;
+                    let mut avail_bytes = avail_kb * 1024;
+
+                    // Check cgroups v2 memory.max
+                    if let Ok(cgroup_max_str) = std::fs::read_to_string("/sys/fs/cgroup/memory.max") {
+                        if let Ok(cgroup_max) = cgroup_max_str.trim().parse::<u64>() {
+                            if cgroup_max > 0 && cgroup_max < total_bytes {
+                                total_bytes = cgroup_max;
+                                avail_bytes = avail_bytes.min(cgroup_max);
+                            }
+                        }
+                    } else if let Ok(cgroup_v1_str) =
+                        std::fs::read_to_string("/sys/fs/cgroup/memory/memory.limit_in_bytes")
+                    {
+                        if let Ok(cgroup_v1) = cgroup_v1_str.trim().parse::<u64>() {
+                            if cgroup_v1 > 0 && cgroup_v1 < total_bytes {
+                                total_bytes = cgroup_v1;
+                                avail_bytes = avail_bytes.min(cgroup_v1);
+                            }
+                        }
+                    }
+
+                    return (total_bytes, avail_bytes);
                 }
             }
         }

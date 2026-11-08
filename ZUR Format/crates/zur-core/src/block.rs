@@ -307,8 +307,12 @@ pub fn decompress_block_body_with_key(
     // Decompress based on codec
     let raw = match inner.codec {
         codecs::STORE => payload.to_vec(),
-        codecs::ZSTD => zstd::decode_all(payload)
-            .map_err(|e| ZurError::Codec(format!("Zstd decompression failed: {}", e)))?,
+        codecs::ZSTD => {
+            let mut decompressor = zstd::bulk::Decompressor::new()
+                .map_err(|e| ZurError::Codec(format!("Zstd bulk decompressor init failed: {}", e)))?;
+            decompressor.decompress(payload, inner.raw_len as usize)
+                .map_err(|e| ZurError::Codec(format!("Zstd decompression failed: {}", e)))?
+        }
         codecs::FLOAT_SPLIT => {
             crate::tensor::decompress_floats_split_zstd(payload, inner.raw_len as usize)?
         }

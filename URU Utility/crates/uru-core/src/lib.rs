@@ -1705,6 +1705,9 @@ impl UruEngine {
                 };
                 writer.set_solid_block_size(block_size_mb * 1024 * 1024);
                 writer.set_compression_level(zstd_level);
+                if effective_level <= 1 {
+                    writer.set_cdc_profile(zur_core::zur_spec::cdc_profiles::VECTORCDC_SIMD);
+                }
 
                 if let Some(key) = sign_key {
                     writer.set_signing_key(ed25519_dalek::SigningKey::from_bytes(key));
@@ -2392,6 +2395,8 @@ impl UruEngine {
 
         let cluster_order = crate::lsh::LshClusterer::cluster_for_solid_compression(&cluster_items);
 
+        let is_fast = writer.cdc_profile() == zur_core::zur_spec::cdc_profiles::VECTORCDC_SIMD;
+
         // Stream files into writer in globally clustered order
         for idx in cluster_order {
             let item = &all_files[idx];
@@ -2399,49 +2404,61 @@ impl UruEngine {
             let mut file_bytes = Vec::with_capacity(item.size as usize);
             f.read_to_end(&mut file_bytes)?;
 
-            let bof_len = file_bytes.len().min(8192);
-            let pronom_info = uru_pronom::PronomMatcher::identify_buffers(
-                &file_bytes[..bof_len],
-                None,
-                item.size,
-                Some(&item.file_name),
-            );
-            if pronom_info.recommended_codec == uru_pronom::CodecRecommendation::BitshuffleFilter {
-                writer.set_tensor_hint(Some(2));
-            }
-            let mut attrs = vec![
-                ("pronom.puid".to_string(), pronom_info.puid.into_bytes()),
-                (
+            let mut attrs = Vec::new();
+            if is_fast {
+                // Fast profile: bypass heavy PRONOM regex suite and instruction prefilters for maximum ingestion throughput
+                let ext = std::path::Path::new(&item.file_name)
+                    .extension()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("");
+                if matches!(ext, "safetensors" | "pt" | "bin" | "gguf") {
+                    writer.set_tensor_hint(Some(2));
+                }
+                attrs.push(("pronom.puid".to_string(), b"generic".to_vec()));
+            } else {
+                let bof_len = file_bytes.len().min(8192);
+                let pronom_info = uru_pronom::PronomMatcher::identify_buffers(
+                    &file_bytes[..bof_len],
+                    None,
+                    item.size,
+                    Some(&item.file_name),
+                );
+                if pronom_info.recommended_codec == uru_pronom::CodecRecommendation::BitshuffleFilter {
+                    writer.set_tensor_hint(Some(2));
+                }
+                attrs.push(("pronom.puid".to_string(), pronom_info.puid.into_bytes()));
+                attrs.push((
                     "pronom.name".to_string(),
                     pronom_info.format_name.into_bytes(),
-                ),
-                (
+                ));
+                attrs.push((
                     "pronom.risk".to_string(),
                     format!("{:?}", pronom_info.risk_level).into_bytes(),
-                ),
-                (
+                ));
+                attrs.push((
                     "security.cloaked".to_string(),
                     pronom_info.is_cloaked.to_string().into_bytes(),
-                ),
-            ];
-            if !pronom_info.compliance_tags.is_empty() {
-                let tags_str = pronom_info
-                    .compliance_tags
-                    .iter()
-                    .map(|t| format!("{:?}", t))
-                    .collect::<Vec<_>>()
-                    .join(",");
-                attrs.push(("compliance.tags".to_string(), tags_str.into_bytes()));
-            }
+                ));
+                if !pronom_info.compliance_tags.is_empty() {
+                    let tags_str = pronom_info
+                        .compliance_tags
+                        .iter()
+                        .map(|t| format!("{:?}", t))
+                        .collect::<Vec<_>>()
+                        .join(",");
+                    attrs.push(("compliance.tags".to_string(), tags_str.into_bytes()));
+                }
 
-            if let Some(arch) = uru_codec::detect_executable_arch(&file_bytes) {
-                let arch_str = match arch {
-                    uru_codec::PrefilterArch::X86_64 => "x86_64",
-                    uru_codec::PrefilterArch::Arm64 => "arm64",
-                    uru_codec::PrefilterArch::RiscV => "riscv",
-                };
-                uru_codec::prefilter_encode(arch, &mut file_bytes);
-                attrs.push(("filter.arch".to_string(), arch_str.as_bytes().to_vec()));
+                // Executable instruction pre-filtering (BCJ / ARM64 / RISC-V) for balanced/archival modes
+                if let Some(arch) = uru_codec::detect_executable_arch(&file_bytes) {
+                    let arch_str = match arch {
+                        uru_codec::PrefilterArch::X86_64 => "x86_64",
+                        uru_codec::PrefilterArch::Arm64 => "arm64",
+                        uru_codec::PrefilterArch::RiscV => "riscv",
+                    };
+                    uru_codec::prefilter_encode(arch, &mut file_bytes);
+                    attrs.push(("filter.arch".to_string(), arch_str.as_bytes().to_vec()));
+                }
             }
 
             writer
@@ -2904,10 +2921,14 @@ impl UruEngine {
                     })?
                 };
 
+                let target_basename = norm_target.rsplit('/').next().unwrap_or(&norm_target);
                 let entry_opt = reader
                     .entries()
                     .iter()
                     .find(|e| {
+                        if e.name != target_basename {
+                            return false;
+                        }
                         if let Some(path) = reader.get_path(e.entry_id) {
                             let name = path.replace('\\', "/").trim_start_matches('/').to_string();
                             matches_target(&name)
