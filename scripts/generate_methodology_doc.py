@@ -265,6 +265,68 @@ def create_methodology_doc():
         r_k.font.color.rgb = RGBColor(0x05, 0x96, 0x69) # Emerald
         p.add_run(v)
 
+    doc.add_paragraph().paragraph_format.space_after = Pt(8)
+
+    # Core Evaluation Metrics & Quick Interpretation Key
+    h_met = doc.add_heading("4.1 Core Benchmark Metrics & Directionality Interpretation", level=2)
+    h_met.paragraph_format.space_before = Pt(12)
+    h_met.paragraph_format.space_after = Pt(4)
+    for r in h_met.runs:
+        r.font.name = 'Segoe UI'
+        r.font.size = Pt(12)
+        r.font.bold = True
+        r.font.color.rgb = RGBColor(0x0F, 0x17, 0x2A)
+
+    doc.add_paragraph(
+        "To facilitate rapid and unambiguous interpretation of empirical results across publications and reports, "
+        "the table below defines the formal interpretation goal for each measured systems metric:"
+    )
+
+    t_met = doc.add_table(rows=10, cols=4)
+    t_met.alignment = WD_TABLE_ALIGNMENT.CENTER
+    headers_met = ["Metric Name", "Unit", "Optimal Goal (Quick Interpretation)", "Systems Significance"]
+    for i, h in enumerate(headers_met):
+        c = t_met.cell(0, i)
+        set_cell_shading(c, "0F172A")
+        set_cell_margins(c, top=80, bottom=80, left=100, right=100)
+        p = c.paragraphs[0]
+        r = p.add_run(h)
+        r.font.bold = True
+        r.font.size = Pt(9.5)
+        r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+
+    data_met = [
+        ("Compression Ratio (CR)", "Ratio (x:1)", "Higher is better (↑)", "Quantifies archival data reduction factor"),
+        ("Bits Per Byte (bpb)", "Bits / Byte", "Lower is better (↓)", "Theoretical entropy metric; 8.0 indicates no compression"),
+        ("Compression Throughput", "MB/s", "Higher is better (↑)", "Workstation ingestion bandwidth during archive creation"),
+        ("Decompression Throughput", "MB/s", "Higher is better (↑)", "Archive extraction and streaming restoration speed"),
+        ("Random Seek Latency", "Milliseconds (ms)", "Lower is better (↓)", "Latency to access, decompress, and return a single inner file"),
+        ("Peak Resident Memory (RSS)", "Megabytes (MB)", "Lower is better (↓)", "RAM footprint incurred by compressor during execution"),
+        ("Bit-Rot Self-Healing", "Recovery %", "Higher is better (↑)", "Fraction of intentionally damaged blocks restored bit-exactly"),
+        ("Incremental Re-archiving", "Seconds (s)", "Lower is better (↓)", "Time to update an archive when a single file changes"),
+        ("Write Amplification (WAF)", "Ratio (x)", "Lower is better (↓)", "Ratio of bytes written to media vs payload modified; saves SSD wear")
+    ]
+
+    for row_idx, data in enumerate(data_met, start=1):
+        for col_idx, val in enumerate(data):
+            c = t_met.cell(row_idx, col_idx)
+            set_cell_shading(c, "F8FAFC" if row_idx % 2 == 1 else "FFFFFF")
+            set_cell_margins(c, top=60, bottom=60, left=100, right=100)
+            p = c.paragraphs[0]
+            r = p.add_run(val)
+            r.font.size = Pt(9)
+            if col_idx == 0:
+                r.font.bold = True
+                r.font.color.rgb = RGBColor(0x0F, 0x17, 0x2A)
+            elif col_idx == 2:
+                r.font.bold = True
+                if "Higher" in val:
+                    r.font.color.rgb = RGBColor(0x05, 0x96, 0x69) # Green
+                else:
+                    r.font.color.rgb = RGBColor(0x25, 0x63, 0xEB) # Blue
+
+    doc.add_paragraph().paragraph_format.space_after = Pt(10)
+
     # 5. Publication Strategy & Timeline
     h5 = doc.add_heading("5. Publication Strategy & Academic Dissemination", level=1)
     h5.paragraph_format.space_before = Pt(18)
