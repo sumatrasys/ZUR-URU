@@ -79,7 +79,7 @@ def create_methodology_doc():
                ("DOCUMENT VERSION", "v1.4.0 (Peer-Review Edition)"),
                ("CLASSIFICATION", "Formal Academic Protocol")]
     headers2 = [("TARGET CONFERENCES", "USENIX FAST '27, IEEE DCC '27, JOSS"),
-                ("BENCHMARK CORPUS", "DungBeetle26 (DB26) v1.0 & Silesia"),
+                ("BENCHMARK CORPUS", "DungBeetle26 (DB26) Tier 1 & Tier 2"),
                 ("MATHEMATICAL GUARANTEE", "BLAKE3 Tree Hash + LtHash16_1024")]
 
     for col_idx, (k, v) in enumerate(headers):
@@ -211,11 +211,11 @@ def create_methodology_doc():
         r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
 
     data_corp = [
-        ("DB26 Tier 1: Basic", "General & Mixed Developer", "982.9 MiB", "C/Rust sources, JSON, text, mixed binaries, docs"),
-        ("DB26 Tier 2: Standard", "Full Multi-Class Corpus", "8.86 GiB", "AI weights, web assets, build outputs, media"),
-        ("AI / ML Shards", "Dense FP16/BF16 Tensors", "1.2 GiB", "safetensors, PyTorch checkpoints, GGUF quants"),
-        ("Developer Workspace", "High Inode / Cruft Graph", "2.1 GiB", "node_modules, target/, .git repo trees"),
-        ("Silesia Standard", "Historical Academic Baseline", "211.9 MiB", "dickens, mozilla, ooffice, reymont, samba")
+        ("DB26 Tier 1: Basic", "General & Mixed Developer", "982.9 MiB", "C/Rust sources, JSON, text, mixed binaries, docs (23 classes)"),
+        ("DB26 Tier 2: Standard", "Full Multi-Class Corpus", "8.86 GiB", "AI tensors, uncompressed raw media, DuckDB, GIS rasters, rootfs"),
+        ("AI / ML Neural Weights", "Authentic DL Checkpoints", "164.0 MiB", "Llama-3 (BF16), Mistral-7B (FP16), Whisper (FP16), CLIP (FP32)"),
+        ("Developer Workspace", "Authentic Multi-Ecosystem", "227.4 MiB", "Rust target/, Node node_modules/, Python .venv (3,259 files)"),
+        ("Flash Preservation", "Incremental Container WAF", "Variable", "FastCDC sub-block splicing vs. solid rewrite WAF")
     ]
 
     for row_idx, data in enumerate(data_corp, start=1):
@@ -248,9 +248,10 @@ def create_methodology_doc():
     )
 
     protocols = [
+        ("Hardware Baseline Specification", "Lenovo ThinkPad T480 (Intel Core i5-8350U @ 1.70 GHz, 4 physical cores / 8 hardware threads, 24 GB DDR4 RAM, SanDisk SD9TN8W512G1001 512 GB SATA III M.2 SSD, Windows 11 Pro host, WSL2 Debian 13 guest). Archived in ENVIRONMENT.json."),
         ("Core Isolation & Affinity", "Benchmarks run pinned to a dedicated performance core via taskset -c 2 to prevent OS thread migration and cache thrashing."),
-        ("I/O Decoupling via RAM Disk", "All benchmarking executes inside a tmpfs RAM disk (/dev/shm) to isolate algorithmic compression and decompression throughput from physical NVMe garbage collection or controller caching jitter."),
-        ("Statistical Significance", "Each trial consists of discarding warm-up Run 0 followed by N=5 to 10 timed iterations. We report medians and Interquartile Ranges (IQR) to guard against transient system interrupts."),
+        ("I/O Decoupling via RAM Disk", "All benchmarking executes inside a tmpfs RAM disk (/dev/shm) to isolate algorithmic compression and decompression throughput from physical solid-state drive (SATA SSD) garbage collection or controller caching jitter."),
+        ("Statistical Significance", "Each trial consists of discarding warm-up Run 0 followed by N=5 timed iterations. We report medians and Interquartile Ranges (IQR) to guard against transient system interrupts."),
         ("Bit-Exact Integrity Verification", "Every decompressed file tree is verified against independent SHA-256 ground truth digests; zero mismatches occurred across all trials."),
         ("Multi-Engine Baselines", "URU is benchmarked head-to-head against 7zz (v24.08), zstd (v1.5.5/v1.5.6), tar.gz (GNU tar + gzip L6), and WinRAR (RAR5 solid).")
     ]

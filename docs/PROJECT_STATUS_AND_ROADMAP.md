@@ -298,7 +298,7 @@ The following table documents difficult bugs that required deep investigation du
   * Added instantaneous Zstandard Level 1 trial compression probes to accurately classify streams into *High Entropy (Incompressible)*, *Repetitive High-Entropy (Dict Compressible)*, *High Compressibility*, *Structured Binary*, or *Sparse / Low Density*.
 * **Academic Paper Suite & Empirical Verification:**
   * JOSS Software Paper (`paper/paper.md`, `paper/paper.bib`, `CITATION.cff`) targeting the *Journal of Open Source Software* with author ORCID `0009-0009-5026-0306`.
-  * USENIX FAST / ACM SYSTOR Paper (`paper/paper_triage_fast.md`) on Semantic Storage Triage (`uru sweep`) backed by empirical benchmarks (68.9% reclamation, 8.87 ms scan latency).
+  * USENIX FAST / ACM SYSTOR Paper (`Academic Research/Papers/FAST_URU_Storage_Triage_Paper.docx`) on Semantic Storage Triage (`uru sweep`) backed by empirical benchmarks across multi-ecosystem developer workspaces (80.3%–84.9% storage bloat reclamation, 4.80–13.00 ms component scan latency, nanosecond `mtime` preservation, and zero recompilations).
   * IEEE DCC / arXiv Paper (`paper/paper_bitshuffle_mlkem.md`) on AVX2 Bitshuffle + FIPS 203 ML-KEM-1024 neural weight containers.
 
 ---

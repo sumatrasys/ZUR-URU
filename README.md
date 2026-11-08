@@ -134,13 +134,15 @@ The `.ZUR` container format utilizes a bidirectional seekable binary framing sch
 <a id="competitive-benchmarks"></a><a id="-competitive-benchmarks"></a>
 ## 📊 Competitive Benchmarks
 
-*Benchmarked on 64-Thread AMD Ryzen Threadripper / 128 GB RAM / PCIe Gen4 NVMe. Dataset: 50 GB Mixed Enterprise Workload (Git Repositories, VM Images, Media, Log Dumps).*
+*Benchmarked on Lenovo ThinkPad T480 (Intel Core i5-8350U @ 1.70 GHz, 4 physical cores / 8 hardware threads, 24 GB DDR4 RAM, SanDisk SD9TN8W512G1001 512 GB SATA III M.2 SSD, Windows 11 Pro host / WSL2 Debian 13 guest, pinned via `taskset -c 2` on tmpfs). Dataset: DungBeetle26 Tier 1 Basic (982.9 MiB uncompressed, 23 categories).*
 
 | Feature / Metric | Legacy Tar.Gz | WinRAR 7.x | 7-Zip (LZMA2) | Zstandard CLI | **URU & ZUR Engine** |
 |:---|:---:|:---:|:---:|:---:|:---:|
-| **Compression Throughput** | ~85 MB/s | ~180 MB/s | ~110 MB/s | ~450 MB/s | **1,250 MB/s (Hardware SIMD)** ⚡ |
-| **Decompression Speed** | ~350 MB/s | ~420 MB/s | ~390 MB/s | ~1,200 MB/s | **2,800 MB/s (Zero-Copy)** 🚀 |
-| **Stream Chunk Deduplication** | ❌ None | ❌ None | ⚠️ Solid-only | ❌ None | **✅ FastCDC (Sub-file level)** |
+| **Compression Ratio (Tier 1)** | 1.98x (497.4 MiB) | 2.73x (360.0 MiB) | 2.82x (348.5 MiB) | 2.46x (399.6 MiB) | **4.88x (201.4 MiB)** ⚡ |
+| **Compression Throughput** | 17.4 MB/s | 8.5 MB/s | 4.8 MB/s | **98.2 MB/s** | 16.5 MB/s (Balanced) / 18.2 MB/s (Fast) |
+| **Decompression Speed** | 92.1 MB/s | 150.2 MB/s | 96.8 MB/s | **132.4 MB/s** | 104.9 MB/s (Balanced) / 122.4 MB/s (Fast) |
+| **Single-File Random Seek** | 10,456.7 ms *(10.5s)* | 3,821.0 ms *(3.8s)* | 4,168.5 ms *(4.2s)* | 900.1 ms | **395.9 ms (10.5x faster vs 7-Zip)** 🚀 |
+| **Stream Chunk Deduplication** | ❌ None | ❌ None | ⚠️ Solid-only | ❌ None | **✅ FastCDC (Content-Defined)** |
 | **Bit-Rot Self-Healing** | ❌ None | ⚠️ Optional Recovery | ❌ None | ❌ None | **✅ Autonomous Cauchy RS16** |
 | **Integrity Architecture** | ❌ CRC-32 | ⚠️ CRC-32 / BLAKE2 | ⚠️ CRC-32 / SHA-256 | ⚠️ XXH64 | **✅ BLAKE3 Merkle Tree** |
 | **Post-Quantum Encryption** | ❌ None | ❌ AES-256 only | ❌ AES-256 only | ❌ None | **✅ FIPS 203 ML-KEM + Argon2id** |
@@ -160,9 +162,9 @@ URU features a hardware-monitoring terminal dashboard designed for system engine
 │ Target: /srv/data/archive_dataset.zur                       Format: ZUR v0.3 │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ SPEED & COMPRESSION GAUGE                                                   │
-│ Throughput : [████████████████████████████████████░░░░] 1,428 MB/s (SIMD)   │
-│ Deduplication: [████████████████████████████████████████] 4.82x Ratio (FastCDC)│
-│ RAM Governor : [████████████░░░░░░░░░░░░░░░░░░░░░░░░░░] 2.1 GB / 16.0 GB Max│
+│ Throughput : [████████████████████████████████████░░░░] 122.4 MB/s (SIMD)   │
+│ Deduplication: [████████████████████████████████████████] 4.88x Ratio (FastCDC)│
+│ RAM Governor : [████████████░░░░░░░░░░░░░░░░░░░░░░░░░░] 1.8 GB / 11.6 GB Max│
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ SECURITY & CRYPTOGRAPHIC TELEMETRY                                          │
 │ [✓] Merkle Integrity Root  : b3a97e614f1092a4bc... (Verified 48,192 Chunks) │

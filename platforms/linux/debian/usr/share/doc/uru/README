@@ -15,9 +15,9 @@
 ---
 
 [![Website](https://img.shields.io/badge/Showcase-Live%20Web%20Landing%20Page-FFB300?style=for-the-badge&logo=googlechrome&logoColor=black)](https://saleesh4u.github.io/uru/)
-[![Release](https://img.shields.io/badge/Release-v0.4.5beta-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/saleesh4u/uru/releases/tag/v0.4.5beta)
+[![Release](https://img.shields.io/badge/Release-v0.4.0--beta.1-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/saleesh4u/uru/releases/tag/v0.4.0-beta.1)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20Edition%202024-F74C00?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![License](https://img.shields.io/badge/License-MIT%20%2F%20Apache--2.0-00E676?style=for-the-badge&logo=open-source-initiative&logoColor=black)](LICENSE-MIT)
+[![License](https://img.shields.io/badge/License-GPL--3.0%20%2F%20Apache--2.0-00E676?style=for-the-badge&logo=open-source-initiative&logoColor=black)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%E2%80%A2%20macOS%20%E2%80%A2%20Linux-7C4DFF?style=for-the-badge&logo=linux&logoColor=white)](#platform-distributions--downloads)
 [![Security](https://img.shields.io/badge/Security-Post--Quantum%20Safe-FF0055?style=for-the-badge&logo=securityscorecards&logoColor=white)](#quantum-resilient-security--zero-trust)
 [![Tests](https://img.shields.io/badge/Tests-138%2F138%20Passing-00E676?style=for-the-badge&logo=checkmarx&logoColor=white)](#test-suite--quality-engineering)
@@ -30,6 +30,10 @@
 
 <a id="key-features"></a><a id="-key-features"></a>
 ## ⚡ Key Features
+
+> [!CAUTION]
+> **PRE-1.0 PUBLIC BETA NOTICE & DATA INTEGRITY GUIDANCE:**  
+> URU is currently in active Public Beta (**v0.4.0-beta.1**) with the ZUR Container Format Specification Draft 4 (**v0.3.0-beta.1**). While extensively benchmarked across the multi-gigabyte DungBeetle26 corpus, users are advised to retain primary copies of critical data during the pre-1.0 evaluation period.
 
 > [!IMPORTANT]
 > **URU** replaces decades-old monolithic archivers (ZIP, TAR, 7z, RAR) with a memory-safe, hardware-vectorized pipeline engineered from the ground up in modern Rust. It introduces the **ZUR container specification**—a streamable, seekable, self-healing archive format built for the petabyte cloud era.
@@ -62,7 +66,7 @@
 * **Content-Defined Chunk Deduplication (FastCDC):** Identifies identical data blocks across files and versions using rolling Rabin fingerprints. Files with shifted offsets or minor edits share chunks with zero disk consumption.
 * **Autonomous Bit-Rot Self-Healing (Cauchy RS16):** Employs Reed-Solomon erasure coding. Damaged blocks, bit-flips, or media rot are detected via BLAKE3 Merkle roots and reconstructed automatically in memory without failing extraction.
 * **Post-Quantum Cryptographic Envelope:** Combines FIPS 203 **ML-KEM** (Kyber lattice-based key encapsulation) with **Argon2id** and **AES-256-GCM / ChaCha20-Poly1305** to safeguard critical archives against future quantum decryption.
-* **Zero-Copy Instant Virtual Mounting:** Mount multi-gigabyte archives as transparent local filesystems in under 10 milliseconds via **Windows ProjFS** and **Linux FUSE3**. Stream video, run binaries, and inspect deep directories with zero temp-file extraction.
+* **Zero-Copy Instant Virtual Mounting:** Mount multi-gigabyte archives as transparent local filesystems in under 10 milliseconds via **Windows Cloud Files API (`cfapi.dll`)**, **Windows ProjFS**, and **Linux/macOS FUSE3**. In-process, driverless, and portless virtual ghost directories and virtual drive letters (`Z:`) with on-demand block hydration. Stream video, run binaries, and inspect deep directories with zero temp-file extraction.
 * **Zero-Trust Security & Quarantine:** Embedded PRONOM technical signature engine inspects genuine magic bytes (detecting disguised executables). Scans for leaked credentials via DLP (AWS keys, GitHub tokens, private keys) and disarms malicious macros via Content Disarm & Reconstruction (CDR).
 * **Hardware-Vectorized Multi-Codec Engine:** Single-pass streaming dynamically chooses optimal compression algorithms per chunk (**Zstandard**, **LZMA2**, **Bzip2**, **Deflate**, or **Uncompressed Store**) accelerated by runtime SIMD dispatch (AVX-512, AVX2, NEON).
 * **Truecolor In-Terminal QuickLook:** Preview archive contents directly in your terminal with 24-bit Truecolor raster graphics (Kitty graphics protocol, iTerm2 inline images, Sixel, and high-resolution half-block ANSI fallback).
@@ -130,13 +134,15 @@ The `.ZUR` container format utilizes a bidirectional seekable binary framing sch
 <a id="competitive-benchmarks"></a><a id="-competitive-benchmarks"></a>
 ## 📊 Competitive Benchmarks
 
-*Benchmarked on 64-Thread AMD Ryzen Threadripper / 128 GB RAM / PCIe Gen4 NVMe. Dataset: 50 GB Mixed Enterprise Workload (Git Repositories, VM Images, Media, Log Dumps).*
+*Benchmarked on Lenovo ThinkPad T480 (Intel Core i5-8350U @ 1.70 GHz, 4 physical cores / 8 hardware threads, 24 GB DDR4 RAM, SanDisk SD9TN8W512G1001 512 GB SATA III M.2 SSD, Windows 11 Pro host / WSL2 Debian 13 guest, pinned via `taskset -c 2` on tmpfs). Dataset: DungBeetle26 Tier 1 Basic (982.9 MiB uncompressed, 23 categories).*
 
 | Feature / Metric | Legacy Tar.Gz | WinRAR 7.x | 7-Zip (LZMA2) | Zstandard CLI | **URU & ZUR Engine** |
 |:---|:---:|:---:|:---:|:---:|:---:|
-| **Compression Throughput** | ~85 MB/s | ~180 MB/s | ~110 MB/s | ~450 MB/s | **1,250 MB/s (Hardware SIMD)** ⚡ |
-| **Decompression Speed** | ~350 MB/s | ~420 MB/s | ~390 MB/s | ~1,200 MB/s | **2,800 MB/s (Zero-Copy)** 🚀 |
-| **Stream Chunk Deduplication** | ❌ None | ❌ None | ⚠️ Solid-only | ❌ None | **✅ FastCDC (Sub-file level)** |
+| **Compression Ratio (Tier 1)** | 1.98x (497.4 MiB) | 2.73x (360.0 MiB) | 2.82x (348.5 MiB) | 2.46x (399.6 MiB) | **4.88x (201.4 MiB)** ⚡ |
+| **Compression Throughput** | 17.4 MB/s | 8.5 MB/s | 4.8 MB/s | **98.2 MB/s** | 16.5 MB/s (Balanced) / 18.2 MB/s (Fast) |
+| **Decompression Speed** | 92.1 MB/s | 150.2 MB/s | 96.8 MB/s | **132.4 MB/s** | 104.9 MB/s (Balanced) / 122.4 MB/s (Fast) |
+| **Single-File Random Seek** | 10,456.7 ms *(10.5s)* | 3,821.0 ms *(3.8s)* | 4,168.5 ms *(4.2s)* | 900.1 ms | **395.9 ms (10.5x faster vs 7-Zip)** 🚀 |
+| **Stream Chunk Deduplication** | ❌ None | ❌ None | ⚠️ Solid-only | ❌ None | **✅ FastCDC (Content-Defined)** |
 | **Bit-Rot Self-Healing** | ❌ None | ⚠️ Optional Recovery | ❌ None | ❌ None | **✅ Autonomous Cauchy RS16** |
 | **Integrity Architecture** | ❌ CRC-32 | ⚠️ CRC-32 / BLAKE2 | ⚠️ CRC-32 / SHA-256 | ⚠️ XXH64 | **✅ BLAKE3 Merkle Tree** |
 | **Post-Quantum Encryption** | ❌ None | ❌ AES-256 only | ❌ AES-256 only | ❌ None | **✅ FIPS 203 ML-KEM + Argon2id** |
@@ -152,13 +158,13 @@ The `.ZUR` container format utilizes a bidirectional seekable binary framing sch
 URU features a hardware-monitoring terminal dashboard designed for system engineers, datacenter operators, and forensic analysts:
 
 ```
-┌─ URU v0.4.5beta TERMINAL COCKPIT ──────────────────────────────────────────┐
-│ Target: /srv/data/archive_production.zur                      Format: ZUR v3 │
+┌─ URU v0.4.0-beta.1 TERMINAL COCKPIT ──────────────────────────────────────────┐
+│ Target: /srv/data/archive_dataset.zur                       Format: ZUR v0.3 │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ SPEED & COMPRESSION GAUGE                                                   │
-│ Throughput : [████████████████████████████████████░░░░] 1,428 MB/s (SIMD)   │
-│ Deduplication: [████████████████████████████████████████] 4.82x Ratio (FastCDC)│
-│ RAM Governor : [████████████░░░░░░░░░░░░░░░░░░░░░░░░░░] 2.1 GB / 16.0 GB Max│
+│ Throughput : [████████████████████████████████████░░░░] 122.4 MB/s (SIMD)   │
+│ Deduplication: [████████████████████████████████████████] 4.88x Ratio (FastCDC)│
+│ RAM Governor : [████████████░░░░░░░░░░░░░░░░░░░░░░░░░░] 1.8 GB / 11.6 GB Max│
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ SECURITY & CRYPTOGRAPHIC TELEMETRY                                          │
 │ [✓] Merkle Integrity Root  : b3a97e614f1092a4bc... (Verified 48,192 Chunks) │
@@ -185,32 +191,34 @@ URU features a hardware-monitoring terminal dashboard designed for system engine
 <a id="platform-distributions--downloads"></a><a id="-platform-distributions--downloads"></a><a id="downloads"></a>
 ## 📦 Platform Distributions & Downloads
 
-All official production release packages are hosted on [GitHub Releases (v0.3.0)](https://github.com/saleesh4u/uru/releases/tag/v0.3.0) and cryptographically verified via SHA-256.
+All official release packages are hosted on [GitHub Releases (v0.4.0-beta.1)](https://github.com/saleesh4u/uru/releases/tag/v0.4.0-beta.1) and cryptographically verified via SHA-256.
 
 ### 🪟 Windows 11 & Windows 10
 | Target Platform | Package Artifact | Type | Quick Installation |
 |:---|:---|:---:|:---|
-| **Windows 11 (x86-64)** | [`UruSetup-v0.3.0-win64.exe`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/UruSetup-v0.3.0-win64.exe) | Signed Inno Setup GUI + ShellExt | Double-click installer wizard |
-| **Windows 11 (x86-64)** | [`uru-v0.3.0-windows-x86_64.zip`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-windows-x86_64.zip) | Portable Zip (CLI + GUI + DLL) | Extract & run `install.bat` |
-| **Windows 11 (ARM64)** | [`UruSetup-v0.3.0-arm64.exe`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/UruSetup-v0.3.0-arm64.exe) | Signed Inno Setup Native ARM64 GUI | Double-click installer wizard |
-| **Windows 11 (ARM64)** | [`uru-v0.3.0-windows-arm64.zip`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-windows-arm64.zip) | Native ARM64 Portable Zip | Extract & run `install.bat` |
+| **Windows 11 (x86-64)** | [`UruSetup-v0.4.0-beta.1-win64.exe`](https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/UruSetup-v0.4.0-beta.1-win64.exe) | Signed Inno Setup GUI + ShellExt | Double-click installer wizard |
+| **Windows 11 (x86-64)** | [`uru-v0.4.0-beta.1-windows-x86_64.zip`](https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-windows-x86_64.zip) | Portable Zip (CLI + GUI + DLL) | Extract & run `install.bat` |
+| **Windows 11 (ARM64)** | [`UruSetup-v0.4.0-beta.1-arm64.exe`](https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/UruSetup-v0.4.0-beta.1-arm64.exe) | Signed Inno Setup Native ARM64 GUI | Double-click installer wizard |
+| **Windows 11 (ARM64)** | [`uru-v0.4.0-beta.1-windows-arm64.zip`](https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-windows-arm64.zip) | Native ARM64 Portable Zip | Extract & run `install.bat` |
 
 ### 🍏 macOS (Apple Silicon & Intel)
 | Target Platform | Package Artifact | Architecture | Quick Installation |
 |:---|:---|:---:|:---|
-| **macOS Apple Silicon** | [`uru-v0.3.0-macos-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-macos-arm64.tar.gz) | M1 / M2 / M3 / M4 (ARM64) • *Native macOS GUI (`Uru.app`) + CLI* | Extract & open `Uru.app` or run `install.sh` |
-| **macOS Intel Silicon** | [`uru-v0.3.0-macos-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-macos-x86_64.tar.gz) | Intel Core / Xeon (x86_64) • *Portable Tarball (CLI + SFX)* | `tar -xzf uru-v0.3.0-macos-x86_64.tar.gz && sudo ./uru-v0.3.0-macos-x86_64/install.sh` |
+| **macOS Apple Silicon** | [`uru-v0.4.0-beta.1-macos-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-macos-arm64.tar.gz) | M1 / M2 / M3 / M4 (ARM64) • *Native macOS GUI (`Uru.app`) + CLI* | Extract & open `Uru.app` or run `install.sh` |
+| **macOS Intel Silicon** | [`uru-v0.4.0-beta.1-macos-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-macos-x86_64.tar.gz) | Intel Core / Xeon (x86_64) • *Portable Tarball (CLI + SFX)* | `tar -xzf uru-v0.4.0-beta.1-macos-x86_64.tar.gz && sudo ./uru-v0.4.0-beta.1-macos-x86_64/install.sh` |
 
-### 🐧 Linux (Debian, Arch, AppImage & ARM)
+### 🐧 Linux (Debian/Ubuntu, Fedora/RHEL, Arch, AppImage & ARM)
 | Target Platform | Package Artifact | Distro Support | Quick Installation |
 |:---|:---|:---:|:---|
-| **Linux (Universal AppImage)** | [`Uru-v0.3.0-x86_64.AppImage`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/Uru-v0.3.0-x86_64.AppImage) | Universal Standalone (Any Linux Distro) • *Zero-Install GUI (`uru-gui`) + CLI* | `chmod +x Uru-v0.3.0-x86_64.AppImage && ./Uru-v0.3.0-x86_64.AppImage` |
-| **Linux (Debian-based)** | [`uru_0.3.0_amd64.deb`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru_0.3.0_amd64.deb) | Ubuntu, Debian, Mint (x86_64) • *Includes GUI (`uru-gui`) + CLI + Shell Ext* | `sudo dpkg -i uru_0.3.0_amd64.deb` |
-| **Linux (Generic x86_64)** | [`uru-v0.3.0-linux-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-linux-x86_64.tar.gz) | Portable Tarball (Any Linux) • *Includes GUI (`uru-gui`) + CLI* | `tar -xzf uru-v0.3.0-linux-x86_64.tar.gz && sudo ./uru-v0.3.0-linux-x86_64/install.sh` |
-| **Linux (Arch-based)** | [`uru-0.3.0-1-x86_64.pkg.tar.zst`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-0.3.0-1-x86_64.pkg.tar.zst) | Arch Linux, Manjaro, EndeavourOS • *Includes GUI (`uru-gui`) + CLI* | `sudo pacman -U uru-0.3.0-1-x86_64.pkg.tar.zst` |
-| **Linux (Arch-based)** | [`PKGBUILD`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/PKGBUILD) | AUR / Native Makepkg Recipe | `makepkg -si PKGBUILD` |
-| **Linux (ARM Silicon)** | [`uru_0.3.0_arm64.deb`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru_0.3.0_arm64.deb) | Raspberry Pi OS, Graviton, Ampere | `sudo dpkg -i uru_0.3.0_arm64.deb` |
-| **Linux (ARM Silicon)** | [`uru-v0.3.0-linux-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.3.0/uru-v0.3.0-linux-arm64.tar.gz) | Portable ARM64 (GNU / Musl) | `tar -xzf uru-v0.3.0-linux-arm64.tar.gz && sudo ./uru-v0.3.0-linux-arm64/install.sh` |
+| **Linux (Universal AppImage)** | [`Uru-v0.4.0-beta.1-x86_64.AppImage`](https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/Uru-v0.4.0-beta.1-x86_64.AppImage) | Universal Standalone (Any Linux Distro) • *Zero-Install GUI (`uru-gui`) + CLI* | `chmod +x Uru-v0.4.0-beta.1-x86_64.AppImage && ./Uru-v0.4.0-beta.1-x86_64.AppImage` |
+| **Linux (Debian-based x86_64)** | [`uru_0.4.0~beta.1_amd64.deb`](https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru_0.4.0~beta.1_amd64.deb) | Ubuntu, Debian, Mint (x86_64) • *Includes GUI + CLI + C-ABI* | `sudo dpkg -i uru_0.4.0~beta.1_amd64.deb` |
+| **Linux (RPM-based x86_64)** | [`uru-0.4.0~beta.1-1.x86_64.rpm`](https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-0.4.0~beta.1-1.x86_64.rpm) | Fedora, RHEL, openSUSE, Rocky Linux (x86_64) | `sudo dnf install uru-0.4.0~beta.1-1.x86_64.rpm` |
+| **Linux (RPM-based aarch64)** | [`uru-0.4.0~beta.1-1.aarch64.rpm`](https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-0.4.0~beta.1-1.aarch64.rpm) | Fedora, RHEL, openSUSE, Rocky Linux (ARM64) | `sudo dnf install uru-0.4.0~beta.1-1.aarch64.rpm` |
+| **Linux (Generic x86_64)** | [`uru-v0.4.0-beta.1-linux-x86_64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-linux-x86_64.tar.gz) | Portable Tarball (Any Linux) • *Includes GUI + CLI* | `tar -xzf uru-v0.4.0-beta.1-linux-x86_64.tar.gz && sudo ./uru-v0.4.0-beta.1-linux-x86_64/install.sh` |
+| **Linux (Arch-based)** | [`uru-0.4.0-beta.1-1-x86_64.pkg.tar.zst`](https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-0.4.0-beta.1-1-x86_64.pkg.tar.zst) | Arch Linux, Manjaro, EndeavourOS • *Includes GUI + CLI* | `sudo pacman -U uru-0.4.0-beta.1-1-x86_64.pkg.tar.zst` |
+| **Linux (Arch-based)** | [`PKGBUILD`](https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/PKGBUILD) | AUR / Native Makepkg Recipe | `makepkg -si PKGBUILD` |
+| **Linux (Debian-based ARM64)** | [`uru_0.4.0~beta.1_arm64.deb`](https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru_0.4.0~beta.1_arm64.deb) | Raspberry Pi OS, Graviton, Ampere (Native AArch64) | `sudo dpkg -i uru_0.4.0~beta.1_arm64.deb` |
+| **Linux (Generic ARM64)** | [`uru-v0.4.0-beta.1-linux-arm64.tar.gz`](https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-linux-arm64.tar.gz) | Portable ARM64 (GNU / Musl) | `tar -xzf uru-v0.4.0-beta.1-linux-arm64.tar.gz && sudo ./uru-v0.4.0-beta.1-linux-arm64/install.sh` |
 
 ---
 
@@ -218,26 +226,30 @@ All official production release packages are hosted on [GitHub Releases (v0.3.0)
 
 Verify download integrity directly via:
 ```bash
-curl -sLO https://github.com/saleesh4u/uru/releases/download/v0.3.0/SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt
+curl -sLO https://github.com/saleesh4u/uru/releases/download/v0.4.0-beta.1/SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt
 ```
 
 <details>
-<summary><strong>📋 Official SHA-256 Fingerprints</strong></summary>
+<summary><strong>📋 Official SHA-256 Fingerprints (v0.4.0-beta.1)</strong></summary>
 
 ```
-98f113c5b6bd97d59c7a0584f9d334da0378ce69fe4275481488ec9e135d668c  PKGBUILD
-5a7e9f21d7f3ac6258024b4d2277b3d899f04daaf555b737efe026cc46fd4912  Uru-v0.3.0-x86_64.AppImage
-4733002ab75af4684a9fc4fac6909d5f3dcdb48a6eb4fc1ddee74dd3d32a6e72  UruSetup-v0.3.0-arm64.exe
-63a5fd702681e9af6d3a60cc594cab31f9da3ce64039305f2ced68e8d2f61a38  UruSetup-v0.3.0-win64.exe
-7e52e7554e62f9e089959c3a1ffa0a2c5070c00acae4b7fa9c5bcc0161915b67  uru-0.3.0-1-x86_64.pkg.tar.zst
-f9b904afc433f3475ef9ca8ffea0d2d2675e0603f500202f5f67fdf893f4901a  uru-v0.3.0-linux-arm64.tar.gz
-0add3cfea105555a1e8878ac979fcb1f9c454145f3bede9a9e31d0c4aadb4152  uru-v0.3.0-linux-x86_64.tar.gz
-0491eaa1d8427e45dd53b3ec1302a525a1e85bc6a8aa6bbcc97c519aeeed1648  uru-v0.3.0-macos-arm64.tar.gz
-65414f920747391e064a32446573965a6ad36bda2f5e360b1d01c36d4d8c9bf2  uru-v0.3.0-macos-x86_64.tar.gz
-254a99d69156390e8ec061083a1676169856d2c77e3d52ed5254363b79fcc35d  uru-v0.3.0-windows-arm64.zip
-0c74102544f25f54655ef349703c0aa4e50eca22058240c3438ceae490d4f018  uru-v0.3.0-windows-x86_64.zip
-6650022485fd54b6e4f1a4a3c7584b9a79cf713b90b92c71b94d6d122e3bec46  uru_0.3.0_amd64.deb
-31918c43341bb072b43e64531e72993f55d7bc1dc1872c117094cb9c40052947  uru_0.3.0_arm64.deb
+0ee744af66222eaf6cea68a4ab372af03ca321838ccf93c7d24267da645f3e0d  PKGBUILD
+77be094cb297a07af8ed3922577d9bc18a2aa8bcab205075094d936265e1370e  Uru-v0.4.0-beta.1-x86_64.AppImage
+a6b2e09efc0ee3bc7b3999f6e94fdb9095d7a334c286351df605563c929955c7  UruSetup-v0.4.0-beta.1-arm64.exe
+9fa9c156ada5c93d35366b28ca90d4fb27977982bfb396c8685198eb533d087d  UruSetup-v0.4.0-beta.1-win64.exe
+a68ce1a39d085e9a6590af5742cd5dc1d853879bde066e59dd6746f247df2f7f  uru-0.4.0-beta.1-1-x86_64.pkg.tar.zst
+f09ffb1216e0c4fc20e37d10244c0ae2aa10e138176e9132cb2b124c3ef24345  uru-0.4.0beta1-1-x86_64.pkg.tar.xz
+b352774c1b3cea2e11be767f97b5edf6310d04e07af2f5d602e9a747d25bcb59  uru-0.4.0~beta.1-1.aarch64.rpm
+0b0321d86e30d05f9fadafe6d0fbce3be51be93f96fbf869beb4f3e148aeddf1  uru-0.4.0~beta.1-1.x86_64.rpm
+d2cc586d2b58b35dd3474cac684ed85db41c7ce835c8108508293925c6302826  uru-v0.4.0-beta.1-linux-arm64.tar.gz
+ce1ba9b87df49bd7c7f0d6ea088bc77d9d9b5ee7105434e080e377c16d31eb7a  uru-v0.4.0-beta.1-linux-x86_64.tar.gz
+ae03f920269cb11458dbd2f3bf786372d782928ee441975a44565b5c00a41919  uru-v0.4.0-beta.1-macos-arm64.tar.gz
+1c5b529afd4d1f2a7c53c37e185054caa6efa4bd91ed91a6dc4bc1454f3b660d  uru-v0.4.0-beta.1-macos-x86_64.tar.gz
+db65d94156673a8cb3d41ffe97fa0037120b7f1dac6136bc288fa9c7da37a8d2  uru-v0.4.0-beta.1-windows-arm64.zip
+77704ea69bc27b3156a311027542917cddb2c3e48a8694332095f46ac1b0e4c6  uru-v0.4.0-beta.1-windows-x86_64.zip
+42ce74e1ff4525b8d3850a2f1fc321fc05c449dc5e0062ebbf682aca9b28ef39  uru_0.4.0-beta.1_arm64.deb
+7e6b06c50c18aed190c11ef7556ab66f64f096fb816c8726b3e8cc27f9304062  uru_0.4.0~beta.1_amd64.deb
+c921f5138355f0df38e34a6a9c1f0a964a7d014a66f8e5f24b223bf85c4ec930  uru_0.4.0~beta.1_arm64.deb
 ```
 
 </details>
@@ -349,12 +361,14 @@ Comprehensive engineering manuals and architectural specifications are maintaine
 |:---|:---|:---:|
 | **Systems Architecture** | Hardware SIMD pipeline, FastCDC chunking engine & virtual filesystem | [📖 Read Guide](docs/SYSTEMS_ARCHITECTURE.md) |
 | **ZUR Container Specification** | Byte-level container format, Reed-Solomon RS16 framing & Merkle roots | [📖 Read Guide](docs/ZUR_CONTAINER_SPECIFICATION.md) |
+| **Project Continuity & IP Dossier** | Comprehensive engineering ledger, mathematical models & system invariants | [📖 Read Guide](docs/PROJECT_CONTINUITY_AND_IP_DOSSIER.md) |
+| **Academic Research & Methodology** | Publication trilogy (JOSS, FAST, DCC), benchmark data & experimental rigor | [📖 Read Guide](Academic%20Research/README.md) |
 | **Developer Handbook** | Contributor setup, test harnesses, libFuzzer fuzzing & CI/CD workflows | [📖 Read Guide](docs/DEVELOPER_HANDBOOK.md) |
-| **Plugin Development Guide** | Authoring native C-ABI dynamic capability packs and compression engines | [📖 Read Guide](docs/PLUGIN_DEVELOPMENT_GUIDE.md) |
+| **Plugin Development Guide (PDK)** | Authoring native C-ABI dynamic capability packs and specialized domain codecs | [📖 Read Guide](pdk/README.md) |
 | **Windows Shell Integration** | Windows 11 `IExplorerCommand` context menu & Inno Setup scripts | [📖 Read Guide](docs/WINDOWS_INTEGRATION_AND_INSTALLER.md) |
 | **Distributed Computing Spec** | Peer-to-peer cluster backup, chunk swarms & Raft consensus | [📖 Read Guide](docs/DISTRIBUTED_COMPUTING_SPEC.md) |
 | **Licensing & IP Strategy** | Dual-licensing model, commercial terms, patents & trademarks | [📖 Read Guide](docs/LICENSING_AND_IP_STRATEGY.md) |
-| **Patent & Research Spec** | Deep technical patent claim specifications & academic publication designs | [📖 Read Guide](docs/PATENT_AND_RESEARCH_SPECIFICATION.md) |
+| **Patent & Research Spec** | Deep technical patent claim specifications & academic publication designs | [📖 Read Guide](Academic%20Research/Methodology/PATENT_AND_RESEARCH_SPECIFICATION.md) |
 | **Project Status & Roadmap** | Production milestone tracker, readiness checklist & v1.0.0 roadmap | [📖 Read Guide](docs/PROJECT_STATUS_AND_ROADMAP.md) |
 
 ---
@@ -362,8 +376,12 @@ Comprehensive engineering manuals and architectural specifications are maintaine
 <a id="license--compliance"></a><a id="-license--compliance"></a><a id="license"></a>
 ## 📜 License & Compliance
 
-URU is dual-licensed under:
-* **MIT License** ([`LICENSE-MIT`](LICENSE-MIT))
-* **Apache License, Version 2.0** ([`LICENSE-APACHE`](LICENSE-APACHE))
+URU and the ZUR Container Format use a **Decoupled 3-Tier Licensing Architecture**:
 
-*Architected & Maintained by Saleesh and Open Source Contributors.*
+* **Tier 1 (The Open Format & Reader):** The `.zur` specification and the zero-allocation C99 decompressor library (`libzur-minimal`) are licensed under the **Apache License, Version 2.0** ([`LICENSE-APACHE`](LICENSE-APACHE)) or **MIT License** ([`LICENSE-MIT`](LICENSE-MIT)) with express patent protection grants to ensure friction-free universal ecosystem adoption across operating systems, `libarchive`, and kernel tools.
+* **Tier 2 (The Core Engine & Archiver):** The `uru` archiving engine, deduplication core, and GUI suites are licensed under the **GNU General Public License, Version 3.0 or later** ([`LICENSE-GPL`](LICENSE-GPL)). Commercial entities requiring closed-source embedding may purchase a commercial dual-licensing exemption from the copyright holder.
+* **Tier 3 (Brand, Trademarks & Educational IP):** The "URU"™ and "ZUR"™ trademarks, conformance test suite, and definitive engineering textbooks are **All Rights Reserved** (Proprietary Author Copyright).
+
+See [`LICENSE`](LICENSE) and [`docs/LICENSING_AND_IP_STRATEGY.md`](docs/LICENSING_AND_IP_STRATEGY.md) for full legal frameworks and grant eligibility.
+
+*Architected & Maintained by Saleesh.*

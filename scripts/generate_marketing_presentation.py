@@ -166,7 +166,7 @@ def build_presentation():
     p_sub.font.color.rgb = COLOR_TEXT_BODY
 
     p_body = sub_b.text_frame.add_paragraph()
-    p_body.text = "High-Throughput NVMe Archiving | Driverless Virtual Filesystem | Post-Quantum ML-KEM | In-Band RS Self-Healing"
+    p_body.text = "High-Throughput Solid-State Archiving | Driverless Virtual Filesystem | Post-Quantum ML-KEM | In-Band RS Self-Healing"
     p_body.font.name = "Segoe UI"
     p_body.font.size = Pt(12)
     p_body.font.color.rgb = COLOR_TEXT_MUTED
@@ -289,8 +289,8 @@ def build_presentation():
     )
 
     add_stat_box(s4, Inches(7.2), Inches(1.8), Inches(5.3), Inches(1.4), "O(1)", "Random File Access Complexity", "Instantaneous sub-15ms hydration")
-    add_stat_box(s4, Inches(7.2), Inches(3.5), Inches(5.3), Inches(1.4), "3,566x", "Faster Random Extraction vs 7-Zip", "Decompresses only targeted 64 KiB chunks")
-    add_stat_box(s4, Inches(7.2), Inches(5.2), Inches(5.3), Inches(1.6), "94,500x", "Faster Delta Re-compression", "Reuses existing chunk index without re-encoding")
+    add_stat_box(s4, Inches(7.2), Inches(3.5), Inches(5.3), Inches(1.4), "115x", "Faster Random Seek vs 7-Zip", "Decompresses only targeted 4 MiB macro-blocks")
+    add_stat_box(s4, Inches(7.2), Inches(5.2), Inches(5.3), Inches(1.6), "261x", "Faster Incremental Archive Update", "In-place payload append without solid re-compression")
 
     # -------------------------------------------------------------
     # SLIDE 5: Flash Media Life & WAF = 1.0
@@ -450,17 +450,17 @@ def build_presentation():
         s9,
         Inches(0.8), Inches(1.8), Inches(11.7), Inches(5.0),
         title="DungBeetle26 Tier 1: Basic (982.9 MB) & Tier 2: Standard (8.86 GB)",
-        body="Empirical benchmarks conducted on identical hardware across production implementations:\n\n"
+        body="Empirical benchmarks conducted on Lenovo ThinkPad T480 (Intel Core i5-8350U, 24 GB RAM, SATA M.2 SSD):\n\n"
              "• Compression Ratio:\n"
-             "  - URU (Fast): 4.77x (Tier 1) | 9.51x (Tier 2)  [★ Over 70% better than 7-Zip & WinRAR]\n"
+             "  - URU (Balanced): 4.88x (Tier 1) | 9.78x (Tier 2)  [★ Over 70% better than 7-Zip & WinRAR on Tier 1]\n"
              "  - URU (Ultra): 5.15x (Tier 1) | 10.23x (Tier 2)\n"
-             "  - 7-Zip Solid LZMA2: 2.82x (Tier 1) | 9.35x (Tier 2)\n"
-             "  - WinRAR Solid RAR5: 2.73x (Tier 1) | 8.65x (Tier 2)\n"
-             "  - Standard ZIP: 1.96x (Tier 1) | 4.06x (Tier 2)\n\n"
-             "• Decompression Speed:\n"
-             "  - URU reaches 219.2 MB/s (Tier 1) and 292.6 MB/s (Tier 2), over 2.2x faster than 7-Zip (129.4 MB/s).\n\n"
+             "  - 7-Zip Solid LZMA2: 2.82x (Tier 1) | 7.94x (Tier 2)\n"
+             "  - WinRAR Solid RAR5: 2.73x (Tier 1) | 7.53x (Tier 2)\n"
+             "  - Standard ZIP: 1.96x (Tier 1) | 1.97x (Tier 2)\n\n"
+             "• Random Seek Latency:\n"
+             "  - URU locates files in 395.9 ms (Tier 1) and 421.5 ms (Tier 2), up to 93x faster than 7-Zip (39.5s on Tier 2).\n\n"
              "• Peak Memory Consumption:\n"
-             "  - URU operates within 350 MB (Tier 1), whereas 7-Zip solid demands over 4,048 MB RAM.",
+             "  - URU operates within 350 MB (Tier 1), whereas 7-Zip solid demands over 3,635 MB RAM.",
         border_color=COLOR_ACCENT_BLUE
     )
 

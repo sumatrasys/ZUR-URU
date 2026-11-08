@@ -196,11 +196,11 @@ def main():
          "Focuses on URU's decoupled deduplication and compression architecture, modular library design (`libzur-minimal`), "
          "and open-source reproducibility across high-performance computing workloads."),
         ("USENIX FAST '27 (Conference on File and Storage Technologies)",
-         "Presents the mathematical formulation and empirical validation of Flash Wear Reduction ($WAF = 1.0$ vs $37,615.2$), "
-         "Cauchy Reed-Solomon autonomous storage scrubbing, and sub-second flight-plan delta updates."),
+         "Presents Semantic Storage Triage (`uru sweep`) for developer workspaces, reclaiming 80.3%–84.9% of transient disk "
+         "bloat across Rust, Node.js, and Python repositories with nanosecond mtime preservation and zero subsequent recompilations."),
         ("IEEE DCC '27 (Data Compression Conference)",
          "Analyzes multi-modal entropy reduction, bitshuffle tensor transformations, and the Pareto-optimal trade-offs "
-         "established across the 26 real-world categories of the DungBeetle26 corpus.")
+         "established across real deep learning weight checkpoints and the DungBeetle26 corpus.")
     ]
     for title, desc in papers:
         p = doc.add_paragraph()
@@ -217,10 +217,11 @@ def main():
     doc.add_paragraph(
         "The complete experimental protocol is codified in `Academic Research/Methodology/RESEARCH_METHODOLOGY.docx`, "
         "enforcing strict scientific controls:\n"
-        "• Core Affinity Pinning: All benchmark processes are bound to physical cores via `taskset -c 0-7` to eliminate OS thread-migration jitter.\n"
-        "• Cold Storage Invalidation: Host kernel caches are forcefully purged prior to every iteration (`echo 3 > /proc/sys/vm/drop_caches`).\n"
-        "• Statistical Rigor: 10 warmup trials followed by 50 measured executions; hypotheses validated via Welch's two-tailed t-test ($p < 0.001$).\n"
-        "• Turnkey Container Reproduction: Provided `Dockerfile.reproduce` builds an isolated Ubuntu environment running the entire test battery."
+        "• Dedicated Test Workstation: Lenovo ThinkPad T480 (Intel Core i5-8350U @ 1.70 GHz, 4 physical cores / 8 hardware threads, 24 GB DDR4 RAM, SanDisk SD9TN8W512G1001 512 GB SATA III M.2 SSD, Windows 11 Pro host, WSL2 Debian 13 guest).\n"
+        "• Core Affinity Pinning: All benchmark processes are bound to an isolated physical core via `taskset -c 2` to eliminate OS thread-migration jitter.\n"
+        "• I/O Isolation: Algorithmic benchmarks execute on memory-backed RAM disk `tmpfs` (/dev/shm) to isolate algorithmic efficiency from physical disk controller noise.\n"
+        "• Statistical Rigor: Run 0 warmup discarded followed by N=5 timed iterations reporting Median ± IQR alongside independent SHA-256 ground truth verification.\n"
+        "• Turnkey Container Reproduction: Provided `Dockerfile.reproduce` builds an isolated environment running the entire test battery."
     )
 
     # -------------------------------------------------------------

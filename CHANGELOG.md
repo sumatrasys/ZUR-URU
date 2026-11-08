@@ -142,7 +142,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Academic Research & Publication Suite
 - **JOSS Software Paper (`paper/paper.md`, `paper/paper.bib`, `CITATION.cff`):** Formatted and referenced submission for the *Journal of Open Source Software*, integrated author ORCID iD `0009-0009-5026-0306`.
-- **Empirical Storage Triage Paper (`paper/paper_triage_fast.md`):** Complete research manuscript targeting USENIX FAST / ACM SYSTOR with benchmarks demonstrating 68.9% storage reclamation and 8.87 ms triage scan latencies.
+- **Empirical Storage Triage Paper (`Academic Research/Papers/FAST_URU_Storage_Triage_Paper.docx`):** Complete research manuscript targeting USENIX FAST / ACM SYSTOR with benchmarks demonstrating 80.3%–84.9% storage reclamation, 4.80–13.00 ms component triage scan latencies, and verified zero recompilation guarantee.
 - **AI Neural Weight & Post-Quantum Container Paper (`paper/paper_bitshuffle_mlkem.md`):** Research paper draft covering vectorized bitshuffle and ML-KEM-1024 encryption targeting IEEE DCC / arXiv cs.CR.
 
 ## [0.3.4] - 2026-11-04 — Taskbar Jump List Shielding, Windows ARM64 Native Parity, Dual-Mode Linux & macOS GUI Suite, and 7-Platform Master Distributions
