@@ -24,6 +24,7 @@ rars.workspace = true
 flate2.workspace = true
 zstd.workspace = true
 rayon.workspace = true
+filetime.workspace = true
 
 thiserror.workspace = true
 anyhow.workspace = true

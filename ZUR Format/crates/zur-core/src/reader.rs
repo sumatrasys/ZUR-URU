@@ -813,6 +813,19 @@ impl<R: Read + Seek> ZurReader<R> {
                 }
                 let mut out_file = File::create(&full_target)?;
                 self.read_entry(entry, &mut out_file)?;
+                drop(out_file);
+
+                if entry.mtime_nanos > 0 {
+                    let secs = entry.mtime_nanos / 1_000_000_000;
+                    let nsecs = entry.mtime_nanos.rem_euclid(1_000_000_000) as u32;
+                    let ft = filetime::FileTime::from_unix_time(secs, nsecs);
+                    let _ = filetime::set_file_times(&full_target, ft, ft);
+                }
+                #[cfg(unix)]
+                if entry.mode > 0 {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ = fs::set_permissions(&full_target, fs::Permissions::from_mode(entry.mode));
+                }
                 extracted_count += 1;
             }
         }
@@ -951,6 +964,13 @@ impl<R: Read + Seek> ZurReader<R> {
                         entry.file_size,
                         metadata.len()
                     )));
+                }
+
+                if entry.mtime_nanos > 0 {
+                    let secs = entry.mtime_nanos / 1_000_000_000;
+                    let nsecs = entry.mtime_nanos.rem_euclid(1_000_000_000) as u32;
+                    let ft = filetime::FileTime::from_unix_time(secs, nsecs);
+                    let _ = filetime::set_file_times(&full_target, ft, ft);
                 }
 
                 #[cfg(unix)]

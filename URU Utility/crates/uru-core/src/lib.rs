@@ -712,6 +712,12 @@ impl UruEngine {
                                         if let Ok(mut bytes) = std::fs::read(&target) {
                                             uru_codec::prefilter_decode(arch, &mut bytes);
                                             let _ = std::fs::write(&target, &bytes);
+                                            if entry.mtime_nanos > 0 {
+                                                let secs = entry.mtime_nanos / 1_000_000_000;
+                                                let nsecs = entry.mtime_nanos.rem_euclid(1_000_000_000) as u32;
+                                                let ft = filetime::FileTime::from_unix_time(secs, nsecs);
+                                                let _ = filetime::set_file_times(&target, ft, ft);
+                                            }
                                         }
                                     }
                                 }
@@ -865,8 +871,24 @@ impl UruEngine {
                                             e
                                         ))
                                     })?;
+                                drop(out_file);
                                 bytes_extracted += bytes;
                                 files_extracted += 1;
+                            }
+
+                            if entry.mtime_nanos > 0 {
+                                let secs = entry.mtime_nanos / 1_000_000_000;
+                                let nsecs = entry.mtime_nanos.rem_euclid(1_000_000_000) as u32;
+                                let ft = filetime::FileTime::from_unix_time(secs, nsecs);
+                                let _ = filetime::set_file_times(&target_path, ft, ft);
+                            }
+                            #[cfg(unix)]
+                            if entry.mode > 0 {
+                                use std::os::unix::fs::PermissionsExt;
+                                let _ = std::fs::set_permissions(
+                                    &target_path,
+                                    std::fs::Permissions::from_mode(policy.sanitize_mode(entry.mode)),
+                                );
                             }
                         }
                     }
@@ -2242,8 +2264,15 @@ impl UruEngine {
                     .unwrap_or(src.as_os_str())
                     .to_string_lossy()
                     .to_string();
+                let root_meta = src.metadata().ok();
+                let root_mtime = root_meta
+                    .as_ref()
+                    .and_then(|m| m.modified().ok())
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_nanos() as i64)
+                    .unwrap_or(0);
                 let root_dir_id = writer
-                    .add_directory(0, &root_name, 0o755, 0)
+                    .add_directory(0, &root_name, 0o755, root_mtime)
                     .map_err(|e| CoreError::Corruption(e.to_string()))?;
                 dir_map.insert(src.clone(), root_dir_id);
                 dir_queue.push_back((src.clone(), root_dir_id));

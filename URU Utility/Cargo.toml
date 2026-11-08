@@ -67,6 +67,7 @@ toml = "0.8"
 raw-cpuid = "11.1"
 fuser = { version = "0.15", default-features = false }
 tempfile = "3.10"
+filetime = "0.2"
 
 # Internal Workspace Crates
 uru-policy = { path = "crates/uru-policy" }

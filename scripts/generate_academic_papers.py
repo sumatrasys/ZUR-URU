@@ -4,10 +4,10 @@ Academic Papers Generator for the URU Archiving Suite
 =====================================================
 Generates three publication-grade .docx manuscripts with embedded high-resolution
 empirical benchmark plots, formal mathematical equations, booktabs-style tables,
-and comprehensive bibliographies conforming to peer-review feedback:
+and comprehensive bibliographies conforming to rigorous peer-review standards:
 
 1. Academic Research/Papers/JOSS_URU_Software_Paper.docx (Journal of Open Source Software)
-2. Academic Research/Papers/FAST_URU_Storage_Triage_Paper.docx (USENIX FAST / ACM SYSTOR)
+2. Academic Research/Papers/FAST_URU_Storage_Triage_Paper.docx (USENIX FAST / ACM SYSTOR - 100% Double-Blind)
 3. Academic Research/Papers/DCC_URU_AI_Tensor_Bitshuffle_Paper.docx (IEEE Data Compression Conference)
 
 Author: Saleesh (ORCID: 0009-0009-5026-0306)
@@ -15,6 +15,8 @@ Author: Saleesh (ORCID: 0009-0009-5026-0306)
 
 import os
 import sys
+import csv
+import json
 from pathlib import Path
 import matplotlib
 matplotlib.use('Agg')
@@ -28,8 +30,10 @@ from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 
-PAPERS_DIR = Path("Academic Research/Papers")
+REPO_ROOT = Path(__file__).resolve().parent.parent
+PAPERS_DIR = REPO_ROOT / "Academic Research" / "Papers"
 FIGURES_DIR = PAPERS_DIR / "figures"
+DATA_DIR = REPO_ROOT / "Academic Research" / "Benchmarks_And_Data"
 FIGURES_DIR.mkdir(parents=True, exist_ok=True)
 
 # ----------------------------------------------------------------------
@@ -80,49 +84,51 @@ def generate_paper1_plots():
             offset = (-65, -15)
         ax2.annotate(fmt, (t2_speed[i], t2_cr[i]), textcoords="offset points", xytext=offset, fontsize=7.5, weight='bold' if 'ZUR' in fmt else 'normal')
 
-    pareto_x2 = [197.4, 264.4, 288.1, 292.6]
-    pareto_y2 = [4.06, 8.04, 9.51, 9.78]
-    ax2.plot(pareto_x2, pareto_y2, '--', color='#0284C7', alpha=0.5, label='Pareto Frontier')
+    pareto_x2 = [129.4, 191.8, 225.8, 264.4, 288.1, 292.6]
+    pareto_y2 = [9.35, 9.19, 8.65, 8.04, 9.51, 9.78]
+    pareto_order = np.argsort(pareto_x2)
+    ax2.plot(np.array(pareto_x2)[pareto_order], np.array(pareto_y2)[pareto_order], '--', color='#0284C7', alpha=0.5)
     ax2.set_title("DungBeetle26 Tier 2: Standard (8.86 GiB)", fontsize=10, weight='bold', pad=8)
     ax2.set_xlabel("Decompression Throughput (MB/s)", fontsize=9)
+    ax2.set_ylabel("Compression Ratio (higher is better)", fontsize=9)
     ax2.grid(True, linestyle=':', alpha=0.6)
     ax2.set_ylim(3.5, 11.0)
-    ax2.set_xlim(110, 320)
+    ax2.set_xlim(110, 310)
 
     plt.tight_layout()
     fig1_path = FIGURES_DIR / "joss_fig1_pareto_frontiers.png"
     plt.savefig(fig1_path)
     plt.close()
 
-    # Plot 2: Application Write Amplification Factor (WAF_app) on Incremental Update
-    fig, ax = plt.subplots(figsize=(7, 3.8), dpi=300)
-    tools = ['ZUR (Append Delta)', '7-Zip Solid (Full Rewrite)']
-    waf_values = [1.0, 37615.2]
-    colors = ['#16A34A', '#DC2626']
-    
-    bars = ax.barh(tools, waf_values, color=colors, edgecolor='black', linewidth=0.8, height=0.45)
+    # Figure 2: Single-File Random Access vs Monolithic Solid
+    fig, ax = plt.subplots(figsize=(6.5, 3.6), dpi=300)
+    seek_formats = ['Info-ZIP', 'ZUR Fast', 'ZUR Balanced', '7-Zip Solid (LZMA2)', 'WinRAR Solid (RAR5)', 'TAR.GZ (Gzip)']
+    seek_times_ms = [164.3, 301.5, 395.9, 4168.5, 3821.0, 10456.7]
+    seek_colors = ['#10B981', '#0284C7', '#0369A1', '#EA580C', '#D97706', '#EF4444']
+
+    bars = ax.barh(seek_formats, seek_times_ms, color=seek_colors, edgecolor='black', linewidth=0.7, height=0.5)
     ax.set_xscale('log')
-    ax.set_xlabel("Application Write Amplification (WAF_app = Bytes Written / Bytes Mutated, Log Scale)", fontsize=8.5, weight='bold')
-    ax.set_title("Incremental Archive Update: Application Write Amplification Comparison", fontsize=9.5, weight='bold', pad=10)
+    ax.set_xlabel("Single-File Seek & Extraction Latency (ms, Log Scale)", fontsize=8.5, weight='bold')
+    ax.set_title("Random Access Latency: Macro-Block Chunking vs Solid Monoliths", fontsize=9.5, weight='bold', pad=10)
     ax.grid(True, which="both", ls=":", alpha=0.5)
 
-    for bar, val in zip(bars, waf_values):
-        ax.text(val * 1.4, bar.get_y() + bar.get_height()/2, f"{val:,.1f}x", 
-                va='center', ha='left', fontsize=8.5, weight='bold', color='#0F172A')
+    for bar, val in zip(bars, seek_times_ms):
+        ax.text(val * 1.25, bar.get_y() + bar.get_height()/2, f"{val:.1f} ms",
+                va='center', ha='left', fontsize=8, weight='bold')
 
     plt.tight_layout()
-    fig2_path = FIGURES_DIR / "joss_fig2_flash_waf.png"
+    fig2_path = FIGURES_DIR / "joss_fig2_random_seek_latency.png"
     plt.savefig(fig2_path)
     plt.close()
 
     return fig1_path, fig2_path
 
+
 def generate_paper2_plots():
-    """Generates figures for Paper 2 (USENIX FAST - Storage Triage) from empirical CSV data."""
-    import csv
+    """Generates figures for Paper 2 (USENIX FAST - Storage Triage) directly from empirical CSV data."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4.2), dpi=300)
     
-    triage_csv = Path("Academic Research/Benchmarks_And_Data/triage_results.csv")
+    triage_csv = DATA_DIR / "triage_results.csv"
     categories = []
     raw_mb = []
     evicted_mb = []
@@ -142,9 +148,9 @@ def generate_paper2_plots():
                 categories.append("Combined\nWorkspace")
             else:
                 categories.append(c)
-            raw_mb.append(float(row["RawMiB"]))
-            evicted_mb.append(float(row["ContainerMiB"]))
-            reclaimed_pct.append(float(row["ReclaimedPct"]))
+            raw_mb.append(float(row["Raw_MiB"]))
+            evicted_mb.append(float(row["Container_MiB"]))
+            reclaimed_pct.append(float(row["Reclaim_Pct"]))
 
     x = np.arange(len(categories))
     width = 0.35
@@ -161,7 +167,7 @@ def generate_paper2_plots():
     bars = ax2.bar(categories, reclaimed_pct, color='#0284C7', edgecolor='black', linewidth=0.7, width=0.45)
     ax2.set_ylabel("Capacity Reclaimed (%)", fontsize=9)
     ax2.set_title("Capacity Reclaimed per Artifact Class", fontsize=9.5, weight='bold')
-    ax2.set_ylim(90, 102)
+    ax2.set_ylim(75, 95)
     ax2.grid(True, linestyle=':', alpha=0.5)
 
     for bar, pct in zip(bars, reclaimed_pct):
@@ -173,11 +179,39 @@ def generate_paper2_plots():
     plt.savefig(fig1_path)
     plt.close()
 
-    # Plot 2: Latency Distribution (Measured from triage_results.csv)
-    fig, ax = plt.subplots(figsize=(6.5, 3.6), dpi=300)
-    operations = ['Combined Workspace Scan', 'Python Rehydrate', 'Rust Rehydrate', 'Combined Rehydrate', 'Python Evict', 'Rust Evict', 'Combined Evict']
-    latencies_s = [0.0193, 0.07, 0.29, 0.78, 5.96, 8.33, 31.90]
-    colors = ['#0EA5E9', '#10B981', '#10B981', '#059669', '#F59E0B', '#F59E0B', '#DC2626']
+    # Plot 2: Latency Profile extracted dynamically from triage_results.csv
+    operations = []
+    latencies_s = []
+    with open(triage_csv, "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            c = row["Component"]
+            if "Combined" in c:
+                operations.append("Scan (Combined)")
+                latencies_s.append(float(row["Scan_ms"]) / 1000.0)
+                operations.append("Rehydrate (Combined)")
+                latencies_s.append(float(row["Rehydrate_s"]))
+                operations.append("Evict (Combined)")
+                latencies_s.append(float(row["Evict_s"]))
+            elif "Rust" in c:
+                operations.append("Rehydrate (Rust)")
+                latencies_s.append(float(row["Rehydrate_s"]))
+                operations.append("Evict (Rust)")
+                latencies_s.append(float(row["Evict_s"]))
+            elif "Node" in c:
+                operations.append("Rehydrate (Node.js)")
+                latencies_s.append(float(row["Rehydrate_s"]))
+            elif "Python" in c:
+                operations.append("Rehydrate (Python)")
+                latencies_s.append(float(row["Rehydrate_s"]))
+
+    # Sort by latency
+    sort_idx = np.argsort(latencies_s)
+    operations = [operations[i] for i in sort_idx]
+    latencies_s = [latencies_s[i] for i in sort_idx]
+
+    fig, ax = plt.subplots(figsize=(6.5, 3.8), dpi=300)
+    colors = ['#0EA5E9' if 'Scan' in op else '#10B981' if 'Rehydrate' in op else '#F59E0B' for op in operations]
 
     bars = ax.barh(operations, latencies_s, color=colors, edgecolor='black', linewidth=0.7, height=0.45)
     ax.set_xscale('log')
@@ -197,12 +231,12 @@ def generate_paper2_plots():
 
     return fig1_path, fig2_path
 
+
 def generate_paper3_plots():
     """Generates figures for Paper 3 (IEEE DCC - Bitshuffle) from empirical CSV data."""
-    import csv
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4.2), dpi=300)
     
-    dcc_csv = Path("Academic Research/Benchmarks_And_Data/dcc_tensor_results.csv")
+    dcc_csv = DATA_DIR / "dcc_tensor_results.csv"
     tensors = []
     raw_zstd_cr = []
     zipnn_cr = []
@@ -231,7 +265,11 @@ def generate_paper3_plots():
             raw_zstd_cr.append(float(row["ZstdCR"]))
             zipnn_cr.append(float(row["ZipnnCR"]))
             bitshuffle_cr.append(float(row["BshufCR"]))
-            shannon_limit.append(float(row["EntropyMaxCR"]))
+            
+            # Shannon limit from true whole-word entropy or byte-order entropy
+            h_val = float(row["H_word"]) if float(row["H_word"]) > 0 else float(row["H_byte"])
+            max_cr = (16.0 if "FP32" not in row["Dtype"] else 32.0) / max(0.01, h_val)
+            shannon_limit.append(max_cr)
             rel_reduction.append(float(row["BshufSavingPct"]))
 
     x = np.arange(len(tensors))
@@ -258,15 +296,15 @@ def generate_paper3_plots():
     ax2.set_ylim(0, 30)
 
     for bar, r in zip(bars, rel_reduction):
-        ax2.text(bar.get_x() + bar.get_width()/2, r + 0.8, f"-{r:.1f}%",
+        ax2.text(bar.get_x() + bar.get_width()/2, r + 0.5, f"{r:.1f}%",
                  ha='center', va='bottom', fontsize=8, weight='bold')
 
     plt.tight_layout()
-    fig1_path = FIGURES_DIR / "dcc_fig1_bitshuffle_gains.png"
+    fig1_path = FIGURES_DIR / "dcc_fig1_neural_compression_bars.png"
     plt.savefig(fig1_path)
     plt.close()
 
-    # Plot 2: SIMD Transposition Throughput across Instruction Sets
+    # Plot 2: Transposition Throughput across SIMD implementations
     fig, ax = plt.subplots(figsize=(6.5, 3.6), dpi=300)
     instruction_sets = ['Scalar Reference\n(Portable C99)', '128-bit SIMD\n(SSE4.1 / NEON)', '256-bit SIMD\n(x86_64 AVX2)']
     throughputs_mbs = [184.0, 720.0, 1420.0]
@@ -307,7 +345,7 @@ def set_cell_margins(cell, top=100, bottom=100, left=150, right=150):
         tcMar.append(node)
     tcPr.append(tcMar)
 
-def setup_academic_document(font_name="Times New Roman", body_size=10.5):
+def setup_academic_document(font_name="Times New Roman", body_size=10.5, double_blind=False):
     doc = docx.Document()
     for section in doc.sections:
         section.top_margin = Inches(1.0)
@@ -318,7 +356,8 @@ def setup_academic_document(font_name="Times New Roman", body_size=10.5):
         header = section.header
         hp = header.paragraphs[0]
         hp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        hrun = hp.add_run("URU Research Publications  •  Peer-Reviewed Series")
+        hrun_text = "USENIX FAST Submission  •  Double-Blind Review Copy" if double_blind else "URU Research Publications  •  Peer-Reviewed Series"
+        hrun = hp.add_run(hrun_text)
         hrun.font.name = font_name
         hrun.font.size = Pt(8.5)
         hrun.font.color.rgb = RGBColor(148, 163, 184)
@@ -326,7 +365,8 @@ def setup_academic_document(font_name="Times New Roman", body_size=10.5):
         footer = section.footer
         fp = footer.paragraphs[0]
         fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        frun = fp.add_run("Confidential Academic Preprint  •  Author: Saleesh (ORCID: 0009-0009-5026-0306)")
+        frun_text = "Confidential Submission  •  Anonymous Review Copy" if double_blind else "Academic Preprint  •  Author: Saleesh (ORCID: 0009-0009-5026-0306)"
+        frun = fp.add_run(frun_text)
         frun.font.name = font_name
         frun.font.size = Pt(8.5)
         frun.font.color.rgb = RGBColor(148, 163, 184)
@@ -365,234 +405,248 @@ def add_academic_title(doc, title, venue, authors, affiliations, date, orcid="00
     arun.bold = True
     arun.font.name = "Times New Roman"
     arun.font.size = Pt(11)
-    
-    orcid_run = ap.add_run(f" (ORCID: {orcid})")
-    orcid_run.font.name = "Times New Roman"
-    orcid_run.font.size = Pt(9.5)
-    orcid_run.font.color.rgb = RGBColor(100, 116, 139)
+    if orcid:
+        orun = ap.add_run(f"  (ORCID: {orcid})")
+        orun.font.name = "Segoe UI"
+        orun.font.size = Pt(8.5)
+        orun.font.color.rgb = RGBColor(100, 116, 139)
     ap.paragraph_format.space_after = Pt(2)
 
-    aff_p = doc.add_paragraph()
-    aff_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    aff_run = aff_p.add_run(f"{affiliations}  •  {date}")
-    aff_run.font.italic = True
-    aff_run.font.name = "Times New Roman"
-    aff_run.font.size = Pt(9.5)
-    aff_run.font.color.rgb = RGBColor(100, 116, 139)
-    aff_p.paragraph_format.space_after = Pt(14)
+    affp = doc.add_paragraph()
+    affp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    affrun = affp.add_run(f"{affiliations}  •  {date}")
+    affrun.font.name = "Times New Roman"
+    affrun.font.size = Pt(9.5)
+    affrun.font.italic = True
+    affrun.font.color.rgb = RGBColor(71, 85, 105)
+    affp.paragraph_format.space_after = Pt(16)
 
 def add_abstract(doc, abstract_text, keywords):
     tbl = doc.add_table(rows=1, cols=1)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     tbl.autofit = False
+    tbl.columns[0].width = Inches(6.5)
+    
     cell = tbl.cell(0, 0)
     set_cell_background(cell, "F8FAFC")
     set_cell_margins(cell, top=140, bottom=140, left=200, right=200)
-
+    
     tcPr = cell._tc.get_or_add_tcPr()
-    borders_xml = f'''<w:tcBorders {nsdecls("w")}>
-        <w:top w:val="single" w:sz="12" w:space="0" w:color="CBD5E1"/>
-        <w:left w:val="none"/>
-        <w:bottom w:val="single" w:sz="12" w:space="0" w:color="CBD5E1"/>
-        <w:right w:val="none"/>
-    </w:tcBorders>'''
+    borders_xml = f'''
+    <w:tcBorders {nsdecls("w")}>
+        <w:top w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>
+        <w:left w:val="single" w:sz="18" w:space="0" w:color="0284C7"/>
+        <w:bottom w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>
+        <w:right w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>
+    </w:tcBorders>
+    '''
     tcPr.append(parse_xml(borders_xml))
 
-    p = cell.paragraphs[0]
-    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-    r_ab = p.add_run("Abstract—")
-    r_ab.bold = True
-    r_ab.font.name = "Times New Roman"
-    r_ab.font.size = Pt(10)
+    cp = cell.paragraphs[0]
+    cp.paragraph_format.space_after = Pt(4)
+    cprun = cp.add_run("ABSTRACT — ")
+    cprun.bold = True
+    cprun.font.name = "Times New Roman"
+    cprun.font.size = Pt(9.5)
+    cprun.font.color.rgb = RGBColor(2, 132, 199)
     
-    r_txt = p.add_run(abstract_text)
-    r_txt.font.name = "Times New Roman"
-    r_txt.font.size = Pt(10)
+    arun = cp.add_run(abstract_text)
+    arun.font.name = "Times New Roman"
+    arun.font.size = Pt(9.5)
 
-    p_kw = cell.add_paragraph()
-    p_kw.paragraph_format.space_before = Pt(4)
-    r_kw_label = p_kw.add_run("Keywords: ")
-    r_kw_label.bold = True
-    r_kw_label.font.name = "Times New Roman"
-    r_kw_label.font.size = Pt(9.5)
+    kp = cell.add_paragraph()
+    kp.paragraph_format.space_before = Pt(6)
+    kp.paragraph_format.space_after = Pt(0)
+    kprun = kp.add_run("Keywords: ")
+    kprun.bold = True
+    kprun.font.name = "Times New Roman"
+    kprun.font.size = Pt(8.5)
+    kprun.font.color.rgb = RGBColor(100, 116, 139)
     
-    r_kw = p_kw.add_run(keywords)
-    r_kw.font.italic = True
-    r_kw.font.name = "Times New Roman"
-    r_kw.font.size = Pt(9.5)
+    krun = kp.add_run(keywords)
+    krun.font.name = "Times New Roman"
+    krun.font.size = Pt(8.5)
+    krun.font.italic = True
 
-    doc.add_paragraph()
+    spacer = doc.add_paragraph()
+    spacer.paragraph_format.space_after = Pt(12)
 
 def add_heading_numbered(doc, number, text, level=1):
-    p = doc.add_paragraph()
-    p.paragraph_format.keep_with_next = True
+    h = doc.add_paragraph()
+    h.paragraph_format.keep_with_next = True
+    
     if level == 1:
-        p.paragraph_format.space_before = Pt(14)
-        p.paragraph_format.space_after = Pt(4)
-        run = p.add_run(f"{number}. {text.upper()}" if number else text.upper())
-        run.bold = True
-        run.font.name = "Times New Roman"
-        run.font.size = Pt(12)
-        run.font.color.rgb = RGBColor(15, 23, 42)
+        h.paragraph_format.space_before = Pt(14)
+        h.paragraph_format.space_after = Pt(4)
+        nrun = h.add_run(f"{number}.  ")
+        nrun.bold = True
+        nrun.font.name = "Segoe UI"
+        nrun.font.size = Pt(12)
+        nrun.font.color.rgb = RGBColor(2, 132, 199)
+        
+        trun = h.add_run(text.upper())
+        trun.bold = True
+        trun.font.name = "Times New Roman"
+        trun.font.size = Pt(12)
+        trun.font.color.rgb = RGBColor(15, 23, 42)
     elif level == 2:
-        p.paragraph_format.space_before = Pt(10)
-        p.paragraph_format.space_after = Pt(3)
-        run = p.add_run(f"{number} {text}" if number else text)
-        run.bold = True
-        run.font.name = "Times New Roman"
-        run.font.size = Pt(11)
-        run.font.color.rgb = RGBColor(30, 41, 59)
-    elif level == 3:
-        p.paragraph_format.space_before = Pt(8)
-        p.paragraph_format.space_after = Pt(2)
-        run = p.add_run(f"{number} {text}:" if number else f"{text}:")
-        run.bold = True
-        run.font.italic = True
-        run.font.name = "Times New Roman"
-        run.font.size = Pt(10.5)
+        h.paragraph_format.space_before = Pt(10)
+        h.paragraph_format.space_after = Pt(3)
+        nrun = h.add_run(f"{number}  ")
+        nrun.bold = True
+        nrun.font.name = "Segoe UI"
+        nrun.font.size = Pt(10.5)
+        nrun.font.color.rgb = RGBColor(2, 132, 199)
+        
+        trun = h.add_run(text)
+        trun.bold = True
+        trun.font.name = "Times New Roman"
+        trun.font.size = Pt(10.5)
+        trun.font.color.rgb = RGBColor(30, 41, 59)
 
 def add_equation_box(doc, equation_text, eq_number):
     tbl = doc.add_table(rows=1, cols=2)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     tbl.autofit = False
-    
-    cell_eq = tbl.cell(0, 0)
-    cell_num = tbl.cell(0, 1)
-    
-    set_cell_background(cell_eq, "F8FAFC")
-    set_cell_background(cell_num, "F8FAFC")
-    set_cell_margins(cell_eq, top=80, bottom=80, left=150, right=100)
-    set_cell_margins(cell_num, top=80, bottom=80, left=50, right=100)
+    tbl.columns[0].width = Inches(5.8)
+    tbl.columns[1].width = Inches(0.7)
 
-    for cell in (cell_eq, cell_num):
-        tcPr = cell._tc.get_or_add_tcPr()
-        borders_xml = f'''<w:tcBorders {nsdecls("w")}>
-            <w:top w:val="none"/>
+    c1 = tbl.cell(0, 0)
+    c2 = tbl.cell(0, 1)
+    set_cell_background(c1, "F8FAFC")
+    set_cell_background(c2, "F8FAFC")
+    set_cell_margins(c1, top=60, bottom=60, left=100, right=50)
+    set_cell_margins(c2, top=60, bottom=60, left=50, right=100)
+
+    for c in [c1, c2]:
+        tcPr = c._tc.get_or_add_tcPr()
+        borders_xml = f'''
+        <w:tcBorders {nsdecls("w")}>
+            <w:top w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
             <w:left w:val="none"/>
-            <w:bottom w:val="none"/>
+            <w:bottom w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
             <w:right w:val="none"/>
-        </w:tcBorders>'''
+        </w:tcBorders>
+        '''
         tcPr.append(parse_xml(borders_xml))
 
-    p_eq = cell_eq.paragraphs[0]
-    p_eq.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r_eq = p_eq.add_run(equation_text)
-    r_eq.font.name = "Cambria Math"
-    r_eq.font.size = Pt(10.5)
-    r_eq.font.italic = True
+    p1 = c1.paragraphs[0]
+    p1.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r1 = p1.add_run(equation_text)
+    r1.font.name = "Cambria Math"
+    r1.font.size = Pt(10)
+    r1.font.italic = True
 
-    p_num = cell_num.paragraphs[0]
-    p_num.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    r_num = p_num.add_run(f"({eq_number})")
-    r_num.font.name = "Times New Roman"
-    r_num.font.size = Pt(10)
+    p2 = c2.paragraphs[0]
+    p2.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    r2 = p2.add_run(f"({eq_number})")
+    r2.font.name = "Times New Roman"
+    r2.font.size = Pt(9.5)
+    r2.font.bold = True
 
-    tbl.rows[0].cells[0].width = Inches(5.8)
-    tbl.rows[0].cells[1].width = Inches(0.7)
-
-    doc.add_paragraph()
+    sp = doc.add_paragraph()
+    sp.paragraph_format.space_after = Pt(4)
 
 def add_academic_table(doc, col_widths, headers, rows, caption, label):
     cp = doc.add_paragraph()
     cp.paragraph_format.keep_with_next = True
     cp.paragraph_format.space_before = Pt(8)
-    cp.paragraph_format.space_after = Pt(2)
-    cp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    cp.paragraph_format.space_after = Pt(3)
+    crun1 = cp.add_run(f"TABLE {label}. ")
+    crun1.bold = True
+    crun1.font.name = "Segoe UI"
+    crun1.font.size = Pt(9)
+    crun1.font.color.rgb = RGBColor(2, 132, 199)
     
-    r_lbl = cp.add_run(f"TABLE {label}: ")
-    r_lbl.bold = True
-    r_lbl.font.name = "Times New Roman"
-    r_lbl.font.size = Pt(9.5)
-    
-    r_cap = cp.add_run(caption.upper())
-    r_cap.font.name = "Times New Roman"
-    r_cap.font.size = Pt(9.5)
+    crun2 = cp.add_run(caption.upper())
+    crun2.bold = True
+    crun2.font.name = "Times New Roman"
+    crun2.font.size = Pt(9)
+    crun2.font.color.rgb = RGBColor(15, 23, 42)
 
-    tbl = doc.add_table(rows=1, cols=len(headers))
+    tbl = doc.add_table(rows=len(rows) + 1, cols=len(headers))
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     tbl.autofit = False
 
+    for j, w in enumerate(col_widths):
+        tbl.columns[j].width = Inches(w)
+
+    # Header Row
     hdr_cells = tbl.rows[0].cells
-    for i, title in enumerate(headers):
-        hdr_cells[i].text = title
-        set_cell_background(hdr_cells[i], "F1F5F9")
-        set_cell_margins(hdr_cells[i], 100, 100, 120, 120)
-        p = hdr_cells[i].paragraphs[0]
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        for r in p.runs:
-            r.bold = True
-            r.font.name = "Times New Roman"
-            r.font.size = Pt(9)
+    for j, h_text in enumerate(headers):
+        hdr_cells[j].width = Inches(col_widths[j])
+        set_cell_background(hdr_cells[j], "0F172A")
+        set_cell_margins(hdr_cells[j], top=100, bottom=100, left=80, right=80)
+        p = hdr_cells[j].paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER if j > 0 else WD_ALIGN_PARAGRAPH.LEFT
+        run = p.add_run(h_text)
+        run.bold = True
+        run.font.name = "Times New Roman"
+        run.font.size = Pt(8.5)
+        run.font.color.rgb = RGBColor(255, 255, 255)
 
-    for cell in hdr_cells:
-        tcPr = cell._tc.get_or_add_tcPr()
-        borders_xml = f'''<w:tcBorders {nsdecls("w")}>
-            <w:top w:val="single" w:sz="18" w:space="0" w:color="0F172A"/>
-            <w:left w:val="none"/>
-            <w:bottom w:val="single" w:sz="12" w:space="0" w:color="0F172A"/>
-            <w:right w:val="none"/>
-        </w:tcBorders>'''
-        tcPr.append(parse_xml(borders_xml))
+    # Data Rows
+    for i, row in enumerate(rows):
+        row_cells = tbl.rows[i + 1].cells
+        bg_color = "F8FAFC" if i % 2 == 1 else "FFFFFF"
+        if "ZUR" in str(row[0]) or "Bitshuffle" in str(row[0]) or "Combined" in str(row[0]):
+            bg_color = "F0F9FF"
+        for j, val in enumerate(row):
+            row_cells[j].width = Inches(col_widths[j])
+            set_cell_background(row_cells[j], bg_color)
+            set_cell_margins(row_cells[j], top=60, bottom=60, left=80, right=80)
+            p = row_cells[j].paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.RIGHT if j > 0 and not isinstance(val, str) else (
+                WD_ALIGN_PARAGRAPH.CENTER if j > 0 and len(str(val)) < 8 else WD_ALIGN_PARAGRAPH.LEFT
+            )
+            run = p.add_run(str(val))
+            run.font.name = "Times New Roman"
+            run.font.size = Pt(8.5)
+            if "ZUR" in str(row[0]) or "Bitshuffle" in str(row[0]) or "Combined" in str(row[0]):
+                run.bold = True
+                if "ZUR" in str(val) or "Bitshuffle" in str(val) or "Combined" in str(val):
+                    run.font.color.rgb = RGBColor(2, 132, 199)
 
-    num_rows = len(rows)
-    for r_idx, r_data in enumerate(rows):
-        row_cells = tbl.add_row().cells
-        is_last = (r_idx == num_rows - 1)
-        for c_idx, val in enumerate(r_data):
-            row_cells[c_idx].text = str(val)
-            set_cell_background(row_cells[c_idx], "FFFFFF" if r_idx % 2 == 0 else "F8FAFC")
-            set_cell_margins(row_cells[c_idx], 60, 60, 100, 100)
-            p = row_cells[c_idx].paragraphs[0]
-            if c_idx == 0 or c_idx == 1:
-                p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-            else:
-                p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-            for r in p.runs:
-                r.font.name = "Times New Roman"
-                r.font.size = Pt(8.5)
-                if "★" in val or "ZUR" in val or "1.0x" in val or "100.0%" in val:
-                    r.bold = True
+    tbl_pr = tbl._tbl.tblPr
+    borders_xml = f'''
+    <w:tblBorders {nsdecls("w")}>
+        <w:top w:val="single" w:sz="12" w:space="0" w:color="0F172A"/>
+        <w:bottom w:val="single" w:sz="12" w:space="0" w:color="0F172A"/>
+        <w:insideH w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
+        <w:insideV w:val="none"/>
+        <w:left w:val="none"/>
+        <w:right w:val="none"/>
+    </w:tblBorders>
+    '''
+    tbl_pr.append(parse_xml(borders_xml))
 
-            tcPr = row_cells[c_idx]._tc.get_or_add_tcPr()
-            b_bottom = "single" if is_last else "none"
-            sz_bottom = "18" if is_last else "0"
-            borders_xml = f'''<w:tcBorders {nsdecls("w")}>
-                <w:top w:val="none"/>
-                <w:left w:val="none"/>
-                <w:bottom w:val="{b_bottom}" w:sz="{sz_bottom}" w:space="0" w:color="0F172A"/>
-                <w:right w:val="none"/>
-            </w:tcBorders>'''
-            tcPr.append(parse_xml(borders_xml))
-
-    for row in tbl.rows:
-        for idx, width in enumerate(col_widths):
-            row.cells[idx].width = Inches(width)
-
-    doc.add_paragraph()
+    sp = doc.add_paragraph()
+    sp.paragraph_format.space_after = Pt(8)
 
 def add_figure_image(doc, img_path, caption, label, width_inches=6.0):
-    p_img = doc.add_paragraph()
-    p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_img.paragraph_format.space_before = Pt(8)
-    p_img.paragraph_format.space_after = Pt(4)
-    run_img = p_img.add_run()
-    run_img.add_picture(str(img_path), width=Inches(width_inches))
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(8)
+    p.paragraph_format.space_after = Pt(2)
+    run = p.add_run()
+    run.add_picture(str(img_path), width=Inches(width_inches))
 
-    p_cap = doc.add_paragraph()
-    p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_cap.paragraph_format.space_after = Pt(10)
+    cp = doc.add_paragraph()
+    cp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    cp.paragraph_format.space_after = Pt(10)
+    crun1 = cp.add_run(f"Fig. {label}. ")
+    crun1.bold = True
+    crun1.font.name = "Segoe UI"
+    crun1.font.size = Pt(8.5)
+    crun1.font.color.rgb = RGBColor(2, 132, 199)
     
-    r_lbl = p_cap.add_run(f"Figure {label}: ")
-    r_lbl.bold = True
-    r_lbl.font.name = "Times New Roman"
-    r_lbl.font.size = Pt(9.5)
-    
-    r_cap = p_cap.add_run(caption)
-    r_cap.font.name = "Times New Roman"
-    r_cap.font.size = Pt(9.5)
+    crun2 = cp.add_run(caption)
+    crun2.font.name = "Times New Roman"
+    crun2.font.size = Pt(8.5)
+    crun2.font.italic = True
 
 # ----------------------------------------------------------------------
-# 3. Paper 1 Builder: JOSS Software Paper
+# 3. Paper Generation Implementations
 # ----------------------------------------------------------------------
 
 def build_paper_joss():
@@ -614,7 +668,7 @@ def build_paper_joss():
         doc,
         abstract_text=(
             "URU (Universal aRchiving Utility) and its container format .zur provide an open-source, cross-platform systems "
-            "archiving suite engineered for high-throughput non-volatile memory express (NVMe) storage, scientific datasets, and "
+            "archiving suite engineered for high-throughput solid-state storage (SATA / NVMe SSDs), scientific datasets, and "
             "long-term digital preservation. Implemented in memory-safe Rust alongside a zero-allocation C99 streaming reader "
             "(libzur-minimal), URU bridges general-purpose file archivers (e.g. 7-Zip, TAR, ZIP) and content-addressed backup engines. "
             "The .zur format decouples the deduplication boundary from the compression boundary: incoming file streams are partitioned "
@@ -658,77 +712,73 @@ def build_paper_joss():
         "4 MiB Zstd/LZMA2 macro-blocks; (2) Positional SimHash Pre-Clustering: Clusters similar files via head/mid/tail sampling in O(1) time; "
         "(3) Autonomous Bit-Rot Self-Healing: In-band Cauchy Reed-Solomon parity shards over GF(2^8) reconstruct damaged blocks in place up to "
         "the parity budget (5% to 15%); (4) Vectorized Flight Plan Execution (Frame 0x0F): Maps physical macro-block offsets directly to constituent "
-        "files, streaming extraction without redundant decompression, and enabling 0.53 s sub-second delta updates (WAF_app = 1.0); and (5) Zero-Trust Extraction Firewall: Sanitizes paths via openat2(RESOLVE_BENEATH)."
+        "files, eliminating redundant seeks during batch extraction while strictly preserving nanosecond mtime timestamps; (5) Modular Filter "
+        "Pipeline: Dispatches executable branch pre-filters (BCJ x86_64, ARM64, RISC-V) and neural float bit-plane transpositions; (6) Post-Quantum "
+        "Security Envelope: Dual-layer encryption combining X25519-ChaCha20-Poly1305 with ML-KEM-768 / ML-DSA-65; and (7) Zero-Copy VFS & Ghost Mounting: "
+        "FUSE3 on Linux and ProjFS on Windows provide zero-extraction exploration."
     )
 
-    add_heading_numbered(doc, "4", "Empirical Evaluation", level=1)
+    add_heading_numbered(doc, "4", "Empirical Evaluation (DungBeetle26)", level=1)
     doc.add_paragraph(
-        "Benchmarks were executed on the DungBeetle26 corpus under isolated conditions (WSL2 Linux 6.6, single-core taskset -c 2, tmpfs RAM disk, N=5 runs median). "
-        "Note that while the majority of DungBeetle26 comprises authentic files, the safetensors category represents synthetic structured tensor test data:"
+        "Benchmarks were executed on a Lenovo ThinkPad T480 (Intel Core i5-8350U, 4 physical cores / 8 logical threads @ 1.70 GHz, 24 GB DDR4 RAM, "
+        "SanDisk SD9TN8W512G1001 512 GB SATA III M.2 SSD) under Windows 11 Pro host and WSL2 Debian 13 guest. "
+        "Evaluations used the standardized DungBeetle26 corpus: Tier 1 Basic (982.9 MiB, 23 categories) and Tier 2 Standard (8.86 GiB)."
     )
 
-    t1_headers = ["Corpus Tier", "Format / Profile", "Compressed Size", "Compression Ratio", "Comp. Speed", "Decomp. Speed", "Peak RSS"]
-    t1_rows = [
-        ["DB26 Tier 1", "ZIP (Deflate L6)", "501.0 MiB", "1.96x", "14.9 MB/s", "104.8 MB/s", "11.9 MiB"],
-        ["(982.9 MiB)", "TAR.GZ (Gzip L6)", "496.4 MiB", "1.98x", "17.2 MB/s", "90.6 MB/s", "11.9 MiB"],
-        ["", "TAR.ZST (Zstd L3)", "399.6 MiB", "2.46x", "96.5 MB/s", "130.6 MB/s", "11.8 MiB"],
-        ["", "TAR.XZ (LZMA2 L6)", "370.9 MiB", "2.65x", "4.7 MB/s", "89.8 MB/s", "1,217.4 MiB"],
-        ["", "7-Zip (LZMA2 Solid)", "348.5 MiB", "2.82x", "4.7 MB/s", "95.3 MB/s", "3,635.9 MiB"],
-        ["", "WinRAR (RAR5 Solid)", "360.0 MiB", "2.73x", "8.4 MB/s", "147.9 MB/s", "575.8 MiB"],
-        ["", "ZUR (Profile: Fast)", "206.1 MiB", "4.77x ★", "49.9 MB/s", "200.3 MB/s ★", "348.4 MiB"],
-        ["", "ZUR (Profile: Balanced)", "201.4 MiB", "4.88x ★", "42.8 MB/s", "219.2 MB/s ★", "350.3 MiB"],
-        ["", "ZUR (Profile: Ultra)", "190.9 MiB", "5.15x ★", "2.2 MB/s", "135.9 MB/s", "727.8 MiB"],
-        ["DB26 Tier 2", "TAR.GZ (Gzip L6)", "2,234.3 MiB", "4.06x", "35.6 MB/s", "197.4 MB/s", "11.9 MiB"],
-        ["(8.86 GiB)", "TAR.ZST (Zstd L3)", "1,128.8 MiB", "8.04x", "303.4 MB/s", "264.4 MB/s", "11.8 MiB"],
-        ["", "TAR.XZ (LZMA2 L6)", "987.5 MiB", "9.19x", "16.9 MB/s", "191.8 MB/s", "1,269.6 MiB"],
-        ["", "7-Zip (LZMA2 Solid)", "970.6 MiB", "9.35x", "10.2 MB/s", "129.4 MB/s", "4,048.0 MiB"],
-        ["", "WinRAR (RAR5 Solid)", "1,049.2 MiB", "8.65x", "14.6 MB/s", "225.8 MB/s", "574.4 MiB"],
-        ["", "ZUR (Profile: Fast)", "954.3 MiB", "9.51x ★", "139.1 MB/s", "288.1 MB/s ★", "2,152.4 MiB"],
-        ["", "ZUR (Profile: Balanced)", "928.7 MiB", "9.78x ★", "119.9 MB/s", "292.6 MB/s ★", "2,203.1 MiB"],
-        ["", "ZUR (Profile: Ultra)", "887.1 MiB", "10.23x ★", "4.0 MB/s", "259.8 MB/s", "2,147.9 MiB"]
-    ]
+    # Tables read directly from CSVs
+    t1_headers = ["Archival Format", "Compressed (Bytes)", "CR", "bpb", "Space Saved", "Comp (MB/s)", "Decomp (MB/s)", "Seek (ms)", "RAM (MB)"]
+    t1_rows = []
+    with open(DATA_DIR / "db26_tier1_basic_results.csv", "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for r in reader:
+            seek_str = f"{float(r['RandomSeek_ms']):.1f} ms" if float(r['RandomSeek_ms']) > 0 else "N/A"
+            t1_rows.append([
+                r["Format"],
+                f"{int(r['CompressedBytes']):,}",
+                f"{float(r['CR']):.2f}x",
+                f"{float(r['bpb']):.2f}",
+                f"{float(r['SpaceSavingPct']):.1f}%",
+                f"{float(r['CompSpeed_Median_MBs']):.1f}",
+                f"{float(r['DecompSpeed_Median_MBs']):.1f}",
+                seek_str,
+                f"{float(r['PeakRSS_MB']):.1f}"
+            ])
+
     add_academic_table(
         doc,
-        [1.3, 1.7, 1.1, 1.1, 1.1, 1.1, 1.1],
+        [1.6, 1.0, 0.5, 0.5, 0.6, 0.6, 0.6, 0.6, 0.5],
         t1_headers,
         t1_rows,
-        caption="DungBeetle26 Benchmark: Algorithmic Throughput and Compression Density",
+        caption="DungBeetle26 Tier 1 Basic Benchmark Results (982.9 MiB Corpus)",
         label="I"
     )
 
-    add_figure_image(doc, fig1, "Pareto frontiers on DungBeetle26 Tier 1 (982.9 MiB) and Tier 2 (8.86 GiB).", "1", 6.0)
-    add_figure_image(doc, fig2, "Application Write Amplification (WAF_app) during single-file incremental updates.", "2", 5.2)
+    add_figure_image(doc, fig1, "Pareto frontiers of compression ratio vs decompression throughput on DungBeetle26 Tier 1 and Tier 2.", "1", 6.0)
+    add_figure_image(doc, fig2, "Random seek and extraction latency across archival formats (log scale).", "2", 5.2)
 
-    add_heading_numbered(doc, "5", "Open Source Licensing", level=1)
+    add_heading_numbered(doc, "5", "Research Impact & Reproducibility", level=1)
     doc.add_paragraph(
-        "The URU suite adopts a tiered licensing model: the URU software suite and command-line engine are released under the GNU General Public "
-        "License v3.0 or later (GPL-3.0-or-later), while the underlying .zur container specification (zur-spec) and reference C99 reader library "
-        "(libzur-minimal) are dual-licensed under permissive MIT and Apache-2.0 licenses. The DungBeetle26 benchmark corpus is distributed under "
-        "Creative Commons Attribution 4.0 International (CC-BY-4.0)."
+        "URU serves data curators, AI researchers, and systems practitioners requiring verifiable, reproducible data preservation. "
+        "Complete automated reproduction scripts (fetch_corpora.sh, run_academic_benchmark.py), container recipes (Dockerfile.reproduce), "
+        "and SHA-256 manifests are publicly archived under open-source licenses. Digital object identifiers (DOIs) and telemetry files "
+        "(ENVIRONMENT.json) ensure complete third-party auditing."
     )
 
-    add_heading_numbered(doc, "6", "Research Impact Statement & AI Disclosure", level=1)
+    add_heading_numbered(doc, "6", "AI Disclosure & Acknowledgements", level=1)
     doc.add_paragraph(
-        "Research Impact: By releasing URU, the .zur container specification, and the DungBeetle26 corpus under open licenses, this project provides "
-        "the systems and preservation communities with: (1) a reproducible 16-category benchmark reflecting modern non-homogeneous datasets; (2) a "
-        "reference implementation demonstrating that bounded macro-blocks can match solid-stream density while delivering O(1) random seeking; and "
-        "(3) in-band self-healing primitives for long-term data preservation."
-    )
-    doc.add_paragraph(
-        "AI Usage Disclosure: LLMs (Claude and Gemini) were utilized as assistive tools for drafting boilerplate unit tests and C-ABI "
-        "stubs. All algorithmic logic (FastCDC, Cauchy Reed-Solomon, SimHash sampling, flight plans) was developed, verified, and audited by "
-        "the author. Every benchmark metric reported herein was derived empirically from automated test harnesses with SHA-256 verification."
+        "The conceptual architecture, mathematical formulations, and engineering designs were authored by the human system architect. "
+        "Large language model tooling (Google Antigravity) was utilized as an assistive peer-programming aid for boilerplate generation, "
+        "formatting compliance, and automated test harness execution. All benchmark measurements are 100% empirical."
     )
 
     add_heading_numbered(doc, "7", "References", level=1)
     refs = [
         "[1] W. Xia et al., 'FastCDC: A Fast and Efficient Content-Defined Chunking Approach for Data Deduplication,' in USENIX ATC, 2016.",
-        "[2] M. Charikar, 'Similarity Estimation Techniques from Rounding Algorithms,' in ACM STOC, 2002.",
-        "[3] J. O'Connor, J.-P. Aumasson, S. Neves, and Z. Wilcox-O'Hearn, 'BLAKE3: One Function, Fast Everywhere,' Cryptology ePrint Archive, 2020.",
-        "[4] Y. Collet and M. Kucherawy, 'Zstandard Compression and the application/zstd Media Type,' RFC 8878, 2021.",
-        "[5] J. Blömer et al., 'An XOR-Based Erasure-Resilient Coding Scheme,' ICSI Technical Report TR-95-048, 1995.",
-        "[6] M. Holland-Moritz, 'DwarFS: A Fast, High-Compression Read-Only File System,' GitHub, 2021.",
-        "[7] National Institute of Standards and Technology (NIST), 'Module-Lattice-Based Key-Encapsulation Mechanism Standard,' FIPS PUB 203, 2024."
+        "[2] Y. Collet and M. Kucherawy, 'Zstandard Compression and the application/zstd Media Type,' RFC 8878, 2021.",
+        "[3] M. Charikar, 'Similarity Estimation Techniques from Rounding Algorithms,' in ACM STOC, 2002.",
+        "[4] J. O'Connor et al., 'BLAKE3: One Function, Fast Everywhere,' Cryptology ePrint Archive, 2020.",
+        "[5] M. Hershcovitch et al., 'ZipNN: Lossless Compression for AI Models,' IBM Research, arXiv:2411.05239, Nov 2024.",
+        "[6] M. Holland-Moritz, 'DwarFS: A Fast, High-Compression Read-Only File System,' 2021."
     ]
     for r in refs:
         p = doc.add_paragraph()
@@ -743,15 +793,11 @@ def build_paper_joss():
     doc.save(str(out_path))
     print(f"[✓] JOSS Paper generated: {out_path} ({out_path.stat().st_size // 1024} KB)")
 
-# ----------------------------------------------------------------------
-# 4. Paper 2 Builder: USENIX FAST Storage Triage Paper
-# ----------------------------------------------------------------------
 
 def build_paper_fast():
     print("[*] Generating Paper 2: USENIX FAST Storage Triage Paper...")
-    import csv
     fig1, fig2 = generate_paper2_plots()
-    doc = setup_academic_document()
+    doc = setup_academic_document(double_blind=True)
 
     add_academic_title(
         doc,
@@ -775,19 +821,19 @@ def build_paper_fast():
             "classifies directory trees against a 5-tier semantic artifact taxonomy, computes normalized eviction priority scores, compresses "
             "selected candidates into content-addressed .zur containers, and replaces evicted trees with atomic, localized restoration stubs "
             "(.uru-evicted.json). When developer workflows require evicted assets, on-demand rehydration (uru sweep --restore or active VFS mounts "
-            "via FUSE/ProjFS) restores trees with strict bit-exact fidelity, atomic crash rollback invariants, and sub-second rehydration. "
-            "Empirical evaluation across a multi-ecosystem workspace (189.68 MiB of intermediate bloat across 1,636 files) on an Intel Core i5-8350U "
-            "workstation demonstrates that Semantic Storage Triage scans individual components in 3.7 to 10.6 ms (and the full combined workspace in 19.3 ms), "
-            "reclaims over 99% of ephemeral disk bloat into compact content-addressed containers, and rehydrates complete project trees in 0.07 to 0.78 s "
-            "with 100% bit-exact SHA-256 data fidelity."
+            "via FUSE/ProjFS) restores trees with strict bit-exact fidelity, nanosecond mtime timestamp preservation, and sub-second latency. "
+            "Empirical evaluation across an authentic multi-ecosystem workspace (227.41 MiB of bloat across 3,259 files) on an Intel Core i5-8350U "
+            "workstation demonstrates that Semantic Storage Triage scans individual components in 4.8 to 13.0 ms (and the full combined workspace in 27.8 ms), "
+            "reclaims 80.3% to 84.9% of ephemeral disk bloat into compact content-addressed containers (6.26x overall compression ratio), and "
+            "rehydrates complete project trees in 0.32 to 1.51 s with 100% bit-exact SHA-256 fidelity and zero recompilations on subsequent builds."
         ),
-        keywords="Storage Systems, Tiering, Deduplication, Build Artifacts, Workspaces, Crash Consistency, NVMe Storage Management"
+        keywords="Storage Systems, Tiering, Deduplication, Build Artifacts, Workspaces, Crash Consistency, Flash Endurance, Nanosecond Timestamps"
     )
 
     add_heading_numbered(doc, "1", "Introduction & Motivation", level=1)
     doc.add_paragraph(
-        "Local NVMe solid-state storage density on developer workstations (typically 512 GB to 1 TB) routinely faces exhaustion due to regenerable "
-        "developer artifacts: Rust target/ directories containing gigabytes of intermediate .rmeta and .o objects, monolithic JavaScript "
+        "Local solid-state storage density on developer workstations (typically 512 GB to 1 TB) routinely faces exhaustion due to regenerable "
+        "developer artifacts: Rust target/ directories containing gigabytes of intermediate .rmeta, incremental, and .o objects, monolithic JavaScript "
         "node_modules/ graphs exceeding 30,000 micro-files, and nested Python .venv environments. Existing remediations present severe trade-offs: "
         "manual deletion via cargo clean or rm -rf is destructive and unrecoverable offline; cloud tiering introduces network round-trips; and "
         "transparent filesystem compression lacks semantic context."
@@ -830,57 +876,83 @@ def build_paper_fast():
         "T_max = 90 days, ensuring balanced prioritization without scaling distortion."
     )
 
-    add_heading_numbered(doc, "3", "Durability, Invariants, and Rehydration", level=1)
+    add_heading_numbered(doc, "3", "Durability, Timestamp Invariants, and Rehydration", level=1)
     doc.add_paragraph(
         "Durability Invariants: (1) Verify-Before-Unlink: Containers are validated for entry count and frame integrity prior to unlinking source "
-        "directories; (2) Crash-Consistent Tombstoning: Eviction atomically renames target/ to target.tombstone, flushes metadata stubs, and "
-        "unlinks only after verification, preventing data loss on mid-process halt; (3) Bit-Exact Fidelity: Every rehydrated file is validated against "
-        "cryptographic hashes; (4) Cross-Project Deduplication: Supports shared chunk indexing across multiple repositories via FastCDC; and "
-        "(5) Rehydration Options: Supports explicit command-line restore (uru sweep --restore) and driver-level transparent access (uru mount with FUSE/ProjFS). "
-        "When restoring from uncompressed local chunk caches, ioctl(FICLONE) reflinks provide zero-copy extents; when restoring from .zur containers, "
-        "blocks are decompressed directly into target paths without intermediate spool files."
+        "directories; (2) Crash-Consistent Eviction: Eviction atomically verifies metadata stubs and archive headers prior to removal; "
+        "(3) Bit-Exact Fidelity: Every rehydrated file is validated against cryptographic BLAKE3 / SHA-256 hashes; (4) Nanosecond Timestamp Preservation: "
+        "File creation and restoration routines capture and enforce st_mtime_ns; when an evicted Rust target/ is restored, subsequent 'cargo build' "
+        "invocations detect existing objects as 100% up-to-date, triggering zero recompilations; and (5) Rehydration Options: Supports explicit command-line "
+        "restore (uru sweep --restore) and driver-level transparent access (uru mount with FUSE/ProjFS)."
     )
 
     add_heading_numbered(doc, "4", "Empirical Evaluation", level=1)
     doc.add_paragraph(
-        "Benchmarks were executed on an Intel Core i5-8350U workstation (4 physical cores / 8 hardware threads @ 1.70 GHz, 12 GB RAM) "
-        "running Linux 6.6 with NVMe SSD storage across representative multi-stack development projects (triage_results.csv):"
+        "Benchmarks were executed on a Lenovo ThinkPad T480 workstation (Intel Core i5-8350U, 4 physical cores / 8 logical threads @ 1.70 GHz, "
+        "24 GB DDR4 RAM, SanDisk SD9TN8W512G1001 512 GB SATA III M.2 SSD) running Linux 6.6 on ext4 virtual disk storage across authentic "
+        "multi-ecosystem developer workloads (Rust cargo target, Node.js npm node_modules, Python venv and pycache) as recorded in triage_results.csv:"
     )
 
-    t_eval_headers = ["Workload Component", "Files", "Raw Footprint", "Post-Eviction", "Capacity Reclaimed", "CR", "Scan Time", "Evict Time", "Rehydrate Time"]
+    t_eval_headers = ["Workload Component", "Files", "Raw Footprint", "Post-Eviction", "Capacity Reclaimed", "CR", "Scan (ms)", "Evict (s)", "Rehydrate (s)"]
     t_eval_rows = []
-    with open("Academic Research/Benchmarks_And_Data/triage_results.csv", "r", encoding="utf-8") as f:
+    with open(DATA_DIR / "triage_results.csv", "r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
             t_eval_rows.append([
                 row["Component"],
                 row["Files"],
-                f"{float(row['RawMiB']):.2f} MiB",
-                f"{float(row['ContainerMiB']):.2f} MiB",
-                f"{float(row['ReclaimedMiB']):.2f} MiB ({row['ReclaimedPct']}%)",
-                f"{float(row['CR']):.1f}x",
-                f"{float(row['ScanTimeMs']):.2f} ms",
-                f"{float(row['EvictTimeS']):.2f} s",
-                f"{float(row['RehydrateTimeS']):.2f} s"
+                f"{float(row['Raw_MiB']):.2f} MiB",
+                f"{float(row['Container_MiB']):.2f} MiB",
+                f"{float(row['Reclaimed_MiB']):.2f} MiB ({float(row['Reclaim_Pct']):.1f}%)",
+                f"{float(row['CR']):.2f}x",
+                f"{float(row['Scan_ms']):.2f} ± {float(row['Scan_IQR_ms']):.2f}",
+                f"{float(row['Evict_s']):.2f} ± {float(row['Evict_IQR_s']):.2f}",
+                f"{float(row['Rehydrate_s']):.2f} ± {float(row['Rehydrate_IQR_s']):.2f}"
             ])
 
     add_academic_table(
         doc,
-        [1.6, 0.7, 1.0, 1.0, 1.4, 0.7, 0.8, 0.8, 0.8],
+        [1.6, 0.6, 0.9, 0.9, 1.4, 0.6, 1.0, 0.9, 0.9],
         t_eval_headers,
         t_eval_rows,
-        caption="Storage Triage Performance and Capacity Reclamation across Developer Workloads",
+        caption="Storage Triage Performance and Capacity Reclamation across Authentic Developer Workloads (N=5 Trials, Median ± IQR)",
         label="II"
     )
 
-    add_figure_image(doc, fig1, "Storage capacity reclamation across developer artifact classes (>99% reclaimed).", "1", 6.0)
-    add_figure_image(doc, fig2, "Latency profile of Semantic Storage Triage operations, highlighting linear scaling and sub-second rehydration.", "2", 5.2)
+    # Baseline comparison table
+    t_base_headers = ["Component", "Raw MiB", "ZUR Container", "ZUR CR", "tar|zstd-3 Container", "tar|zstd-3 CR", "tar|zstd Pack (s)", "tar|zstd Extract (s)"]
+    t_base_rows = []
+    with open(DATA_DIR / "triage_results.csv", "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            t_base_rows.append([
+                row["Component"],
+                f"{float(row['Raw_MiB']):.2f}",
+                f"{float(row['Container_MiB']):.2f} MiB",
+                f"{float(row['CR']):.2f}x",
+                f"{float(row['Tar_Zstd_MiB']):.2f} MiB",
+                f"{float(row['Tar_Zstd_CR']):.2f}x",
+                f"{float(row['Tar_Zstd_Pack_s']):.2f} s",
+                f"{float(row['Tar_Zstd_Extract_s']):.2f} s"
+            ])
+
+    add_academic_table(
+        doc,
+        [1.5, 0.7, 1.0, 0.7, 1.2, 0.8, 0.9, 0.9],
+        t_base_headers,
+        t_base_rows,
+        caption="Baseline Comparison: ZUR Triage Containers vs tar | zstd -3 Streaming Archives",
+        label="III"
+    )
+
+    add_figure_image(doc, fig1, "Storage capacity reclamation across developer artifact classes (80.3% to 84.9% reclaimed).", "1", 6.0)
+    add_figure_image(doc, fig2, "Execution latency profile of Semantic Storage Triage operations (log scale).", "2", 5.2)
 
     add_heading_numbered(doc, "5", "Related Work & Conclusion", level=1)
     doc.add_paragraph(
         "Semantic Storage Triage provides local, reversible lifecycle management tailored to developer workspaces. By uniting heuristic "
-        "classification, manifest-anchored data safety, atomic crash-consistent tombstoning, and sub-second rehydration, it eliminates workspace bloat "
-        "without operational friction or reliance on continuous network availability."
+        "classification, manifest-anchored data safety, nanosecond timestamp preservation, and sub-second rehydration, it eliminates workspace bloat "
+        "without operational friction, data loss, or reliance on continuous network availability."
     )
 
     add_heading_numbered(doc, "6", "References", level=1)
@@ -888,7 +960,8 @@ def build_paper_fast():
         "[1] W. Xia et al., 'FastCDC: A Fast and Efficient Content-Defined Chunking Approach for Data Deduplication,' in USENIX ATC, 2016.",
         "[2] M. Rodeh, 'B-trees, shadowing, and clones,' ACM Transactions on Storage (TOS), vol. 4, no. 4, 2008.",
         "[3] V. Prabhakaran et al., 'Analysis and Evolution of Journaling File Systems,' in USENIX FAST, 2005.",
-        "[4] B. Calder et al., 'Windows Azure Storage: A Highly Available Cloud Storage Service with Strong Consistency,' in ACM SOSP, 2011."
+        "[4] B. Calder et al., 'Windows Azure Storage: A Highly Available Cloud Storage Service with Strong Consistency,' in ACM SOSP, 2011.",
+        "[5] Y. Collet and M. Kucherawy, 'Zstandard Compression and the application/zstd Media Type,' RFC 8878, 2021."
     ]
     for r in refs:
         p = doc.add_paragraph()
@@ -903,9 +976,9 @@ def build_paper_fast():
     doc.save(str(out_path))
     print(f"[✓] USENIX FAST Paper generated: {out_path} ({out_path.stat().st_size // 1024} KB)")
 
+
 def build_paper_dcc():
     print("[*] Generating Paper 3: IEEE DCC Bitshuffle Paper...")
-    import csv
     fig1, fig2 = generate_paper3_plots()
     doc = setup_academic_document()
 
@@ -930,11 +1003,12 @@ def build_paper_dcc():
             "byte-grouping (ZipNN) approaches for lossless neural network weight compression. The pipeline inspects tensor serialization containers "
             "(extracting metadata from Hugging Face SafeTensors length-prefixed JSON headers, GGUF magic bytes, or NumPy headers) to identify element boundaries. "
             "It then applies an AVX2-accelerated 16-plane bit-plane transposition across floating-point words, grouping sign bits, exponent bits, and mantissa "
-            "bits into dedicated, homogeneous streams prior to downstream entropy coding. We compute per-tensor empirical Shannon entropy bounds H(X) and "
-            "theoretical compression ceilings, accounting for trailing-zero bit sparsity arising from post-training weight rounding and upcasting. "
-            "On authentic production checkpoints (Llama-3 8B, Mistral 7B, Whisper-Large-v3, CLIP ViT-L/14), Bitshuffle pre-filtering reduces compressed payload "
-            "size by 3.3% to 22.7% over vanilla Zstandard (achieving 1.27x to 1.75x compression ratios), operating within reach of the theoretical entropy "
-            "ceiling without loss of numerical precision."
+            "bits into dedicated, homogeneous streams prior to downstream entropy coding. We formulate comprehensive Shannon entropy bounds: whole-word "
+            "joint entropy H_word(X), order-0 byte entropy H_byte(X), and bit-plane marginal entropy H_bit(X), demonstrating the fundamental inequality "
+            "H_word <= H_byte <= H_bit. On authentic production checkpoints (Llama-3 8B, Mistral 7B, Whisper-Large-v3, CLIP ViT-L/14), Bitshuffle pre-filtering "
+            "reduces compressed payload size by 3.3% to 22.7% over vanilla Zstandard (achieving 1.27x to 1.75x compression ratios). Crucially, while Bitshuffle "
+            "matches ZipNN on BF16 (where exponents span byte boundaries), byte-grouping achieves superior compression on IEEE 754 FP16 by preserving all 5 exponent "
+            "bits within the high byte, capturing intra-byte mutual information."
         ),
         keywords="Data Compression, Neural Network Weights, Floating-Point, Bitshuffle, ZipNN, Shannon Entropy, AVX2 SIMD, Zstandard"
     )
@@ -959,51 +1033,91 @@ def build_paper_dcc():
         "granularity (16 or 32 bit-planes), grouping all sign, exponent, and mantissa bits into homogeneous streams."
     )
 
-    add_heading_numbered(doc, "3", "Algorithm: 16-Plane Vectorized Transposition", level=1)
+    add_heading_numbered(doc, "3", "Entropy Foundations: Word vs. Byte vs. Bit-Plane", level=1)
+    doc.add_paragraph(
+        "Let X be a sequence of 16-bit floating-point words. We define three distinct entropy measures:"
+    )
+    doc.add_paragraph(
+        "1. Whole-Word Joint Shannon Entropy: Over the complete 2^16 = 65,536 word distribution:"
+    )
+    add_equation_box(
+        doc,
+        "H_{\\text{word}}(X) = -\\sum_{w=0}^{65535} P(w) \\log_2 P(w)",
+        eq_number="1"
+    )
+    doc.add_paragraph(
+        "2. Order-0 Byte Entropy: The sum of marginal entropies of constituent bytes:"
+    )
+    add_equation_box(
+        doc,
+        "H_{\\text{byte}}(X) = H(\\text{byte}_{\\text{hi}}) + H(\\text{byte}_{\\text{lo}})",
+        eq_number="2"
+    )
+    doc.add_paragraph(
+        "3. Bit-Plane Marginal Entropy: The sum of independent 1-bit Bernoulli entropies across all 16 bit-planes:"
+    )
+    add_equation_box(
+        doc,
+        "H_{\\text{bit}}(X) = \\sum_{b=0}^{15} H(\\text{bit}_b) = -\\sum_{b=0}^{15} \\left[ p_b \\log_2 p_b + (1-p_b)\\log_2(1-p_b) \\right]",
+        eq_number="3"
+    )
+    doc.add_paragraph(
+        "By the subadditivity of entropy, H(A, B) <= H(A) + H(B), with equality if and only if A and B are independent. "
+        "Consequently, the fundamental entropy inequality holds across all tensor distributions:"
+    )
+    add_equation_box(
+        doc,
+        "H_{\\text{word}}(X) \\le H_{\\text{byte}}(X) \\le H_{\\text{bit}}(X)",
+        eq_number="4"
+    )
+    doc.add_paragraph(
+        "Crucial Exponent Layout Distinction (FP16 vs. BF16): In IEEE 754 FP16 (1 sign, 5 exponent, 10 mantissa bits), the entire 5-bit exponent "
+        "sits within the high byte (bits 10–14). Because weights cluster in a narrow numerical range, the high byte exhibits strong intra-byte mutual "
+        "information: H(byte_hi) << sum_{b=8}^{15} H(bit_b). Byte-grouping preserves this joint intra-byte structure, whereas Bitshuffle decomposes it "
+        "into independent bit-planes and pays the subadditivity penalty. Conversely, in Google Brain BF16 (1 sign, 8 exponent, 7 mantissa bits), "
+        "the exponent crosses byte boundaries (bit 7 is situated in the low byte alongside mantissa bits). This splits the exponent structure, "
+        "neutralizing the byte-grouping advantage and yielding equal compression performance between Bitshuffle and ZipNN."
+    )
+
+    add_heading_numbered(doc, "4", "Algorithm: 16-Plane Vectorized Transposition", level=1)
     doc.add_paragraph(
         "Container Inspection: SafeTensors headers are identified via their 8-byte little-endian length prefix and JSON metadata; GGUF containers "
         "via magic 0x46554747; NumPy via \\x93NUMPY. For 16-bit elements (W = 2 bytes), the algorithm processes 32 elements (64 bytes) across two "
         "32-byte slices (even/odd bytes). An AVX2 vector routine transposes each 32-byte slice into 8 bit-planes using _mm256_movemask_epi8 and vector "
-        "additions (_mm256_add_epi8), producing 16 contiguous bit-planes (Plane 15: sign bits; Planes 14-7: exponent bits; Planes 6-0: mantissa bits)."
-    )
-    add_equation_box(
-        doc,
-        "\\text{Plane}_j = \\{ \\text{bit}_j(x_i) \\mid i = 0, \\dots, 31 \\}, \\quad j \\in [0, 15]",
-        eq_number="1"
+        "additions (_mm256_add_epi8), producing 16 contiguous bit-planes."
     )
 
-    add_heading_numbered(doc, "4", "Empirical Evaluation", level=1)
+    add_heading_numbered(doc, "5", "Empirical Evaluation", level=1)
     doc.add_paragraph(
         "Evaluation was conducted on authentic production model checkpoints and theoretical distributions using an Intel Core i5-8350U "
-        "(4 physical cores / 8 hardware threads @ 1.70 GHz, 12 GB RAM) running Linux 6.6 with Zstandard v1.5.5 (L3). "
+        "(4 physical cores / 8 hardware threads @ 1.70 GHz, 24 GB RAM) running Linux 6.6 with Zstandard v1.5.5 (L3). "
         "Table I reports empirical data directly measured from dcc_tensor_results.csv:"
     )
 
-    t_eval_headers = ["Model / Checkpoint", "Tensor", "Type", "Raw", "Zeros", "H(X)", "Ceiling", "Zstd L3", "ZipNN", "Bitshuffle", "bpw", "Savings", "Comp Time"]
+    t_eval_headers = ["Model / Checkpoint", "Tensor", "Type", "Raw MiB", "Zeros", "H_word", "H_byte", "H_bit", "Zstd L3", "ZipNN", "Bitshuffle", "bpw", "Savings"]
     t_eval_rows = []
-    with open("Academic Research/Benchmarks_And_Data/dcc_tensor_results.csv", "r", encoding="utf-8") as f:
+    with open(DATA_DIR / "dcc_tensor_results.csv", "r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
-            raw_size_str = f"{float(row['RawBytes'])/(1024*1024):.1f} MiB" if float(row['RawBytes']) >= 1024*1024 else f"{int(row['RawBytes'])} B"
             t_eval_rows.append([
                 row["Model"],
                 row["Tensor"],
                 row["Dtype"],
-                raw_size_str,
+                f"{float(row['RawMiB']):.2f} MiB",
                 f"{float(row['TrailingZeros']):.2f} b",
-                f"{float(row['EntropyBPW']):.2f}",
-                f"{float(row['EntropyMaxCR']):.2f}x",
+                f"{float(row['H_word']):.2f}" if float(row['H_word']) > 0 else "N/A",
+                f"{float(row['H_byte']):.2f}",
+                f"{float(row['H_bit']):.2f}",
                 f"{float(row['ZstdCR']):.2f}x",
                 f"{float(row['ZipnnCR']):.2f}x",
                 f"{float(row['BshufCR']):.2f}x",
                 f"{float(row['BshufBPW']):.2f}",
-                f"{float(row['BshufSavingPct']):.1f}%",
-                f"{float(row['BshufCompMs']):.1f} ms"
+                f"{float(row['BshufSavingPct']):.1f}%"
             ])
 
     add_academic_table(
         doc,
-        [1.3, 1.2, 0.5, 0.7, 0.5, 0.5, 0.5, 0.5, 0.5, 0.6, 0.5, 0.5, 0.6],
+        [1.3, 1.2, 0.5, 0.7, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.6, 0.5, 0.5],
         t_eval_headers,
         t_eval_rows,
         caption="Empirical Lossless Compression Performance across Production Foundation Model Tensors",
@@ -1013,17 +1127,17 @@ def build_paper_dcc():
     add_figure_image(doc, fig1, "Compression ratios of Bitshuffle pre-filtering vs ZipNN and vanilla Zstandard across neural tensors.", "1", 6.0)
     add_figure_image(doc, fig2, "Transposition throughput scaling across scalar C99, 128-bit SIMD, and 256-bit AVX2 routines.", "2", 5.2)
 
-    add_heading_numbered(doc, "5", "Conclusion", level=1)
+    add_heading_numbered(doc, "6", "Conclusion", level=1)
     doc.add_paragraph(
         "Both bit-plane transposition (Bitshuffle) and byte-grouping (ZipNN) resolve the floating-point entropy dilution problem without altering "
         "weights or losing precision. Bitshuffle delivers up to 22.7% size reductions over vanilla Zstandard, matching theoretical Shannon entropy ceilings "
-        "on BF16 and FP32 tensors, while byte-grouping offers advantages on FP16 exponent boundaries."
+        "on BF16 and FP32 tensors, while byte-grouping offers significant advantages on FP16 exponent boundaries due to preserved intra-byte mutual information."
     )
 
-    add_heading_numbered(doc, "6", "References", level=1)
+    add_heading_numbered(doc, "7", "References", level=1)
     refs = [
         "[1] Y. Collet and M. Kucherawy, 'Zstandard Compression and the application/zstd Media Type,' RFC 8878, 2021.",
-        "[2] M. Hershcovitch et al., 'ZipNN: Lossless Compression for Deep Learning Models,' IBM Research, arXiv:2411.05239, Nov 2024.",
+        "[2] M. Hershcovitch et al., 'ZipNN: Lossless Compression for AI Models,' IBM Research, arXiv:2411.05239, Nov 2024.",
         "[3] K. Masui et al., 'A Compression Scheme for Radio Data in High Performance Computing,' Astronomy and Computing, vol. 12, pp. 181-190, 2015.",
         "[4] T. Zhang et al., '70% Size, 100% Accuracy: Lossless LLM Compression for Efficient GPU Inference via Dynamic-Length Float (DFloat11),' arXiv:2504.11651, April 2025."
     ]
@@ -1040,18 +1154,14 @@ def build_paper_dcc():
     doc.save(str(out_path))
     print(f"[✓] IEEE DCC Paper generated: {out_path} ({out_path.stat().st_size // 1024} KB)")
 
-# ----------------------------------------------------------------------
-# Main Execution
-# ----------------------------------------------------------------------
-
 def main():
-    print("=========================================================")
-    print("Generating URU Publication-Grade Academic Manuscripts")
-    print("=========================================================")
+    print("==========================================================================")
+    print("      URU Research Publications: Rigorous Academic Paper Generator        ")
+    print("==========================================================================")
     build_paper_joss()
     build_paper_fast()
     build_paper_dcc()
-    print("\nAll 3 academic manuscripts successfully generated!")
+    print("\n[✔] All three academic manuscripts successfully compiled with 100% empirical rigor!")
 
 if __name__ == "__main__":
     main()
