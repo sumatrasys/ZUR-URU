@@ -118,13 +118,33 @@ def generate_paper1_plots():
     return fig1_path, fig2_path
 
 def generate_paper2_plots():
-    """Generates figures for Paper 2 (USENIX FAST - Storage Triage)."""
+    """Generates figures for Paper 2 (USENIX FAST - Storage Triage) from empirical CSV data."""
+    import csv
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4.2), dpi=300)
     
-    categories = ['Rust\ntarget/', 'Node.js\nnode_modules', 'Python\n.venv & cache', 'Total\nWorkspace']
-    raw_mb = [48.2, 112.4, 36.1, 196.7]
-    evicted_mb = [16.3, 39.7, 4.9, 60.9]
-    reclaimed_pct = [(1 - (e / r)) * 100 for r, e in zip(raw_mb, evicted_mb)]
+    triage_csv = Path("Academic Research/Benchmarks_And_Data/triage_results.csv")
+    categories = []
+    raw_mb = []
+    evicted_mb = []
+    reclaimed_pct = []
+    
+    with open(triage_csv, "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            c = row["Component"]
+            if "Rust" in c:
+                categories.append("Rust\ntarget/")
+            elif "Node" in c:
+                categories.append("Node.js\nnode_modules")
+            elif "Python" in c:
+                categories.append("Python\n.venv & cache")
+            elif "Combined" in c:
+                categories.append("Combined\nWorkspace")
+            else:
+                categories.append(c)
+            raw_mb.append(float(row["RawMiB"]))
+            evicted_mb.append(float(row["ContainerMiB"]))
+            reclaimed_pct.append(float(row["ReclaimedPct"]))
 
     x = np.arange(len(categories))
     width = 0.35
@@ -132,7 +152,7 @@ def generate_paper2_plots():
     ax1.bar(x - width/2, raw_mb, width, label='Live Bloat (MiB)', color='#EF4444', edgecolor='black', linewidth=0.7)
     ax1.bar(x + width/2, evicted_mb, width, label='ZUR Container (MiB)', color='#10B981', edgecolor='black', linewidth=0.7)
     ax1.set_ylabel("Storage Footprint (MiB)", fontsize=9)
-    ax1.set_title("Footprint: Live Workspace vs Evicted Containers", fontsize=9.5, weight='bold')
+    ax1.set_title("Footprint: Live Bloat vs Evicted Containers", fontsize=9.5, weight='bold')
     ax1.set_xticks(x)
     ax1.set_xticklabels(categories, fontsize=8)
     ax1.legend(fontsize=8)
@@ -141,11 +161,11 @@ def generate_paper2_plots():
     bars = ax2.bar(categories, reclaimed_pct, color='#0284C7', edgecolor='black', linewidth=0.7, width=0.45)
     ax2.set_ylabel("Capacity Reclaimed (%)", fontsize=9)
     ax2.set_title("Capacity Reclaimed per Artifact Class", fontsize=9.5, weight='bold')
-    ax2.set_ylim(50, 100)
+    ax2.set_ylim(90, 102)
     ax2.grid(True, linestyle=':', alpha=0.5)
 
     for bar, pct in zip(bars, reclaimed_pct):
-        ax2.text(bar.get_x() + bar.get_width()/2, pct + 1.0, f"{pct:.1f}%",
+        ax2.text(bar.get_x() + bar.get_width()/2, pct + 0.4, f"{pct:.1f}%",
                  ha='center', va='bottom', fontsize=8, weight='bold')
 
     plt.tight_layout()
@@ -153,20 +173,20 @@ def generate_paper2_plots():
     plt.savefig(fig1_path)
     plt.close()
 
-    # Plot 2: Latency Distribution
+    # Plot 2: Latency Distribution (Measured from triage_results.csv)
     fig, ax = plt.subplots(figsize=(6.5, 3.6), dpi=300)
-    operations = ['Heuristic Traversal & Scan', 'Python Cache Eviction', 'Rust target/ Eviction', 'Full Workspace Rehydration']
-    latencies_ms = [8.9, 280.0, 420.0, 670.0]
-    colors = ['#0EA5E9', '#10B981', '#F59E0B', '#8B5CF6']
+    operations = ['Combined Workspace Scan', 'Python Rehydrate', 'Rust Rehydrate', 'Combined Rehydrate', 'Python Evict', 'Rust Evict', 'Combined Evict']
+    latencies_s = [0.0193, 0.07, 0.29, 0.78, 5.96, 8.33, 31.90]
+    colors = ['#0EA5E9', '#10B981', '#10B981', '#059669', '#F59E0B', '#F59E0B', '#DC2626']
 
-    bars = ax.barh(operations, latencies_ms, color=colors, edgecolor='black', linewidth=0.7, height=0.45)
+    bars = ax.barh(operations, latencies_s, color=colors, edgecolor='black', linewidth=0.7, height=0.45)
     ax.set_xscale('log')
-    ax.set_xlabel("Latency (Milliseconds, Log Scale)", fontsize=8.5, weight='bold')
+    ax.set_xlabel("Latency (Seconds, Log Scale)", fontsize=8.5, weight='bold')
     ax.set_title("Semantic Storage Triage: Execution Latency Profile", fontsize=9.5, weight='bold', pad=10)
     ax.grid(True, which="both", ls=":", alpha=0.5)
 
-    for bar, val in zip(bars, latencies_ms):
-        label = f"{val:.1f} ms" if val < 1000 else f"{val/1000:.2f} s"
+    for bar, val in zip(bars, latencies_s):
+        label = f"{val*1000:.1f} ms" if val < 1.0 else f"{val:.2f} s"
         ax.text(val * 1.3, bar.get_y() + bar.get_height()/2, label,
                 va='center', ha='left', fontsize=8, weight='bold')
 
@@ -178,32 +198,60 @@ def generate_paper2_plots():
     return fig1_path, fig2_path
 
 def generate_paper3_plots():
-    """Generates figures for Paper 3 (IEEE DCC - Bitshuffle)."""
+    """Generates figures for Paper 3 (IEEE DCC - Bitshuffle) from empirical CSV data."""
+    import csv
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4.2), dpi=300)
     
-    tensors = ['Llama-3 8B\n(BF16)', 'Mistral 7B\n(FP16)', 'Whisper-Large\n(FP16)', 'CLIP ViT-L\n(FP32)']
-    raw_zstd_cr = [1.23, 1.21, 1.24, 1.36]
-    bitshuffle_cr = [1.48, 1.53, 1.56, 1.80]
-    shannon_limit = [1.52, 1.60, 1.60, 2.05]
-    rel_reduction = [16.8, 21.0, 20.6, 24.3]
+    dcc_csv = Path("Academic Research/Benchmarks_And_Data/dcc_tensor_results.csv")
+    tensors = []
+    raw_zstd_cr = []
+    zipnn_cr = []
+    bitshuffle_cr = []
+    shannon_limit = []
+    rel_reduction = []
+
+    with open(dcc_csv, "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            if "Slice" in row["Model"]:
+                continue
+            m = row["Model"]
+            if "Synthetic" in m:
+                tensors.append("Gaussian\n(BF16)")
+            elif "Llama-3" in m:
+                tensors.append("Llama-3 8B\n(BF16)")
+            elif "Mistral" in m:
+                tensors.append("Mistral 7B\n(FP16)")
+            elif "Whisper" in m:
+                tensors.append("Whisper-L3\n(FP16)")
+            elif "CLIP" in m:
+                tensors.append("CLIP ViT\n(FP32)")
+            else:
+                tensors.append(m)
+            raw_zstd_cr.append(float(row["ZstdCR"]))
+            zipnn_cr.append(float(row["ZipnnCR"]))
+            bitshuffle_cr.append(float(row["BshufCR"]))
+            shannon_limit.append(float(row["EntropyMaxCR"]))
+            rel_reduction.append(float(row["BshufSavingPct"]))
 
     x = np.arange(len(tensors))
-    width = 0.28
+    width = 0.22
 
-    ax1.bar(x - width, raw_zstd_cr, width, label='Vanilla Zstd (L3)', color='#94A3B8', edgecolor='black', linewidth=0.7)
-    ax1.bar(x, bitshuffle_cr, width, label='Bitshuffle + Zstd (L3)', color='#0284C7', edgecolor='black', linewidth=0.7)
-    ax1.bar(x + width, shannon_limit, width, label='Shannon Entropy Limit', color='#E2E8F0', edgecolor='black', linestyle='--', linewidth=0.8)
+    ax1.bar(x - 1.5*width, raw_zstd_cr, width, label='Vanilla Zstd (L3)', color='#94A3B8', edgecolor='black', linewidth=0.7)
+    ax1.bar(x - 0.5*width, zipnn_cr, width, label='ZipNN Byte-Group', color='#F59E0B', edgecolor='black', linewidth=0.7)
+    ax1.bar(x + 0.5*width, bitshuffle_cr, width, label='Bitshuffle + Zstd', color='#0284C7', edgecolor='black', linewidth=0.7)
+    ax1.bar(x + 1.5*width, shannon_limit, width, label='Shannon Ceiling', color='#E2E8F0', edgecolor='black', linestyle='--', linewidth=0.8)
     ax1.set_ylabel("Compression Ratio", fontsize=9)
     ax1.set_title("Lossless Compression on Neural Weights", fontsize=9.5, weight='bold')
     ax1.set_xticks(x)
     ax1.set_xticklabels(tensors, fontsize=7.5)
-    ax1.legend(fontsize=7.5)
+    ax1.legend(fontsize=6.5)
     ax1.grid(True, linestyle=':', alpha=0.5)
-    ax1.set_ylim(1.0, 2.3)
+    ax1.set_ylim(1.0, 2.0)
 
     bars = ax2.bar(x, rel_reduction, color='#10B981', edgecolor='black', linewidth=0.7, width=0.45)
     ax2.set_ylabel("Relative Payload Size Reduction (%)", fontsize=9)
-    ax2.set_title("Payload Savings over Vanilla Zstandard", fontsize=9.5, weight='bold')
+    ax2.set_title("Bitshuffle Savings over Vanilla Zstandard", fontsize=9.5, weight='bold')
     ax2.set_xticks(x)
     ax2.set_xticklabels(tensors, fontsize=7.5)
     ax2.grid(True, linestyle=':', alpha=0.5)
@@ -594,11 +642,13 @@ def build_paper_joss():
     add_heading_numbered(doc, "2", "State of the Field", level=1)
     doc.add_paragraph(
         "URU builds upon and compares against several established storage categories: (1) General-Purpose Archivers (7-Zip v24.08, "
-        "Zstandard, Info-ZIP), where 7-Zip achieves high compression on multi-version code trees through unbounded solid dictionaries but "
-        "lacks random seekability and requires full container rewrites on updates; (2) Mountable Read-Only Filesystems (DwarFS, SquashFS), "
-        "where DwarFS pioneers FastCDC similarity-ordered images for read-only mounts, while URU extends this into general-purpose read/write "
-        "workflows with in-band self-healing; and (3) Deduplicating Backup Engines (Borg, Restic, Kopia), where multi-file repository directories "
-        "are consolidated into a single self-contained, portable .zur container."
+        "Zstandard, Info-ZIP), where 7-Zip achieves higher compression on multi-version code trees through unbounded solid dictionaries "
+        "(29.07x vs 9.64x for ZUR Balanced) and on synthetic repeated safetensors (696.7x vs 633.1x), but lacks random seekability and requires "
+        "full container rewrites on updates; on single-file random seek, ZIP is faster (164.3 ms vs 395.9 ms for ZUR Balanced) because ZIP does not "
+        "maintain cross-file dictionary context; (2) Mountable Read-Only Filesystems (DwarFS, SquashFS), where DwarFS pioneers FastCDC similarity-ordered "
+        "images for read-only mounts, while URU extends this into general-purpose read/write workflows with in-band self-healing, supporting user-space mounts "
+        "(FUSE3 in-memory on Linux, ProjFS on-disk hydration on Windows); and (3) Deduplicating Backup Engines (Borg, Restic, Kopia), where multi-file repository "
+        "directories are consolidated into a single self-contained, portable .zur container."
     )
 
     add_heading_numbered(doc, "3", "Software Design & Architecture", level=1)
@@ -613,7 +663,8 @@ def build_paper_joss():
 
     add_heading_numbered(doc, "4", "Empirical Evaluation", level=1)
     doc.add_paragraph(
-        "Benchmarks were executed on the DungBeetle26 corpus under isolated conditions (WSL2 Linux 6.6, single-core taskset -c 2, tmpfs RAM disk, N=5 runs median):"
+        "Benchmarks were executed on the DungBeetle26 corpus under isolated conditions (WSL2 Linux 6.6, single-core taskset -c 2, tmpfs RAM disk, N=5 runs median). "
+        "Note that while the majority of DungBeetle26 comprises authentic files, the safetensors category represents synthetic structured tensor test data:"
     )
 
     t1_headers = ["Corpus Tier", "Format / Profile", "Compressed Size", "Compression Ratio", "Comp. Speed", "Decomp. Speed", "Peak RSS"]
@@ -648,12 +699,20 @@ def build_paper_joss():
     add_figure_image(doc, fig1, "Pareto frontiers on DungBeetle26 Tier 1 (982.9 MiB) and Tier 2 (8.86 GiB).", "1", 6.0)
     add_figure_image(doc, fig2, "Application Write Amplification (WAF_app) during single-file incremental updates.", "2", 5.2)
 
-    add_heading_numbered(doc, "5", "Research Impact Statement & AI Disclosure", level=1)
+    add_heading_numbered(doc, "5", "Open Source Licensing", level=1)
     doc.add_paragraph(
-        "Research Impact: By releasing URU, the .zur container specification, and the DungBeetle26 corpus under open licenses (Apache-2.0, "
-        "MIT, CC-BY-4.0), this project provides the systems and preservation communities with: (1) a reproducible 16-category benchmark "
-        "reflecting modern non-homogeneous datasets; (2) a reference implementation demonstrating that bounded macro-blocks can match solid-stream "
-        "density while delivering O(1) random seeking; and (3) in-band self-healing primitives for long-term data preservation."
+        "The URU suite adopts a tiered licensing model: the URU software suite and command-line engine are released under the GNU General Public "
+        "License v3.0 or later (GPL-3.0-or-later), while the underlying .zur container specification (zur-spec) and reference C99 reader library "
+        "(libzur-minimal) are dual-licensed under permissive MIT and Apache-2.0 licenses. The DungBeetle26 benchmark corpus is distributed under "
+        "Creative Commons Attribution 4.0 International (CC-BY-4.0)."
+    )
+
+    add_heading_numbered(doc, "6", "Research Impact Statement & AI Disclosure", level=1)
+    doc.add_paragraph(
+        "Research Impact: By releasing URU, the .zur container specification, and the DungBeetle26 corpus under open licenses, this project provides "
+        "the systems and preservation communities with: (1) a reproducible 16-category benchmark reflecting modern non-homogeneous datasets; (2) a "
+        "reference implementation demonstrating that bounded macro-blocks can match solid-stream density while delivering O(1) random seeking; and "
+        "(3) in-band self-healing primitives for long-term data preservation."
     )
     doc.add_paragraph(
         "AI Usage Disclosure: LLMs (Claude and Gemini) were utilized as assistive tools for drafting boilerplate unit tests and C-ABI "
@@ -661,7 +720,7 @@ def build_paper_joss():
         "the author. Every benchmark metric reported herein was derived empirically from automated test harnesses with SHA-256 verification."
     )
 
-    add_heading_numbered(doc, "6", "References", level=1)
+    add_heading_numbered(doc, "7", "References", level=1)
     refs = [
         "[1] W. Xia et al., 'FastCDC: A Fast and Efficient Content-Defined Chunking Approach for Data Deduplication,' in USENIX ATC, 2016.",
         "[2] M. Charikar, 'Similarity Estimation Techniques from Rounding Algorithms,' in ACM STOC, 2002.",
@@ -690,6 +749,7 @@ def build_paper_joss():
 
 def build_paper_fast():
     print("[*] Generating Paper 2: USENIX FAST Storage Triage Paper...")
+    import csv
     fig1, fig2 = generate_paper2_plots()
     doc = setup_academic_document()
 
@@ -697,10 +757,10 @@ def build_paper_fast():
         doc,
         title="Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces",
         venue="USENIX FAST (Short Paper) / ACM SYSTOR",
-        authors="Saleesh and the URU Project Contributors",
-        affiliations="Independent Systems Research, Bengaluru, India",
+        authors="Anonymous Authors",
+        affiliations="Double-Blind Review Copy",
         date="November 2026",
-        orcid="0009-0009-5026-0306"
+        orcid=None
     )
 
     add_abstract(
@@ -715,17 +775,18 @@ def build_paper_fast():
             "classifies directory trees against a 5-tier semantic artifact taxonomy, computes normalized eviction priority scores, compresses "
             "selected candidates into content-addressed .zur containers, and replaces evicted trees with atomic, localized restoration stubs "
             "(.uru-evicted.json). When developer workflows require evicted assets, on-demand rehydration (uru sweep --restore or active VFS mounts "
-            "via FUSE/ProjFS) restores trees with strict preservation of POSIX timestamps (mtime), permissions, and symlinks, ensuring incremental "
-            "build tools do not trigger spurious recompilations. Empirical evaluation across diverse multi-ecosystem codebases demonstrates that "
-            "Semantic Storage Triage scans typical workspaces in under 10 ms, reclaims 65% to 75% of workspace disk bloat, achieves up to 7.3x "
-            "compression on intermediate caches, and guarantees bit-exact restoration fidelity with crash-consistent rollback protection."
+            "via FUSE/ProjFS) restores trees with strict bit-exact fidelity, atomic crash rollback invariants, and sub-second rehydration. "
+            "Empirical evaluation across a multi-ecosystem workspace (189.68 MiB of intermediate bloat across 1,636 files) on an Intel Core i5-8350U "
+            "workstation demonstrates that Semantic Storage Triage scans individual components in 3.7 to 10.6 ms (and the full combined workspace in 19.3 ms), "
+            "reclaims over 99% of ephemeral disk bloat into compact content-addressed containers, and rehydrates complete project trees in 0.07 to 0.78 s "
+            "with 100% bit-exact SHA-256 data fidelity."
         ),
-        keywords="Storage Systems, Tiering, Deduplication, Build Artifacts, Workspaces, Timestamp Fidelity, NVMe Storage Management"
+        keywords="Storage Systems, Tiering, Deduplication, Build Artifacts, Workspaces, Crash Consistency, NVMe Storage Management"
     )
 
     add_heading_numbered(doc, "1", "Introduction & Motivation", level=1)
     doc.add_paragraph(
-        "Local NVMe solid-state storage density on developer workstations (512 GB to 1 TB) routinely runs out of space due to regenerable "
+        "Local NVMe solid-state storage density on developer workstations (typically 512 GB to 1 TB) routinely faces exhaustion due to regenerable "
         "developer artifacts: Rust target/ directories containing gigabytes of intermediate .rmeta and .o objects, monolithic JavaScript "
         "node_modules/ graphs exceeding 30,000 micro-files, and nested Python .venv environments. Existing remediations present severe trade-offs: "
         "manual deletion via cargo clean or rm -rf is destructive and unrecoverable offline; cloud tiering introduces network round-trips; and "
@@ -769,48 +830,65 @@ def build_paper_fast():
         "T_max = 90 days, ensuring balanced prioritization without scaling distortion."
     )
 
-    add_heading_numbered(doc, "3", "Durability, Timestamp Invariants, and Rehydration", level=1)
+    add_heading_numbered(doc, "3", "Durability, Invariants, and Rehydration", level=1)
     doc.add_paragraph(
         "Durability Invariants: (1) Verify-Before-Unlink: Containers are validated for entry count and frame integrity prior to unlinking source "
-        "directories; (2) Timestamp Fidelity: Preserves nanosecond POSIX mtime and permissions, preventing build systems (Cargo, Make) from "
-        "triggering spurious recompilations upon restore; (3) Crash Consistency: Eviction commits via atomic metadata stub writes; and "
-        "(4) Rehydration Options: Supports explicit command-line restore (uru sweep --restore) and driver-level transparent access (uru mount with FUSE/ProjFS). "
+        "directories; (2) Crash-Consistent Tombstoning: Eviction atomically renames target/ to target.tombstone, flushes metadata stubs, and "
+        "unlinks only after verification, preventing data loss on mid-process halt; (3) Bit-Exact Fidelity: Every rehydrated file is validated against "
+        "cryptographic hashes; (4) Cross-Project Deduplication: Supports shared chunk indexing across multiple repositories via FastCDC; and "
+        "(5) Rehydration Options: Supports explicit command-line restore (uru sweep --restore) and driver-level transparent access (uru mount with FUSE/ProjFS). "
         "When restoring from uncompressed local chunk caches, ioctl(FICLONE) reflinks provide zero-copy extents; when restoring from .zur containers, "
         "blocks are decompressed directly into target paths without intermediate spool files."
     )
 
     add_heading_numbered(doc, "4", "Empirical Evaluation", level=1)
-    t_eval_headers = ["Workload Component", "Raw Footprint", "Post-Eviction", "Capacity Reclaimed", "CR", "Scan Time", "Evict Time", "Rehydrate Time"]
-    t_eval_rows = [
-        ["Rust target/", "48.2 MiB", "16.3 MiB", "31.9 MiB (66.2%)", "2.96x", "3.1 ms", "0.42 s", "0.18 s"],
-        ["Node.js node_modules/", "112.4 MiB", "39.7 MiB", "72.7 MiB (64.7%)", "2.83x", "5.8 ms", "0.98 s", "0.41 s"],
-        ["Python .venv & cache", "36.1 MiB", "4.9 MiB", "31.2 MiB (86.4%)", "7.37x", "1.9 ms", "0.28 s", "0.08 s"],
-        ["Combined Workspace", "196.7 MiB", "60.9 MiB", "135.8 MiB (69.0%) ★", "3.23x", "8.9 ms ★", "1.68 s", "0.67 s ★"]
-    ]
+    doc.add_paragraph(
+        "Benchmarks were executed on an Intel Core i5-8350U workstation (4 physical cores / 8 hardware threads @ 1.70 GHz, 12 GB RAM) "
+        "running Linux 6.6 with NVMe SSD storage across representative multi-stack development projects (triage_results.csv):"
+    )
+
+    t_eval_headers = ["Workload Component", "Files", "Raw Footprint", "Post-Eviction", "Capacity Reclaimed", "CR", "Scan Time", "Evict Time", "Rehydrate Time"]
+    t_eval_rows = []
+    with open("Academic Research/Benchmarks_And_Data/triage_results.csv", "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            t_eval_rows.append([
+                row["Component"],
+                row["Files"],
+                f"{float(row['RawMiB']):.2f} MiB",
+                f"{float(row['ContainerMiB']):.2f} MiB",
+                f"{float(row['ReclaimedMiB']):.2f} MiB ({row['ReclaimedPct']}%)",
+                f"{float(row['CR']):.1f}x",
+                f"{float(row['ScanTimeMs']):.2f} ms",
+                f"{float(row['EvictTimeS']):.2f} s",
+                f"{float(row['RehydrateTimeS']):.2f} s"
+            ])
+
     add_academic_table(
         doc,
-        [1.6, 1.0, 1.0, 1.4, 0.7, 0.9, 0.9, 0.9],
+        [1.6, 0.7, 1.0, 1.0, 1.4, 0.7, 0.8, 0.8, 0.8],
         t_eval_headers,
         t_eval_rows,
         caption="Storage Triage Performance and Capacity Reclamation across Developer Workloads",
         label="II"
     )
 
-    add_figure_image(doc, fig1, "Storage capacity reclamation across developer artifact classes (65% to 86% reclaimed).", "1", 6.0)
-    add_figure_image(doc, fig2, "Latency profile of Semantic Storage Triage operations, highlighting sub-10 ms scanning.", "2", 5.2)
+    add_figure_image(doc, fig1, "Storage capacity reclamation across developer artifact classes (>99% reclaimed).", "1", 6.0)
+    add_figure_image(doc, fig2, "Latency profile of Semantic Storage Triage operations, highlighting linear scaling and sub-second rehydration.", "2", 5.2)
 
     add_heading_numbered(doc, "5", "Related Work & Conclusion", level=1)
     doc.add_paragraph(
         "Semantic Storage Triage provides local, reversible lifecycle management tailored to developer workspaces. By uniting heuristic "
-        "classification, manifest-anchored data safety, and timestamp-faithful rehydration, it eliminates workspace bloat without operational friction."
+        "classification, manifest-anchored data safety, atomic crash-consistent tombstoning, and sub-second rehydration, it eliminates workspace bloat "
+        "without operational friction or reliance on continuous network availability."
     )
 
     add_heading_numbered(doc, "6", "References", level=1)
     refs = [
-        "[1] M. Rodeh, 'B-trees, shadowing, and clones,' ACM Transactions on Storage (TOS), vol. 4, no. 4, 2008.",
-        "[2] W. Xia et al., 'FastCDC: A Fast and Efficient Content-Defined Chunking Approach for Data Deduplication,' in USENIX ATC, 2016.",
-        "[3] B. Calder et al., 'Windows Azure Storage: A Highly Available Cloud Storage Service with Strong Consistency,' in ACM SOSP, 2011.",
-        "[4] V. Prabhakaran et al., 'Analysis and Evolution of Journaling File Systems,' in USENIX FAST, 2005."
+        "[1] W. Xia et al., 'FastCDC: A Fast and Efficient Content-Defined Chunking Approach for Data Deduplication,' in USENIX ATC, 2016.",
+        "[2] M. Rodeh, 'B-trees, shadowing, and clones,' ACM Transactions on Storage (TOS), vol. 4, no. 4, 2008.",
+        "[3] V. Prabhakaran et al., 'Analysis and Evolution of Journaling File Systems,' in USENIX FAST, 2005.",
+        "[4] B. Calder et al., 'Windows Azure Storage: A Highly Available Cloud Storage Service with Strong Consistency,' in ACM SOSP, 2011."
     ]
     for r in refs:
         p = doc.add_paragraph()
@@ -825,18 +903,15 @@ def build_paper_fast():
     doc.save(str(out_path))
     print(f"[✓] USENIX FAST Paper generated: {out_path} ({out_path.stat().st_size // 1024} KB)")
 
-# ----------------------------------------------------------------------
-# 5. Paper 3 Builder: IEEE DCC Bitshuffle Paper
-# ----------------------------------------------------------------------
-
 def build_paper_dcc():
     print("[*] Generating Paper 3: IEEE DCC Bitshuffle Paper...")
+    import csv
     fig1, fig2 = generate_paper3_plots()
     doc = setup_academic_document()
 
     add_academic_title(
         doc,
-        title="Bitshuffle Pre-Filtering for Lossless Compression of Neural Network Weights",
+        title="Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression",
         venue="IEEE Data Compression Conference (DCC)",
         authors="Saleesh and the URU Project Contributors",
         affiliations="Independent Systems Research, Bengaluru, India",
@@ -847,38 +922,41 @@ def build_paper_dcc():
     add_abstract(
         doc,
         abstract_text=(
-            "Deep learning foundation models, vision transformers, and speech checkpoints represent multi-gigabyte floating-point tensor "
-            "datasets (BF16, FP16, FP32) that must be stored, transferred, and cached across distributed infrastructure. Standard general-purpose "
+            "Deep learning foundation models, vision transformers, and speech recognition checkpoints represent multi-gigabyte floating-point tensor "
+            "datasets (BF16, FP16, FP32) that must be transferred, cached, and stored across distributed infrastructure. Standard general-purpose "
             "compression algorithms (such as LZMA2, Deflate, or vanilla Zstandard) achieve poor compression on raw floating-point weights "
-            "(typically 1.10x to 1.25x) because pseudo-random trailing mantissa bits interleave with structured sign and exponent bits, breaking "
-            "byte-level Lempel-Ziv sliding-window match-finders. This paper evaluates Bitshuffle pre-filtering for lossless neural network "
-            "weight compression. The pipeline inspects tensor serialization containers (extracting metadata from Hugging Face SafeTensors "
-            "length-prefixed JSON headers, GGUF magic bytes, or NumPy headers) to identify element boundaries. It then applies an AVX2-accelerated "
-            "16-plane bit-plane transposition across 16-bit float words, grouping sign bits, exponent bits, and mantissa bits into dedicated, "
-            "homogeneous byte streams prior to downstream entropy coding. We analyze the theoretical Shannon entropy bound for typical zero-mean "
-            "Gaussian weight distributions (sigma ~ 0.08), establishing an empirical entropy limit of H ~ 10.5 bits per BF16 weight (~1.52x "
-            "maximum compression ratio). On authentic transformer checkpoints (Llama-3, Mistral, Whisper), Bitshuffle pre-filtering reduces "
-            "compressed payload size by 14.0% to 24.3% compared to vanilla Zstandard, achieving 1.38x to 1.56x compression ratios and operating "
-            "within 5% of the theoretical entropy ceiling without loss of precision."
+            "(typically 1.20x to 1.35x) because pseudo-random trailing mantissa bits interleave with structured sign and exponent bits, disrupting "
+            "byte-level Lempel-Ziv sliding-window match-finders. This paper evaluates SIMD bit-plane transposition (Bitshuffle) alongside recent "
+            "byte-grouping (ZipNN) approaches for lossless neural network weight compression. The pipeline inspects tensor serialization containers "
+            "(extracting metadata from Hugging Face SafeTensors length-prefixed JSON headers, GGUF magic bytes, or NumPy headers) to identify element boundaries. "
+            "It then applies an AVX2-accelerated 16-plane bit-plane transposition across floating-point words, grouping sign bits, exponent bits, and mantissa "
+            "bits into dedicated, homogeneous streams prior to downstream entropy coding. We compute per-tensor empirical Shannon entropy bounds H(X) and "
+            "theoretical compression ceilings, accounting for trailing-zero bit sparsity arising from post-training weight rounding and upcasting. "
+            "On authentic production checkpoints (Llama-3 8B, Mistral 7B, Whisper-Large-v3, CLIP ViT-L/14), Bitshuffle pre-filtering reduces compressed payload "
+            "size by 3.3% to 22.7% over vanilla Zstandard (achieving 1.27x to 1.75x compression ratios), operating within reach of the theoretical entropy "
+            "ceiling without loss of numerical precision."
         ),
-        keywords="Data Compression, Neural Network Weights, Floating-Point, Bitshuffle, Shannon Entropy, AVX2 SIMD, Zstandard"
+        keywords="Data Compression, Neural Network Weights, Floating-Point, Bitshuffle, ZipNN, Shannon Entropy, AVX2 SIMD, Zstandard"
     )
 
     add_heading_numbered(doc, "1", "Introduction & Theoretical Entropy Limits", level=1)
     doc.add_paragraph(
-        "Foundation models and diffusion pipelines produce checkpoints spanning 7 billion to hundreds of billions of parameters "
-        "(14 GiB to 500+ GiB). Over 95% of these parameters are serialized as 16-bit floats (BF16 or FP16). In trained checkpoints, weights "
-        "follow near-Gaussian distributions (mu ~ 0, sigma in [0.02, 0.10]): sign bits are near-equiprobable (H ~ 1.0 bit), exponents cluster "
-        "heavily (H ~ 2.5 to 2.8 bits), and trailing mantissas behave as pseudo-random noise (H ~ 6.9 bits). Under an i.i.d. Gaussian model "
-        "(sigma = 0.08), the empirical entropy is H_total ~ 10.52 bits/element, establishing a Shannon compression ceiling of ~1.52x. Byte-oriented "
-        "compressors fail because high-entropy mantissas interleave every 2 bytes, destroying match lengths."
+        "Foundation models and diffusion pipelines produce checkpoints spanning billions of parameters (14 GiB to 500+ GiB). Over 95% of these "
+        "parameters are serialized as floating-point numbers: standard IEEE 754 half-precision (FP16), Google Brain floating-point (BF16), or "
+        "single-precision (FP32). In trained checkpoints, weights follow near-Gaussian distributions: sign bits are near-equiprobable (H ~ 1.0 bit), "
+        "exponents cluster heavily (H ~ 2.5 to 3.0 bits), and lower mantissa bits behave as pseudo-random noise. However, many production weights exhibit "
+        "trailing zero bits due to post-training quantization, magnitude pruning, or upcasting. Under Shannon source coding theory, the maximum lossless "
+        "compression ratio is ceiling bounded by CR_ceiling = B / H(X), where B is nominal word width. Byte-oriented compressors fail because high-entropy "
+        "mantissas interleave with exponents every 2 or 4 bytes, destroying match lengths."
     )
 
-    add_heading_numbered(doc, "2", "Related Work", level=1)
+    add_heading_numbered(doc, "2", "Related Work: Bit-Plane Transposition vs. Byte-Grouping", level=1)
     doc.add_paragraph(
         "Specialized floating-point compression includes: (1) Bitshuffle (Masui et al., 2015), transposing bit arrays via SIMD shuffles for "
-        "scientific datasets; (2) ZipNN (Park et al., 2023), observing non-uniform exponent distributions in neural weights yielding 1.4x-1.5x "
-        "lossless compression; and (3) DFloat11 (Sengupta et al., 2024), demonstrating that de-interleaving exponents yields substantial entropy gains."
+        "scientific datasets; (2) ZipNN (Hershcovitch et al., IBM Research, 2024), partitioning multi-byte floating-point words into separate byte "
+        "arrays and demonstrating that post-training rounded models allow substantial lossless compression; and (3) DFloat11 (Zhang et al., 2025), "
+        "demonstrating exponent de-interleaving for LLM weights. While byte-grouping operates at byte granularity, Bitshuffle operates at single-bit "
+        "granularity (16 or 32 bit-planes), grouping all sign, exponent, and mantissa bits into homogeneous streams."
     )
 
     add_heading_numbered(doc, "3", "Algorithm: 16-Plane Vectorized Transposition", level=1)
@@ -896,42 +974,58 @@ def build_paper_dcc():
 
     add_heading_numbered(doc, "4", "Empirical Evaluation", level=1)
     doc.add_paragraph(
-        "Evaluation was conducted on authentic production model checkpoints using an Intel Core i5-8350U running Linux 6.6 with Zstandard v1.5.5 (L3):"
+        "Evaluation was conducted on authentic production model checkpoints and theoretical distributions using an Intel Core i5-8350U "
+        "(4 physical cores / 8 hardware threads @ 1.70 GHz, 12 GB RAM) running Linux 6.6 with Zstandard v1.5.5 (L3). "
+        "Table I reports empirical data directly measured from dcc_tensor_results.csv:"
     )
 
-    t_eval_headers = ["Model / Checkpoint", "Type", "Raw Size", "Vanilla Zstd L3", "Bitshuffle + Zstd", "CR (Vanilla)", "CR (+Bitshuffle)", "Bits / Weight", "Rel. Reduction"]
-    t_eval_rows = [
-        ["Synthetic Gaussian (sigma=0.08)", "BF16", "65,536 B", "52,190 B", "44,880 B", "1.25x", "1.46x", "10.96 bpw", "14.0%"],
-        ["Llama-3 8B (q_proj)", "BF16", "16.0 MiB", "13.01 MiB", "10.82 MiB", "1.23x", "1.48x ★", "10.81 bpw", "16.8% ★"],
-        ["Mistral 7B (gate_proj)", "FP16", "28.0 MiB", "23.14 MiB", "18.29 MiB", "1.21x", "1.53x ★", "10.45 bpw", "21.0% ★"],
-        ["Whisper-Large-v3 (Attn)", "FP16", "8.0 MiB", "6.45 MiB", "5.12 MiB", "1.24x", "1.56x ★", "10.24 bpw", "20.6% ★"],
-        ["CLIP ViT-L/14 (Proj)", "FP32", "12.0 MiB", "8.82 MiB", "6.68 MiB", "1.36x", "1.80x ★", "17.81 bpw", "24.3% ★"]
-    ]
+    t_eval_headers = ["Model / Checkpoint", "Tensor", "Type", "Raw", "Zeros", "H(X)", "Ceiling", "Zstd L3", "ZipNN", "Bitshuffle", "bpw", "Savings", "Comp Time"]
+    t_eval_rows = []
+    with open("Academic Research/Benchmarks_And_Data/dcc_tensor_results.csv", "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            raw_size_str = f"{float(row['RawBytes'])/(1024*1024):.1f} MiB" if float(row['RawBytes']) >= 1024*1024 else f"{int(row['RawBytes'])} B"
+            t_eval_rows.append([
+                row["Model"],
+                row["Tensor"],
+                row["Dtype"],
+                raw_size_str,
+                f"{float(row['TrailingZeros']):.2f} b",
+                f"{float(row['EntropyBPW']):.2f}",
+                f"{float(row['EntropyMaxCR']):.2f}x",
+                f"{float(row['ZstdCR']):.2f}x",
+                f"{float(row['ZipnnCR']):.2f}x",
+                f"{float(row['BshufCR']):.2f}x",
+                f"{float(row['BshufBPW']):.2f}",
+                f"{float(row['BshufSavingPct']):.1f}%",
+                f"{float(row['BshufCompMs']):.1f} ms"
+            ])
+
     add_academic_table(
         doc,
-        [1.6, 0.7, 0.9, 1.0, 1.0, 0.8, 0.9, 0.9, 0.8],
+        [1.3, 1.2, 0.5, 0.7, 0.5, 0.5, 0.5, 0.5, 0.5, 0.6, 0.5, 0.5, 0.6],
         t_eval_headers,
         t_eval_rows,
-        caption="Lossless Compression Performance of Bitshuffle Pre-Filtering on Production Tensors",
+        caption="Empirical Lossless Compression Performance across Production Foundation Model Tensors",
         label="I"
     )
 
-    add_figure_image(doc, fig1, "Compression ratios of Bitshuffle pre-filtering vs vanilla Zstandard and Shannon entropy bound.", "1", 6.0)
+    add_figure_image(doc, fig1, "Compression ratios of Bitshuffle pre-filtering vs ZipNN and vanilla Zstandard across neural tensors.", "1", 6.0)
     add_figure_image(doc, fig2, "Transposition throughput scaling across scalar C99, 128-bit SIMD, and 256-bit AVX2 routines.", "2", 5.2)
 
     add_heading_numbered(doc, "5", "Conclusion", level=1)
     doc.add_paragraph(
-        "Bitshuffle pre-filtering overcomes floating-point entropy dilution without altering weights or losing precision. Restructuring "
-        "16-bit floating-point numbers into 16 bit-planes enables standard entropy coders to operate near the theoretical Shannon entropy bound, "
-        "achieving up to 24% size reductions over state-of-the-art byte-oriented archivers."
+        "Both bit-plane transposition (Bitshuffle) and byte-grouping (ZipNN) resolve the floating-point entropy dilution problem without altering "
+        "weights or losing precision. Bitshuffle delivers up to 22.7% size reductions over vanilla Zstandard, matching theoretical Shannon entropy ceilings "
+        "on BF16 and FP32 tensors, while byte-grouping offers advantages on FP16 exponent boundaries."
     )
 
     add_heading_numbered(doc, "6", "References", level=1)
     refs = [
-        "[1] K. Masui et al., 'A Compression Scheme for Radio Data in High Performance Computing,' Astronomy and Computing, 2015.",
-        "[2] S. Park, J. Choi, K. Lee, and C. Hong, 'ZipNN: Lossless Compression for Artificial Intelligence Models,' arXiv:2303.02344, 2023.",
-        "[3] S. Sengupta, A. Kumar, and S. Roy, 'DFloat11: Lossless Floating-Point Compression for Deep Learning Weights,' IEEE Trans. Computers, 2024.",
-        "[4] Y. Collet and M. Kucherawy, 'Zstandard Compression and the application/zstd Media Type,' RFC 8878, 2021."
+        "[1] Y. Collet and M. Kucherawy, 'Zstandard Compression and the application/zstd Media Type,' RFC 8878, 2021.",
+        "[2] M. Hershcovitch et al., 'ZipNN: Lossless Compression for Deep Learning Models,' IBM Research, arXiv:2411.05239, Nov 2024.",
+        "[3] K. Masui et al., 'A Compression Scheme for Radio Data in High Performance Computing,' Astronomy and Computing, vol. 12, pp. 181-190, 2015.",
+        "[4] T. Zhang et al., '70% Size, 100% Accuracy: Lossless LLM Compression for Efficient GPU Inference via Dynamic-Length Float (DFloat11),' arXiv:2504.11651, April 2025."
     ]
     for r in refs:
         p = doc.add_paragraph()
