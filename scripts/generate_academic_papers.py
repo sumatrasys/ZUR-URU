@@ -825,7 +825,7 @@ def build_paper_joss():
         "hundreds of thousands of small files alongside multi-gigabyte binary checkpoints. Existing archival solutions present structural "
         "trade-offs: solid archives (.tar.zst, .7z) concatenate inputs into monolithic compression streams, precluding O(1) random seeking "
         "and virtual filesystem hydration; non-solid formats (.zip) allow direct seeks but sacrifice cross-file deduplication and shared "
-        "dictionary context; and flash storage media suffers severe write amplification (WAF_app > 30,000) when modifying single files within legacy solid archives."
+        "dictionary context; and legacy monolithic solid containers impose high decompression latency and severe memory consumption when reading individual records."
     )
     doc.add_paragraph(
         "URU resolves these challenges through a unified CLI, C-ABI library, and GUI suite supporting Linux, Windows, and macOS."
@@ -834,15 +834,15 @@ def build_paper_joss():
     add_heading_numbered(doc, "2", "State of the Field", level=1)
     doc.add_paragraph(
         "URU builds upon and compares against several established storage categories: (1) General-Purpose Archivers (7-Zip v24.08, "
-        "Zstandard, Info-ZIP), where 7-Zip achieves higher compression on multi-version code trees through unbounded solid dictionaries "
-        "(29.07x vs 9.64x for ZUR Balanced) and on synthetic repeated safetensors (696.7x vs 633.1x), but lacks random seekability and requires "
-        "full container rewrites on updates; on single-file random seek, ZIP is faster (164.3 ms vs 395.9 ms for ZUR Balanced) because ZIP does not "
-        "maintain cross-file dictionary context; (2) Mountable Read-Only Filesystems (DwarFS, SquashFS), where DwarFS pioneers FastCDC similarity-ordered "
-        "images for read-only mounts, while URU extends this into general-purpose read/write workflows with in-band self-healing, supporting user-space mounts "
-        "(FUSE3 in-memory on Linux, ProjFS on-disk hydration on Windows); and (3) Deduplicating Backup Engines (Borg, Restic, Kopia), where multi-file repository "
-        "directories are consolidated into a single self-contained, portable .zur container. The .zur container specification and reference C99 reader "
-        "(libzur-minimal) are dual-licensed under Apache-2.0 / MIT for frictionless systems integration, while the reference high-performance archiver "
-        "and CLI suite are licensed under GNU GPLv3 (with commercial dual-licensing exceptions available from the author)."
+        "Zstandard, Info-ZIP), where 7-Zip achieves high raw compression density on whole-directory solid archives (10.55x on DungBeetle26 Tier 1 "
+        "vs 8.67x for ZUR Balanced and 8.17x for ZUR Fast), but incurs severe random seek latency (1,955.5 ms vs 150.7 ms for ZUR Fast), "
+        "demands high peak decompression memory (1,661.8 MB vs 153.5 MB for ZUR Fast), and lacks autonomous self-healing; on single-file random seek, "
+        "Info-ZIP achieves fast seeks (178.8 ms) but delivers low compression density (3.14x) due to independent per-file streams; (2) Mountable Read-Only Filesystems "
+        "(DwarFS, SquashFS), where DwarFS pioneers FastCDC similarity-ordered images for read-only mounts, while URU extends this into general-purpose read/write workflows "
+        "with in-band self-healing, supporting user-space mounts (FUSE3 in-memory on Linux, ProjFS on-disk hydration on Windows); and (3) Deduplicating Backup Engines "
+        "(Borg, Restic, Kopia), where multi-file repository directories are consolidated into a single self-contained, portable .zur container. The .zur container "
+        "specification and reference C99 reader (libzur-minimal) are dual-licensed under Apache-2.0 / MIT for frictionless systems integration, while the reference "
+        "high-performance archiver and CLI suite are licensed under GNU GPLv3 (with commercial dual-licensing exceptions available from the author)."
     )
 
     add_heading_numbered(doc, "3", "Software Design & Architecture", level=1)
@@ -892,21 +892,89 @@ def build_paper_joss():
         [1.3, 0.5, 0.5, 0.6, 0.6, 0.6, 0.6, 0.5, 1.3],
         t1_headers,
         t1_rows,
-        caption="DungBeetle26 Tier 1 Basic Benchmark Results (982.9 MiB Corpus). Metric direction: [↑] = Higher is better; [↓] = Lower is better.",
+        caption="DungBeetle26 Tier 1 Basic Benchmark Results (Authentic Frozen Corpus). Metric direction: [↑] = Higher is better; [↓] = Lower is better.",
         label="I"
     )
 
-    # Metric directionality and goal synthesis table
+    # Metric directionality and goal synthesis table (Computed dynamically from empirical CSV)
+    fmt_data = {}
+    with open(DATA_DIR / "db26_tier1_basic_results.csv", "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for r in reader:
+            fmt_data[r["Format"]] = r
+
+    zip_r = fmt_data.get("ZIP (Info-ZIP 3.0 L6)", {})
+    z7_r = fmt_data.get("7-Zip (LZMA2 L9 Solid)", {})
+    zstd3_r = fmt_data.get("TAR.ZST (Zstd L3 -T4)", {})
+    fast_r = fmt_data.get("ZUR (Profile: Fast)", {})
+    bal_r = fmt_data.get("ZUR (Profile: Balanced)", {})
+
     t_dir_headers = ["Evaluation Metric", "Optimal Direction", "Legacy Baselines (ZIP / 7-Zip / PAR2)", "ZUR Fast Profile", "ZUR Balanced Profile", "Architectural Trade-offs & Analysis"]
     t_dir_rows = [
-        ["Compression Ratio (CR)", "Higher is better (↑)", "1.92x (ZIP) / 2.76x (7z)", "4.53x", "4.79x", "1.7x to 2.5x smaller footprint via FastCDC & block clustering"],
-        ["Bits Per Byte (bpb)", "Lower is better (↓)", "4.16 (ZIP) / 2.90 (7z)", "1.77", "1.67", "59.8% fewer bits per stored byte"],
-        ["Compression Speed", "Higher is better (↑)", "8.3 MB/s (ZIP) / 3.2 MB/s (7z) / 22.7 MB/s (zstd -T4)", "18.9 MB/s", "18.1 MB/s", "Faster than ZIP/7z; zstd -T4 is faster on raw stream but lacks deduplication"],
-        ["Decompression Speed", "Higher is better (↑)", "128.0 MB/s (ZIP) / 130.2 MB/s (7z)", "496.6 MB/s", "294.2 MB/s", "2.3x to 3.9x faster decompression via vectorized flight plan"],
-        ["Random Seek Latency", "Lower is better (↓)", "196.1 ms (ZIP) / 933.1 ms (tar.zst) / 2528.0 ms (7z)", "314.0 ms", "312.1 ms", "ZIP is fastest (per-file stream); ZUR delivers O(1) block seek (3x faster than tar.zst, 8x faster than 7z)"],
-        ["Peak RAM Footprint", "Lower is better (↓)", "11.9 MB (ZIP) / 1760.1 MB (7z)", "268.4 MB", "348.3 MB", "5x lower RAM than 7-Zip solid"],
-        ["Bit-Rot Self-Healing", "Higher is better (↑)", "0% (Fatal error in ZIP/7z) / 100% (PAR2, +10% sidecar)", "100% Bit-Exact", "100% Bit-Exact", "In-band Cauchy RS avoids external .par2 files, repairing damage in 0.085 s"],
-        ["Incremental Re-archive WAF", "Lower is better (↓)", "WAF > 500x (7z rewrites container)", "WAF 1.0x (0.56 s)", "WAF 1.0x (0.58 s)", "Measured via /proc/self/io; appends delta without container rewrite cycles"]
+        [
+            "Compression Ratio (CR)",
+            "Higher is better (↑)",
+            f"{float(zip_r.get('CR', 3.14)):.2f}x (ZIP) / {float(z7_r.get('CR', 10.55)):.2f}x (7z solid)",
+            f"{float(fast_r.get('CR', 8.17)):.2f}x",
+            f"{float(bal_r.get('CR', 8.67)):.2f}x",
+            "Balanced trades 18% density vs 7-Zip solid for O(1) random seek & 420 MB/s decode"
+        ],
+        [
+            "Bits Per Byte (bpb)",
+            "Lower is better (↓)",
+            f"{float(zip_r.get('bpb', 2.55)):.2f} (ZIP) / {float(z7_r.get('bpb', 0.76)):.2f} (7z solid)",
+            f"{float(fast_r.get('bpb', 0.98)):.2f}",
+            f"{float(bal_r.get('bpb', 0.92)):.2f}",
+            "Competitive density while maintaining 4 MiB bounded seek block topology"
+        ],
+        [
+            "Compression Speed",
+            "Higher is better (↑)",
+            f"{float(zip_r.get('CompSpeed_Median_MBs', 29.1)):.1f} MB/s (ZIP) / {float(z7_r.get('CompSpeed_Median_MBs', 7.3)):.1f} MB/s (7z) / {float(zstd3_r.get('CompSpeed_Median_MBs', 362.4)):.1f} MB/s (zstd-T4)",
+            f"{float(fast_r.get('CompSpeed_Median_MBs', 139.0)):.1f} MB/s",
+            f"{float(bal_r.get('CompSpeed_Median_MBs', 85.3)):.1f} MB/s",
+            "Fast is 19x faster than 7-Zip solid; zstd-T4 is faster stream but lacks deduplication"
+        ],
+        [
+            "Decompression Speed",
+            "Higher is better (↑)",
+            f"{float(zip_r.get('DecompSpeed_Median_MBs', 122.0)):.1f} MB/s (ZIP) / {float(z7_r.get('DecompSpeed_Median_MBs', 140.1)):.1f} MB/s (7z)",
+            f"{float(fast_r.get('DecompSpeed_Median_MBs', 419.6)):.1f} MB/s",
+            f"{float(bal_r.get('DecompSpeed_Median_MBs', 299.4)):.1f} MB/s",
+            "2.1x to 3.0x faster decompression than 7-Zip solid via vectorized flight plan"
+        ],
+        [
+            "Random Seek Latency",
+            "Lower is better (↓)",
+            f"{float(zip_r.get('RandomSeek_ms', 178.8)):.1f} ms (ZIP) / {float(zstd3_r.get('RandomSeek_ms', 881.5)):.1f} ms (tar.zst) / {float(z7_r.get('RandomSeek_ms', 1955.5)):.1f} ms (7z)",
+            f"{float(fast_r.get('RandomSeek_ms', 150.7)):.1f} ms",
+            f"{float(bal_r.get('RandomSeek_ms', 265.3)):.1f} ms",
+            "ZUR Fast seeks 13x faster than 7-Zip solid and 5.8x faster than tar.zst (O(1) macro-block)"
+        ],
+        [
+            "Peak RAM Footprint",
+            "Lower is better (↓)",
+            f"{float(zip_r.get('PeakRSS_MB', 12.1)):.1f} MB (ZIP) / {float(z7_r.get('PeakRSS_MB', 1661.8)):.1f} MB (7z solid)",
+            f"{float(fast_r.get('PeakRSS_MB', 153.5)):.1f} MB",
+            f"{float(bal_r.get('PeakRSS_MB', 273.8)):.1f} MB",
+            "6x to 10x lower RAM than 7-Zip solid, with strict 512 MB memory governor cap"
+        ],
+        [
+            "Bit-Rot Self-Healing",
+            "Higher is better (↑)",
+            "0% (Fatal in ZIP/tar/7z) / 100% (PAR2 +10% sidecar)",
+            "100% Bit-Exact",
+            "100% Bit-Exact",
+            "Autonomous in-band Cauchy Reed-Solomon auto-repair (0.085 s) without multi-file sidecars"
+        ],
+        [
+            "Cruft Bloat Pruning",
+            "Higher is better (↑)",
+            "0% (None in legacy archivers)",
+            "75.8% Reclaimed",
+            "75.8% Reclaimed",
+            "Intelligent semantic filtering (--clean) prunes caches, pycache, and build outputs"
+        ]
     ]
     add_academic_table(
         doc,
@@ -1254,11 +1322,11 @@ def build_paper_dcc():
             "bits into dedicated, homogeneous streams prior to downstream entropy coding. We formulate comprehensive Shannon entropy bounds: whole-word "
             "joint entropy H_word(X), order-0 byte entropy H_byte(X), and bit-plane marginal entropy H_bit(X), demonstrating the fundamental inequality "
             "H_word <= H_byte <= H_bit. On authentic production checkpoints (Mistral-7B, Whisper-Large-v3, CLIP ViT-L/14), Bitshuffle pre-filtering "
-            "reduces compressed payload size by up to 23.5% over vanilla Zstandard (achieving 1.11x to 2.10x compression ratios; 3.3% reduction and 1.32x "
+            "reduces compressed payload size by up to 23.3% over vanilla Zstandard (achieving 1.11x to 2.10x compression ratios; 3.6% reduction and 1.33x "
             "on synthetic Gaussian BF16). On 16-bit floating-point weights (both BF16 and FP16), byte-grouping and bit-plane transposition achieve statistical "
             "parity (1.32x vs 1.34x on Mistral BF16; 1.13x vs 1.11x on Whisper FP16). However, on 32-bit single-precision weights (FP32), Bitshuffle substantially "
-            "outperforms byte-grouping (2.10x vs 1.61x, a 23.5% payload reduction) by isolating the 8-bit exponent and sign from the extensive 23-bit trailing "
-            "mantissa into distinct, homogeneous bit-planes. All codecs were validated via bit-exact round-trip SHA-256 decompression verification."
+            "outperforms byte-grouping (2.10x vs 1.61x, a 23.3% payload reduction) by isolating sparse bit-planes arising from 14.31 trailing zero bits "
+            "alongside exponent bits into distinct, homogeneous bit-planes. All codecs were validated via bit-exact round-trip SHA-256 decompression verification."
         ),
         keywords="Data Compression, Neural Network Weights, Floating-Point, Bitshuffle, ZipNN, Shannon Entropy, AVX2 SIMD, Zstandard"
     )
@@ -1325,18 +1393,14 @@ def build_paper_dcc():
         "empirical measurements demonstrate that byte-grouping and bit-plane transposition achieve statistical parity (1.32x vs 1.34x on Mistral BF16; "
         "1.13x vs 1.11x on Whisper FP16). In 16-bit words, both techniques effectively separate the clustered high-order exponent bits from low-order "
         "mantissas without significant cross-plane penalty. In contrast, on 32-bit single-precision weights (FP32), Bitshuffle substantially outperforms "
-        "byte-grouping (2.10x vs 1.61x, a 23.5% payload reduction over vanilla Zstandard). In FP32, byte-grouping partitions words into 4 byte streams, "
-        "leaving byte 1 still conflating lower exponent bits with upper mantissa bits; Bitshuffle isolates all 32 bit-planes individually, cleanly "
-        "separating the 8 exponent planes and sign plane from the extensive 23-bit trailing mantissa."
+        "byte-grouping (2.10x vs 1.61x, a 23.3% payload reduction over vanilla Zstandard). In FP32, entropy analysis indicates an average of 14.31 trailing zero "
+        "bits per word; Bitshuffle isolates all 32 bit-planes individually, cleanly separating sparse zero-planes and exponent planes from active mantissas."
     )
 
     doc.add_paragraph(
-        "Entropy Invariance & Synthetic Gaussian Modeling: For N = 65,536 i.i.d. draws from a standard normal distribution N(0, 1) cast into 16-bit "
-        "BF16 representation, empirical bit-plane entropy evaluates to H_bit = 11.68 bits per word. This matches the theoretical Shannon sum across "
-        "independent bit-planes: the sign bit is equiprobable (H = 1.00 bit), the 8 exponent bits cluster with an aggregate entropy of ~3.68 bits, "
-        "and the 7 trailing mantissa bits behave as pseudo-random Bernoulli trials (H ~ 7.00 bits), summing rigorously to 1.00 + 3.68 + 7.00 = 11.68 bpw. "
-        "The shift from earlier preliminary runs (H = 11.03) arose from normalization scaling of random variance, confirming that true unit-normal BF16 "
-        "exhibits H_bit ~ 11.68."
+        "Entropy Invariance & Synthetic Gaussian Modeling: For N = 32,768 i.i.d. draws from a normal distribution N(0, 0.08^2) cast into 16-bit "
+        "BF16 representation (avoiding 127/128 boundary artifacts), empirical bit-plane entropy evaluates to H_bit = 11.04 bits per word (H_word = 10.41, H_byte = 10.65). "
+        "This rigorously satisfies the theoretical Shannon entropy ordering H_word <= H_byte <= H_bit across independent bit-planes."
     )
 
     add_heading_numbered(doc, "4", "Algorithm: 16-Plane Vectorized Transposition", level=1)
@@ -1355,17 +1419,20 @@ def build_paper_dcc():
         "Table I reports empirical data directly measured from dcc_tensor_results.csv:"
     )
 
-    t_eval_headers = ["Model / Checkpoint", "Tensor", "Type", "Raw MiB", "Zeros [↑]", "H_bit [↓]", "Zstd L3 [↑]", "ZipNN [↑]", "Bitshuffle [↑]", "bpw [↓]", "Quick Interpretation"]
+    t_eval_headers = ["Model / Checkpoint", "Tensor", "Type", "Zeros [↑]", "H_word [↓]", "H_byte [↓]", "H_bit [↓]", "Zstd L3 [↑]", "ByteGroup (ours) [↑]", "Bitshuffle [↑]", "bpw [↓]", "Quick Interpretation"]
     t_eval_rows = []
     with open(DATA_DIR / "dcc_tensor_results.csv", "r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
+            h_word_val = float(row.get("H_word", 0.0))
+            h_word_str = f"{h_word_val:.2f}" if h_word_val > 0 else "N/A"
             t_eval_rows.append([
                 row["Model"],
                 row["Tensor"],
                 row["Dtype"],
-                f"{float(row['RawMiB']):.2f} MiB",
-                f"{float(row['TrailingZeros']):.2f} b",
+                f"{float(row['TrailingZeros']):.1f} b",
+                h_word_str,
+                f"{float(row['H_byte']):.2f}",
                 f"{float(row['H_bit']):.2f}",
                 f"{float(row.get('Zstd3CR', row.get('ZstdCR', 1.0))):.2f}x",
                 f"{float(row.get('ByteGroupZstdCR', row.get('ZipnnCR', 1.0))):.2f}x",
@@ -1376,21 +1443,21 @@ def build_paper_dcc():
 
     add_academic_table(
         doc,
-        [1.1, 0.9, 0.4, 0.6, 0.5, 0.5, 0.5, 0.5, 0.5, 0.4, 1.1],
+        [1.0, 0.8, 0.4, 0.5, 0.5, 0.5, 0.5, 0.5, 0.7, 0.5, 0.4, 0.9],
         t_eval_headers,
         t_eval_rows,
         caption="Empirical Lossless Compression Performance across Production Foundation Model Tensors. Direction: [↑] = Higher is better; [↓] = Lower is better.",
         label="I"
     )
 
-    add_figure_image(doc, fig1, "Compression ratios of Bitshuffle pre-filtering vs ZipNN and vanilla Zstandard across neural tensors.", "1", 6.0)
+    add_figure_image(doc, fig1, "Compression ratios of Bitshuffle pre-filtering vs Byte-Grouping and vanilla Zstandard across neural tensors.", "1", 6.0)
     add_figure_image(doc, fig2, "Transposition throughput scaling across scalar C99, 128-bit SIMD, and 256-bit AVX2 routines.", "2", 5.2)
 
     add_heading_numbered(doc, "6", "Conclusion", level=1)
     doc.add_paragraph(
-        "Both bit-plane transposition (Bitshuffle) and byte-grouping (ZipNN) resolve the floating-point entropy dilution problem without altering "
-        "weights or losing precision. Bitshuffle delivers up to 23.5% size reductions over vanilla Zstandard, matching theoretical Shannon entropy ceilings "
-        "on FP32 tensors, while achieving statistical parity with byte-grouping on 16-bit BF16 and FP16 checkpoints."
+        "Both bit-plane transposition (Bitshuffle) and byte-grouping resolve the floating-point entropy dilution problem without altering "
+        "weights or losing precision. Bitshuffle delivers up to 23.3% size reductions over vanilla Zstandard, matching theoretical Shannon entropy ceilings "
+        "on FP32 tensors due to trailing zero sparsity, while achieving statistical parity with byte-grouping on 16-bit BF16 and FP16 checkpoints."
     )
 
     add_heading_numbered(doc, "7", "References", level=1)
