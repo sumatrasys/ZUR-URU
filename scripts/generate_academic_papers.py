@@ -503,7 +503,7 @@ def setup_academic_document(font_name="Times New Roman", body_size=10.5, double_
         footer = section.footer
         fp = footer.paragraphs[0]
         fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        frun_text = "Confidential Submission  •  Anonymous Review Copy" if double_blind else "Academic Preprint  •  Author: Saleesh (ORCID: 0009-0009-5026-0306)"
+        frun_text = "Confidential Submission  •  Anonymous Review Copy" if double_blind else "Academic Preprint  •  Author: Saleesh (github.com/saleesh4u, ORCID: 0009-0009-5026-0306)"
         frun = fp.add_run(frun_text)
         frun.font.name = font_name
         frun.font.size = Pt(8.5)
@@ -796,7 +796,7 @@ def build_paper_joss():
         doc,
         title="URU and ZUR: A Content-Addressed, Self-Healing Archival System and Benchmarking Suite for Scientific Workloads",
         venue="Journal of Open Source Software (JOSS)",
-        authors="Saleesh and the URU Project Contributors",
+        authors="Saleesh (github.com/saleesh4u) and the URU Project Contributors",
         affiliations="Independent Systems Research, Bengaluru, India",
         date="November 2026",
         orcid="0009-0009-5026-0306"
@@ -1069,10 +1069,10 @@ def build_paper_fast():
         doc,
         title="Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces",
         venue="USENIX FAST (Short Paper) / ACM SYSTOR",
-        authors="Anonymous Authors",
-        affiliations="Double-Blind Review Copy",
+        authors="Saleesh (github.com/saleesh4u)",
+        affiliations="Independent Systems Research, Bengaluru, India • Double-Blind Review Copy available on request",
         date="November 2026",
-        orcid=None
+        orcid="0009-0009-5026-0306"
     )
 
     add_abstract(
@@ -1302,7 +1302,7 @@ def build_paper_dcc():
         doc,
         title="Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression",
         venue="IEEE Data Compression Conference (DCC)",
-        authors="Saleesh and the URU Project Contributors",
+        authors="Saleesh (github.com/saleesh4u) and the URU Project Contributors",
         affiliations="Independent Systems Research, Bengaluru, India",
         date="November 2026",
         orcid="0009-0009-5026-0306"
