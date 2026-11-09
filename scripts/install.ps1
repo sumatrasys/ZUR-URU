@@ -5,7 +5,7 @@
 
 $ErrorActionPreference = "Stop"
 
-$repo = "saleesh4u/URU"
+$repo = "saleesh4u/zur-uru"
 $githubUrl = "https://github.com/$repo"
 $binaryName = "uru.exe"
 

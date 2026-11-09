@@ -7,7 +7,7 @@
 
 set -e
 
-REPO="saleesh4u/URU"
+REPO="saleesh4u/zur-uru"
 GITHUB_URL="https://github.com/${REPO}"
 BINARY_NAME="uru"
 
@@ -147,7 +147,53 @@ cat << EOF > "${MANIFEST_PATH}"
 }
 EOF
 
-# 7. PATH Check & Completion Advice
+# 7. Advanced Configuration: Playful Easter Eggs & Terminal Novelties
+ENABLE_EASTER_EGGS=1
+for arg in "$@"; do
+    case "${arg}" in
+        --no-easter-eggs|--disable-easter-eggs)
+            ENABLE_EASTER_EGGS=0
+            ;;
+    esac
+done
+
+if [ -t 0 ] && [ -z "${CI}" ] && [ -z "${GITHUB_ACTIONS}" ] && [ "${ENABLE_EASTER_EGGS}" -eq 1 ]; then
+    printf "\n\033[1;36m[Advanced Configuration]\033[0m\n"
+    printf "Enable playful Easter eggs and novelty animations? [Y/n] (Default: Y): "
+    read -r ans || ans="Y"
+    case "${ans}" in
+        [nN]*) ENABLE_EASTER_EGGS=0 ;;
+        *) ENABLE_EASTER_EGGS=1 ;;
+    esac
+fi
+
+STATE_DIR="${HOME}/.uru"
+mkdir -p "${STATE_DIR}"
+STATE_FILE="${STATE_DIR}/state.json"
+NOW=$(date +%s)
+EE_BOOL="true"
+if [ "${ENABLE_EASTER_EGGS}" -eq 0 ]; then
+    EE_BOOL="false"
+fi
+
+if [ ! -f "${STATE_FILE}" ]; then
+    cat << EOF > "${STATE_FILE}"
+{
+  "installed_at_unix": ${NOW},
+  "matrix_unlocked": false,
+  "matrix_cli_active": false,
+  "is_master_edition": false,
+  "master_signer": "",
+  "master_pledge_time": 0,
+  "easter_eggs_enabled": ${EE_BOOL}
+}
+EOF
+elif [ "${ENABLE_EASTER_EGGS}" -eq 0 ]; then
+    # Disable via CLI if binary is available, otherwise update JSON
+    "${FINAL_BIN}" config --disable-easter-eggs >/dev/null 2>&1 || true
+fi
+
+# 8. PATH Check & Completion Advice
 printf "\n\033[1;32m✔ URU Installation Complete!\033[0m\n"
 
 case ":${PATH}:" in

@@ -33,7 +33,7 @@ BUNDLE_README_CONTENT = """# URU Systems Archiving Suite & ZUR Container Specifi
 ## Academic Research Papers, Empirical Benchmarks & Reproduction Suite (v1.0)
 
 **Project Architect & Author:** Saleesh ([GitHub: saleesh4u](https://github.com/saleesh4u) | ORCID: [0009-0009-5026-0306](https://orcid.org/0009-0009-5026-0306))  
-**Repository:** [https://github.com/saleesh4u/uru](https://github.com/saleesh4u/uru)  
+**Repository:** [https://github.com/saleesh4u/zur-uru](https://github.com/saleesh4u/zur-uru)  
 **Release Date:** November 2026  
 
 ---
@@ -93,7 +93,7 @@ To cite URU, ZUR, or the associated research papers, please use the following Bi
   title     = {{URU and ZUR: A Content-Addressed, Self-Healing Archival System and Benchmarking Suite for Scientific Workloads}},
   journal   = {Journal of Open Source Software},
   year      = {2026},
-  url       = {https://github.com/saleesh4u/uru}
+  url       = {https://github.com/saleesh4u/zur-uru}
 }
 
 @inproceedings{saleesh2026fast_triage,
@@ -101,7 +101,7 @@ To cite URU, ZUR, or the associated research papers, please use the following Bi
   title     = {{Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces}},
   booktitle = {USENIX Conference on File and Storage Technologies (FAST)},
   year      = {2027},
-  note      = {Author Preprint: https://github.com/saleesh4u/uru}
+  note      = {Author Preprint: https://github.com/saleesh4u/zur-uru}
 }
 
 @inproceedings{saleesh2026dcc_bitshuffle,
@@ -109,7 +109,7 @@ To cite URU, ZUR, or the associated research papers, please use the following Bi
   title     = {{Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression}},
   booktitle = {IEEE Data Compression Conference (DCC)},
   year      = {2027},
-  url       = {https://github.com/saleesh4u/uru}
+  url       = {https://github.com/saleesh4u/zur-uru}
 }
 ```
 """

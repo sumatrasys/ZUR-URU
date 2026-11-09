@@ -90,7 +90,7 @@ cat << 'EOF' > "${DEB_ROOT}/usr/share/doc/uru/copyright"
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: uru
 Upstream-Contact: Saleesh <https://github.com/saleesh4u>
-Source: https://github.com/saleesh4u/uru
+Source: https://github.com/saleesh4u/zur-uru
 
 Files: *
 Copyright: 2026 Saleesh (https://github.com/saleesh4u) and URU Project Contributors

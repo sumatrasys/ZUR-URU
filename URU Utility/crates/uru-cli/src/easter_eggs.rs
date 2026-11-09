@@ -7,7 +7,11 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-#[derive(serde::Serialize, serde::Deserialize, Default, Clone, Debug)]
+fn default_true() -> bool {
+    true
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
 pub struct UruUserState {
     pub installed_at_unix: u64,
     pub matrix_unlocked: bool,
@@ -15,6 +19,22 @@ pub struct UruUserState {
     pub is_master_edition: bool,
     pub master_signer: String,
     pub master_pledge_time: u64,
+    #[serde(default = "default_true")]
+    pub easter_eggs_enabled: bool,
+}
+
+impl Default for UruUserState {
+    fn default() -> Self {
+        Self {
+            installed_at_unix: 0,
+            matrix_unlocked: false,
+            matrix_cli_active: false,
+            is_master_edition: false,
+            master_signer: String::new(),
+            master_pledge_time: 0,
+            easter_eggs_enabled: true,
+        }
+    }
 }
 
 pub fn get_uru_user_dir() -> PathBuf {
@@ -22,6 +42,41 @@ pub fn get_uru_user_dir() -> PathBuf {
         .or_else(|_| std::env::var("USERPROFILE"))
         .unwrap_or_else(|_| ".".to_string());
     PathBuf::from(base).join(".uru")
+}
+
+pub fn are_easter_eggs_enabled() -> bool {
+    // 1. Explicit environment variable overrides
+    if let Ok(val) = std::env::var("URU_NO_EASTER_EGGS") {
+        let v = val.trim().to_lowercase();
+        if v == "1" || v == "true" || v == "yes" {
+            return false;
+        }
+    }
+    if let Ok(val) = std::env::var("URU_QUIET") {
+        let v = val.trim().to_lowercase();
+        if v == "1" || v == "true" || v == "yes" {
+            return false;
+        }
+    }
+    // 2. Automated headless / CI environments
+    if let Ok(ci) = std::env::var("CI") {
+        if ci == "true" || ci == "1" {
+            return false;
+        }
+    }
+    if std::env::var("GITHUB_ACTIONS").is_ok() {
+        return false;
+    }
+
+    // 3. User persistent configuration in state.json
+    let state = load_user_state();
+    state.easter_eggs_enabled
+}
+
+pub fn set_easter_eggs_enabled(enabled: bool) -> io::Result<()> {
+    let mut state = load_user_state();
+    state.easter_eggs_enabled = enabled;
+    save_user_state(&state)
 }
 
 pub fn load_user_state() -> UruUserState {
@@ -52,6 +107,7 @@ pub fn load_user_state() -> UruUserState {
         is_master_edition: false,
         master_signer: String::new(),
         master_pledge_time: 0,
+        easter_eggs_enabled: true,
     };
     let _ = save_user_state(&state);
     state

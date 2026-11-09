@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "author": "Saleesh <https://github.com/saleesh4u>",
   "license": "MIT OR Apache-2.0",
-  "homepage": "https://github.com/saleesh4u/URU",
+  "homepage": "https://github.com/saleesh4u/zur-uru",
   "target_os": "any",
   "target_arch": "any",
   "capabilities": ["DNA_2BIT_PACKER", "GENOMIC_FASTA_FASTQ_ACCEL", "BIOINFORMATICS"],

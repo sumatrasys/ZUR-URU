@@ -364,7 +364,7 @@ mod tests {
             payload_hash_blake3: blake3::hash(raw_so_bytes).to_hex().to_string(),
             author: "URU Team".to_string(),
             license: "Apache-2.0".to_string(),
-            homepage: "https://github.com/saleesh4u/uru".to_string(),
+            homepage: "https://github.com/saleesh4u/zur-uru".to_string(),
             detailed_description: "Detailed test plugin description".to_string(),
             how_to_use: "Test usage instructions".to_string(),
             supported_extensions: vec![".test".to_string()],

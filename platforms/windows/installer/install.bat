@@ -73,7 +73,31 @@ if /i "%ADD_PATH%"=="Y" (
     echo [*] Skipping PATH configuration.
 )
 
-:: 4. Notify Windows Explorer of association changes
+:: 4. Advanced Option: Easter Eggs & Terminal Novelties
+echo.
+echo ==============================================================================
+echo [Advanced Configuration: Easter Eggs & Novelty Animations]
+echo ==============================================================================
+set "ENABLE_EE=Y"
+if "%1"=="/no-easter-eggs" set "ENABLE_EE=N"
+if "%2"=="/no-easter-eggs" set "ENABLE_EE=N"
+if "%1"=="/silent" goto SkipEEPrompt
+
+set /p "ENABLE_EE=Enable playful Easter eggs and terminal novelty animations? [Y/N] (Default: Y): "
+if /i "%ENABLE_EE%"=="" set "ENABLE_EE=Y"
+
+:SkipEEPrompt
+if /i "%ENABLE_EE%"=="N" (
+    echo [*] Disabling playful Easter eggs and animations...
+    if exist "%INSTALL_DIR%\uru.exe" (
+        "%INSTALL_DIR%\uru.exe" config --disable-easter-eggs >nul 2>&1
+    )
+    echo [OK] Playful Easter eggs disabled. URU CLI will remain strictly quiet.
+) else (
+    echo [*] Playful Easter eggs enabled.
+)
+
+:: 5. Notify Windows Explorer of association changes
 echo [*] Notifying Windows Explorer of association changes...
 powershell -NoProfile -Command "[void] [System.Reflection.Assembly]::LoadWithPartialName('System.Windows.Forms');" >nul 2>&1
 

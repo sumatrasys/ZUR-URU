@@ -587,6 +587,22 @@ enum Commands {
         yes: bool,
     },
 
+    /// Manage URU configuration, telemetry preferences, and behavioral options
+    #[command(name = "config")]
+    Config {
+        /// Disable playful Easter eggs, celebratory terminal animations, and humor
+        #[arg(long = "disable-easter-eggs")]
+        disable_easter_eggs: bool,
+
+        /// Enable playful Easter eggs and celebratory terminal animations
+        #[arg(long = "enable-easter-eggs")]
+        enable_easter_eggs: bool,
+
+        /// Display current configuration preferences and environment status
+        #[arg(long = "show")]
+        show: bool,
+    },
+
     /// Secret Zion terminal interface
     #[command(name = "neo", hide = true)]
     Neo {
@@ -946,7 +962,7 @@ fn main() -> anyhow::Result<()> {
                 std::process::exit(1);
             }
 
-            let raw_input_bytes = if middle_out {
+            let raw_input_bytes = if middle_out && easter_eggs::are_easter_eggs_enabled() {
                 easter_eggs::MiddleOutEngine::render_header();
                 easter_eggs::calculate_sources_byte_size(&sources)
             } else {
@@ -1259,7 +1275,7 @@ fn main() -> anyhow::Result<()> {
                 );
             }
 
-            if middle_out {
+            if middle_out && easter_eggs::are_easter_eggs_enabled() {
                 easter_eggs::MiddleOutEngine::render_summary(raw_input_bytes, out_size, gilfoyle, erlich);
             }
 
@@ -3307,16 +3323,71 @@ fn main() -> anyhow::Result<()> {
             );
             println!("  └─ Output:   {}", out_path.display());
         }
+        Commands::Config {
+            disable_easter_eggs,
+            enable_easter_eggs,
+            show: _,
+        } => {
+            if disable_easter_eggs {
+                easter_eggs::set_easter_eggs_enabled(false)?;
+                println!("  \x1b[1;32m✔\x1b[0m Playful Easter eggs and celebratory animations have been \x1b[1;31mdisabled\x1b[0m.");
+                println!("    CLI output will remain strictly professional and quiet.");
+            } else if enable_easter_eggs {
+                easter_eggs::set_easter_eggs_enabled(true)?;
+                println!("  \x1b[1;32m✔\x1b[0m Playful Easter eggs and celebratory animations have been \x1b[1;32menabled\x1b[0m.");
+            } else {
+                let enabled = easter_eggs::are_easter_eggs_enabled();
+                let state = easter_eggs::load_user_state();
+                println!("\x1b[1mURU System Configuration:\x1b[0m");
+                println!(
+                    "  • Easter Eggs & Novelty Animations: {}",
+                    if enabled {
+                        "\x1b[1;32mEnabled\x1b[0m"
+                    } else {
+                        "\x1b[1;31mDisabled\x1b[0m"
+                    }
+                );
+                println!(
+                    "  • Master Guild Edition:             {}",
+                    if state.is_master_edition {
+                        "\x1b[1;33mActive\x1b[0m"
+                    } else {
+                        "Standard"
+                    }
+                );
+                println!("  • User State Directory:             {}", easter_eggs::get_uru_user_dir().display());
+            }
+        }
         Commands::Neo { red_pill, force } => {
+            if !easter_eggs::are_easter_eggs_enabled() {
+                println!("  \x1b[1;33m[URU]\x1b[0m Playful Easter eggs and novelty animations are currently disabled.");
+                println!("  To re-enable: \x1b[1muru config --enable-easter-eggs\x1b[0m (or unset URU_NO_EASTER_EGGS).");
+                return Ok(());
+            }
             easter_eggs::MatrixEngine::run(red_pill, force)?;
         }
         Commands::AuntIrma => {
+            if !easter_eggs::are_easter_eggs_enabled() {
+                println!("  \x1b[1;33m[URU]\x1b[0m Playful Easter eggs and novelty animations are currently disabled.");
+                println!("  To re-enable: \x1b[1muru config --enable-easter-eggs\x1b[0m (or unset URU_NO_EASTER_EGGS).");
+                return Ok(());
+            }
             easter_eggs::ItCrowdEngine::run_aunt_irma();
         }
         Commands::TurnItOffAndOnAgain => {
+            if !easter_eggs::are_easter_eggs_enabled() {
+                println!("  \x1b[1;33m[URU]\x1b[0m Playful Easter eggs and novelty animations are currently disabled.");
+                println!("  To re-enable: \x1b[1muru config --enable-easter-eggs\x1b[0m (or unset URU_NO_EASTER_EGGS).");
+                return Ok(());
+            }
             easter_eggs::ItCrowdEngine::run_turn_it_off_and_on_again();
         }
         Commands::UpgradeMaster { name, force } => {
+            if !easter_eggs::are_easter_eggs_enabled() {
+                println!("  \x1b[1;33m[URU]\x1b[0m Playful Easter eggs and novelty animations are currently disabled.");
+                println!("  To re-enable: \x1b[1muru config --enable-easter-eggs\x1b[0m (or unset URU_NO_EASTER_EGGS).");
+                return Ok(());
+            }
             easter_eggs::MastersGuildEngine::run_upgrade(name, force)?;
         }
         Commands::ShipOfTheseus {
@@ -3325,6 +3396,11 @@ fn main() -> anyhow::Result<()> {
             suffix,
             output,
         } => {
+            if !easter_eggs::are_easter_eggs_enabled() {
+                println!("  \x1b[1;33m[URU]\x1b[0m Playful Easter eggs and novelty animations are currently disabled.");
+                println!("  To re-enable: \x1b[1muru config --enable-easter-eggs\x1b[0m (or unset URU_NO_EASTER_EGGS).");
+                return Ok(());
+            }
             easter_eggs::TheseusEngine::transform_archive(
                 &archive,
                 &prefix,

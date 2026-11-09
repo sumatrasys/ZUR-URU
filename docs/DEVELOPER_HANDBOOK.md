@@ -80,35 +80,35 @@ All core features, native formats, advanced capabilities, and diagnostic UI enha
 
 ### 1. Core Archiving & Algorithmic Capabilities
 1. **Locality-Sensitive Hashing (LSH) & Near-Duplicate Clustering:**
-   - [`uru-core/src/lsh.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-core/src/lsh.rs): 256-bit SimHash, 5-byte shingles, Charikar cosine similarity metric ($\cos(\pi \cdot \text{distance}/256)$).
+   - [`uru-core/src/lsh.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-core/src/lsh.rs): 256-bit SimHash, 5-byte shingles, Charikar cosine similarity metric ($\cos(\pi \cdot \text{distance}/256)$).
    - Solid block sorting sequences near-duplicates adjacent to maximize compression dictionary hit rates.
    - CLI: `uru near-dupes <dir> [--threshold 75]`
 2. **FastCDC-Powered Binary Delta Patching (`.urpatch`):**
-   - [`uru-core/src/patch.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-core/src/patch.rs): Container magic `b"ZURPATC1"`, base and target BLAKE3 verification, FastCDC chunk indexing, novel chunk isolation with Zstd compression, bit-exact target reconstruction.
+   - [`uru-core/src/patch.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-core/src/patch.rs): Container magic `b"ZURPATC1"`, base and target BLAKE3 verification, FastCDC chunk indexing, novel chunk isolation with Zstd compression, bit-exact target reconstruction.
    - CLI: `uru diff <a_zur> <b_zur> --emit-patch <out.urpatch>` and `uru patch <base> <patch> -o <target>`
 3. **Pre-Flight DLP & Secret Interception:**
-   - [`uru-policy/src/dlp.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-policy/src/dlp.rs): Pre-flight scanner intercepting private keys (RSA, OpenSSH, EC, PGP), cloud API tokens (AWS, GitHub, Stripe, Slack, GCP), and high-entropy passwords.
+   - [`uru-policy/src/dlp.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-policy/src/dlp.rs): Pre-flight scanner intercepting private keys (RSA, OpenSSH, EC, PGP), cloud API tokens (AWS, GitHub, Stripe, Slack, GCP), and high-entropy passwords.
    - Built-in `redact_secrets` replaces sensitive tokens with `[REDACTED_...]` placeholders.
    - CLI: `uru a <archive> <src> --check-secrets` and `uru dlp <target> [--redact]`
 4. **OS-Native Copy-on-Write Reflink / Block Cloning Engine:**
-   - [`uru-core/src/io/reflink.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-core/src/io/reflink.rs): Zero-disk extraction via `ioctl(FICLONE)` on Linux and `clonefile` on macOS.
+   - [`uru-core/src/io/reflink.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-core/src/io/reflink.rs): Zero-disk extraction via `ioctl(FICLONE)` on Linux and `clonefile` on macOS.
 5. **Storage Triage & "Compress & Evict":**
-   - [`uru-core/src/triage.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-core/src/triage.rs): Space-hog scanner (`node_modules`, `target`, caches) compressing bloated directories into `.zur` and leaving `.uru-evicted.json` restoration stubs.
+   - [`uru-core/src/triage.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-core/src/triage.rs): Space-hog scanner (`node_modules`, `target`, caches) compressing bloated directories into `.zur` and leaving `.uru-evicted.json` restoration stubs.
    - CLI: `uru sweep <target> [--top N] [--min-size MB] [--evict] [--restore <stub>]`
 6. **Automated Content Disarm & Reconstruction (CDR):**
-   - [`uru-policy/src/cdr.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-policy/src/cdr.rs): Strips weaponized VBA macros, ActiveX controls, and relationship web bugs from Office documents. Neutralizes PDF `/JavaScript`, `/Launch`, and `/EmbeddedFiles`. Purges SVG `<script>` tags.
+   - [`uru-policy/src/cdr.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-policy/src/cdr.rs): Strips weaponized VBA macros, ActiveX controls, and relationship web bugs from Office documents. Neutralizes PDF `/JavaScript`, `/Launch`, and `/EmbeddedFiles`. Purges SVG `<script>` tags.
    - CLI: `uru x <archive> --sanitize` and `uru cdr <file_or_dir> [--in-place]`
 7. **Universal In-Terminal QuickLook:**
-   - [`uru-cli/src/view.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-cli/src/view.rs): 24-bit Truecolor half-block (`▀`) ANSI terminal rasterizer for images and syntax-highlighted code viewer. Streaming extraction without temp files.
+   - [`uru-cli/src/view.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-cli/src/view.rs): 24-bit Truecolor half-block (`▀`) ANSI terminal rasterizer for images and syntax-highlighted code viewer. Streaming extraction without temp files.
    - CLI: `uru view <archive> [entry]` or `uru view <file> [-n lines]`
 8. **Driverless Windows Virtual Drive Letter Mounting:**
-   - [`uru-vfs/src/winfsp.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-vfs/src/winfsp.rs) & [`projfs.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-vfs/src/projfs.rs): Bridges virtual drive letter mounting (`Z:`) directly to Windows ProjFS using `DefineDosDeviceW`.
+   - [`uru-vfs/src/winfsp.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-vfs/src/winfsp.rs) & [`projfs.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-vfs/src/projfs.rs): Bridges virtual drive letter mounting (`Z:`) directly to Windows ProjFS using `DefineDosDeviceW`.
 
 ### 2. File Explorer & Diagnostic UI Enhancements (v0.3.3)
 1. **Live Search Bar (`Ctrl+F`):**
-   - Added instant search bar to [`MainWindow.xaml`](https://github.com/saleesh4u/uru/blob/main/platforms/windows/Uru.App/MainWindow.xaml). Real-time case-insensitive filtering across filenames and extensions via WPF `CollectionViewSource.Filter`.
+   - Added instant search bar to [`MainWindow.xaml`](https://github.com/saleesh4u/zur-uru/blob/main/platforms/windows/Uru.App/MainWindow.xaml). Real-time case-insensitive filtering across filenames and extensions via WPF `CollectionViewSource.Filter`.
 2. **Customizable Column Headers:**
-   - Right-click context menu on DataGrid headers (`ColumnHeaderContextMenu`). Allows users to toggle visibility for all 9 columns (Format, Status, Size, Packed, Ratio, Modified, Method, Attributes, CRC-32), persisted dynamically in [`AppSettings.cs`](https://github.com/saleesh4u/uru/blob/main/platforms/windows/Uru.App/Models/AppSettings.cs).
+   - Right-click context menu on DataGrid headers (`ColumnHeaderContextMenu`). Allows users to toggle visibility for all 9 columns (Format, Status, Size, Packed, Ratio, Modified, Method, Attributes, CRC-32), persisted dynamically in [`AppSettings.cs`](https://github.com/saleesh4u/zur-uru/blob/main/platforms/windows/Uru.App/Models/AppSettings.cs).
 3. **Advanced File Operations:**
    - In-place File/Folder Rename (`F2`).
    - New Folder creation (`Ctrl+Shift+N`).
@@ -143,32 +143,32 @@ In accordance with architectural decisions, the following features are **strictl
 
 | Subsystem | Key Files | Responsibility |
 |---|---|---|
-| **Pipeline & Engine** | [`uru-core/src/lib.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-core/src/lib.rs) | `UruEngine` facade: multi-format extraction, creation, verification, SFX |
-| **LSH Clustering** | [`uru-core/src/lsh.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-core/src/lsh.rs) | SimHash, Charikar metric, solid block dictionary queue optimization |
-| **Delta Patching** | [`uru-core/src/patch.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-core/src/patch.rs) | FastCDC binary delta patches (`.urpatch` format, `ZURPATC1`) |
-| **Storage Sweep** | [`uru-core/src/triage.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-core/src/triage.rs) | Space-hog detection, `compress_and_evict`, `restore_evicted` |
-| **Block Cloning** | [`uru-core/src/io/reflink.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-core/src/io/reflink.rs) | CoW reflink block cloning (`FICLONE`, `clonefile`) |
-| **Self-Healing** | [`uru-core/src/seal.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-core/src/seal.rs) | Reed-Solomon Cauchy & Additive FFT RS16 bit-rot self-healing |
-| **Path Sanitizer** | [`uru-policy/src/lib.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-policy/src/lib.rs) | Zero-trust path firewall, Zip Slip, absolute path, ADS rejection |
-| **DLP Scanner** | [`uru-policy/src/dlp.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-policy/src/dlp.rs) | Cloud tokens, private keys, Shannon entropy password scanner |
-| **CDR Sanitizer** | [`uru-policy/src/cdr.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-policy/src/cdr.rs) | Office VBA/ActiveX, PDF JS/Launch, SVG script disarming |
-| **Virtual Filesystem** | [`uru-vfs/src/projfs.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-vfs/src/projfs.rs) | Windows Projected File System native driverless virtualization |
-| **Drive Letter Bridge** | [`uru-vfs/src/winfsp.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-vfs/src/winfsp.rs) | `DefineDosDeviceW` drive letter mapping to ProjFS session |
-| **Cloud Streaming** | [`uru-vfs/src/cloud.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-vfs/src/cloud.rs) | HTTP/S3 Range reader & on-demand block streaming |
-| **CLI & QuickLook** | [`uru-cli/src/main.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-cli/src/main.rs) & [`view.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-cli/src/view.rs) | 16 subcommands, 24-bit Truecolor ANSI terminal QuickLook |
-| **C-ABI Export** | [`uru-ffi/src/lib.rs`](https://github.com/saleesh4u/uru/blob/main/URU%20Utility/crates/uru-ffi/src/lib.rs) | Frozen C API for external consumers & .NET 10 GUI (`UruNative.cs`) |
-| **ZUR Engine** | [`zur-core/src/lib.rs`](https://github.com/saleesh4u/uru/blob/main/ZUR%20Format/crates/zur-core/src/lib.rs) | FastCDC deduplication, post-quantum ML-KEM/Argon2id encryption |
-| **Minimal C99 Reader** | [`libzur-minimal/src/libzur.c`](https://github.com/saleesh4u/uru/blob/main/ZUR%20Format/libzur-minimal/src/libzur.c) | Standalone C99 streaming reader & `libarchive` adapter |
-| **Windows Desktop App** | [`platforms/windows/Uru.App/MainWindow.xaml.cs`](https://github.com/saleesh4u/uru/blob/main/platforms/windows/Uru.App/MainWindow.xaml.cs) | WPF .NET 10 GUI, dual-pane navigation, theme engine, dialogs |
-| **File Unlocker** | [`platforms/windows/Uru.App/Views/FileUnlockerWindow.xaml.cs`](https://github.com/saleesh4u/uru/blob/main/platforms/windows/Uru.App/Views/FileUnlockerWindow.xaml.cs) | Windows Restart Manager process un-locker and boot delayed deletion |
-| **SpaceLens Analyzer** | [`platforms/windows/Uru.App/Views/SpaceLensWindow.xaml.cs`](https://github.com/saleesh4u/uru/blob/main/platforms/windows/Uru.App/Views/SpaceLensWindow.xaml.cs) | Proportional storage breakdown, top space wasters, selective trim |
-| **Properties Dialog** | [`platforms/windows/Uru.App/Views/ItemPropertiesWindow.xaml.cs`](https://github.com/saleesh4u/uru/blob/main/platforms/windows/Uru.App/Views/ItemPropertiesWindow.xaml.cs) | Detailed item, multi-item, and archive container properties (sizes, CRC, ratios) |
-| **Benchmark & Telemetry** | [`platforms/windows/Uru.App/Views/BenchmarkWindow.xaml.cs`](https://github.com/saleesh4u/uru/blob/main/platforms/windows/Uru.App/Views/BenchmarkWindow.xaml.cs) | Genuine multi-threaded throughput, real CPU/RAM probing, live MIPS |
-| **Windows Shell Ext** | [`platforms/windows/Uru.ShellExt/UruShellExt.cpp`](https://github.com/saleesh4u/uru/blob/main/platforms/windows/Uru.ShellExt/UruShellExt.cpp) | Dual COM shell extension (`IExplorerCommand` + `IContextMenu3`) |
-| **Master Build Script** | [`platforms/windows/installer/build_all_release.sh`](https://github.com/saleesh4u/uru/blob/main/platforms/windows/installer/build_all_release.sh) | End-to-end zero-tolerance automated release pipeline |
-| **Installer Staging** | [`platforms/windows/installer/stage_release.sh`](https://github.com/saleesh4u/uru/blob/main/platforms/windows/installer/stage_release.sh) | Validates sizes, checks for stubs, stages fresh release artifacts |
-| **Installer Script** | [`platforms/windows/installer/uru_setup.iss`](https://github.com/saleesh4u/uru/blob/main/platforms/windows/installer/uru_setup.iss) | Inno Setup 7 Pascal script with ISPP compile-time assertions |
-| **Debian Packaging** | [`platforms/linux/build_deb.sh`](https://github.com/saleesh4u/uru/blob/main/platforms/linux/build_deb.sh) | Builds `dist_linux/uru_0.3.0_amd64.deb` and `dist_linux/uru-v0.3.0-linux-x86_64.tar.gz` |
+| **Pipeline & Engine** | [`uru-core/src/lib.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-core/src/lib.rs) | `UruEngine` facade: multi-format extraction, creation, verification, SFX |
+| **LSH Clustering** | [`uru-core/src/lsh.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-core/src/lsh.rs) | SimHash, Charikar metric, solid block dictionary queue optimization |
+| **Delta Patching** | [`uru-core/src/patch.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-core/src/patch.rs) | FastCDC binary delta patches (`.urpatch` format, `ZURPATC1`) |
+| **Storage Sweep** | [`uru-core/src/triage.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-core/src/triage.rs) | Space-hog detection, `compress_and_evict`, `restore_evicted` |
+| **Block Cloning** | [`uru-core/src/io/reflink.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-core/src/io/reflink.rs) | CoW reflink block cloning (`FICLONE`, `clonefile`) |
+| **Self-Healing** | [`uru-core/src/seal.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-core/src/seal.rs) | Reed-Solomon Cauchy & Additive FFT RS16 bit-rot self-healing |
+| **Path Sanitizer** | [`uru-policy/src/lib.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-policy/src/lib.rs) | Zero-trust path firewall, Zip Slip, absolute path, ADS rejection |
+| **DLP Scanner** | [`uru-policy/src/dlp.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-policy/src/dlp.rs) | Cloud tokens, private keys, Shannon entropy password scanner |
+| **CDR Sanitizer** | [`uru-policy/src/cdr.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-policy/src/cdr.rs) | Office VBA/ActiveX, PDF JS/Launch, SVG script disarming |
+| **Virtual Filesystem** | [`uru-vfs/src/projfs.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-vfs/src/projfs.rs) | Windows Projected File System native driverless virtualization |
+| **Drive Letter Bridge** | [`uru-vfs/src/winfsp.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-vfs/src/winfsp.rs) | `DefineDosDeviceW` drive letter mapping to ProjFS session |
+| **Cloud Streaming** | [`uru-vfs/src/cloud.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-vfs/src/cloud.rs) | HTTP/S3 Range reader & on-demand block streaming |
+| **CLI & QuickLook** | [`uru-cli/src/main.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-cli/src/main.rs) & [`view.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-cli/src/view.rs) | 16 subcommands, 24-bit Truecolor ANSI terminal QuickLook |
+| **C-ABI Export** | [`uru-ffi/src/lib.rs`](https://github.com/saleesh4u/zur-uru/blob/main/URU%20Utility/crates/uru-ffi/src/lib.rs) | Frozen C API for external consumers & .NET 10 GUI (`UruNative.cs`) |
+| **ZUR Engine** | [`zur-core/src/lib.rs`](https://github.com/saleesh4u/zur-uru/blob/main/ZUR%20Format/crates/zur-core/src/lib.rs) | FastCDC deduplication, post-quantum ML-KEM/Argon2id encryption |
+| **Minimal C99 Reader** | [`libzur-minimal/src/libzur.c`](https://github.com/saleesh4u/zur-uru/blob/main/ZUR%20Format/libzur-minimal/src/libzur.c) | Standalone C99 streaming reader & `libarchive` adapter |
+| **Windows Desktop App** | [`platforms/windows/Uru.App/MainWindow.xaml.cs`](https://github.com/saleesh4u/zur-uru/blob/main/platforms/windows/Uru.App/MainWindow.xaml.cs) | WPF .NET 10 GUI, dual-pane navigation, theme engine, dialogs |
+| **File Unlocker** | [`platforms/windows/Uru.App/Views/FileUnlockerWindow.xaml.cs`](https://github.com/saleesh4u/zur-uru/blob/main/platforms/windows/Uru.App/Views/FileUnlockerWindow.xaml.cs) | Windows Restart Manager process un-locker and boot delayed deletion |
+| **SpaceLens Analyzer** | [`platforms/windows/Uru.App/Views/SpaceLensWindow.xaml.cs`](https://github.com/saleesh4u/zur-uru/blob/main/platforms/windows/Uru.App/Views/SpaceLensWindow.xaml.cs) | Proportional storage breakdown, top space wasters, selective trim |
+| **Properties Dialog** | [`platforms/windows/Uru.App/Views/ItemPropertiesWindow.xaml.cs`](https://github.com/saleesh4u/zur-uru/blob/main/platforms/windows/Uru.App/Views/ItemPropertiesWindow.xaml.cs) | Detailed item, multi-item, and archive container properties (sizes, CRC, ratios) |
+| **Benchmark & Telemetry** | [`platforms/windows/Uru.App/Views/BenchmarkWindow.xaml.cs`](https://github.com/saleesh4u/zur-uru/blob/main/platforms/windows/Uru.App/Views/BenchmarkWindow.xaml.cs) | Genuine multi-threaded throughput, real CPU/RAM probing, live MIPS |
+| **Windows Shell Ext** | [`platforms/windows/Uru.ShellExt/UruShellExt.cpp`](https://github.com/saleesh4u/zur-uru/blob/main/platforms/windows/Uru.ShellExt/UruShellExt.cpp) | Dual COM shell extension (`IExplorerCommand` + `IContextMenu3`) |
+| **Master Build Script** | [`platforms/windows/installer/build_all_release.sh`](https://github.com/saleesh4u/zur-uru/blob/main/platforms/windows/installer/build_all_release.sh) | End-to-end zero-tolerance automated release pipeline |
+| **Installer Staging** | [`platforms/windows/installer/stage_release.sh`](https://github.com/saleesh4u/zur-uru/blob/main/platforms/windows/installer/stage_release.sh) | Validates sizes, checks for stubs, stages fresh release artifacts |
+| **Installer Script** | [`platforms/windows/installer/uru_setup.iss`](https://github.com/saleesh4u/zur-uru/blob/main/platforms/windows/installer/uru_setup.iss) | Inno Setup 7 Pascal script with ISPP compile-time assertions |
+| **Debian Packaging** | [`platforms/linux/build_deb.sh`](https://github.com/saleesh4u/zur-uru/blob/main/platforms/linux/build_deb.sh) | Builds `dist_linux/uru_0.3.0_amd64.deb` and `dist_linux/uru-v0.3.0-linux-x86_64.tar.gz` |
 
 ---
 

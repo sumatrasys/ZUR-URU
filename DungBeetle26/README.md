@@ -145,7 +145,7 @@ If you use `DungBeetle26` in academic research, benchmark evaluations, or system
   year         = {2026},
   publisher    = {GitHub},
   journal      = {GitHub repository},
-  howpublished = {\url{https://github.com/saleesh4u/uru/tree/main/DungBeetle26}}
+  howpublished = {\url{https://github.com/saleesh4u/zur-uru/tree/main/DungBeetle26}}
 }
 ```
 

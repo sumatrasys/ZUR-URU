@@ -8,7 +8,7 @@ Recommends: fuse3
 Suggests: nautilus-python
 Maintainer: Saleesh <https://github.com/saleesh4u>
 Installed-Size: 18224
-Homepage: https://github.com/saleesh4u/uru
+Homepage: https://github.com/saleesh4u/zur-uru
 Description: Universal aRchiving Utility (URU) and Next-Gen ZUR Suite
  Ultra-modern, memory-safe archiving suite built in Rust. Features
  native Wayland & X11 desktop graphical interface (uru-gui), hardware-

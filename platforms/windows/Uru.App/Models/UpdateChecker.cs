@@ -16,7 +16,7 @@ namespace UruApp.Models
         public bool HasUpdate { get; set; }
         public string CurrentVersion { get; set; } = "0.3.0";
         public string LatestVersion { get; set; } = "";
-        public string ReleaseUrl { get; set; } = "https://github.com/saleesh4u/URU/releases";
+        public string ReleaseUrl { get; set; } = "https://github.com/saleesh4u/zur-uru/releases";
         public string ReleaseNotes { get; set; } = "";
         public string Message { get; set; } = "";
     }
@@ -24,7 +24,7 @@ namespace UruApp.Models
     public static class UpdateChecker
     {
         public const string CurrentVersion = "0.3.0";
-        private const string ReleasesApiUrl = "https://api.github.com/repos/saleesh4u/URU/releases/latest";
+        private const string ReleasesApiUrl = "https://api.github.com/repos/saleesh4u/zur-uru/releases/latest";
         private static readonly HttpClient s_httpClient = new HttpClient
         {
             Timeout = TimeSpan.FromSeconds(8)
