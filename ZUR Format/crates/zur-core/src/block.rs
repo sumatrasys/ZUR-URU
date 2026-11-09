@@ -155,9 +155,10 @@ impl BlockAccumulator {
         let frame_offset = writer.stream_position()?;
         let raw_len = self.raw_buffer.len() as u32;
 
-        // Fast upfront check: if block consists of incompressible pre-compressed media
+        // Fast upfront check: if small block consists of incompressible pre-compressed media
         // (JPEG, PNG, ZIP, high-entropy tokens), bypass expensive Zstd compression entirely.
-        let is_incompressible = Self::is_incompressible_candidate(&self.raw_buffer);
+        let is_incompressible = self.raw_buffer.len() <= 512 * 1024
+            && Self::is_incompressible_candidate(&self.raw_buffer);
         let (mut best_compressed, mut best_codec) = if is_incompressible {
             (Vec::new(), codecs::STORE)
         } else {
