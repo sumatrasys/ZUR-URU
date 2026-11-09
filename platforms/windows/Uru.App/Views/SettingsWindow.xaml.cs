@@ -141,7 +141,14 @@ namespace UruApp.Views
                 catch { }
 
                 if (ChkMonthlyUpdates != null) ChkMonthlyUpdates.IsChecked = s.CheckForUpdatesMonthly;
+                if (ChkEnableEasterEggs != null) ChkEnableEasterEggs.IsChecked = s.EnableEasterEggs;
                 UpdateUpdateStatusUi();
+
+                // Feature Gating: Hide Experimental Lab in Community Free Edition; only visible in Master's Edition
+                if (TabItemExperimental != null)
+                {
+                    TabItemExperimental.Visibility = s.IsMasterEdition ? Visibility.Visible : Visibility.Collapsed;
+                }
 
                 // 7. Experimental Lab & Dual-Track Algorithms
                 if (RbCdcVector != null && RbCdcFast != null)
@@ -249,6 +256,13 @@ namespace UruApp.Views
                 s.EnableAesNi = ChkEnableAes?.IsChecked == true;
                 s.EnableRamGovernor = ChkEnableRamGovernor?.IsChecked == true;
                 s.CheckForUpdatesMonthly = ChkMonthlyUpdates?.IsChecked == true;
+
+                if (ChkEnableEasterEggs != null)
+                {
+                    bool easterEnabled = ChkEnableEasterEggs.IsChecked == true;
+                    s.EnableEasterEggs = easterEnabled;
+                    SyncEasterEggsToCliState(easterEnabled);
+                }
 
                 // 7. Experimental Lab & Dual-Track Algorithms
                 s.CdcEngineMode = (RbCdcVector?.IsChecked == true) ? 1 : 0;
@@ -584,6 +598,33 @@ namespace UruApp.Views
                     $"Support the open-source developments of URU:\nhttps://github.com/sponsors/saleesh4u\n\nCould not open browser: {ex.Message}",
                     "Support URU", MessageBoxButton.OK, MessageBoxImage.Information);
             }
+        }
+
+        private static void SyncEasterEggsToCliState(bool enabled)
+        {
+            try
+            {
+                string homeDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                string uruDir = Path.Combine(homeDir, ".uru");
+                Directory.CreateDirectory(uruDir);
+                string statePath = Path.Combine(uruDir, "state.json");
+
+                var dict = new Dictionary<string, object>();
+                if (File.Exists(statePath))
+                {
+                    try
+                    {
+                        string existingJson = File.ReadAllText(statePath);
+                        var existing = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(existingJson);
+                        if (existing != null) dict = existing;
+                    }
+                    catch { }
+                }
+                dict["easter_eggs_enabled"] = enabled;
+                string newJson = System.Text.Json.JsonSerializer.Serialize(dict, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(statePath, newJson);
+            }
+            catch { }
         }
     }
 }

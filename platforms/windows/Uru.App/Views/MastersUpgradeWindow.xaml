@@ -43,11 +43,11 @@
                     
                     <Border Background="#15171C" CornerRadius="6" Padding="10" Margin="0,0,0,10">
                         <TextBlock FontFamily="Consolas, monospace" FontSize="11" LineHeight="18" TextWrapping="Wrap" Foreground="#A3E635">
-§ 1.1 — The User solemnly pledges upon their NVMe controller and the honor of their file tree to fold and construct no fewer than THREE (3) physical paper vessels (Uru ceremonial boat models) within seven (7) solar days of executing this covenant.&#x0a;&#x0a;
-§ 2.4 — All vessels must be folded from authentic cellulose (printer paper, discarded receipts, sticky notes, or tea envelopes). Synthetic plastics are strictly prohibited.&#x0a;&#x0a;
+§ 1.1 — The User solemnly pledges upon their NVMe controller and the honor of their file tree to construct or fabricate no fewer than THREE (3) physical naval vessels (Uru ceremonial boat models) within seven (7) solar days of executing this covenant.&#x0a;&#x0a;
+§ 2.4 — Boundless Craftsmanship: Vessels may be folded from authentic cellulose (printer paper, receipts, origami paper) OR lovingly 3D designed, sliced, and 3D printed (PLA, PETG, resin). Makers and 3D printing enthusiasts are warmly encouraged to fabricate physical URU boat models!&#x0a;&#x0a;
 § 3.9 — A vessel is formally certified as seaworthy if it floats in a coffee mug, sink, or garden pond for at least 4.2 seconds without catastrophic hull breach or immediate sinking.&#x0a;&#x0a;
 § 5.2 — In the event of total naval capsizing, the user shall not hold Cauchy Reed-Solomon erasure coding or FastCDC deduplication responsible for water damage.&#x0a;&#x0a;
-§ 8.1 — Digital origami, 3D polygon renders, or AI-generated boat imagery do NOT constitute compliance. The vessels must be creased with mortal human fingers.
+§ 8.1 — Physical Manifestation Required: Purely virtual CAD models or AI-generated boat renders alone do NOT constitute compliance until physically brought into reality—whether creased with mortal human fingers or extruded layer-by-layer on a 3D build plate!
                         </TextBlock>
                     </Border>
 
@@ -77,7 +77,7 @@
                     <TextBlock Text="Maestro Signer Name:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
                     <TextBox x:Name="TxtSignerName" Grid.Column="1" Text="Lead Systems Architect" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderBrush}" Padding="6,4" />
                 </Grid>
-                <CheckBox x:Name="ChkAcceptOath" Content="I accept the solemn burden of the naval fleet and pledge to fold the vessels." FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" />
+                <CheckBox x:Name="ChkAcceptOath" Content="I accept the solemn burden of the naval fleet and pledge to fold or 3D print the vessels." FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" />
             </StackPanel>
         </Border>
 

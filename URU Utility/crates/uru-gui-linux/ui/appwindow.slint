@@ -186,7 +186,7 @@ component PillBadge inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    title: "URU - Universal aRchiving Utility (Linux Edition)";
+    title: "URU - Universal aRchiving Utility (Linux Preview - Incomplete Community Release)";
     min-width: 860px;
     min-height: 540px;
     preferred-width: 1080px;
@@ -345,6 +345,7 @@ export component AppWindow inherits Window {
     callback navigate-up();
     callback search-changed(string);
     callback donate-clicked();
+    callback open-repo-clicked();
     callback entry-double-clicked(int);
     callback exit-app();
     callback select-all-action();
@@ -531,6 +532,14 @@ export component AppWindow inherits Window {
                 HorizontalLayout {
                     spacing: 8px;
                     alignment: end;
+
+                    PillBadge {
+                        text: "⚠️ PREVIEW (CALL FOR CONTRIBUTORS)";
+                        text-color: #fbbf24;
+                        bg-color: #291e0a;
+                        border-col: #f59e0b;
+                        clicked => { root.show-about = true; }
+                    }
 
                     PillBadge {
                         text: "❤️ DONATE";
@@ -1812,15 +1821,14 @@ export component AppWindow inherits Window {
             spacing: 2px;
 
             DropdownItem {
-                icon-text: "📖";
-                text: "Compression Knowledge...";
-                shortcut: "F1";
-                text-color: txt-prim;
+                icon-text: "⭐";
+                text: "Contribute to Linux GUI (GitHub)...";
+                text-color: #38bdf8;
                 hover-bg: b-col;
-                accent-color: accent-col;
+                accent-color: #38bdf8;
                 clicked => {
                     root.active-menu = -1;
-                    root.show-knowledge = true;
+                    root.open-repo-clicked();
                 }
             }
             DropdownItem {
@@ -2527,70 +2535,6 @@ export component AppWindow inherits Window {
         }
     }
 
-    // --- MODAL 9: KNOWLEDGE CENTER ---
-    if root.show-knowledge: Rectangle {
-        background: #000000bb;
-        x: 0px; y: 0px; width: parent.width; height: parent.height;
-
-        Rectangle {
-            width: 560px;
-            height: 450px;
-            background: bg-head;
-            border-radius: 8px;
-            border-width: 1px;
-            border-color: #38bdf8;
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-
-            VerticalLayout {
-                padding: 20px;
-                spacing: 12px;
-                alignment: space-between;
-
-                Text { text: "📖 URU Compression & Format Knowledge Center"; color: #38bdf8; font-size: 15px; font-weight: 800; }
-
-                ScrollView {
-                    VerticalLayout {
-                        spacing: 10px;
-
-                        Text {
-                            text: "• ZUR Container: 64-bit chunk-indexed archive with FastCDC content-defined deduplication, zero-copy memory mapping, and cryptographic Merkle integrity.";
-                            color: txt-prim; font-size: 11px; wrap: word-wrap;
-                        }
-
-                        Text {
-                            text: "• Reed-Solomon GF(2^16): Auto-corrects bit-rot and hardware cosmic ray flips up to 30% corrupted bytes without re-downloading.";
-                            color: txt-prim; font-size: 11px; wrap: word-wrap;
-                        }
-
-                        Text {
-                            text: "• Post-Quantum Cryptography: AES-256-GCM / ChaCha20-Poly1305 with ML-KEM Key Encapsulation (FIPS 203) for quantum-resistant long-term archive safety.";
-                            color: txt-prim; font-size: 11px; wrap: word-wrap;
-                        }
-
-                        Text {
-                            text: "• PRONOM Identification: Automatically identifies file types against the UK National Archives database and detects cloaked malware disguised as innocent formats.";
-                            color: txt-prim; font-size: 11px; wrap: word-wrap;
-                        }
-
-                        Text {
-                            text: "• RAM Governor: Dynamically throttles dictionary sizes to never exceed physical memory or trigger Linux OOM Killer freezes.";
-                            color: txt-prim; font-size: 11px; wrap: word-wrap;
-                        }
-                    }
-                }
-
-                Rectangle {
-                    height: 36px;
-                    background: #38bdf8;
-                    border-radius: 6px;
-                    TouchArea { clicked => { root.show-knowledge = false; } }
-                    Text { text: "Close Knowledge Center"; color: #000000; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
-                }
-            }
-        }
-    }
-
     // --- MODAL 10: BENCHMARK MODAL ---
     if root.show-benchmark : Rectangle {
         background: #000000bb;
@@ -2657,8 +2601,8 @@ export component AppWindow inherits Window {
         x: 0px; y: 0px; width: parent.width; height: parent.height;
 
         Rectangle {
-            width: 440px;
-            height: 320px;
+            width: 540px;
+            height: 480px;
             background: bg-head;
             border-radius: 8px;
             border-width: 1px;
@@ -2667,40 +2611,88 @@ export component AppWindow inherits Window {
             y: (parent.height - self.height) / 2;
 
             VerticalLayout {
-                padding: 20px;
-                spacing: 10px;
+                padding: 16px;
+                spacing: 8px;
                 alignment: space-between;
 
                 HorizontalLayout {
-                    spacing: 10px;
+                    spacing: 12px;
                     alignment: start;
                     Rectangle {
-                        width: 28px; height: 28px; border-radius: 4px; background: accent-col;
-                        Text { text: "U"; color: #000000; font-size: 16px; font-weight: 900; horizontal-alignment: center; vertical-alignment: center; }
+                        width: 36px; height: 36px; border-radius: 6px; background: accent-col;
+                        Text { text: "U"; color: #000000; font-size: 20px; font-weight: 900; horizontal-alignment: center; vertical-alignment: center; }
                     }
                     VerticalLayout {
-                        Text { text: "Universal aRchiving Utility (URU)"; color: txt-prim; font-size: 14px; font-weight: 700; }
-                        Text { text: "Version 0.3.0 (Linux Production Release)"; color: txt-sec; font-size: 11px; }
+                        spacing: 2px;
+                        Text { text: "Universal aRchiving Utility (URU)"; color: txt-prim; font-size: 15px; font-weight: 800; }
+                        Text { text: "Version 0.4.0-beta.1 • Linux Native"; color: #38bdf8; font-size: 11px; font-weight: 600; }
                     }
                 }
 
-                Text {
-                    text: "Hardware-Saturating Multi-Engine Compression • FastCDC Stream Deduplication • Reed-Solomon GF(2^16) Bit-Rot Healing • Quantum-Safe Cryptography";
-                    color: txt-prim;
-                    font-size: 11px;
-                    wrap: word-wrap;
+                // Community Technical Preview Notice
+                Rectangle {
+                    background: #2b1f07;
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: #f59e0b;
+                    padding: 8px;
+                    VerticalLayout {
+                        spacing: 3px;
+                        Text { text: "⚠️ COMMUNITY TECHNICAL PREVIEW — INCOMPLETE RELEASE"; color: #fbbf24; font-size: 10.5px; font-weight: 800; }
+                        Text {
+                            text: "The Linux native GUI is under active development. Community contributors, Rust developers, and UI designers are warmly welcomed to help build advanced native UI features for Linux & macOS! Contribute on GitHub.";
+                            color: #fef3c7; font-size: 10px; wrap: word-wrap;
+                        }
+                    }
                 }
 
-                Text {
-                    text: "Architected by Saleesh (https://github.com/saleesh4u)\nDual-Licensed under MIT and Apache 2.0";
-                    color: txt-sec;
-                    font-size: 11px;
+                // Engine Architecture Specifications
+                Rectangle {
+                    background: bg-card-col;
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: b-col;
+                    padding: 8px;
+                    VerticalLayout {
+                        spacing: 4px;
+                        Text { text: "ENGINE SPECIFICATIONS & CAPABILITIES"; color: accent-col; font-size: 10.5px; font-weight: 800; }
+                        Text { text: "• Container Architecture: .ZUR 64-bit zero-redundancy container"; color: txt-prim; font-size: 10px; }
+                        Text { text: "• Core Architecture: uru-core & zur-core v0.4.0-beta.1 (Native C-ABI)"; color: txt-prim; font-size: 10px; }
+                        Text { text: "• Hardware Acceleration: AVX-512, AVX2, NEON SIMD & AES-NI"; color: txt-prim; font-size: 10px; }
+                        Text { text: "• Chunk Deduplication: Fast Content-Defined Chunking (FastCDC 3.1)"; color: txt-prim; font-size: 10px; }
+                        Text { text: "• Bitrot Self-Healing: Reed-Solomon GF(2^16) Cauchy RS-FEC (up to 30%)"; color: txt-prim; font-size: 10px; }
+                        Text { text: "• Post-Quantum Crypto: BLAKE3 Merkle Trees, ML-DSA-87 & Ed25519"; color: txt-prim; font-size: 10px; }
+                    }
                 }
 
+                // Project Attribution & License
+                Rectangle {
+                    background: bg-card-col;
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: b-col;
+                    padding: 8px;
+                    VerticalLayout {
+                        spacing: 2px;
+                        Text { text: "Project Architect: Saleesh (https://github.com/saleesh4u)"; color: txt-prim; font-size: 10px; font-weight: 600; }
+                        Text { text: "Repository: https://github.com/saleesh4u/zur-uru"; color: #38bdf8; font-size: 10px; }
+                        Text { text: "Dual-Licensed under MIT and Apache-2.0 • Copyright © 2026 Saleesh"; color: txt-sec; font-size: 9.5px; }
+                    }
+                }
+
+                // Action Row
                 HorizontalLayout {
-                    spacing: 10px;
+                    spacing: 8px;
                     Rectangle {
-                        height: 34px;
+                        height: 32px;
+                        background: #38bdf8;
+                        border-radius: 6px;
+                        horizontal-stretch: 1;
+                        TouchArea { clicked => { root.open-repo-clicked(); } }
+                        Text { text: "⭐ GitHub / Contribute"; color: #000000; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    Rectangle {
+                        height: 32px;
                         background: #e11d48;
                         border-radius: 6px;
                         horizontal-stretch: 1;
@@ -2708,7 +2700,7 @@ export component AppWindow inherits Window {
                         Text { text: "❤️ Support & Donate"; color: #ffffff; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
                     }
                     Rectangle {
-                        height: 34px;
+                        height: 32px;
                         background: bg-card-col;
                         border-radius: 6px;
                         border-width: 1px;

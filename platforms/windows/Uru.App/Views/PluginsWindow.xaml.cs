@@ -29,6 +29,12 @@ namespace UruApp.Views
 
                 RefreshPluginList();
 
+                // Feature Gating: Developer Guide & PDK button is exclusively available in Master's Edition
+                if (BtnDeveloperGuide != null)
+                {
+                    BtnDeveloperGuide.Visibility = AppSettings.Current.IsMasterEdition ? Visibility.Visible : Visibility.Collapsed;
+                }
+
                 // If no plugins are currently installed, default to showing the PDK Catalog so the user can explore!
                 if (m_installedPlugins.Count == 0 && m_availablePlugins.Count > 0)
                 {

@@ -175,6 +175,7 @@ namespace UruApp.Models
         public bool IsMasterEdition { get; set; } = false;
         public string MasterEditionPledgeSigner { get; set; } = "";
         public DateTime FirstInstalledUtc { get; set; } = DateTime.UtcNow;
+        public bool EnableEasterEggs { get; set; } = true;
         public bool MatrixUnlocked { get; set; } = false;
         public bool MatrixThemeActive { get; set; } = false;
         public bool MatrixSequencePlayed { get; set; } = false;

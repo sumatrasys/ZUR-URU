@@ -400,17 +400,17 @@ impl MastersGuildEngine {
         println!();
         println!("  TERMS & CONDITIONS OF ADMIRALTY:");
         println!("  § 1.1 - The User solemnly pledges upon their NVMe controller and the honor");
-        println!("          of their file tree to fold and construct no fewer than THREE (3)");
-        println!("          physical paper vessels (Uru ceremonial boat models) within seven (7)");
-        println!("          solar days of this agreement.");
-        println!("  § 2.4 - The vessels must be folded from authentic cellulose (printer paper,");
-        println!("          sticky notes, or discarded receipts).");
+        println!("          of their file tree to construct or fabricate no fewer than THREE (3)");
+        println!("          physical vessels (Uru ceremonial boat models) within seven (7) days.");
+        println!("  § 2.4 - Boundless Craftsmanship: Vessels may be folded from paper or origami,");
+        println!("          OR 3D designed, sliced, and 3D printed (PLA, PETG, resin). Physical");
+        println!("          3D printed URU boat models are warmly celebrated and encouraged!");
         println!("  § 3.9 - A vessel is deemed seaworthy if it floats in a coffee mug or basin");
         println!("          for at least 4.2 seconds without catastrophic hull breach.");
         println!("  § 5.2 - In the event of total capsizing, the user shall not hold Cauchy");
         println!("          Reed-Solomon parity responsible for water damage.");
-        println!("  § 8.1 - Digital origami, 3D renders, or AI-generated boat imagery do NOT");
-        println!("          constitute compliance. You must fold with mortal fingers.");
+        println!("  § 8.1 - Pure digital CAD models or AI-generated boat renders alone do NOT");
+        println!("          suffice until materialized into reality with fingers or a 3D printer!");
         println!();
 
         let name = match signer_name {

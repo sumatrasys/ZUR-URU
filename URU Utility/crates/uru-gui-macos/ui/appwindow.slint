@@ -251,7 +251,7 @@ component MacBadge inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    title: "URU — Universal aRchiving Utility (macOS Edition)";
+    title: "URU — Universal aRchiving Utility (macOS Preview - Incomplete Community Release)";
     min-width: 880px;
     min-height: 560px;
     preferred-width: 1120px;
@@ -401,6 +401,7 @@ export component AppWindow inherits Window {
     callback navigate-up();
     callback search-changed(string);
     callback donate-clicked();
+    callback open-repo-clicked();
     callback entry-double-clicked(int);
     callback exit-app();
     callback quick-bookmark(string); // "home", "desktop", "documents", "downloads", "volumes"
@@ -573,6 +574,14 @@ export component AppWindow inherits Window {
                 HorizontalLayout {
                     spacing: 8px;
                     alignment: end;
+
+                    MacBadge {
+                        text: "⚠️ PREVIEW (CALL FOR CONTRIBUTORS)";
+                        text-color: #fbbf24;
+                        bg-color: #291e0a;
+                        border-col: #f59e0b;
+                        clicked => { root.show-about = true; }
+                    }
 
                     MacBadge {
                         text: root.simd-badge-text;
@@ -1782,15 +1791,14 @@ export component AppWindow inherits Window {
             spacing: 2px;
 
             MacDropdownItem {
-                icon-text: "📖";
-                text: "Compression Knowledge...";
-                shortcut: "F1";
-                text-color: text-main;
+                icon-text: "⭐";
+                text: "Contribute to macOS GUI (GitHub)...";
+                text-color: #38bdf8;
                 hover-bg: accent-primary;
-                accent-color: accent-primary;
+                accent-color: #38bdf8;
                 clicked => {
                     root.active-menu = -1;
-                    root.show-knowledge = true;
+                    root.open-repo-clicked();
                 }
             }
             MacDropdownItem {
@@ -2442,44 +2450,100 @@ export component AppWindow inherits Window {
         background: #00000088;
 
         Rectangle {
-            width: 440px;
-            height: 320px;
-            x: (root.width - 440px) / 2;
-            y: (root.height - 320px) / 2;
+            width: 540px;
+            height: 480px;
+            x: (root.width - 540px) / 2;
+            y: (root.height - 480px) / 2;
             background: bg-titlebar;
             border-radius: 12px;
             border-width: 1px;
             border-color: border-col;
 
             VerticalLayout {
-                padding: 24px;
-                spacing: 10px;
-                alignment: center;
-
-                Text { text: ""; font-size: 32px; horizontal-alignment: center; }
-                Text { text: "Universal aRchiving Utility"; font-size: 16px; font-weight: 800; color: text-main; horizontal-alignment: center; }
-                Text { text: "Version 0.3.0 (macOS Apple Silicon & Intel Edition)"; font-size: 11px; color: text-muted; horizontal-alignment: center; }
-                Text { text: "Hardware-Saturating Multi-Engine Compression • FastCDC • RS16 • BLAKE3"; font-size: 10px; color: accent-primary; horizontal-alignment: center; }
-
-                Rectangle { height: 6px; }
-
-                Text { text: "Architect: Saleesh (github.com/saleesh4u)"; font-size: 11px; color: text-main; horizontal-alignment: center; }
-                Text { text: "Dual-Licensed: MIT & Apache-2.0"; font-size: 10px; color: text-muted; horizontal-alignment: center; }
-
-                Rectangle { height: 10px; }
+                padding: 20px;
+                spacing: 8px;
+                alignment: space-between;
 
                 HorizontalLayout {
                     spacing: 12px;
-                    alignment: center;
+                    alignment: start;
+                    Rectangle {
+                        width: 36px; height: 36px; border-radius: 8px; background: accent-primary;
+                        Text { text: ""; color: #000000; font-size: 22px; font-weight: 900; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    VerticalLayout {
+                        spacing: 2px;
+                        Text { text: "Universal aRchiving Utility (URU)"; color: text-main; font-size: 15px; font-weight: 800; }
+                        Text { text: "Version 0.4.0-beta.1 • macOS Native"; color: accent-primary; font-size: 11px; font-weight: 600; }
+                    }
+                }
 
+                // Community Technical Preview Notice
+                Rectangle {
+                    background: #2b1f07;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: #f59e0b;
+                    padding: 8px;
+                    VerticalLayout {
+                        spacing: 3px;
+                        Text { text: "⚠️ COMMUNITY TECHNICAL PREVIEW — INCOMPLETE RELEASE"; color: #fbbf24; font-size: 10.5px; font-weight: 800; }
+                        Text {
+                            text: "The macOS native GUI is under active early development. Community contributors, Swift/Rust developers, and UI/UX designers are warmly welcomed to help build full native macOS features and menu integration! Get involved on GitHub.";
+                            color: #fef3c7; font-size: 10px; wrap: word-wrap;
+                        }
+                    }
+                }
+
+                // Engine Architecture Specifications
+                Rectangle {
+                    background: bg-win;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: border-col;
+                    padding: 8px;
+                    VerticalLayout {
+                        spacing: 4px;
+                        Text { text: "SYSTEM ARCHITECTURE & CAPABILITIES"; color: accent-primary; font-size: 10.5px; font-weight: 800; }
+                        Text { text: "• Container Architecture: .ZUR 64-bit zero-redundancy container"; color: text-main; font-size: 10px; }
+                        Text { text: "• Core Architecture: uru-core & zur-core v0.4.0-beta.1 (Native C-ABI)"; color: text-main; font-size: 10px; }
+                        Text { text: "• Hardware Acceleration: Apple Silicon NEON & Intel AVX2 SIMD Pipelines"; color: text-main; font-size: 10px; }
+                        Text { text: "• Chunk Deduplication: Fast Content-Defined Chunking (FastCDC 3.1)"; color: text-main; font-size: 10px; }
+                        Text { text: "• Bitrot Self-Healing: Reed-Solomon GF(2^16) Cauchy RS-FEC (up to 30%)"; color: text-main; font-size: 10px; }
+                        Text { text: "• Post-Quantum Crypto: BLAKE3 Merkle Trees, ML-DSA-87 & Ed25519"; color: text-main; font-size: 10px; }
+                    }
+                }
+
+                // Project Attribution & License
+                Rectangle {
+                    background: bg-win;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: border-col;
+                    padding: 8px;
+                    VerticalLayout {
+                        spacing: 2px;
+                        Text { text: "Project Architect: Saleesh (https://github.com/saleesh4u)"; color: text-main; font-size: 10px; font-weight: 600; }
+                        Text { text: "Repository: https://github.com/saleesh4u/zur-uru"; color: accent-primary; font-size: 10px; }
+                        Text { text: "Dual-Licensed under MIT and Apache-2.0 • Copyright © 2026 Saleesh"; color: text-muted; font-size: 9.5px; }
+                    }
+                }
+
+                // Action Row
+                HorizontalLayout {
+                    spacing: 8px;
                     MacToolbarButton {
-                        text: "GitHub Repository";
+                        text: "⭐ GitHub / Contribute";
                         accent-color: accent-primary;
+                        clicked => { root.open-repo-clicked(); }
+                    }
+                    MacToolbarButton {
+                        text: "❤️ Support & Donate";
+                        accent-color: #FF375F;
                         clicked => { root.donate-clicked(); }
                     }
-
                     MacToolbarButton {
-                        text: "Close";
+                        text: "Dismiss";
                         accent-color: text-muted;
                         clicked => { root.show-about = false; }
                     }
@@ -2596,72 +2660,6 @@ export component AppWindow inherits Window {
                         text: "Dismiss";
                         accent-color: #FF453A;
                         clicked => { root.show-entropy = false; }
-                    }
-                }
-            }
-        }
-    }
-
-    // 12. COMPRESSION KNOWLEDGE CENTER
-    if root.show-knowledge : Rectangle {
-        width: 100%;
-        height: 100%;
-        background: #00000088;
-
-        Rectangle {
-            width: 560px;
-            height: 450px;
-            x: (root.width - 560px) / 2;
-            y: (root.height - 450px) / 2;
-            background: bg-titlebar;
-            border-radius: 10px;
-            border-width: 1px;
-            border-color: accent-primary;
-
-            VerticalLayout {
-                padding: 20px;
-                spacing: 12px;
-                alignment: space-between;
-
-                Text { text: "📖 URU Compression & Format Knowledge Center"; color: accent-primary; font-size: 15px; font-weight: 800; }
-
-                ScrollView {
-                    VerticalLayout {
-                        spacing: 10px;
-
-                        Text {
-                            text: "• ZUR Container: 64-bit chunk-indexed archive with FastCDC content-defined deduplication, zero-copy memory mapping, and cryptographic Merkle integrity.";
-                            color: text-main; font-size: 11px; wrap: word-wrap;
-                        }
-
-                        Text {
-                            text: "• Reed-Solomon GF(2^16): Auto-corrects bit-rot and hardware cosmic ray flips up to 30% corrupted bytes without re-downloading.";
-                            color: text-main; font-size: 11px; wrap: word-wrap;
-                        }
-
-                        Text {
-                            text: "• Post-Quantum Cryptography: AES-256-GCM / ChaCha20-Poly1305 with ML-KEM Key Encapsulation (FIPS 203) for quantum-resistant long-term archive safety.";
-                            color: text-main; font-size: 11px; wrap: word-wrap;
-                        }
-
-                        Text {
-                            text: "• PRONOM Identification: Automatically identifies file types against the UK National Archives database and detects cloaked malware disguised as innocent formats.";
-                            color: text-main; font-size: 11px; wrap: word-wrap;
-                        }
-
-                        Text {
-                            text: "• RAM Governor: Dynamically throttles dictionary sizes to never exceed physical memory or trigger kernel freeze.";
-                            color: text-main; font-size: 11px; wrap: word-wrap;
-                        }
-                    }
-                }
-
-                HorizontalLayout {
-                    alignment: end;
-                    MacToolbarButton {
-                        text: "Close Knowledge Center";
-                        accent-color: accent-primary;
-                        clicked => { root.show-knowledge = false; }
                     }
                 }
             }

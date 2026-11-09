@@ -809,6 +809,12 @@ def main():
     build_linux_arm()
     build_linux_rpm()
     sync_gui_packages()
+    
+    # Refresh research bundle to ensure fresh timestamps and matching manifests
+    bundle_script = REPO_ROOT / "scripts/package_research_bundle.py"
+    if bundle_script.exists():
+        subprocess.run([sys.executable, str(bundle_script)], check=True)
+
     generate_checksums_and_manifest()
     
     print("\n======================================================================")

@@ -976,6 +976,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .spawn();
     });
 
+    // Open GitHub repo / contribute to Linux GUI
+    app.on_open_repo_clicked(move || {
+        let _ = std::process::Command::new("xdg-open")
+            .arg("https://github.com/saleesh4u/zur-uru")
+            .spawn();
+    });
+
     // Exit application
     app.on_exit_app(move || {
         std::process::exit(0);

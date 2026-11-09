@@ -950,6 +950,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Visit Project GitHub Repository
     app.on_donate_clicked(move || {
+        open_browser_url("https://github.com/sponsors/saleesh4u");
+    });
+
+    app.on_open_repo_clicked(move || {
         open_browser_url("https://github.com/saleesh4u/zur-uru");
     });
 

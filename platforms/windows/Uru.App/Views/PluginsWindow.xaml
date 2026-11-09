@@ -234,7 +234,7 @@
                 <Button Content="📥 Install from File (.npack)..." Style="{DynamicResource DialogActionButtonStyle}" DockPanel.Dock="Left" Click="BtnInstall_Click" Margin="0,0,10,0" Height="32" />
                 <Button Content="🛡️ Verify All Signatures" Style="{DynamicResource DialogActionButtonStyle}" DockPanel.Dock="Left" Click="BtnVerify_Click" Margin="0,0,10,0" Height="32" />
                 <Button Content="📂 Open Plugins Folder" Style="{DynamicResource DialogActionButtonStyle}" DockPanel.Dock="Left" Click="BtnOpenFolder_Click" Margin="0,0,10,0" Height="32" />
-                <Button Content="📖 Developer Guide &amp; PDK..." Style="{DynamicResource DialogActionButtonStyle}" DockPanel.Dock="Left" Click="BtnDeveloperGuide_Click" Height="32" Margin="0,0,10,0" />
+                <Button x:Name="BtnDeveloperGuide" Content="📖 Developer Guide &amp; PDK..." Style="{DynamicResource DialogActionButtonStyle}" DockPanel.Dock="Left" Click="BtnDeveloperGuide_Click" Height="32" Margin="0,0,10,0" />
 
                 <Button Content="Close" Style="{DynamicResource PrimaryGoldButtonStyle}" DockPanel.Dock="Right" Click="BtnClose_Click" Width="95" Height="32" />
             </DockPanel>

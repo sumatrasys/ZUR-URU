@@ -187,7 +187,7 @@
 
                         <!-- SOFTWARE UPDATES & MAINTENANCE -->
                         <TextBlock Text="SOFTWARE UPDATES &amp; MAINTENANCE" FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" Margin="0,0,0,6" />
-                        <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,8">
+                        <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,14">
                             <StackPanel>
                                 <CheckBox x:Name="ChkMonthlyUpdates" Content="Check online for updates automatically (once a month)" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
                                 <TextBlock Text="When enabled, URU periodically checks GitHub for new releases, performance improvements, and security patches once every 30 days." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="22,0,0,10" LineHeight="16" />
@@ -195,6 +195,15 @@
                                     <Button x:Name="BtnCheckUpdatesNow" Content="🔍 Check for Updates Now" Style="{DynamicResource DialogActionButtonStyle}" DockPanel.Dock="Left" Click="BtnCheckUpdatesNow_Click" Height="28" Padding="12,3" />
                                     <TextBlock x:Name="TxtUpdateStatus" Text="" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="12,0,0,0" FontWeight="SemiBold" />
                                 </DockPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- BEHAVIOR & EASTER EGGS -->
+                        <TextBlock Text="BEHAVIOR &amp; EASTER EGGS" FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" Margin="0,0,0,6" />
+                        <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,8">
+                            <StackPanel>
+                                <CheckBox x:Name="ChkEnableEasterEggs" Content="Enable Playful Easter Eggs &amp; Novelty Animations" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
+                                <TextBlock Text="When unchecked, enables strict quiet professional mode with zero novelty animations, ASCII art popups, or terminal trivia." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="22,0,0,0" LineHeight="16" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -260,7 +269,7 @@
             </TabItem>
 
             <!-- TAB 7: EXPERIMENTAL LAB (DUAL-TRACK ALGORITHM MATRIX) -->
-            <TabItem Header="🧪 Experimental Lab" Style="{DynamicResource FluentTabItemStyle}">
+            <TabItem x:Name="TabItemExperimental" Header="🧪 Experimental Lab" Style="{DynamicResource FluentTabItemStyle}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
                     <StackPanel Margin="0,0,8,0">
                         <TextBlock Text="NEXT-GEN RESEARCH ALGORITHMS (DUAL-TRACK ENGINE):" FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" Margin="0,0,0,6" />

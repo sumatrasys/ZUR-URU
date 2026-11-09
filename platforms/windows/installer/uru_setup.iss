@@ -107,6 +107,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "S
 Name: "startmenu"; Description: "Create Start Menu program group"; GroupDescription: "Shortcuts:"; Components: core
 Name: "shellext"; Description: "Integrate with Windows Explorer right-click context menu (UruShellExt.dll)"; GroupDescription: "Windows Integration:"; Components: core
 Name: "addtopath"; Description: "Add URU CLI to User PATH (allows typing 'uru' in any PowerShell or Command Prompt)"; GroupDescription: "Windows Integration:"; Components: cli
+Name: "disable_easter_eggs"; Description: "Disable playful Easter eggs and novelty animations (Strict professional quiet mode)"; GroupDescription: "Behavior & Personality:"; Flags: unchecked
 Name: "assoc_zur"; Description: "Associate .zur (Next-Gen ZUR Archive)"; GroupDescription: "File Associations:"; Components: core
 Name: "assoc_zip"; Description: "Associate .zip (Universal Standard Zip Archive)"; GroupDescription: "File Associations:"; Components: core
 Name: "assoc_tar"; Description: "Associate .tar, .tar.zst, .tar.gz (POSIX Tarballs)"; GroupDescription: "File Associations:"; Components: core
@@ -320,6 +321,9 @@ var
   SponsorLabel: TLabel;
   BtnSponsorDonate: TNewButton;
 
+  // High-Contrast Start Menu Checkbox Label
+  LblNoIconsCheck: TLabel;
+
 function IsPortableMode: Boolean;
 begin
   Result := (RbAdvanced <> nil) and RbAdvanced.Checked and (RbAdvPortable <> nil) and RbAdvPortable.Checked;
@@ -523,6 +527,12 @@ end;
 procedure OnAdvPortableClick(Sender: TObject);
 begin
   if RbAdvPortable <> nil then RbAdvPortable.Checked := True;
+end;
+
+procedure OnNoIconsCheckLabelClick(Sender: TObject);
+begin
+  if WizardForm.NoIconsCheck <> nil then
+    WizardForm.NoIconsCheck.Checked := not WizardForm.NoIconsCheck.Checked;
 end;
 
 // ==============================================================================
@@ -841,6 +851,17 @@ begin
   begin
     AdvTypePage.Surface.Color := PageBgColor;
     ApplyThemeToControl(AdvTypePage.Surface, IsDark, PrimaryTextColor, SecondaryTextColor, CardBgColor, InputBgColor, PageBgColor);
+  end;
+
+  // Explicit styling for Start Menu "Don't create a Start Menu folder" Checkbox
+  if LblNoIconsCheck <> nil then
+    LblNoIconsCheck.Font.Color := PrimaryTextColor;
+  if WizardForm.NoIconsCheck <> nil then
+  begin
+    WizardForm.NoIconsCheck.StyleElements := [];
+    WizardForm.NoIconsCheck.ParentBackground := False;
+    WizardForm.NoIconsCheck.Color := PageBgColor;
+    WizardForm.NoIconsCheck.Font.Color := PrimaryTextColor;
   end;
 
   UpdateBillboardSlide(CurrentSlideIndex);
@@ -1491,6 +1512,24 @@ begin
     WizardForm.RunList.Height := ScaleY(36);
   end;
 
+  // High-contrast label for "Don't create a Start Menu folder" checkbox
+  if WizardForm.NoIconsCheck <> nil then
+  begin
+    LblNoIconsCheck := TLabel.Create(WizardForm);
+    LblNoIconsCheck.Parent := WizardForm.NoIconsCheck.Parent;
+    LblNoIconsCheck.Left := WizardForm.NoIconsCheck.Left + ScaleX(20);
+    LblNoIconsCheck.Top := WizardForm.NoIconsCheck.Top + ScaleY(1);
+    LblNoIconsCheck.AutoSize := True;
+    LblNoIconsCheck.Caption := WizardForm.NoIconsCheck.Caption;
+    LblNoIconsCheck.Cursor := crHandPoint;
+    LblNoIconsCheck.OnClick := @OnNoIconsCheckLabelClick;
+
+    WizardForm.NoIconsCheck.Caption := '';
+    WizardForm.NoIconsCheck.Width := ScaleX(18);
+    WizardForm.NoIconsCheck.StyleElements := [];
+    WizardForm.NoIconsCheck.ParentBackground := False;
+  end;
+
   // Sizing and positioning setup
   ResizeWelcomeElements;
 
@@ -1589,6 +1628,32 @@ begin
     begin
       LblAdvPortableDesc.Width := TargetWidth;
       LblAdvPortableDesc.Height := ScaleY(52);
+    end;
+  end
+  else if CurPageID = wpSelectProgramGroup then
+  begin
+    if LblNoIconsCheck <> nil then
+    begin
+      if CurrentThemeIsDark then
+        LblNoIconsCheck.Font.Color := DARK_TEXT_PRIMARY
+      else
+        LblNoIconsCheck.Font.Color := LIGHT_TEXT_PRIMARY;
+      LblNoIconsCheck.BringToFront;
+    end;
+    if WizardForm.NoIconsCheck <> nil then
+    begin
+      WizardForm.NoIconsCheck.StyleElements := [];
+      WizardForm.NoIconsCheck.ParentBackground := False;
+      if CurrentThemeIsDark then
+      begin
+        WizardForm.NoIconsCheck.Color := DARK_PAGE_BG;
+        WizardForm.NoIconsCheck.Font.Color := DARK_TEXT_PRIMARY;
+      end
+      else
+      begin
+        WizardForm.NoIconsCheck.Color := LIGHT_PAGE_BG;
+        WizardForm.NoIconsCheck.Font.Color := LIGHT_TEXT_PRIMARY;
+      end;
     end;
   end;
 end;
@@ -1836,6 +1901,7 @@ begin
       SettingsJson :=
         '{' + #13#10 +
         '  "CheckForUpdatesMonthly": true,' + #13#10 +
+        '  "EnableEasterEggs": true,' + #13#10 +
         '  "AssocZur": true,' + #13#10 +
         '  "AssocZip": true,' + #13#10 +
         '  "AssocTarZst": true,' + #13#10 +
@@ -1860,6 +1926,7 @@ begin
       SettingsJson :=
         '{' + #13#10 +
         '  "CheckForUpdatesMonthly": ' + BoolToJson(UpdatesEnabled) + ',' + #13#10 +
+        '  "EnableEasterEggs": ' + BoolToJson(not WizardIsTaskSelected('disable_easter_eggs')) + ',' + #13#10 +
         '  "AssocZur": true,' + #13#10 +
         '  "AssocZip": true,' + #13#10 +
         '  "AssocTarZst": true,' + #13#10 +
@@ -1937,10 +2004,19 @@ begin
       RegisterFileAssoc('.tar', AppExe, AppIcon, CliExe);
     end;
 
-    // 5. Notify Explorer of Shell/Association Changes
+    // 5. Easter Eggs & Playful Personality Configuration
+    if WizardIsTaskSelected('disable_easter_eggs') then
+    begin
+      if FileExists(CliExe) then
+      begin
+        Exec(CliExe, 'config --disable-easter-eggs', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      end;
+    end;
+
+    // 6. Notify Explorer of Shell/Association Changes
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
 
-    // 6. Gracefully reload Windows Explorer to reflect registered shell extensions & associations
+    // 7. Gracefully reload Windows Explorer to reflect registered shell extensions & associations
     RestartWindowsExplorer;
   end;
 end;
