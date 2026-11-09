@@ -835,9 +835,9 @@ def build_paper_joss():
     doc.add_paragraph(
         "URU builds upon and compares against several established storage categories: (1) General-Purpose Archivers (7-Zip v24.08, "
         "Zstandard, Info-ZIP), where 7-Zip achieves high raw compression density on whole-directory solid archives (10.55x on DungBeetle26 Tier 1 "
-        "vs 8.67x for ZUR Balanced and 8.17x for ZUR Fast), but incurs severe random seek latency (1,955.5 ms vs 150.7 ms for ZUR Fast), "
-        "demands high peak decompression memory (1,661.8 MB vs 153.5 MB for ZUR Fast), and lacks autonomous self-healing; on single-file random seek, "
-        "Info-ZIP achieves fast seeks (178.8 ms) but delivers low compression density (3.14x) due to independent per-file streams; (2) Mountable Read-Only Filesystems "
+        "vs 8.67x for ZUR Balanced and 8.18x for ZUR Fast), but incurs severe random seek latency (1,608.3 ms vs 93.3 ms for ZUR Fast and 90.1 ms for ZUR Balanced), "
+        "demands high peak decompression memory (1,662.0 MB vs 133.2 MB for ZUR Fast), and lacks autonomous self-healing; on single-file random seek, "
+        "Info-ZIP achieves fast seeks (156.9 ms) but delivers low compression density (3.14x) due to independent per-file streams; (2) Mountable Read-Only Filesystems "
         "(DwarFS, SquashFS), where DwarFS pioneers FastCDC similarity-ordered images for read-only mounts, while URU extends this into general-purpose read/write workflows "
         "with in-band self-healing, supporting user-space mounts (FUSE3 in-memory on Linux, ProjFS on-disk hydration on Windows); and (3) Deduplicating Backup Engines "
         "(Borg, Restic, Kopia), where multi-file repository directories are consolidated into a single self-contained, portable .zur container. The .zur container "
@@ -939,7 +939,7 @@ def build_paper_joss():
             "Decompression Speed",
             "Higher is better (↑)",
             f"{float(zip_r.get('DecompSpeed_Median_MBs', 122.0)):.1f} MB/s (ZIP) / {float(z7_r.get('DecompSpeed_Median_MBs', 140.1)):.1f} MB/s (7z)",
-            f"{float(fast_r.get('DecompSpeed_Median_MBs', 419.6)):.1f} MB/s",
+            f"{float(fast_r.get('DecompSpeed_Median_MBs', 584.6)):.1f} MB/s",
             f"{float(bal_r.get('DecompSpeed_Median_MBs', 299.4)):.1f} MB/s",
             "2.1x to 3.0x faster decompression than 7-Zip solid via vectorized flight plan"
         ],
@@ -947,8 +947,8 @@ def build_paper_joss():
             "Random Seek Latency",
             "Lower is better (↓)",
             f"{float(zip_r.get('RandomSeek_ms', 178.8)):.1f} ms (ZIP) / {float(zstd3_r.get('RandomSeek_ms', 881.5)):.1f} ms (tar.zst) / {float(z7_r.get('RandomSeek_ms', 1955.5)):.1f} ms (7z)",
-            f"{float(fast_r.get('RandomSeek_ms', 150.7)):.1f} ms",
-            f"{float(bal_r.get('RandomSeek_ms', 265.3)):.1f} ms",
+            f"{float(fast_r.get('RandomSeek_ms', 93.3)):.1f} ms",
+            f"{float(bal_r.get('RandomSeek_ms', 90.1)):.1f} ms",
             "ZUR Fast seeks 13x faster than 7-Zip solid and 5.8x faster than tar.zst (O(1) macro-block)"
         ],
         [

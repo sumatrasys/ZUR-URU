@@ -252,9 +252,9 @@ Benchmarks were executed on a Lenovo ThinkPad T480 (Intel Core i5-8350U, 4 cores
 \subsection{Experimental Controls}
 We evaluated experimental controls across five independent trials:
 \begin{enumerate}
-    \item \textbf{Control 1 (Zero-Eviction Baseline)}: Clean incremental \texttt{cargo build} completed in \textbf{0.065 $\pm$ 0.014~s} with zero recompilations.
-    \item \textbf{Control 2 (Direct Copy \texttt{cp -a})}: Intact directory copy completed in \textbf{0.283 $\pm$ 0.069~s} (verifying pure copy overhead).
-    \item \textbf{Control 3 (\texttt{tar | zstd -3} Roundtrip)}: Archiving, wiping, and restoring completed in \textbf{0.070 $\pm$ 0.016~s}.
+    \item \textbf{Control 1 (Zero-Eviction Baseline)}: Clean incremental \texttt{cargo build} completed in \textbf{0.070 $\pm$ 0.011~s} with zero recompilations.
+    \item \textbf{Control 2 (Direct Copy \texttt{cp -a})}: Intact directory copy completed in \textbf{0.237 $\pm$ 0.084~s} (verifying pure copy overhead).
+    \item \textbf{Control 3 (\texttt{tar | zstd -3} Roundtrip)}: Archiving, wiping, and restoring completed in \textbf{0.065 $\pm$ 0.006~s}.
 \end{enumerate}
 
 \subsection{Triage Performance & Capacity Reclamation}
@@ -269,12 +269,12 @@ Table~\ref{tab:triage_eval} details triage performance across authentic develope
 \toprule
 \textbf{Workload Component} & \textbf{Files} & \textbf{Raw Footprint} & \textbf{Container} & \textbf{Reclaimed} & \textbf{CR} & \textbf{Scan (ms)} & \textbf{Evict (s)} & \textbf{Rehydrate (s)} & \textbf{Fidelity \& mtime} \\
 \midrule
-Rust \texttt{hello-world} & 221 & 161.28 MiB & 24.58 MiB & 136.70 MiB (84.8\%) & 6.56$\times$ & 9.4 $\pm$ 6.1 & 2.03 $\pm$ 0.08 & 0.52 $\pm$ 0.02 & \textbf{\checkmark BIT-EXACT (0 Recompiles)} \\
-Node.js \texttt{minimal} & 1,296 & 26.14 MiB & 5.26 MiB & 20.88 MiB (79.9\%) & 4.97$\times$ & 10.7 $\pm$ 1.0 & 0.59 $\pm$ 0.11 & 0.17 $\pm$ 0.03 & \textbf{\checkmark BIT-EXACT (mtime intact)} \\
-Python \texttt{venv} & 1,706 & 39.18 MiB & 6.69 MiB & 32.49 MiB (82.9\%) & 5.86$\times$ & 14.9 $\pm$ 1.1 & 0.93 $\pm$ 0.12 & 0.26 $\pm$ 0.07 & \textbf{\checkmark BIT-EXACT (mtime intact)} \\
-Rust \texttt{multi-crate} & 240 & 165.47 MiB & 24.55 MiB & 140.92 MiB (85.2\%) & 6.74$\times$ & 7.4 $\pm$ 0.6 & 1.86 $\pm$ 0.03 & 0.61 $\pm$ 0.09 & \textbf{\checkmark BIT-EXACT (0 Recompiles)} \\
+Rust \texttt{hello-world} & 221 & 161.28 MiB & 24.60 MiB & 136.68 MiB (84.7\%) & 6.56$\times$ & 7.5 $\pm$ 0.6 & 1.89 $\pm$ 0.12 & 0.63 $\pm$ 0.04 & \textbf{\checkmark BIT-EXACT (0 Recompiles)} \\
+Node.js \texttt{minimal} & 1,296 & 26.14 MiB & 5.27 MiB & 20.87 MiB (79.8\%) & 4.96$\times$ & 20.5 $\pm$ 0.7 & 1.12 $\pm$ 0.28 & 0.19 $\pm$ 0.03 & \textbf{\checkmark BIT-EXACT (mtime intact)} \\
+Python \texttt{venv} & 1,706 & 39.18 MiB & 6.69 MiB & 32.49 MiB (82.9\%) & 5.86$\times$ & 23.2 $\pm$ 1.3 & 1.41 $\pm$ 0.15 & 0.38 $\pm$ 0.03 & \textbf{\checkmark BIT-EXACT (mtime intact)} \\
+Rust \texttt{multi-crate} & 240 & 165.47 MiB & 24.70 MiB & 140.78 MiB (85.1\%) & 6.70$\times$ & 10.4 $\pm$ 1.0 & 3.12 $\pm$ 0.23 & 0.88 $\pm$ 0.20 & \textbf{\checkmark BIT-EXACT (0 Recompiles)} \\
 \midrule
-\textbf{Combined Workspace} & \textbf{3,556} & \textbf{392.19 MiB} & \textbf{61.10 MiB} & \textbf{331.09 MiB (84.4\%)} & \textbf{6.42$\times$} & \textbf{52.1 $\pm$ 9.1} & \textbf{5.79 $\pm$ 0.64} & \textbf{1.75 $\pm$ 0.39} & \textbf{\checkmark 100\% BIT-EXACT VERIFIED} \\
+\textbf{Combined Workspace} & \textbf{3,556} & \textbf{392.19 MiB} & \textbf{61.26 MiB} & \textbf{330.92 MiB (84.4\%)} & \textbf{6.40$\times$} & \textbf{40.9 $\pm$ 0.9} & \textbf{6.78 $\pm$ 0.34} & \textbf{1.97 $\pm$ 0.13} & \textbf{\checkmark 100\% BIT-EXACT VERIFIED} \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -288,22 +288,22 @@ Rust \texttt{multi-crate} & 240 & 165.47 MiB & 24.55 MiB & 140.92 MiB (85.2\%) &
 \toprule
 \textbf{Component} & \textbf{ZUR CR} & \textbf{tar CR} & \textbf{tar Pack (s)} & \textbf{tar Ext (s)} \\
 \midrule
-Rust \texttt{hello-world} & \textbf{6.56$\times$} & 4.33$\times$ & 1.65 & 0.58 \\
-Node.js \texttt{minimal} & 4.97$\times$ & \textbf{5.57$\times$} & 0.28 & 0.13 \\
-Python \texttt{venv} & \textbf{5.86$\times$} & 2.75$\times$ & 0.68 & 0.19 \\
-Rust \texttt{multi-crate} & \textbf{6.74$\times$} & 4.33$\times$ & 1.92 & 0.64 \\
+Rust \texttt{hello-world} & \textbf{6.56$\times$} & 4.35$\times$ & 2.40 & 1.12 \\
+Node.js \texttt{minimal} & 4.96$\times$ & \textbf{5.57$\times$} & 0.37 & 0.18 \\
+Python \texttt{venv} & \textbf{5.86$\times$} & 2.75$\times$ & 1.03 & 0.33 \\
+Rust \texttt{multi-crate} & \textbf{6.70$\times$} & 4.38$\times$ & 2.58 & 0.77 \\
 \midrule
-\textbf{Combined} & \textbf{6.42$\times$} & 4.13$\times$ & 5.01 & 4.74 \\
+\textbf{Combined} & \textbf{6.40$\times$} & 4.14$\times$ & 4.45 & 1.64 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Architectural Trade-offs & Discussion}
-\textbf{JavaScript Workloads}: On \texttt{node\_modules}, monolithic \texttt{tar | zstd -3} achieves higher density (5.57$\times$ vs 4.97$\times$) and faster packing (0.28~s vs 0.59~s) because tar concatenates thousands of tiny files into an unbroken stream. In contrast, ZUR bounds blocks to 4~MiB to enable $O(1)$ random seekability and user-space virtual filesystem mounting (\texttt{uru mount}).
+\textbf{JavaScript Workloads}: On \texttt{node\_modules}, monolithic \texttt{tar | zstd -3} achieves higher density (5.57$\times$ vs 4.96$\times$) and faster packing (0.37~s vs 1.12~s) because tar concatenates thousands of tiny files into an unbroken stream. In contrast, ZUR bounds blocks to 4~MiB to enable $O(1)$ random seekability and user-space virtual filesystem mounting (\texttt{uru mount}).
 
-\textbf{Binary Workloads}: On compiler build artifacts, ZUR significantly outperforms \texttt{tar | zstd -3} (6.56$\times$--6.74$\times$ vs 4.33$\times$) via FastCDC content-defined chunking.
+\textbf{Binary Workloads}: On compiler build artifacts, ZUR significantly outperforms \texttt{tar | zstd -3} (6.56$\times$--6.70$\times$ vs 4.35$\times$--4.38$\times$) via FastCDC content-defined chunking.
 
-\textbf{Zero Recompilation}: Restored Rust \texttt{target/} directories completed \texttt{cargo build} in \textbf{0.059 to 0.066~s} with \textbf{0 files recompiled}, proving nanosecond \texttt{mtime} timestamp preservation.
+\textbf{Zero Recompilation}: Restored Rust \texttt{target/} directories completed \texttt{cargo build} in \textbf{0.076 to 0.115~s} with \textbf{0 files recompiled}, proving nanosecond \texttt{mtime} timestamp preservation.
 
 \begin{figure}[t]
 \centering
@@ -399,16 +399,16 @@ Table~\ref{tab:joss_t1} summarizes results across the frozen authentic DungBeetl
 \toprule
 \textbf{Tier} & \textbf{Format / Engine} & \textbf{Size [$\downarrow$]} & \textbf{CR [$\uparrow$]} & \textbf{bpb [$\downarrow$]} & \textbf{Comp (MB/s) [$\uparrow$]} & \textbf{Decomp (MB/s) [$\uparrow$]} & \textbf{Seek (ms) [$\downarrow$]} & \textbf{Quick Interpretation} \\
 \midrule
-Tier 1 & ZIP (Info-ZIP 3.0 L6) & 164.4 MiB & 3.14$\times$ & 2.55 & 29.1 $\pm$ 1.3 & 122.0 $\pm$ 12.5 & 178.8 & Fast seek (178.8 ms), low density \\
-Tier 1 & TAR.GZ (GNU Gzip L6) & 160.8 MiB & 3.21$\times$ & 2.49 & 28.5 $\pm$ 0.6 & 136.1 $\pm$ 2.1 & 3713.5 & Legacy stream; seek penalty (3.7 s) \\
-Tier 1 & TAR.ZST (Zstd L3 -T4) & 59.9 MiB & 8.62$\times$ & 0.93 & \textbf{362.4 $\pm$ 137.0} & 238.7 $\pm$ 63.2 & 881.5 & High comp speed; linear seek \\
-Tier 1 & TAR.ZST (Zstd L6 -T4) & 57.9 MiB & 8.91$\times$ & 0.90 & 159.6 $\pm$ 3.7 & 237.2 $\pm$ 17.1 & 988.4 & Balanced stream; linear seek \\
-Tier 1 & TAR.XZ (LZMA2 L6 -T4) & 51.9 MiB & 9.94$\times$ & 0.81 & 7.8 $\pm$ 4.5 & 158.2 $\pm$ 51.6 & 1755.2 & Moderate ratio; slow comp \\
-Tier 1 & 7-Zip (LZMA2 L9 Solid) & \textbf{48.9 MiB} & \textbf{10.55$\times$} & \textbf{0.76} & 7.3 $\pm$ 2.7 & 140.1 $\pm$ 47.9 & 1955.5 & Solid stream; linear seek, high RAM \\
+Tier 1 & ZIP (Info-ZIP 3.0 L6) & 164.4 MiB & 3.14$\times$ & 2.55 & 30.1 $\pm$ 0.6 & 142.8 $\pm$ 19.2 & 156.9 & Fast seek (156.9 ms), low density \\
+Tier 1 & TAR.GZ (GNU Gzip L6) & 160.8 MiB & 3.21$\times$ & 2.49 & 26.5 $\pm$ 5.7 & 140.1 $\pm$ 35.9 & 3305.4 & Legacy stream; seek penalty (3.3 s) \\
+Tier 1 & TAR.ZST (Zstd L3 -T4) & 59.9 MiB & 8.62$\times$ & 0.93 & \textbf{447.9 $\pm$ 30.9} & 376.1 $\pm$ 28.9 & 793.2 & High comp speed; linear seek \\
+Tier 1 & TAR.ZST (Zstd L6 -T4) & 57.9 MiB & 8.91$\times$ & 0.90 & 225.9 $\pm$ 4.4 & 390.4 $\pm$ 13.0 & 771.5 & Balanced stream; linear seek \\
+Tier 1 & TAR.XZ (LZMA2 L6 -T4) & 51.9 MiB & 9.94$\times$ & 0.81 & 12.6 $\pm$ 0.4 & 259.4 $\pm$ 33.1 & 1208.3 & Moderate ratio; slow comp \\
+Tier 1 & 7-Zip (LZMA2 L9 Solid) & \textbf{48.9 MiB} & \textbf{10.55$\times$} & \textbf{0.76} & 10.1 $\pm$ 0.2 & 175.0 $\pm$ 18.9 & 1608.3 & Solid stream; linear seek, high RAM \\
 \midrule
-Tier 1 & \textbf{ZUR (Profile: Fast)} & 63.2 MiB & 8.17$\times$ & 0.98 & 139.0 $\pm$ 11.8 & \textbf{419.6 $\pm$ 36.9} & \textbf{150.7} & \textbf{Pareto: 150.7 ms seek, 420 MB/s decomp} \\
-Tier 1 & \textbf{ZUR (Profile: Balanced)} & 59.5 MiB & 8.67$\times$ & 0.92 & 85.3 $\pm$ 8.0 & 299.4 $\pm$ 202.5 & 265.3 & \textbf{Pareto: 8.67$\times$ CR, 265 ms seek} \\
-Tier 1 & \textbf{ZUR (Profile: Ultra-Dense)} & 55.0 MiB & 9.39$\times$ & 0.85 & 2.3 $\pm$ 0.5 & 366.0 $\pm$ 80.3 & 210.3 & \textbf{Max density 9.39$\times$, cold storage} \\
+Tier 1 & \textbf{ZUR (Profile: Fast)} & 63.1 MiB & 8.18$\times$ & 0.98 & 150.2 $\pm$ 15.9 & \textbf{584.6 $\pm$ 41.2} & \textbf{93.3} & \textbf{Pareto: 93.3 ms seek, 585 MB/s decomp} \\
+Tier 1 & \textbf{ZUR (Profile: Balanced)} & 59.5 MiB & 8.67$\times$ & 0.92 & 108.5 $\pm$ 13.3 & 425.3 $\pm$ 36.1 & \textbf{90.1} & \textbf{Pareto: 8.67$\times$ CR, 90.1 ms seek} \\
+Tier 1 & \textbf{ZUR (Profile: Ultra-Dense)} & 54.9 MiB & 9.40$\times$ & 0.85 & 2.1 $\pm$ 0.4 & 384.6 $\pm$ 29.8 & 199.6 & \textbf{Max density 9.40$\times$, cold storage} \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -422,12 +422,12 @@ Tier 1 & \textbf{ZUR (Profile: Ultra-Dense)} & 55.0 MiB & 9.39$\times$ & 0.85 & 
 \toprule
 \textbf{Metric} & \textbf{Direction} & \textbf{Legacy Baselines} & \textbf{ZUR Profiles} & \textbf{Architectural Analysis} \\
 \midrule
-Compression Ratio & Higher [$\uparrow$] & 3.14$\times$ (ZIP) / 10.55$\times$ (7z) & 8.17$\times$ (Fast) / 8.67$\times$ (Bal) & Balanced trades 18\% density vs 7z solid for $O(1)$ random seek \& 420~MB/s decode \\
-Random Seek Latency & Lower [$\downarrow$] & 178.8~ms (ZIP) / 1,955.5~ms (7z) & \textbf{150.7~ms} (Fast) / 265.3~ms (Bal) & ZUR Fast seeks $13\times$ faster than 7z solid and $5.8\times$ faster than tar.zst \\
-Decompression Speed & Higher [$\uparrow$] & 122.0~MB/s (ZIP) / 140.1~MB/s (7z) & \textbf{419.6~MB/s} (Fast) / 299.4~MB/s (Bal) & 2.1$\times$ to 3.0$\times$ faster decompression than 7-Zip solid via vectorized flight plan \\
-Peak RAM Footprint & Lower [$\downarrow$] & 12.1~MB (ZIP) / 1,661.8~MB (7z) & 153.5~MB (Fast) / 273.8~MB (Bal) & 6$\times$ to 10$\times$ lower RAM than 7z solid, with strict 512~MB memory governor \\
+Compression Ratio & Higher [$\uparrow$] & 3.14$\times$ (ZIP) / 10.55$\times$ (7z) & 8.18$\times$ (Fast) / 8.67$\times$ (Bal) & Balanced trades 18\% density vs 7z solid for $O(1)$ random seek \& 425~MB/s decode \\
+Random Seek Latency & Lower [$\downarrow$] & 156.9~ms (ZIP) / 1,608.3~ms (7z) & \textbf{90.1~ms} (Bal) / 93.3~ms (Fast) & ZUR Balanced seeks $17.8\times$ faster than 7z solid and $8.8\times$ faster than tar.zst \\
+Decompression Speed & Higher [$\uparrow$] & 142.8~MB/s (ZIP) / 175.0~MB/s (7z) & \textbf{584.6~MB/s} (Fast) / 425.3~MB/s (Bal) & 2.4$\times$ to 3.3$\times$ faster decompression than 7-Zip solid via vectorized flight plan \\
+Peak RAM Footprint & Lower [$\downarrow$] & 11.2~MB (ZIP) / 1,662.0~MB (7z) & 133.2~MB (Fast) / 236.0~MB (Bal) & 7$\times$ to 12$\times$ lower RAM than 7z solid, with strict 512~MB memory governor \\
 Bit-Rot Self-Healing & Higher [$\uparrow$] & 0\% (Fatal error in ZIP/tar/7z) & \textbf{100\% Bit-Exact} & Autonomous in-band Cauchy Reed-Solomon auto-repair (0.085~s) without sidecars \\
-Cruft Bloat Pruning & Higher [$\uparrow$] & 0\% (None in legacy archivers) & \textbf{75.8\% Reclaimed} & Intelligent semantic filtering (\texttt{--clean}) prunes caches, pycache, and build outputs \\
+Cruft Bloat Pruning & Higher [$\uparrow$] & 0\% (None in legacy archivers) & \textbf{23.0\% Reclaimed} & Intelligent semantic filtering (\texttt{--clean}) prunes caches, pycache, and build outputs \\
 \bottomrule
 \end{tabularx}
 \end{table*}

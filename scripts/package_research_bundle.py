@@ -67,8 +67,7 @@ This standalone archive provides the complete research artifacts, empirical meas
 - `PATENT_AND_RESEARCH_SPECIFICATION.md`: Mathematical specifications for FastCDC chunking, LtHash homomorphic seals, and Bitshuffle AVX2 vectorization.
 
 ### 3. Empirical Benchmarks & Datasets (`benchmarks/`)
-- `db26_tier1_basic_results.csv`: DungBeetle26 Tier 1 Basic benchmarks (12 data classes, 492.35 MiB).
-- `db26_tier2_standard_results.csv`: DungBeetle26 Tier 2 Standard benchmarks (8.86 GiB multi-threaded evaluation).
+- `db26_tier1_basic_results.csv`: DungBeetle26 Tier 1 Basic benchmarks (12 data classes, 492.35 MiB authentic frozen corpus).
 - `triage_results.csv`: Semantic Storage Triage empirical measurements across multi-ecosystem workspaces.
 - `dcc_tensor_results.csv`: Deep learning neural tensor compression results across FP32, FP16, and BF16 checkpoints.
 - `dcc_scaling_results.csv`: Scalar vs SSE vs AVX2 bitshuffle throughput scaling.
@@ -173,19 +172,16 @@ def build_research_bundle():
     data_files = [
         "db26_tier1_basic_results.csv",
         "db26_tier1_basic_results.json",
-        "db26_tier2_standard_results.csv",
-        "db26_tier2_standard_results.json",
         "triage_results.csv",
         "triage_results.json",
-        "tcc_tensor_results.csv",
+        "triage_controls.log",
         "dcc_tensor_results.csv",
         "dcc_tensor_results.json",
         "dcc_scaling_results.csv",
         "ENVIRONMENT.json",
         "db26_tier1_basic_pareto.svg",
-        "db26_tier2_standard_pareto.svg",
         "db26_tier1_basic_table.tex",
-        "db26_tier2_standard_table.tex",
+        "db26_tier1_basic_advanced_table.tex",
         "Dockerfile.reproduce",
         "REPRODUCIBILITY.md",
         "benchmark_db26.py",
