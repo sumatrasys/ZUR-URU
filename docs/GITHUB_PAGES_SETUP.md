@@ -71,3 +71,4 @@ git commit -m "chore(pages): enable custom domain CNAME"
 1. Go to **Settings** ➔ **Pages**.
 2. Under **Custom domain**, enter: `zur-uru.com` and click **Save**.
 3. Check **Enforce HTTPS**. GitHub will automatically verify DNS resolution and issue an SSL/TLS certificate.
+

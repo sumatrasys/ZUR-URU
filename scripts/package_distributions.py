@@ -627,10 +627,26 @@ def sync_gui_packages():
     for gf in gui_files:
         src = DIST_GUI_DIR / gf
         if src.exists():
-            shutil.copy2(src, DIST_DIR / gf)
+            dest = DIST_DIR / gf
+            shutil.copy2(src, dest)
+            dest.touch()
             print(f"    [✓] Synced {gf} ({src.stat().st_size // (1024*1024)} MB)")
         else:
             print(f"    [-] Warning: {src} not found in dist_gui/")
+
+    # Also synchronize newly built standalone AppImage and Inno Setup installers to dist_gui
+    for built_file in [f"UruSetup-v{VERSION}-win64.exe", f"UruSetup-v{VERSION}-arm64.exe", f"Uru-v{VERSION}-x86_64.AppImage"]:
+        built_path = DIST_DIR / built_file
+        if built_path.exists():
+            shutil.copy2(built_path, DIST_GUI_DIR / built_file)
+
+    # Touch and update checksums in dist_gui/ to maintain release cycle freshness
+    gui_sums = []
+    for f in sorted(DIST_GUI_DIR.iterdir()):
+        if f.is_file() and f.name not in ["SHA256SUMS.txt", "README.md", "GUI_DISTRIBUTION_MANIFEST.md"]:
+            f.touch()
+            gui_sums.append(f"{sha256_file(f)}  {f.name}")
+    (DIST_GUI_DIR / "SHA256SUMS.txt").write_text("\n".join(gui_sums) + "\n")
 
 def generate_checksums_and_manifest():
     print("[*] Generating SHA-256 checksums and Distribution Manifest...")
