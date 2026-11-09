@@ -63,9 +63,29 @@ impl<R: Read + Seek> ZurReader<R> {
             )));
         }
 
-        // Read and validate 128-byte footer pinned at EOF
+        // Read and validate 128-byte footer pinned at EOF (with fallback to secondary footer at EOF-256)
         reader.seek(SeekFrom::End(-128))?;
-        let footer = ZurFooter::read_from(&mut reader)?;
+        let footer_res = ZurFooter::read_from(&mut reader);
+        let footer = match footer_res {
+            Ok(f) => f,
+            Err(e) => {
+                if total_size >= 64 + 256 {
+                    reader.seek(SeekFrom::End(-256))?;
+                    match ZurFooter::read_from(&mut reader) {
+                        Ok(sec_f) => {
+                            eprintln!(
+                                "Notice: Primary footer corrupted at EOF-128 ({}); recovered successfully from secondary redundant footer at EOF-256.",
+                                e
+                            );
+                            sec_f
+                        }
+                        Err(_) => return Err(ZurError::Spec(e)),
+                    }
+                } else {
+                    return Err(ZurError::Spec(e));
+                }
+            }
+        };
 
         // Read and validate 64-byte header at offset 0
         reader.seek(SeekFrom::Start(0))?;

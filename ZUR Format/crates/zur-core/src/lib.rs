@@ -427,12 +427,46 @@ mod tests {
 
         // 4. Verification against tampered signature frame fails
         let mut tampered = raw.clone();
-        // The signature frame is positioned right before the 128-byte footer;
+        // The signature frame is positioned right before the dual 128-byte footers (256 bytes);
         // tamper with the Ed25519 signature payload
-        let sig_payload_offset = raw.len() - 128 - 20;
+        let sig_payload_offset = raw.len() - 256 - 20;
         tampered[sig_payload_offset] ^= 0xFF;
         let mut tampered_reader = ZurReader::open(Cursor::new(&tampered)).unwrap();
         assert!(!tampered_reader.verify_signatures().unwrap_or(false));
+    }
+
+    #[test]
+    fn test_dual_redundant_footer_recovery() {
+        let mut buffer = Cursor::new(Vec::new());
+        let mut writer = ZurWriter::new(&mut buffer).unwrap();
+        let payload = b"Critical enterprise data protected by redundant footers.";
+        writer
+            .add_file(
+                0,
+                "critical_doc.txt",
+                0o644,
+                1_700_000_000,
+                &mut Cursor::new(payload),
+            )
+            .unwrap();
+        writer.finalize().unwrap();
+
+        let raw = buffer.into_inner();
+        assert!(raw.len() >= 256);
+
+        // Corrupt the primary footer at EOF - 128
+        let mut corrupted = raw.clone();
+        let primary_footer_offset = corrupted.len() - 128;
+        for i in 0..128 {
+            corrupted[primary_footer_offset + i] = 0x00; // Zero out primary footer completely
+        }
+
+        // Open with ZurReader: should automatically recover using secondary redundant footer at EOF - 256
+        let mut reader = ZurReader::open(Cursor::new(&corrupted)).expect("Should recover from secondary footer");
+        let entry = reader.find_by_path("critical_doc.txt").expect("Entry should be found");
+        let mut extracted = Vec::new();
+        reader.read_entry(&entry, &mut extracted).expect("Extraction should succeed");
+        assert_eq!(&extracted[..], payload);
     }
 
     #[test]

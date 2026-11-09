@@ -48,6 +48,74 @@ impl BlockAccumulator {
         self.tensor_hint = elem_size;
     }
 
+    /// Fast upfront entropy and magic signature check to detect incompressible data
+    /// (JPEGs, PNGs, ZIPs, GZIPs, high-entropy token shards) without burning CPU cycles.
+    pub fn is_incompressible_candidate(data: &[u8]) -> bool {
+        if data.len() < 512 {
+            return false;
+        }
+
+        // 1. Check known incompressible binary container magic bytes
+        if data.len() >= 4 {
+            // JPEG (\xFF\xD8\xFF)
+            if data.starts_with(&[0xFF, 0xD8, 0xFF]) {
+                return true;
+            }
+            // PNG (\x89PNG)
+            if data.starts_with(&[0x89, 0x50, 0x4E, 0x47]) {
+                return true;
+            }
+            // ZIP / JAR / DOCX (PK\x03\x04)
+            if data.starts_with(&[0x50, 0x4B, 0x03, 0x04]) {
+                return true;
+            }
+            // GZIP (\x1F\x8B)
+            if data.starts_with(&[0x1F, 0x8B]) {
+                return true;
+            }
+            // Zstandard frame (\x28\xB5\x2F\xFD)
+            if data.starts_with(&[0x28, 0xB5, 0x2F, 0xFD]) {
+                return true;
+            }
+            // XZ (\xFD7zXZ)
+            if data.len() >= 6 && data.starts_with(&[0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00]) {
+                return true;
+            }
+            // 7-Zip (7z\xBC\xAF\x27\x1C)
+            if data.len() >= 6 && data.starts_with(&[0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C]) {
+                return true;
+            }
+            // MP4 / MOV video (ftyp)
+            if data.len() >= 12 && &data[4..8] == b"ftyp" {
+                return true;
+            }
+        }
+
+        // 2. Shannon byte entropy check on 4 KiB sample
+        let sample_len = data.len().min(4096);
+        let sample = &data[..sample_len];
+        let mut counts = [0u32; 256];
+        for &b in sample {
+            counts[b as usize] += 1;
+        }
+        let total = sample_len as f64;
+        let mut entropy = 0.0f64;
+        for &c in &counts {
+            if c > 0 {
+                let p = (c as f64) / total;
+                entropy -= p * p.log2();
+            }
+        }
+
+        // Maximum theoretical byte entropy is 8.0 bits/byte.
+        // Data with entropy > 7.96 is virtually uncompressible pseudo-random noise or ciphertext.
+        if entropy > 7.96 {
+            return true;
+        }
+
+        false
+    }
+
     pub fn is_empty(&self) -> bool {
         self.raw_buffer.is_empty()
     }
@@ -87,80 +155,87 @@ impl BlockAccumulator {
         let frame_offset = writer.stream_position()?;
         let raw_len = self.raw_buffer.len() as u32;
 
-        // Attempt multithreaded Zstandard compression with configured compression level
-        let mut best_compressed =
-            Self::compress_zstd_mt(&self.raw_buffer[..], self.compression_level)?;
-        let mut best_codec = codecs::ZSTD;
+        // Fast upfront check: if block consists of incompressible pre-compressed media
+        // (JPEG, PNG, ZIP, high-entropy tokens), bypass expensive Zstd compression entirely.
+        let is_incompressible = Self::is_incompressible_candidate(&self.raw_buffer);
+        let (mut best_compressed, mut best_codec) = if is_incompressible {
+            (Vec::new(), codecs::STORE)
+        } else {
+            let zstd_data = Self::compress_zstd_mt(&self.raw_buffer[..], self.compression_level)?;
+            (zstd_data, codecs::ZSTD)
+        };
 
-        // Heuristic Probe: Test 64 KiB sample to determine if specialized codecs yield >5% gain
-        let probe_len = self.raw_buffer.len().min(64 * 1024);
-        let probe = &self.raw_buffer[..probe_len];
+        if best_codec != codecs::STORE {
+            // Heuristic Probe: Test 64 KiB sample to determine if specialized codecs yield >5% gain
+            let probe_len = self.raw_buffer.len().min(64 * 1024);
+            let probe = &self.raw_buffer[..probe_len];
 
-        // 1. AI Tensor probe: compare SIMD Bitshuffle vs ZipNN-style Byte-Grouping vs vanilla Zstd
-        if let Some(elem_size) = self.tensor_hint {
-            let probe_zstd = zstd::encode_all(probe, 3);
-            let probe_split = crate::tensor::compress_floats_split_zstd(probe, elem_size as u8, 3);
-            let probe_bitshuffle = crate::tensor::compress_bitshuffle_zstd(probe, elem_size, 3);
+            // 1. AI Tensor probe: compare SIMD Bitshuffle vs ZipNN-style Byte-Grouping vs vanilla Zstd
+            if let Some(elem_size) = self.tensor_hint {
+                let probe_zstd = zstd::encode_all(probe, 3);
+                let probe_split = crate::tensor::compress_floats_split_zstd(probe, elem_size as u8, 3);
+                let probe_bitshuffle = crate::tensor::compress_bitshuffle_zstd(probe, elem_size, 3);
 
-            if let Ok(zstd_p) = probe_zstd {
-                let mut candidate_codec = None;
-                let mut best_probe_len = zstd_p.len();
+                if let Ok(zstd_p) = probe_zstd {
+                    let mut candidate_codec = None;
+                    let mut best_probe_len = zstd_p.len();
 
-                if let Ok(split_p) = probe_split {
-                    if (split_p.len() as f64) < (zstd_p.len() as f64) * 0.95 {
-                        best_probe_len = split_p.len();
-                        candidate_codec = Some(codecs::FLOAT_SPLIT);
+                    if let Ok(split_p) = probe_split {
+                        if (split_p.len() as f64) < (zstd_p.len() as f64) * 0.95 {
+                            best_probe_len = split_p.len();
+                            candidate_codec = Some(codecs::FLOAT_SPLIT);
+                        }
                     }
-                }
 
-                if let Ok(shuffled_p) = probe_bitshuffle {
-                    if shuffled_p.len() < best_probe_len && (shuffled_p.len() as f64) < (zstd_p.len() as f64) * 0.95 {
-                        candidate_codec = Some(codecs::BITSHUFFLE_ZSTD);
+                    if let Ok(shuffled_p) = probe_bitshuffle {
+                        if shuffled_p.len() < best_probe_len && (shuffled_p.len() as f64) < (zstd_p.len() as f64) * 0.95 {
+                            candidate_codec = Some(codecs::BITSHUFFLE_ZSTD);
+                        }
                     }
-                }
 
-                if let Some(chosen_codec) = candidate_codec {
-                    let full_compressed = if chosen_codec == codecs::FLOAT_SPLIT {
-                        crate::tensor::compress_floats_split_zstd(
-                            &self.raw_buffer,
-                            elem_size as u8,
-                            self.compression_level,
-                        )
-                    } else {
-                        crate::tensor::compress_bitshuffle_zstd(
-                            &self.raw_buffer,
-                            elem_size,
-                            self.compression_level,
-                        )
-                    };
+                    if let Some(chosen_codec) = candidate_codec {
+                        let full_compressed = if chosen_codec == codecs::FLOAT_SPLIT {
+                            crate::tensor::compress_floats_split_zstd(
+                                &self.raw_buffer,
+                                elem_size as u8,
+                                self.compression_level,
+                            )
+                        } else {
+                            crate::tensor::compress_bitshuffle_zstd(
+                                &self.raw_buffer,
+                                elem_size,
+                                self.compression_level,
+                            )
+                        };
 
-                    if let Ok(compressed) = full_compressed {
-                        if compressed.len() < best_compressed.len() {
-                            best_compressed = compressed;
-                            best_codec = chosen_codec;
+                        if let Ok(compressed) = full_compressed {
+                            if compressed.len() < best_compressed.len() {
+                                best_compressed = compressed;
+                                best_codec = chosen_codec;
+                            }
                         }
                     }
                 }
             }
-        }
 
-        // 2. Vortex Columnar probe for structured tabular/JSON/CSV data
-        if crate::vortex::VortexCodec::is_tabular_candidate(probe) {
-            let probe_vortex = crate::vortex::VortexCodec::compress_tabular(probe);
-            if let Ok(transformed_probe) = probe_vortex {
-                let vortex_probe_zstd = zstd::encode_all(&transformed_probe[..], 3);
-                let raw_probe_zstd = zstd::encode_all(probe, 3);
-                if let (Ok(vpz), Ok(rpz)) = (vortex_probe_zstd, raw_probe_zstd) {
-                    if (vpz.len() as f64) < (rpz.len() as f64) * 0.95 {
-                        if let Ok(transformed) =
-                            crate::vortex::VortexCodec::compress_tabular(&self.raw_buffer)
-                        {
-                            if let Ok(vortex_zstd) =
-                                Self::compress_zstd_mt(&transformed[..], self.compression_level)
+            // 2. Vortex Columnar probe for structured tabular/JSON/CSV data
+            if crate::vortex::VortexCodec::is_tabular_candidate(probe) {
+                let probe_vortex = crate::vortex::VortexCodec::compress_tabular(probe);
+                if let Ok(transformed_probe) = probe_vortex {
+                    let vortex_probe_zstd = zstd::encode_all(&transformed_probe[..], 3);
+                    let raw_probe_zstd = zstd::encode_all(probe, 3);
+                    if let (Ok(vpz), Ok(rpz)) = (vortex_probe_zstd, raw_probe_zstd) {
+                        if (vpz.len() as f64) < (rpz.len() as f64) * 0.95 {
+                            if let Ok(transformed) =
+                                crate::vortex::VortexCodec::compress_tabular(&self.raw_buffer)
                             {
-                                if vortex_zstd.len() < best_compressed.len() {
-                                    best_compressed = vortex_zstd;
-                                    best_codec = codecs::VORTEX_COLUMNAR;
+                                if let Ok(vortex_zstd) =
+                                    Self::compress_zstd_mt(&transformed[..], self.compression_level)
+                                {
+                                    if vortex_zstd.len() < best_compressed.len() {
+                                        best_compressed = vortex_zstd;
+                                        best_codec = codecs::VORTEX_COLUMNAR;
+                                    }
                                 }
                             }
                         }
@@ -169,10 +244,10 @@ impl BlockAccumulator {
             }
         }
 
-        let (codec, mut payload) = if best_compressed.len() < self.raw_buffer.len() {
-            (best_codec, best_compressed)
-        } else {
+        let (codec, mut payload) = if best_codec == codecs::STORE || best_compressed.len() >= self.raw_buffer.len() {
             (codecs::STORE, std::mem::take(&mut self.raw_buffer))
+        } else {
+            (best_codec, best_compressed)
         };
 
         let mut flags = 0u8;

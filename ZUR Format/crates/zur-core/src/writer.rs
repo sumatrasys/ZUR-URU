@@ -1014,7 +1014,10 @@ impl<W: Write + Seek> ZurWriter<W> {
             footer_crc32: 0,
         };
 
-        // Write 128-byte footer pinned at EOF
+        // Write dual redundant footers for high-resilience fault tolerance:
+        // 1. Secondary backup footer at EOF - 256
+        footer.write_to(&mut self.writer)?;
+        // 2. Primary footer pinned at EOF - 128
         footer.write_to(&mut self.writer)?;
         self.writer.flush()?;
 
