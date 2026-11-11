@@ -240,8 +240,9 @@ impl LshClusterer {
         let mut ordered_indices = Vec::with_capacity(n);
 
         // Group files by primary extension first so that images, code, and documents stay partitioned
-        let mut ext_groups: std::collections::HashMap<String, Vec<usize>> =
-            std::collections::HashMap::new();
+        // Using BTreeMap ensures 100% deterministic, reproducible extension iteration order
+        let mut ext_groups: std::collections::BTreeMap<String, Vec<usize>> =
+            std::collections::BTreeMap::new();
         for (i, item) in items.iter().enumerate() {
             ext_groups
                 .entry(item.extension.to_lowercase())
@@ -261,8 +262,13 @@ impl LshClusterer {
                 continue;
             }
 
-            // Start with the largest unvisited file in the group as an anchor
-            group_indices.sort_by_key(|&idx| std::cmp::Reverse(items[idx].size));
+            // Start with the largest unvisited file in the group as an anchor, tie-breaking on relative path
+            group_indices.sort_by(|&a, &b| {
+                items[b]
+                    .size
+                    .cmp(&items[a].size)
+                    .then_with(|| items[a].relative_path.cmp(&items[b].relative_path))
+            });
             let mut cur_idx = group_indices[0];
             visited[cur_idx] = true;
             ordered_indices.push(cur_idx);
@@ -277,7 +283,12 @@ impl LshClusterer {
                         let d = items[cur_idx]
                             .fingerprint
                             .hamming_distance(&items[cand].fingerprint);
-                        if d < best_dist {
+                        if d < best_dist
+                            || (d == best_dist
+                                && best_next.map_or(true, |bn: usize| {
+                                    items[cand].relative_path < items[bn].relative_path
+                                }))
+                        {
                             best_dist = d;
                             best_next = Some(cand);
                         }

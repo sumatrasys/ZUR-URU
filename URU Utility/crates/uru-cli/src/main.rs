@@ -115,6 +115,22 @@ enum Commands {
         #[arg(long = "ultra-dense", default_value = "false")]
         ultra_dense: bool,
 
+        /// Explicit solid compression macro-block size (e.g. 64K, 256K, 1M, 4M, 16M, 64M)
+        #[arg(long = "block-size", alias = "solid-block-size")]
+        block_size: Option<String>,
+
+        /// FastCDC chunking profile: standard (1), vector / simd (2), or jumping (3)
+        #[arg(long = "cdc", alias = "cdc-profile")]
+        cdc: Option<String>,
+
+        /// File sorting order before chunking: simhash (default), natural (path), or ext (extension)
+        #[arg(long = "sort", alias = "sort-order")]
+        sort: Option<String>,
+
+        /// Enforce reproducible byte-deterministic archive generation (zeroes timestamps and random seeds)
+        #[arg(long = "deterministic", default_value = "false")]
+        deterministic: bool,
+
         /// Generate a Self-Extracting POSIX Executable (SFX) that runs on clean machines without URU
         #[arg(long = "sfx", default_value = "false")]
         sfx: bool,
@@ -942,6 +958,10 @@ fn main() -> anyhow::Result<()> {
             sign_key,
             profile,
             ultra_dense,
+            block_size,
+            cdc,
+            sort,
+            deterministic,
             sfx,
             post_quantum,
             brand,
@@ -1224,10 +1244,43 @@ fn main() -> anyhow::Result<()> {
                 ));
             }
 
+            if let Some(ref bs) = block_size {
+                features.push(format!("Block-Size: {}", bs));
+            }
+            if let Some(ref c) = cdc {
+                features.push(format!("CDC: {}", c));
+            }
+            if let Some(ref s) = sort {
+                features.push(format!("Sort: {}", s));
+            }
+            if deterministic {
+                features.push("Deterministic / Reproducible".to_string());
+                if std::env::var("SOURCE_DATE_EPOCH").is_err() {
+                    std::env::set_var("SOURCE_DATE_EPOCH", "1700000000");
+                }
+            }
+
             let features_desc = if !features.is_empty() {
                 format!(", {}", features.join(", "))
             } else {
                 String::new()
+            };
+
+            let parsed_block_size = block_size.as_deref().map(|s| {
+                uru_core::MemoryGovernor::parse_size(s).expect("Invalid --block-size parameter") as usize
+            });
+            let parsed_cdc = cdc.as_deref().map(|s| match s.to_lowercase().trim() {
+                "vector" | "simd" | "2" => uru_core::zur_spec::cdc_profiles::VECTORCDC_SIMD,
+                "standard" | "fastcdc" | "1" => uru_core::zur_spec::cdc_profiles::FASTCDC_STANDARD,
+                "jumping" | "ultra" | "3" => uru_core::zur_spec::cdc_profiles::ULTRACDC_JUMPING,
+                _ => panic!("Invalid --cdc profile: '{}'. Choose standard, vector, or jumping", s),
+            });
+            let parsed_sort: Option<uru_core::SortOrder> = sort.as_deref().map(|s| s.parse().expect("Invalid --sort parameter"));
+
+            let archival_knobs = uru_core::ArchivalKnobs {
+                solid_block_size: parsed_block_size,
+                cdc_profile: parsed_cdc,
+                sort_order: parsed_sort,
             };
 
             println!(
@@ -1239,7 +1292,7 @@ fn main() -> anyhow::Result<()> {
                 features_desc
             );
             let start = Instant::now();
-            let hash = UruEngine::create_with_brand_and_pq_and_clean(
+            let hash = UruEngine::create_with_brand_and_pq_and_clean_and_knobs(
                 &archive,
                 &sources,
                 format,
@@ -1252,6 +1305,7 @@ fn main() -> anyhow::Result<()> {
                 app_identity,
                 post_quantum,
                 pruned_paths.as_ref(),
+                Some(&archival_knobs),
             )?;
             let elapsed = start.elapsed();
 

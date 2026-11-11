@@ -48,6 +48,7 @@ pub use triage::{
 pub mod cruft;
 pub use cruft::{CruftCandidate, CruftReport, CruftScanner, CruftTier};
 pub use zur_core::ScrubReport;
+pub use zur_core::zur_spec;
 
 pub mod cockpit;
 pub use cockpit::{calculate_shannon_entropy, render_entropy_blocks, run_cockpit_server};
@@ -138,6 +139,36 @@ impl std::str::FromStr for WorkloadProfile {
             )),
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum SortOrder {
+    #[default]
+    SimHash,
+    Natural,
+    Extension,
+}
+
+impl std::str::FromStr for SortOrder {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().trim() {
+            "simhash" | "cluster" | "similarity" => Ok(SortOrder::SimHash),
+            "natural" | "path" | "alpha" => Ok(SortOrder::Natural),
+            "ext" | "extension" => Ok(SortOrder::Extension),
+            _ => Err(format!(
+                "Unrecognized sort order: '{}'. Choose simhash, natural, or ext.",
+                s
+            )),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct ArchivalKnobs {
+    pub solid_block_size: Option<usize>,
+    pub cdc_profile: Option<u8>,
+    pub sort_order: Option<SortOrder>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -1551,11 +1582,43 @@ impl UruEngine {
         parity_percent: u8,
         password: Option<&str>,
         governor: Option<&MemoryGovernor>,
+        io_config: Option<&IoEngineConfig>,
+        sign_key: Option<&[u8; 32]>,
+        app_identity: Option<zur_core::AppIdentityRecord>,
+        post_quantum: bool,
+        pruned_paths: Option<&std::collections::HashSet<PathBuf>>,
+    ) -> Result<HashBundle, CoreError> {
+        Self::create_with_brand_and_pq_and_clean_and_knobs(
+            archive_path,
+            sources,
+            format,
+            level,
+            parity_percent,
+            password,
+            governor,
+            io_config,
+            sign_key,
+            app_identity,
+            post_quantum,
+            pruned_paths,
+            None,
+        )
+    }
+
+    pub fn create_with_brand_and_pq_and_clean_and_knobs(
+        archive_path: &Path,
+        sources: &[PathBuf],
+        format: ArchiveFormat,
+        level: u32,
+        parity_percent: u8,
+        password: Option<&str>,
+        governor: Option<&MemoryGovernor>,
         _io_config: Option<&IoEngineConfig>,
         sign_key: Option<&[u8; 32]>,
         app_identity: Option<zur_core::AppIdentityRecord>,
         post_quantum: bool,
         pruned_paths: Option<&std::collections::HashSet<PathBuf>>,
+        knobs: Option<&ArchivalKnobs>,
     ) -> Result<HashBundle, CoreError> {
         if let Some(gov) = governor {
             gov.check_rss_safety().map_err(|e| {
@@ -1709,11 +1772,21 @@ impl UruEngine {
                     writer.set_cdc_profile(zur_core::zur_spec::cdc_profiles::VECTORCDC_SIMD);
                 }
 
+                if let Some(k) = knobs {
+                    if let Some(bs) = k.solid_block_size {
+                        writer.set_solid_block_size(bs);
+                    }
+                    if let Some(p) = k.cdc_profile {
+                        writer.set_cdc_profile(p);
+                    }
+                }
+
                 if let Some(key) = sign_key {
                     writer.set_signing_key(ed25519_dalek::SigningKey::from_bytes(key));
                 }
 
-                Self::archive_zur_global_clustered(&mut writer, sources, pruned_paths)?;
+                let sort_order = knobs.and_then(|k| k.sort_order).unwrap_or_default();
+                Self::archive_zur_global_clustered(&mut writer, sources, pruned_paths, sort_order)?;
                 writer.finalize().map_err(|e| {
                     CoreError::Corruption(format!("Failed to finalize Zur archive: {}", e))
                 })?;
@@ -2183,6 +2256,7 @@ impl UruEngine {
         writer: &mut zur_core::ZurWriter<W>,
         sources: &[PathBuf],
         excluded_paths: Option<&std::collections::HashSet<PathBuf>>,
+        sort_order: SortOrder,
     ) -> Result<(), CoreError> {
         let is_pruned = |p: &Path| -> bool {
             if let Some(pruned) = excluded_paths {
@@ -2283,7 +2357,9 @@ impl UruEngine {
 
                 while let Some((cur_dir, cur_dir_id)) = dir_queue.pop_front() {
                     if let Ok(entries) = std::fs::read_dir(&cur_dir) {
-                        for entry in entries.flatten() {
+                        let mut sorted_entries: Vec<_> = entries.flatten().collect();
+                        sorted_entries.sort_by_key(|e| e.file_name());
+                        for entry in sorted_entries {
                             let path = entry.path();
                             if is_pruned(&path) {
                                 continue;
@@ -2382,18 +2458,35 @@ impl UruEngine {
         });
 
         // Global cluster ordering across the entire archive
-        let cluster_items: Vec<crate::lsh::FileClusterItem> = all_files
-            .iter()
-            .map(|f| crate::lsh::FileClusterItem {
-                path: f.full_path.clone(),
-                relative_path: f.file_name.clone(),
-                size: f.size,
-                fingerprint: f.fingerprint,
-                extension: f.extension.clone(),
-            })
-            .collect();
-
-        let cluster_order = crate::lsh::LshClusterer::cluster_for_solid_compression(&cluster_items);
+        let cluster_order: Vec<usize> = match sort_order {
+            SortOrder::SimHash => {
+                let cluster_items: Vec<crate::lsh::FileClusterItem> = all_files
+                    .iter()
+                    .map(|f| crate::lsh::FileClusterItem {
+                        path: f.full_path.clone(),
+                        relative_path: f.file_name.clone(),
+                        size: f.size,
+                        fingerprint: f.fingerprint,
+                        extension: f.extension.clone(),
+                    })
+                    .collect();
+                crate::lsh::LshClusterer::cluster_for_solid_compression(&cluster_items)
+            }
+            SortOrder::Natural => {
+                // Natural: preserve sorted directory traversal order
+                (0..all_files.len()).collect()
+            }
+            SortOrder::Extension => {
+                let mut indices: Vec<usize> = (0..all_files.len()).collect();
+                indices.sort_by(|&a, &b| {
+                    all_files[a]
+                        .extension
+                        .cmp(&all_files[b].extension)
+                        .then_with(|| all_files[a].file_name.cmp(&all_files[b].file_name))
+                });
+                indices
+            }
+        };
 
         let is_fast = writer.cdc_profile() == zur_core::zur_spec::cdc_profiles::VECTORCDC_SIMD;
 

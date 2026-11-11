@@ -1666,7 +1666,6 @@ namespace UruApp
                 var s = AppSettings.Current;
                 if (s.IsMasterEdition)
                 {
-                    Title = "URU [★ Master's Edition ★] - Universal aRchiving Utility";
                     if (TxtEdition != null)
                     {
                         TxtEdition.Text = "★ Master's Edition ★";
@@ -1686,7 +1685,6 @@ namespace UruApp
                 }
                 else
                 {
-                    Title = "URU [Community Free Edition] - Universal aRchiving Utility";
                     if (TxtEdition != null)
                     {
                         TxtEdition.Text = "Community Free Edition";

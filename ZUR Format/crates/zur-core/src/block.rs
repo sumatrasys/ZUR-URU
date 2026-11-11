@@ -296,10 +296,15 @@ impl BlockAccumulator {
 
     /// Parallel multi-threaded Zstandard compression harnessing available CPU cores
     pub(crate) fn compress_zstd_mt(data: &[u8], level: i32) -> Result<Vec<u8>, ZurError> {
-        let threads = std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(4)
-            .min(16) as u32;
+        let is_deterministic = std::env::var("SOURCE_DATE_EPOCH").is_ok();
+        let threads = if is_deterministic {
+            1
+        } else {
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(4)
+                .min(16) as u32
+        };
 
         if threads > 1 && data.len() >= 256 * 1024 {
             let mut out = Vec::with_capacity(data.len() / 2);

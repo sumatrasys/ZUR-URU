@@ -374,10 +374,15 @@ impl<W: Write + Seek> ZurWriter<W> {
             total_raw_bytes: self.total_raw_bytes,
             last_block_offset: self.last_block_offset,
             lthash_digest,
-            timestamp_sec: std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_secs())
-                .unwrap_or(0),
+            timestamp_sec: std::env::var("SOURCE_DATE_EPOCH")
+                .ok()
+                .and_then(|s| s.parse::<u64>().ok())
+                .unwrap_or_else(|| {
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0)
+                }),
         };
         self.checkpoint_seq += 1;
 
@@ -856,7 +861,14 @@ impl<W: Write + Seek> ZurWriter<W> {
                 Some(mk) => BlindIndex::derive_search_key(mk),
                 None => BlindIndex::derive_search_key(&[0u8; 32]),
             };
-            let salt: [u8; 16] = rand::random();
+            let salt: [u8; 16] = if std::env::var("SOURCE_DATE_EPOCH").is_ok() {
+                let mut s = [0u8; 16];
+                let h = blake3::hash(&search_key);
+                s.copy_from_slice(&h.as_bytes()[0..16]);
+                s
+            } else {
+                rand::random()
+            };
             let entry_refs: Vec<(u64, &str)> = self
                 .entry_paths
                 .iter()
