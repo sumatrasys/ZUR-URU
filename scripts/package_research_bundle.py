@@ -2,7 +2,7 @@
 """
 scripts/package_research_bundle.py
 ==================================
-Packages all peer-reviewed academic research papers, camera-ready PDF proofs,
+Packages all preprints and research specifications, PDF manuscripts,
 formal Word (.docx) manuscripts, conference LaTeX sources, empirical benchmark CSVs,
 Pareto frontier plots, environment telemetry, and reproduction harnesses into a
 clean, self-contained distribution ZIP bundle.
@@ -42,11 +42,11 @@ BUNDLE_README_CONTENT = """# URU Systems Archiving Suite & ZUR Container Specifi
 
 This standalone archive provides the complete research artifacts, empirical measurement logs, and reproduction harnesses supporting the URU systems archiver and ZUR container format:
 
-### 1. Peer-Reviewed Manuscripts (`papers/`)
-- **PDF Proofs (`papers/pdf/`)**:
-  - `DCC_URU_AI_Tensor_Bitshuffle_Paper.pdf`: IEEE Data Compression Conference (DCC) two-column conference proof.
-  - `FAST_URU_Storage_Triage_Paper.pdf`: USENIX FAST / ACM SYSTOR conference proof.
-  - `JOSS_URU_Software_Paper.pdf`: Journal of Open Source Software (JOSS) camera-ready software paper.
+### 1. Preprints & Research Specifications (`papers/`)
+- **PDF Manuscripts (`papers/pdf/`)**:
+  - `DCC_URU_AI_Tensor_Bitshuffle_Paper.pdf`: IEEE Data Compression Conference (DCC) two-column preprint.
+  - `FAST_URU_Storage_Triage_Paper.pdf`: USENIX FAST / ACM SYSTOR conference preprint.
+  - `JOSS_URU_Software_Paper.pdf`: Journal of Open Source Software (JOSS) software paper manuscript.
 - **Word Manuscripts (`papers/docx/`)**:
   - `DCC_URU_AI_Tensor_Bitshuffle_Paper.docx`
   - `FAST_URU_Storage_Triage_Paper.docx`
@@ -88,27 +88,27 @@ This standalone archive provides the complete research artifacts, empirical meas
 To cite URU, ZUR, or the associated research papers, please use the following BibTeX entries:
 
 ```bibtex
-@article{saleesh2026uru_joss,
+@misc{saleesh2026uru_joss,
   author    = {Saleesh and {URU Project Contributors}},
   title     = {{URU and ZUR: A Content-Addressed, Self-Healing Archival System and Benchmarking Suite for Scientific Workloads}},
-  journal   = {Journal of Open Source Software},
   year      = {2026},
+  note      = {Manuscript in preparation. Target: Journal of Open Source Software (JOSS)},
   url       = {https://github.com/sumatrasys/ZUR-URU}
 }
 
-@inproceedings{saleesh2026fast_triage,
-  author    = {Saleesh},
+@misc{saleesh2026fast_triage,
+  author    = {Saleesh and {URU Project Contributors}},
   title     = {{Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces}},
-  booktitle = {USENIX Conference on File and Storage Technologies (FAST)},
-  year      = {2027},
-  note      = {Author Preprint: https://github.com/sumatrasys/ZUR-URU}
+  year      = {2026},
+  note      = {Manuscript in preparation. Target: USENIX Conference on File and Storage Technologies (FAST)},
+  url       = {https://github.com/sumatrasys/ZUR-URU}
 }
 
-@inproceedings{saleesh2026dcc_bitshuffle,
+@misc{saleesh2026dcc_bitshuffle,
   author    = {Saleesh and {URU Project Contributors}},
   title     = {{Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression}},
-  booktitle = {IEEE Data Compression Conference (DCC)},
-  year      = {2027},
+  year      = {2026},
+  note      = {Manuscript in preparation. Target: IEEE Data Compression Conference (DCC)},
   url       = {https://github.com/sumatrasys/ZUR-URU}
 }
 ```

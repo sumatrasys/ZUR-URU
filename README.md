@@ -253,7 +253,7 @@ aae2dd9becfb7a88cd221c3c11a451b919c74a110d5c5f601359000f7a206140  uru-v0.4.0-bet
 38d26d890ddbf941d3d6ce56cf79576932d4a0b7741a0f04ed298d93288eab3c  uru-v0.4.0-beta.1-windows-x86_64.zip
 3bb047862ce2e10631a6ad1586e352afce7090de70fc2280aefae0d95356ca96  uru_0.4.0~beta.1_amd64.deb
 854d5e95bab5f458539101a902e160873750770c97cf185ac06f754869973840  uru_0.4.0~beta.1_arm64.deb
-dc094006c09a7d5a65564e8b8b0aeb0cb88a37bf7047aad8620bdcfb14af4364  uru_research_papers_and_benchmarks_v1.0.zip
+941d870f11246b40216eed1e40aaa8b5251a8b39e29b05c5266231bc5fbe6dfd  uru_research_papers_and_benchmarks_v1.0.zip
 ```
 
 </details>

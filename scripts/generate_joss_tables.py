@@ -154,14 +154,14 @@ def table1(rows, n, args, outdir):
         rf"\caption{{{tex_escape(args.caption)} Median of $N={n}$ trials $\pm$ IQR. "
         rf"Corpus: {rows[0]['uncompressed_bytes'] / MIB:.1f}~MiB ({rows[0]['uncompressed_bytes']:,}~B). "
         r"Bold = best in column. Seek = single-file extraction latency (n/m = not measured).}",
-        r"\label{tab:db26_tier1}", r"\begin{tabular}{lrrrrrrr}", r"\toprule",
-        r"\textbf{Format} & \textbf{CR $\uparrow$} & \textbf{bpb $\downarrow$} & \textbf{Saved $\uparrow$} & "
+        r"\label{tab:db26_tier1}", r"\begin{tabular}{lrrrrrrrr}", r"\toprule",
+        r"\textbf{Format} & \textbf{Size MiB} & \textbf{CR $\uparrow$} & \textbf{bpb $\downarrow$} & \textbf{Saved $\uparrow$} & "
         r"\textbf{Comp MB/s $\uparrow$} & \textbf{Decomp MB/s $\uparrow$} & \textbf{Seek ms $\downarrow$} & "
         r"\textbf{RAM MB $\downarrow$} \\", r"\midrule",
     ]
     md = [
-        f"| Format | CR | bpb | Saved | Comp MB/s (±IQR) | Decomp MB/s (±IQR) | Seek ms | RAM MB |",
-        "|:--|--:|--:|--:|--:|--:|--:|--:|",
+        f"| Format | Size MiB | CR | bpb | Saved | Comp MB/s (±IQR) | Decomp MB/s (±IQR) | Seek ms | RAM MB |",
+        "|:--|--:|--:|--:|--:|--:|--:|--:|--:|",
     ]
     for i, r in enumerate(rows):
         v = vals[i]
@@ -169,13 +169,13 @@ def table1(rows, n, args, outdir):
         dec = f"{v['decomp']:.1f} $\\pm$ {r['decomp_speed_mb_s']['iqr']:.1f}"
         seek = f"{v['seek']:.1f}" if v["seek"] is not None else "n/m"
         tex.append(" & ".join([
-            tex_escape(r["display_name"]),
+            tex_escape(r["display_name"]), f"{r['compressed_bytes'] / MIB:.1f}",
             cell(i, "cr", f"{v['cr']:.2f}x"), cell(i, "bpb", f"{v['bpb']:.2f}"),
             cell(i, "saved", f"{v['saved']:.1f}\\%"), cell(i, "comp", comp), cell(i, "decomp", dec),
             cell(i, "seek", seek), cell(i, "ram", f"{v['ram']:.1f}"),
         ]) + r" \\")
         seek_md = "%.1f" % v["seek"] if v["seek"] is not None else "n/m"
-        md.append(f"| {r['display_name']} | {v['cr']:.2f}x | {v['bpb']:.2f} | {v['saved']:.1f}% | "
+        md.append(f"| {r['display_name']} | {r['compressed_bytes'] / MIB:.1f} | {v['cr']:.2f}x | {v['bpb']:.2f} | {v['saved']:.1f}% | "
                   f"{v['comp']:.1f} ± {r['comp_speed_mb_s']['iqr']:.1f} | {v['decomp']:.1f} ± {r['decomp_speed_mb_s']['iqr']:.1f} | "
                   f"{seek_md} | {v['ram']:.1f} |")
     tex += [r"\bottomrule", r"\end{tabular}", r"\end{table*}"]
@@ -361,7 +361,32 @@ def check_text(path, rows, data, n, outdir, args):
         if not any(abs(v - a) <= 0.051 for a in allowed):
             ctx = text[max(0, m.start() - 50): m.end() + 40].replace("\n", " ")
             review.append(f"multiplier {m.group(0).strip()} matches no computed value: ...{ctx}...")
+
+    # decimal-MB sizes mislabelled as MiB (a recurring error)
+    for r in rows:
+        mb, mib = r["compressed_bytes"] / 1e6, r["compressed_bytes"] / MIB
+        if f"{mb:.1f} MiB" in text and f"{mib:.1f} MiB" not in text:
+            review.append(f"{r['display_name']}: text says {mb:.1f} MiB but compressed size is {mib:.1f} MiB "
+                          f"({mb:.1f} is decimal MB) - mixed units")
+    # advisory: every 'NNN ms' should equal a measured seek value; every 'N.NNN s' a measured latency
+    seeks = [seek_value(r) for r in rows if seek_value(r)]
+    text_nc = re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)  # drop thousands separators (1,608.3 -> 1608.3)
+    for m in re.finditer(r"(?<![\w.])(\d+(?:\.\d+)?)\s*ms\b", text_nc):
+        v = float(m.group(1))
+        if not any(abs(v - a) <= 0.06 for a in seeks):
+            ctx = text_nc[max(0, m.start() - 45): m.end() + 30].replace("\n", " ")
+            review.append(f"latency {m.group(0)} matches no measured seek value: ...{ctx}...")
+    lat = [v.get("latency_s") for v in data.get("architectural_capabilities", {}).get("incremental_rearchive", {}).values()]
+    for m in re.finditer(r"(?<![\w.])(\d+\.\d+)\s*s\b(?!\w)", text):
+        v = float(m.group(1))
+        if not any(l is not None and abs(v - l) <= 0.006 for l in lat):
+            ctx = text[max(0, m.start() - 45): m.end() + 30].replace("\n", " ")
+            review.append(f"duration {m.group(0)} is not in the JSON (advisory): ...{ctx}...")
     cruft = data.get("architectural_capabilities", {}).get("cruft_pruning", {}).get("reclaimed_pct")
+    if cruft is not None and re.search(r"cruft|bloat pruning|--clean", text, flags=re.I):
+        raw_b = data["architectural_capabilities"]["cruft_pruning"]["raw_bytes"]
+        if raw_b < MIB:
+            review.append(f"text makes a cruft/bloat-pruning claim, but the JSON measurement is a {raw_b:,}-byte sample")
     for m in re.finditer(r"(\d+(?:\.\d+)?)\s*%\s*Reclaimed", text, flags=re.I):
         if cruft is not None and abs(float(m.group(1)) - cruft) > 0.1:
             review.append(f"cruft claim {m.group(0)} != JSON reclaimed_pct {cruft}")

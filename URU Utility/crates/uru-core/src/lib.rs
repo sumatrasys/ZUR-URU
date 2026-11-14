@@ -1776,12 +1776,17 @@ impl UruEngine {
                 if let Some(k) = knobs {
                     if let Some(bs) = k.solid_block_size {
                         writer.set_solid_block_size(bs);
+                        // Ensure chunk size does not exceed solid macro-block boundary
+                        if let Some(cs) = k.chunk_size {
+                            writer.set_chunk_size(cs.min(bs));
+                        } else if bs < 1024 * 1024 {
+                            writer.set_chunk_size((bs / 4).max(4096));
+                        }
+                    } else if let Some(cs) = k.chunk_size {
+                        writer.set_chunk_size(cs);
                     }
                     if let Some(p) = k.cdc_profile {
                         writer.set_cdc_profile(p);
-                    }
-                    if let Some(cs) = k.chunk_size {
-                        writer.set_chunk_size(cs);
                     }
                 }
 
