@@ -383,7 +383,7 @@ namespace UruApp.Models
                 string howToUse = "";
                 string author = "Saleesh <https://github.com/saleesh4u>";
                 string license = "MIT OR Apache-2.0";
-                string homepage = "https://github.com/saleesh4u/zur-uru";
+                string homepage = "https://github.com/sumatrasys/ZUR-URU";
                 var capabilities = new List<string> { "Dynamic Extension", "C-ABI Hook" };
                 var supportedExtensions = new List<string>();
 

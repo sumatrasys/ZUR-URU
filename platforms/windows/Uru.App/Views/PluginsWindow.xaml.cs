@@ -198,7 +198,7 @@ namespace UruApp.Views
                 TxtPluginAbi.Text = "v1 (Frozen C-ABI)";
                 TxtPluginAuthor.Text = "URU Core";
                 TxtPluginLicense.Text = "MIT OR Apache-2.0";
-                TxtPluginHomepage.Text = "https://github.com/saleesh4u/zur-uru";
+                TxtPluginHomepage.Text = "https://github.com/sumatrasys/ZUR-URU";
                 TxtPluginStatus.Text = "Core SIMD Active";
                 TxtPluginPath.Text = PluginManager.PluginsDirectory;
                 ChkPluginEnabled.Visibility = Visibility.Collapsed;
@@ -242,7 +242,7 @@ namespace UruApp.Views
                 TxtPluginAbi.Text = p.AbiVersion;
                 TxtPluginAuthor.Text = p.Author;
                 TxtPluginLicense.Text = p.License;
-                TxtPluginHomepage.Text = string.IsNullOrEmpty(p.Homepage) ? "https://github.com/saleesh4u/zur-uru" : p.Homepage;
+                TxtPluginHomepage.Text = string.IsNullOrEmpty(p.Homepage) ? "https://github.com/sumatrasys/ZUR-URU" : p.Homepage;
                 TxtPluginStatus.Text = p.EffectiveStatus;
                 TxtPluginStatus.Foreground = p.StatusBrush;
                 TxtPluginPath.Text = p.FilePath;

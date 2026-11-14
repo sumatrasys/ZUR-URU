@@ -9,7 +9,7 @@
 #define ShortAppName "URU"
 #define AppVersion "0.4.0-beta.1"
 #define AppPublisher "Saleesh"
-#define AppURL "https://github.com/saleesh4u"
+#define AppURL "https://github.com/sumatrasys/ZUR-URU"
 #define AppSponsorURL "https://github.com/sponsors/saleesh4u"
 #define AppExeName "UruApp.exe"
 #define CliExeName "uru.exe"

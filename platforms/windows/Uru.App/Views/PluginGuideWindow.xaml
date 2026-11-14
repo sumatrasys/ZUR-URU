@@ -161,7 +161,7 @@ URU_PLUGIN_EXPORT const UruPluginInterface* uru_plugin_entry(void);
 &#160;&#160;"version": "1.0.0",<LineBreak/>
 &#160;&#160;"author": "Saleesh &lt;https://github.com/saleesh4u&gt;",<LineBreak/>
 &#160;&#160;"license": "MIT OR Apache-2.0",<LineBreak/>
-&#160;&#160;"homepage": "https://github.com/saleesh4u/zur-uru",<LineBreak/>
+&#160;&#160;"homepage": "https://github.com/sumatrasys/ZUR-URU",<LineBreak/>
 &#160;&#160;"target_os": "any",<LineBreak/>
 &#160;&#160;"target_arch": "any",<LineBreak/>
 &#160;&#160;"capabilities": ["TENSOR_PLANAR_SHUFFLE", "GGUF_Q4_0_SPLIT"],<LineBreak/>

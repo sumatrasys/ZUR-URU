@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "author": "Saleesh <https://github.com/saleesh4u>",
   "license": "MIT OR Apache-2.0",
-  "homepage": "https://github.com/saleesh4u/zur-uru",
+  "homepage": "https://github.com/sumatrasys/ZUR-URU",
   "target_os": "any",
   "target_arch": "any",
   "capabilities": ["LIDAR_SPATIAL_SORT", "MORTON_3D_ZORDER", "POINT_CLOUD_ACCEL"],

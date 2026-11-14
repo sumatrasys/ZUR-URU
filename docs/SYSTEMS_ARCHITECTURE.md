@@ -451,7 +451,7 @@ To eliminate regressions and vulnerabilities:
 
 ## 13. Strategic Licensing & Commercial Asset Monetization Plan
 
-URU implements a **Dual-Track IP Architecture** designed to thrive as open source today while maintaining complete legal agility for a future commercial acquisition or asset sale (detailed in [`docs/LICENSING_AND_IP_STRATEGY.md`](https://github.com/saleesh4u/zur-uru/blob/main/docs/LICENSING_AND_IP_STRATEGY.md)):
+URU implements a **Dual-Track IP Architecture** designed to thrive as open source today while maintaining complete legal agility for a future commercial acquisition or asset sale (detailed in [`docs/LICENSING_AND_IP_STRATEGY.md`](https://github.com/sumatrasys/ZUR-URU/blob/main/docs/LICENSING_AND_IP_STRATEGY.md)):
 
 ### 13.1 Unified Copyright Ownership & Mandatory CLA
 * **The M&A Safe Harbor:** In standard open-source projects, copyright fragments across dozens of external contributors, permanently blocking commercial acquisitions or proprietary relicensing.

@@ -24,7 +24,7 @@ edition = "2021"
 # Project Architect & Contact: https://github.com/saleesh4u
 authors = ["Saleesh <https://github.com/saleesh4u>"]
 license = "GPL-3.0-or-later"
-repository = "https://github.com/saleesh4u"
+repository = "https://github.com/sumatrasys/ZUR-URU"
 keywords = ["archive", "compression", "zip", "tar", "zur"]
 categories = ["command-line-utilities", "compression"]
 

@@ -7,7 +7,7 @@
 
 set -e
 
-REPO="saleesh4u/zur-uru"
+REPO="sumatrasys/ZUR-URU"
 GITHUB_URL="https://github.com/${REPO}"
 BINARY_NAME="uru"
 

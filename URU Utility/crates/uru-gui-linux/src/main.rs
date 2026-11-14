@@ -979,7 +979,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Open GitHub repo / contribute to Linux GUI
     app.on_open_repo_clicked(move || {
         let _ = std::process::Command::new("xdg-open")
-            .arg("https://github.com/saleesh4u/zur-uru")
+            .arg("https://github.com/sumatrasys/ZUR-URU")
             .spawn();
     });
 

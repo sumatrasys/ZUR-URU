@@ -447,7 +447,7 @@ Cruft Bloat Pruning & Higher [$\uparrow$] & 0\% (None in legacy archivers) & \te
 \end{figure}
 
 \section*{Research Impact \& Reproducibility}
-The software release is maintained in the open-source repository (\url{https://github.com/saleesh4u/zur-uru}) with formal Zenodo DOI reservation scheduled upon publication tag creation.
+The software release is maintained in the open-source repository (\url{https://github.com/sumatrasys/ZUR-URU}) with formal Zenodo DOI reservation scheduled upon publication tag creation.
 
 \begin{thebibliography}{00}
 \bibitem{xia2016fastcdc} W.~Xia et~al., ``FastCDC: A Fast and Efficient Content-Defined Chunking Approach for Data Deduplication,'' in \emph{USENIX ATC}, 2016.
@@ -961,7 +961,7 @@ def generate_pdf_proofs():
 
     story_joss.append(Paragraph("<b>Research Impact & Software Availability</b>", heading1_style))
     story_joss.append(Paragraph(
-        "URU is distributed as an open-source suite supporting Linux, macOS, and Windows. Source code, reproducible benchmarks, and Docker verification containers are maintained at <b>https://github.com/saleesh4u/zur-uru</b>. A formal Zenodo DOI reservation will be minted upon camera-ready release tagging.",
+        "URU is distributed as an open-source suite supporting Linux, macOS, and Windows. Source code, reproducible benchmarks, and Docker verification containers are maintained at <b>https://github.com/sumatrasys/ZUR-URU</b>. A formal Zenodo DOI reservation will be minted upon camera-ready release tagging.",
         body_style
     ))
 

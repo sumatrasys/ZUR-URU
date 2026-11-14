@@ -1,8 +1,8 @@
 # GitHub Pages Deployment & Domain Setup Guide
 
 **Project:** ZUR-URU Ecosystem  
-**Repository:** [https://github.com/saleesh4u/zur-uru](https://github.com/saleesh4u/zur-uru)  
-**Live Showcase URL:** [https://saleesh4u.github.io/zur-uru/](https://saleesh4u.github.io/zur-uru/)
+**Repository:** [https://github.com/sumatrasys/ZUR-URU](https://github.com/sumatrasys/ZUR-URU)  
+**Live Showcase URL:** [https://sumatrasys.github.io/ZUR-URU/](https://sumatrasys.github.io/ZUR-URU/)
 
 ---
 
@@ -11,7 +11,7 @@
 When you publish the repository to GitHub, follow these quick steps to activate the interactive project landing page:
 
 1. Navigate to your repository on GitHub:  
-   `https://github.com/saleesh4u/zur-uru`
+   `https://github.com/sumatrasys/ZUR-URU`
 2. Click **Settings** (top navigation tab) ➔ **Pages** (in the left sidebar under *Code and automation*).
 3. Under **Build and deployment**:
    - **Source**: Select `Deploy from a branch`.
@@ -21,7 +21,7 @@ When you publish the repository to GitHub, follow these quick steps to activate 
 4. Check **Enforce HTTPS** (recommended; GitHub automatically provisions a free Let's Encrypt TLS certificate).
 5. Within 1 to 2 minutes, GitHub Actions will build and deploy the landing page. Your live interactive showcase will be accessible worldwide at:
    ```text
-   https://saleesh4u.github.io/zur-uru/
+   https://sumatrasys.github.io/ZUR-URU/
    ```
 
 ---
@@ -56,7 +56,7 @@ At your DNS registrar (Cloudflare, Namecheap, Google Domains / Squarespace, GoDa
   ```
 - **Subdomain (`www.zur-uru.com`)** — 1 CNAME Record:
   ```text
-  CNAME   www   saleesh4u.github.io.
+  CNAME   www   sumatrasys.github.io.
   ```
 
 ### Step 3.2: Activate CNAME in Repository

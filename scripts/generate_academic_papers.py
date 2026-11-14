@@ -991,7 +991,7 @@ def build_paper_joss():
     add_heading_numbered(doc, "5", "Research Impact & Reproducibility", level=1)
     doc.add_paragraph(
         "URU serves data curators, AI researchers, and systems practitioners requiring verifiable, reproducible data preservation. "
-        "The software release is maintained in the open-source repository (https://github.com/saleesh4u/zur-uru) with formal DOI reservation "
+        "The software release is maintained in the open-source repository (https://github.com/sumatrasys/ZUR-URU) with formal DOI reservation "
         "scheduled upon camera-ready publication. The repository includes an automated container recipe (Dockerfile.reproduce), "
         "reproducibility instructions (REPRODUCIBILITY.md), complete hardware telemetry logs (ENVIRONMENT.json), and SHA-256 cryptographic manifests. "
         "To ensure uncompromising research integrity, all benchmark tables and figures are synthesized directly from executed CSV logs."

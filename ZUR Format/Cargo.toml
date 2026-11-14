@@ -11,7 +11,7 @@ edition = "2021"
 # Project Architect & Contact: https://github.com/saleesh4u
 authors = ["Saleesh <https://github.com/saleesh4u>"]
 license = "Apache-2.0 OR MIT"
-repository = "https://github.com/saleesh4u"
+repository = "https://github.com/sumatrasys/ZUR-URU"
 
 [workspace.dependencies]
 crc32fast = "1.4"

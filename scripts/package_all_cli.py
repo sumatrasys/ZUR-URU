@@ -600,7 +600,7 @@ def build_arch_package():
     pkginfo = f"""pkgname = uru
 pkgver = {ARCH_VERSION}-1
 pkgdesc = URU/ZUR Next-Gen Ultra-High Performance Deduplicating Compression Suite
-url = https://github.com/saleesh4u/zur-uru
+url = https://github.com/sumatrasys/ZUR-URU
 builddate = 1730872800
 packager = URU Release Engineering <engineering@uru-archive.org>
 size = 28540000

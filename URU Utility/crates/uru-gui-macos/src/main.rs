@@ -954,7 +954,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     app.on_open_repo_clicked(move || {
-        open_browser_url("https://github.com/saleesh4u/zur-uru");
+        open_browser_url("https://github.com/sumatrasys/ZUR-URU");
     });
 
     // Exit application

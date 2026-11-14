@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "author": "Saleesh <https://github.com/saleesh4u>",
   "license": "MIT OR Apache-2.0",
-  "homepage": "https://github.com/saleesh4u/zur-uru",
+  "homepage": "https://github.com/sumatrasys/ZUR-URU",
   "target_os": "any",
   "target_arch": "any",
   "capabilities": ["METAPHYSICAL_BATCH_RENAME", "ZERO_COPY_CONTAINER_CLONE", "IDENTITY_PRESERVATION"],

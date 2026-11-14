@@ -415,6 +415,6 @@ bash build_installer.sh
 ## 📞 Architecture & Support Contacts
 
 * **Chief Architect & Maintainer:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))
-* **Primary Repository:** [https://github.com/saleesh4u/zur-uru](https://github.com/saleesh4u/zur-uru)
-* **Bug Tracker & Feature Requests:** [https://github.com/saleesh4u/zur-uru/issues](https://github.com/saleesh4u/zur-uru/issues)
-* **Licensing Enquiries:** Dual MIT / Apache-2.0 (See [LICENSING_AND_IP_STRATEGY.md](https://github.com/saleesh4u/zur-uru/blob/main/docs/LICENSING_AND_IP_STRATEGY.md))
+* **Primary Repository:** [https://github.com/sumatrasys/ZUR-URU](https://github.com/sumatrasys/ZUR-URU)
+* **Bug Tracker & Feature Requests:** [https://github.com/sumatrasys/ZUR-URU/issues](https://github.com/sumatrasys/ZUR-URU/issues)
+* **Licensing Enquiries:** Dual MIT / Apache-2.0 (See [LICENSING_AND_IP_STRATEGY.md](https://github.com/sumatrasys/ZUR-URU/blob/main/docs/LICENSING_AND_IP_STRATEGY.md))

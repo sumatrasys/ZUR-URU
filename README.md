@@ -14,15 +14,15 @@
 
 ---
 
-[![Website](https://img.shields.io/badge/Showcase-Live%20Web%20Landing%20Page-FFB300?style=for-the-badge&logo=googlechrome&logoColor=black)](https://saleesh4u.github.io/zur-uru/)
-[![Release](https://img.shields.io/badge/Release-v0.4.0--beta.1-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/saleesh4u/zur-uru/releases/tag/v0.4.0-beta.1)
+[![Website](https://img.shields.io/badge/Showcase-Live%20Web%20Landing%20Page-FFB300?style=for-the-badge&logo=googlechrome&logoColor=black)](https://sumatrasys.github.io/ZUR-URU/)
+[![Release](https://img.shields.io/badge/Release-v0.4.0--beta.1-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/sumatrasys/ZUR-URU/releases/tag/v0.4.0-beta.1)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20Edition%202024-F74C00?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-GPL--3.0%20%2F%20Apache--2.0-00E676?style=for-the-badge&logo=open-source-initiative&logoColor=black)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%E2%80%A2%20macOS%20%E2%80%A2%20Linux-7C4DFF?style=for-the-badge&logo=linux&logoColor=white)](#platform-distributions--downloads)
 [![Security](https://img.shields.io/badge/Security-Post--Quantum%20Safe-FF0055?style=for-the-badge&logo=securityscorecards&logoColor=white)](#quantum-resilient-security--zero-trust)
 [![Tests](https://img.shields.io/badge/Tests-138%2F138%20Passing-00E676?style=for-the-badge&logo=checkmarx&logoColor=white)](#test-suite--quality-engineering)
 
-[🌐 Web Showcase](https://saleesh4u.github.io/zur-uru/) • [⚡ Key Features](#key-features) • [🌐 Architecture](#systems-architecture) • [📊 Benchmarks](#competitive-benchmarks) • [📦 Downloads](#platform-distributions--downloads) • [💻 Terminal Cockpit](#visual-terminal-cockpit) • [🛡️ Security](#quantum-resilient-security--zero-trust) • [🔌 PDK](#plugin-development-kit-pdk) • [📖 Docs](#technical-documentation)
+[🌐 Web Showcase](https://sumatrasys.github.io/ZUR-URU/) • [⚡ Key Features](#key-features) • [🌐 Architecture](#systems-architecture) • [📊 Benchmarks](#competitive-benchmarks) • [📦 Downloads](#platform-distributions--downloads) • [💻 Terminal Cockpit](#visual-terminal-cockpit) • [🛡️ Security](#quantum-resilient-security--zero-trust) • [🔌 PDK](#plugin-development-kit-pdk) • [📖 Docs](#technical-documentation)
 
 </div>
 
@@ -191,34 +191,34 @@ URU features a hardware-monitoring terminal dashboard designed for system engine
 <a id="platform-distributions--downloads"></a><a id="-platform-distributions--downloads"></a><a id="downloads"></a>
 ## 📦 Platform Distributions & Downloads
 
-All official release packages are hosted on [GitHub Releases (v0.4.0-beta.1)](https://github.com/saleesh4u/zur-uru/releases/tag/v0.4.0-beta.1) and cryptographically verified via SHA-256.
+All official release packages are hosted on [GitHub Releases (v0.4.0-beta.1)](https://github.com/sumatrasys/ZUR-URU/releases/tag/v0.4.0-beta.1) and cryptographically verified via SHA-256.
 
 ### 🪟 Windows 11 & Windows 10
 | Target Platform | Package Artifact | Type | Quick Installation |
 |:---|:---|:---:|:---|
-| **Windows 11 (x86-64)** | [`UruSetup-v0.4.0-beta.1-win64.exe`](https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/UruSetup-v0.4.0-beta.1-win64.exe) | Signed Inno Setup GUI + ShellExt | Double-click installer wizard |
-| **Windows 11 (x86-64)** | [`uru-v0.4.0-beta.1-windows-x86_64.zip`](https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-windows-x86_64.zip) | Portable Zip (CLI + GUI + DLL) | Extract & run `install.bat` |
-| **Windows 11 (ARM64)** | [`UruSetup-v0.4.0-beta.1-arm64.exe`](https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/UruSetup-v0.4.0-beta.1-arm64.exe) | Signed Inno Setup Native ARM64 GUI | Double-click installer wizard |
-| **Windows 11 (ARM64)** | [`uru-v0.4.0-beta.1-windows-arm64.zip`](https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-windows-arm64.zip) | Native ARM64 Portable Zip | Extract & run `install.bat` |
+| **Windows 11 (x86-64)** | [`UruSetup-v0.4.0-beta.1-win64.exe`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/UruSetup-v0.4.0-beta.1-win64.exe) | Signed Inno Setup GUI + ShellExt | Double-click installer wizard |
+| **Windows 11 (x86-64)** | [`uru-v0.4.0-beta.1-windows-x86_64.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-windows-x86_64.zip) | Portable Zip (CLI + GUI + DLL) | Extract & run `install.bat` |
+| **Windows 11 (ARM64)** | [`UruSetup-v0.4.0-beta.1-arm64.exe`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/UruSetup-v0.4.0-beta.1-arm64.exe) | Signed Inno Setup Native ARM64 GUI | Double-click installer wizard |
+| **Windows 11 (ARM64)** | [`uru-v0.4.0-beta.1-windows-arm64.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-windows-arm64.zip) | Native ARM64 Portable Zip | Extract & run `install.bat` |
 
 ### 🍏 macOS (Apple Silicon & Intel)
 | Target Platform | Package Artifact | Architecture | Quick Installation |
 |:---|:---|:---:|:---|
-| **macOS Apple Silicon** | [`uru-v0.4.0-beta.1-macos-arm64.tar.gz`](https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-macos-arm64.tar.gz) | M1 / M2 / M3 / M4 (ARM64) • *Native macOS GUI (`Uru.app`) + CLI* | Extract & open `Uru.app` or run `install.sh` |
-| **macOS Intel Silicon** | [`uru-v0.4.0-beta.1-macos-x86_64.tar.gz`](https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-macos-x86_64.tar.gz) | Intel Core / Xeon (x86_64) • *Portable Tarball (CLI + SFX)* | `tar -xzf uru-v0.4.0-beta.1-macos-x86_64.tar.gz && sudo ./uru-v0.4.0-beta.1-macos-x86_64/install.sh` |
+| **macOS Apple Silicon** | [`uru-v0.4.0-beta.1-macos-arm64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-macos-arm64.tar.gz) | M1 / M2 / M3 / M4 (ARM64) • *Native macOS GUI (`Uru.app`) + CLI* | Extract & open `Uru.app` or run `install.sh` |
+| **macOS Intel Silicon** | [`uru-v0.4.0-beta.1-macos-x86_64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-macos-x86_64.tar.gz) | Intel Core / Xeon (x86_64) • *Portable Tarball (CLI + SFX)* | `tar -xzf uru-v0.4.0-beta.1-macos-x86_64.tar.gz && sudo ./uru-v0.4.0-beta.1-macos-x86_64/install.sh` |
 
 ### 🐧 Linux (Debian/Ubuntu, Fedora/RHEL, Arch, AppImage & ARM)
 | Target Platform | Package Artifact | Distro Support | Quick Installation |
 |:---|:---|:---:|:---|
-| **Linux (Universal AppImage)** | [`Uru-v0.4.0-beta.1-x86_64.AppImage`](https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/Uru-v0.4.0-beta.1-x86_64.AppImage) | Universal Standalone (Any Linux Distro) • *Zero-Install GUI (`uru-gui`) + CLI* | `chmod +x Uru-v0.4.0-beta.1-x86_64.AppImage && ./Uru-v0.4.0-beta.1-x86_64.AppImage` |
-| **Linux (Debian-based x86_64)** | [`uru_0.4.0~beta.1_amd64.deb`](https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/uru_0.4.0~beta.1_amd64.deb) | Ubuntu, Debian, Mint (x86_64) • *Includes GUI + CLI + C-ABI* | `sudo dpkg -i uru_0.4.0~beta.1_amd64.deb` |
-| **Linux (RPM-based x86_64)** | [`uru-0.4.0~beta.1-1.x86_64.rpm`](https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/uru-0.4.0~beta.1-1.x86_64.rpm) | Fedora, RHEL, openSUSE, Rocky Linux (x86_64) | `sudo dnf install uru-0.4.0~beta.1-1.x86_64.rpm` |
-| **Linux (RPM-based aarch64)** | [`uru-0.4.0~beta.1-1.aarch64.rpm`](https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/uru-0.4.0~beta.1-1.aarch64.rpm) | Fedora, RHEL, openSUSE, Rocky Linux (ARM64) | `sudo dnf install uru-0.4.0~beta.1-1.aarch64.rpm` |
-| **Linux (Generic x86_64)** | [`uru-v0.4.0-beta.1-linux-x86_64.tar.gz`](https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-linux-x86_64.tar.gz) | Portable Tarball (Any Linux) • *Includes GUI + CLI* | `tar -xzf uru-v0.4.0-beta.1-linux-x86_64.tar.gz && sudo ./uru-v0.4.0-beta.1-linux-x86_64/install.sh` |
-| **Linux (Arch-based)** | [`uru-0.4.0-beta.1-1-x86_64.pkg.tar.zst`](https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/uru-0.4.0-beta.1-1-x86_64.pkg.tar.zst) | Arch Linux, Manjaro, EndeavourOS • *Includes GUI + CLI* | `sudo pacman -U uru-0.4.0-beta.1-1-x86_64.pkg.tar.zst` |
-| **Linux (Arch-based)** | [`PKGBUILD`](https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/PKGBUILD) | AUR / Native Makepkg Recipe | `makepkg -si PKGBUILD` |
-| **Linux (Debian-based ARM64)** | [`uru_0.4.0~beta.1_arm64.deb`](https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/uru_0.4.0~beta.1_arm64.deb) | Raspberry Pi OS, Graviton, Ampere (Native AArch64) | `sudo dpkg -i uru_0.4.0~beta.1_arm64.deb` |
-| **Linux (Generic ARM64)** | [`uru-v0.4.0-beta.1-linux-arm64.tar.gz`](https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-linux-arm64.tar.gz) | Portable ARM64 (GNU / Musl) | `tar -xzf uru-v0.4.0-beta.1-linux-arm64.tar.gz && sudo ./uru-v0.4.0-beta.1-linux-arm64/install.sh` |
+| **Linux (Universal AppImage)** | [`Uru-v0.4.0-beta.1-x86_64.AppImage`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/Uru-v0.4.0-beta.1-x86_64.AppImage) | Universal Standalone (Any Linux Distro) • *Zero-Install GUI (`uru-gui`) + CLI* | `chmod +x Uru-v0.4.0-beta.1-x86_64.AppImage && ./Uru-v0.4.0-beta.1-x86_64.AppImage` |
+| **Linux (Debian-based x86_64)** | [`uru_0.4.0~beta.1_amd64.deb`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru_0.4.0~beta.1_amd64.deb) | Ubuntu, Debian, Mint (x86_64) • *Includes GUI + CLI + C-ABI* | `sudo dpkg -i uru_0.4.0~beta.1_amd64.deb` |
+| **Linux (RPM-based x86_64)** | [`uru-0.4.0~beta.1-1.x86_64.rpm`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-0.4.0~beta.1-1.x86_64.rpm) | Fedora, RHEL, openSUSE, Rocky Linux (x86_64) | `sudo dnf install uru-0.4.0~beta.1-1.x86_64.rpm` |
+| **Linux (RPM-based aarch64)** | [`uru-0.4.0~beta.1-1.aarch64.rpm`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-0.4.0~beta.1-1.aarch64.rpm) | Fedora, RHEL, openSUSE, Rocky Linux (ARM64) | `sudo dnf install uru-0.4.0~beta.1-1.aarch64.rpm` |
+| **Linux (Generic x86_64)** | [`uru-v0.4.0-beta.1-linux-x86_64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-linux-x86_64.tar.gz) | Portable Tarball (Any Linux) • *Includes GUI + CLI* | `tar -xzf uru-v0.4.0-beta.1-linux-x86_64.tar.gz && sudo ./uru-v0.4.0-beta.1-linux-x86_64/install.sh` |
+| **Linux (Arch-based)** | [`uru-0.4.0-beta.1-1-x86_64.pkg.tar.zst`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-0.4.0-beta.1-1-x86_64.pkg.tar.zst) | Arch Linux, Manjaro, EndeavourOS • *Includes GUI + CLI* | `sudo pacman -U uru-0.4.0-beta.1-1-x86_64.pkg.tar.zst` |
+| **Linux (Arch-based)** | [`PKGBUILD`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/PKGBUILD) | AUR / Native Makepkg Recipe | `makepkg -si PKGBUILD` |
+| **Linux (Debian-based ARM64)** | [`uru_0.4.0~beta.1_arm64.deb`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru_0.4.0~beta.1_arm64.deb) | Raspberry Pi OS, Graviton, Ampere (Native AArch64) | `sudo dpkg -i uru_0.4.0~beta.1_arm64.deb` |
+| **Linux (Generic ARM64)** | [`uru-v0.4.0-beta.1-linux-arm64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-linux-arm64.tar.gz) | Portable ARM64 (GNU / Musl) | `tar -xzf uru-v0.4.0-beta.1-linux-arm64.tar.gz && sudo ./uru-v0.4.0-beta.1-linux-arm64/install.sh` |
 
 ---
 
@@ -226,7 +226,7 @@ All official release packages are hosted on [GitHub Releases (v0.4.0-beta.1)](ht
 
 Verify download integrity directly via:
 ```bash
-curl -sLO https://github.com/saleesh4u/zur-uru/releases/download/v0.4.0-beta.1/SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt
+curl -sLO https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt
 ```
 
 <details>
