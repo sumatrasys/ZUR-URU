@@ -2,7 +2,7 @@
 name = "uru-sample-rust-plugin"
 version = "0.1.0"
 edition = "2021"
-authors = ["Saleesh (https://github.com/saleesh4u) and URU Project Contributors"]
+authors = ["Saleesh (https://github.com/saleesh4u)", "Sumatra Singularity (https://github.com/sumatrasys)"]
 license = "MIT OR Apache-2.0"
 description = "Sample dynamic library plugin for URU written in Rust"
 

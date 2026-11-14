@@ -79,12 +79,25 @@
 
             <!-- Attribution & Project Info -->
             <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,16">
-                <StackPanel>
-                    <TextBlock Text="PROJECT ATTRIBUTION" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SkyBrush}" Margin="0,0,0,8" />
-                    <TextBlock Text="Project Architect: Saleesh (https://github.com/saleesh4u)" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4" />
-                    <TextBlock Text="License: Dual-licensed under MIT and Apache-2.0" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                    <TextBlock Text="Copyright © 2026 Saleesh. All rights reserved." FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" />
-                </StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="PROJECT ATTRIBUTION &amp; ORGANIZATION" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SkyBrush}" Margin="0,0,0,8" />
+                        <TextBlock Text="Project Architect: Saleesh (https://github.com/saleesh4u)" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4" />
+                        <TextBlock Text="Project Contact: Sumatra Singularity (https://github.com/sumatrasys)" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4" />
+                        <TextBlock Text="Repository: https://github.com/sumatrasys/ZUR-URU" FontSize="11" Foreground="{DynamicResource GoldBrush}" Margin="0,0,0,4" />
+                        <TextBlock Text="License: Decoupled 3-Tier (Format: Apache-2.0 / Engine: GPL-3.0)" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,2" />
+                        <TextBlock Text="Copyright © 2026 Saleesh &amp; Sumatra Singularity. All rights reserved." FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,4,0" HorizontalAlignment="Center">
+                        <Image Source="/sumatra_logo.png" Width="44" Height="44" HorizontalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <TextBlock Text="Sumatra" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" HorizontalAlignment="Center" Margin="0,3,0,0" />
+                        <TextBlock Text="Singularity" FontSize="8.5" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
             </Border>
 
             <!-- Bottom Action Row -->

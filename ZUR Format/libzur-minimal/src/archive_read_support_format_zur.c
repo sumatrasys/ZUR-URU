@@ -4,7 +4,7 @@
  */
 
 /*
- * Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and URU Project Contributors
+ * Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and Sumatra Singularity (https://github.com/sumatrasys)
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without

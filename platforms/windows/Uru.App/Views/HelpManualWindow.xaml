@@ -317,7 +317,7 @@
         <!-- Footer -->
         <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,12,0,0">
             <DockPanel LastChildFill="False">
-                <TextBlock Text="Project Architect: Saleesh (https://github.com/saleesh4u) • Free &amp; Open Source Software" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" DockPanel.Dock="Left" />
+                <TextBlock Text="Project Architect: Saleesh (https://github.com/saleesh4u) • Project Contact: Sumatra Singularity (https://github.com/sumatrasys)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" DockPanel.Dock="Left" />
                 <Button Content="Close" Style="{DynamicResource PrimaryGoldButtonStyle}" DockPanel.Dock="Right" Click="BtnClose_Click" Width="100" Height="30" />
             </DockPanel>
         </Border>

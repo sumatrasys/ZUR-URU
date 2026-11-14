@@ -1,12 +1,13 @@
 /*
  * Project Architect: Saleesh (https://github.com/saleesh4u)
- * Contact: https://github.com/saleesh4u
+ * Project Contact: Sumatra Singularity (https://github.com/sumatrasys)
+ * Target Repository: https://github.com/sumatrasys/ZUR-URU
  */
 
 /**
  * @file uru.h
  * @brief High-Throughput URU Compression & Archive Universal C-ABI Header
- * @copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and URU Project Contributors. Dual-licensed MIT/Apache-2.0.
+ * @copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and Sumatra Singularity (https://github.com/sumatrasys). Dual-licensed MIT/Apache-2.0.
  */
 
 #ifndef URU_H

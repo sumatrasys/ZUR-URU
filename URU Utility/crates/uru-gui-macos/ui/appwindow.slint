@@ -2521,11 +2521,22 @@ export component AppWindow inherits Window {
                     border-width: 1px;
                     border-color: border-col;
                     padding: 8px;
-                    VerticalLayout {
-                        spacing: 2px;
-                        Text { text: "Project Architect: Saleesh (https://github.com/saleesh4u)"; color: text-main; font-size: 10px; font-weight: 600; }
-                        Text { text: "Repository: https://github.com/sumatrasys/ZUR-URU"; color: accent-primary; font-size: 10px; }
-                        Text { text: "Dual-Licensed under MIT and Apache-2.0 • Copyright © 2026 Saleesh"; color: text-muted; font-size: 9.5px; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            spacing: 2px;
+                            horizontal-stretch: 1;
+                            Text { text: "Project Architect: Saleesh (https://github.com/saleesh4u)"; color: text-main; font-size: 10px; font-weight: 600; }
+                            Text { text: "Project Contact: Sumatra Singularity (https://github.com/sumatrasys)"; color: text-main; font-size: 10px; font-weight: 600; }
+                            Text { text: "Repository: https://github.com/sumatrasys/ZUR-URU"; color: accent-primary; font-size: 10px; }
+                            Text { text: "Dual-Licensed MIT/Apache-2.0 • Copyright © 2026 Saleesh & Sumatra Singularity"; color: text-muted; font-size: 9.5px; }
+                        }
+                        Image {
+                            source: @image-url("sumatra_logo.png");
+                            width: 36px;
+                            height: 36px;
+                            vertical-alignment: center;
+                        }
                     }
                 }
 

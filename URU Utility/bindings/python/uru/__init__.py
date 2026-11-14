@@ -1,10 +1,11 @@
 # Project Architect: Saleesh (https://github.com/saleesh4u)
-# Contact: https://github.com/saleesh4u
+# Project Contact: Sumatra Singularity (https://github.com/sumatrasys)
+# Target Repository: https://github.com/sumatrasys/ZUR-URU
 
 """
 URU Compression & Archive Universal Python Bindings
 High-throughput, memory-governed archive operations and silicon telemetry prober.
-Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and URU Project Contributors. Dual-licensed MIT/Apache-2.0.
+Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and Sumatra Singularity (https://github.com/sumatrasys). Dual-licensed MIT/Apache-2.0.
 """
 
 import ctypes

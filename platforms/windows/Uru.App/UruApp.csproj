@@ -9,10 +9,10 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyName>UruApp</AssemblyName>
     <RootNamespace>UruApp</RootNamespace>
-    <Company>Saleesh</Company>
+    <Company>Sumatra Singularity</Company>
     <Product>URU - Universal aRchiving Utility</Product>
     <Description>Universal aRchiving Utility</Description>
-    <Copyright>Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and URU Project Contributors</Copyright>
+    <Copyright>Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and Sumatra Singularity (https://github.com/sumatrasys)</Copyright>
     <Version>0.4.5</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
@@ -23,6 +23,7 @@
     <Resource Include="app.ico" />
     <Resource Include="zur.ico" />
     <Resource Include="logo.png" />
+    <Resource Include="sumatra_logo.png" />
   </ItemGroup>
 
   <ItemGroup>

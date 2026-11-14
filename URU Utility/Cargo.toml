@@ -21,8 +21,12 @@ members = [
 [workspace.package]
 version = "0.4.0-beta.1"
 edition = "2021"
-# Project Architect & Contact: https://github.com/saleesh4u
-authors = ["Saleesh <https://github.com/saleesh4u>"]
+# Project Architect: Saleesh (https://github.com/saleesh4u)
+# Project Contact & Organization: Sumatra Singularity (https://github.com/sumatrasys)
+authors = [
+    "Saleesh (Project Architect) <https://github.com/saleesh4u>",
+    "Sumatra Singularity (Project Contact) <https://github.com/sumatrasys>"
+]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/sumatrasys/ZUR-URU"
 keywords = ["archive", "compression", "zip", "tar", "zur"]

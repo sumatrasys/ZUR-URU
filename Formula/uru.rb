@@ -1,5 +1,5 @@
 # Project Architect: Saleesh (https://github.com/saleesh4u)
-# Contact: https://github.com/saleesh4u
+# Project Contact: Sumatra Singularity (https://github.com/sumatrasys)
 
 class Uru < Formula
   desc "Safe-by-default, hardware-saturating systems archiver & ZUR container engine"

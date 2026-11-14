@@ -1,6 +1,7 @@
 ; ==============================================================================
 ; URU Archiving Suite - Windows Modern Single-File Installer
 ; Project Architect: Saleesh (https://github.com/saleesh4u)
+; Project Contact: Sumatra Singularity (https://github.com/sumatrasys)
 ; Target Platform: Windows 10 / Windows 11 (64-bit Native)
 ; Compiler: Inno Setup 6 / Inno Setup 7
 ; ==============================================================================
@@ -8,8 +9,9 @@
 #define AppName "URU - Universal aRchiving Utility"
 #define ShortAppName "URU"
 #define AppVersion "0.4.0-beta.1"
-#define AppPublisher "Saleesh"
+#define AppPublisher "Sumatra Singularity"
 #define AppURL "https://github.com/sumatrasys/ZUR-URU"
+#define AppContactURL "https://github.com/sumatrasys"
 #define AppSponsorURL "https://github.com/sponsors/saleesh4u"
 #define AppExeName "UruApp.exe"
 #define CliExeName "uru.exe"
@@ -84,7 +86,7 @@ VersionInfoVersion=0.4.0.0
 VersionInfoTextVersion=0.4.0-beta.1
 VersionInfoCompany={#AppPublisher}
 VersionInfoDescription={#AppName} Setup
-VersionInfoCopyright=Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and URU Project Contributors
+VersionInfoCopyright=Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and Sumatra Singularity (https://github.com/sumatrasys)
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

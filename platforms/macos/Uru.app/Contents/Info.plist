@@ -23,7 +23,7 @@
     <key>CFBundleVersion</key>
     <string>0.4.0.0</string>
     <key>NSHumanReadableCopyright</key>
-    <string>Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and URU Project Contributors</string>
+    <string>Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and Sumatra Singularity (https://github.com/sumatrasys)</string>
     <key>LSMinimumSystemVersion</key>
     <string>11.0</string>
     <key>NSHighResolutionCapable</key>
