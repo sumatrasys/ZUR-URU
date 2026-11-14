@@ -4,6 +4,7 @@
 > **Project Version:** `0.4.0-beta.1`  
 > **Target OS:** Windows 10 (1809+) & Windows 11 (21H2+) x64 / ARM64  
 > **Author & Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
+> **Project Contact:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 > **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`
 
 ---

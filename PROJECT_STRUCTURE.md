@@ -1,5 +1,9 @@
 # URU Project Structure & Navigation Guide
 
+> **Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
+> **Project Contact & Organization:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
+> **Target Repository:** [https://github.com/sumatrasys/ZUR-URU](https://github.com/sumatrasys/ZUR-URU)  
+
 This document serves as an authoritative architectural roadmap and LLM navigation guide for the **URU** and **ZUR** ecosystem. When inspecting, building, or modifying this repository, consult this index to locate files quickly and avoid unnecessary token consumption.
 
 ---

@@ -6,6 +6,7 @@
 **Effective Date:** November 2026  
 **Scope:** URU Archiving Utility (`URU Utility/`), ZUR Container Specification (`ZUR Format/`), and Associated Intellectual Property  
 **Project Architect & Author:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
+**Project Contact & Organization:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 **Copyright:** (C) 2026 Saleesh. All rights reserved.
 
 ---

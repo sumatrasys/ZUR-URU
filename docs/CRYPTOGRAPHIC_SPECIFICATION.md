@@ -2,6 +2,7 @@
 **Document Version:** `1.0.0-FORMAL`  
 **Security Classification:** Public / Open Standard  
 **Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
+**Project Contact:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 **Target Specifications:** NIST FIPS 203 (ML-KEM), NIST FIPS 204 (ML-DSA), RFC 8439 (ChaCha20-Poly1305), RFC 9106 (Argon2id), BLAKE3 Merkle Specification, CycloneDX CBOM v1.6.
 
 ---

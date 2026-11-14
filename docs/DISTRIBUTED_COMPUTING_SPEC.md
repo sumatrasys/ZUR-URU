@@ -3,7 +3,8 @@
 
 **Specification Version:** v0.1-DRAFT  
 **Status:** Architecture Specification  
-**Project Architect & Contact:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
+**Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
+**Project Contact:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 **Target Environments:** Rust-based Distributed Operating Systems, RDMA Clustered Supercomputers, Edge Meshes, Cloud-Native Compute Fabrics  
 
 ---

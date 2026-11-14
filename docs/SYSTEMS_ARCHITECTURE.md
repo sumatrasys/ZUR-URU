@@ -5,7 +5,8 @@
 **Date:** 2026-10-14  
 **Project:** URU Utility  
 **Repository Path:** `URU Utility/`  
-**Project Architect & Contact:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
+**Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
+**Project Contact:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 
 ---
 

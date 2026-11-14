@@ -5,6 +5,7 @@
 > **Target Release:** `v0.5.0` (Sprint 3 Complete: VectorCDC SIMD Engine, Vortex Columnar Transcoder & Cloud Direct S3/GCS Range Ingestion) / `v1.0.0 LTS` (Major)  
 > **Last Updated:** November 2026  
 > **Author & Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
+> **Project Contact:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 > **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`
 
 ---
@@ -415,6 +416,7 @@ bash build_installer.sh
 ## 📞 Architecture & Support Contacts
 
 * **Chief Architect & Maintainer:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))
+* **Project Contact & Organization:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))
 * **Primary Repository:** [https://github.com/sumatrasys/ZUR-URU](https://github.com/sumatrasys/ZUR-URU)
 * **Bug Tracker & Feature Requests:** [https://github.com/sumatrasys/ZUR-URU/issues](https://github.com/sumatrasys/ZUR-URU/issues)
 * **Licensing Enquiries:** Dual MIT / Apache-2.0 (See [LICENSING_AND_IP_STRATEGY.md](https://github.com/sumatrasys/ZUR-URU/blob/main/docs/LICENSING_AND_IP_STRATEGY.md))

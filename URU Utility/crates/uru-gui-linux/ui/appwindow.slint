@@ -186,7 +186,7 @@ component PillBadge inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    title: "URU - Universal aRchiving Utility (Linux Preview - Incomplete Community Release)";
+    title: "URU - Universal aRchiving Utility";
     min-width: 860px;
     min-height: 540px;
     preferred-width: 1080px;
@@ -398,12 +398,31 @@ export component AppWindow inherits Window {
                         vertical-alignment: center;
                     }
 
-                    Text {
-                        text: "ARCHIVE";
-                        color: txt-sec;
-                        font-size: 11px;
-                        font-weight: 600;
-                        vertical-alignment: center;
+                    Rectangle {
+                        border-radius: 9px;
+                        background: b-col;
+                        border-width: 1px;
+                        border-color: accent-col;
+                        height: 18px;
+                        y: 11px;
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            Text {
+                                text: "Community Free";
+                                color: txt-sec;
+                                font-size: 10px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 1px;
+                        height: 16px;
+                        background: b-col;
+                        y: 12px;
                     }
 
                     // Menus (Commercial Windows 11 / Fluent Parity with Dropdowns)

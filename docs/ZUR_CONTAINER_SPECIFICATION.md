@@ -5,6 +5,7 @@
 > **Status:** Open Format Specification — Draft Track / Active Evaluation  
 > **Notice:** Container specifications prior to v1.0.0 are in active draft status. Backward compatibility between pre-1.0 draft formats is not guaranteed.  
 > **Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
+> **Project Contact:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 > **Reference Implementations:** Rust (`ZUR Format/crates/zur-core`), C99 (`ZUR Format/libzur-minimal`)  
 > **License:** Apache-2.0 OR MIT (with §3 Patent Grants)  
 > **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`

@@ -32,9 +32,10 @@
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
                     <Image Source="logo.png" Width="20" Height="20" Margin="0,0,7,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock Text="URU" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource GoldBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <Border x:Name="BadgeEdition" Background="#26272B" CornerRadius="10" Padding="8,2" Margin="0,0,12,0" VerticalAlignment="Center" Cursor="Hand" ToolTip="Click to view Edition Status / License Elevation" MouseLeftButtonUp="MenuUpgradeMaster_Click">
+                    <Border x:Name="BadgeEdition" Background="#26272B" CornerRadius="10" Padding="8,2" Margin="0,0,10,0" VerticalAlignment="Center" Cursor="Hand" ToolTip="Click to view Edition Status / License Elevation" MouseLeftButtonUp="MenuUpgradeMaster_Click">
                         <TextBlock x:Name="TxtEdition" Text="Community Free Edition" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
                     </Border>
+                    <Rectangle Width="1" Height="14" Fill="{DynamicResource BorderBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
 
                     <!-- Top Menu -->
                     <Menu Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center">

@@ -391,4 +391,4 @@ URU and the ZUR Container Format use a **Decoupled 3-Tier Licensing Architecture
 
 See [`LICENSE`](LICENSE) and [`docs/LICENSING_AND_IP_STRATEGY.md`](docs/LICENSING_AND_IP_STRATEGY.md) for full legal frameworks and grant eligibility.
 
-*Architected & Maintained by Saleesh.*
+*Project Architect: Saleesh (https://github.com/saleesh4u) • Project Contact: Sumatra Singularity (https://github.com/sumatrasys)*

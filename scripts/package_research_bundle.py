@@ -89,7 +89,7 @@ To cite URU, ZUR, or the associated research papers, please use the following Bi
 
 ```bibtex
 @misc{saleesh2026uru_joss,
-  author    = {Saleesh and {URU Project Contributors}},
+  author    = {Saleesh and {Sumatra Singularity}},
   title     = {{URU and ZUR: A Content-Addressed, Self-Healing Archival System and Benchmarking Suite for Scientific Workloads}},
   year      = {2026},
   note      = {Manuscript in preparation. Target: Journal of Open Source Software (JOSS)},
@@ -97,7 +97,7 @@ To cite URU, ZUR, or the associated research papers, please use the following Bi
 }
 
 @misc{saleesh2026fast_triage,
-  author    = {Saleesh and {URU Project Contributors}},
+  author    = {Saleesh and {Sumatra Singularity}},
   title     = {{Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces}},
   year      = {2026},
   note      = {Manuscript in preparation. Target: USENIX Conference on File and Storage Technologies (FAST)},
@@ -105,7 +105,7 @@ To cite URU, ZUR, or the associated research papers, please use the following Bi
 }
 
 @misc{saleesh2026dcc_bitshuffle,
-  author    = {Saleesh and {URU Project Contributors}},
+  author    = {Saleesh and {Sumatra Singularity}},
   title     = {{Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression}},
   year      = {2026},
   note      = {Manuscript in preparation. Target: IEEE Data Compression Conference (DCC)},

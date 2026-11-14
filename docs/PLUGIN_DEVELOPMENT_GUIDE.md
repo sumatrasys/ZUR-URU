@@ -4,6 +4,8 @@
 > **Target ABI Version:** 1 (`URU_PLUGIN_ABI_VERSION = 1`)  
 > **Status:** Standard & Frozen C-ABI Specification  
 > **Dual-Licensed:** MIT or Apache-2.0  
+> **Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
+> **Project Contact:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 
 ---
 

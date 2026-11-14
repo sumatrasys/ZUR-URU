@@ -6,6 +6,10 @@ authors:
   - family-names: "Saleesh"
     alias: "saleesh4u"
     orcid: "https://orcid.org/0009-0009-5026-0306"
+    affiliation: "Sumatra Singularity (https://github.com/sumatrasys)"
+contact:
+  - name: "Sumatra Singularity"
+    website: "https://github.com/sumatrasys"
 repository-code: "https://github.com/sumatrasys/ZUR-URU"
 url: "https://github.com/sumatrasys/ZUR-URU"
 license: "GPL-3.0-or-later AND Apache-2.0"

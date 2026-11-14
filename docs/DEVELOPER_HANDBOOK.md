@@ -1,6 +1,7 @@
 # URU & ZUR — Master Developer Handbook & Resumption Bible
 
 > **Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
+> **Project Contact:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 > **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`  
 > **Current Version:** `0.3.3` (Dual MIT / Apache-2.0 License)  
 > **Status:** Production-Ready Core, 114 Unit & Integration Tests Passing (100% Pass Rate)  
@@ -407,7 +408,7 @@ Get-AuthenticodeSignature "dist_installer\UruSetup-v0.3.0-win64.exe"
 
 ## 📞 Architectural Contacts & Maintenance
 
-* **Project Architect:** Saleesh
-* **GitHub Profile:** [https://github.com/saleesh4u](https://github.com/saleesh4u)
+* **Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))
+* **Project Contact:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))
 * **Sponsorship:** [https://github.com/sponsors/saleesh4u](https://github.com/sponsors/saleesh4u)
 

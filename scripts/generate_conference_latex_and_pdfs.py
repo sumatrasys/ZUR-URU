@@ -67,11 +67,11 @@ def generate_dcc_latex():
 \title{Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression}
 
 \author{
-\IEEEauthorblockN{Saleesh\IEEEauthorrefmark{1} and the URU Project Contributors}
-\IEEEauthorblockA{\IEEEauthorrefmark{1}Independent Systems Research, Bengaluru, India\\
-GitHub: \url{https://github.com/saleesh4u}\\
-ORCID: 0009-0009-5026-0306\\
-Correspondence: \href{mailto:research@uru.systems}{research@uru.systems}}
+\IEEEauthorblockN{Saleesh\IEEEauthorrefmark{1} (Project Architect)}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}Sumatra Singularity\\
+Project Contact: \url{https://github.com/sumatrasys}\\
+Architect: \url{https://github.com/saleesh4u}\\
+ORCID: 0009-0009-5026-0306}
 }
 
 \maketitle
@@ -197,9 +197,8 @@ def generate_fast_latex():
 \title{\Large \bf Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces}
 
 \author{
-{\rm Saleesh}\\
-Independent Systems Research, Bengaluru, India\\
-GitHub: \url{https://github.com/saleesh4u} \quad ORCID: 0009-0009-5026-0306\\
+{\rm Saleesh (Project Architect, \url{https://github.com/saleesh4u})}\\
+Sumatra Singularity (Project Contact: \url{https://github.com/sumatrasys}) \quad ORCID: 0009-0009-5026-0306\\
 {\small \emph{(Camera-ready / Author Preprint; Anonymize to "Anonymous Authors" for blind peer-review tracks)}}
 }
 
@@ -365,9 +364,8 @@ def generate_joss_latex():
 
 \title{\textbf{URU and ZUR: A Content-Addressed, Self-Healing Archival System and Benchmarking Suite for Scientific Workloads}}
 
-\author[1]{Saleesh (\url{https://github.com/saleesh4u})}
-\author[1]{The URU Project Contributors}
-\affil[1]{Independent Systems Research, Bengaluru, India \quad ORCID: 0009-0009-5026-0306}
+\author[1]{Saleesh (Project Architect, \url{https://github.com/saleesh4u})}
+\affil[1]{Sumatra Singularity (Project Contact: \url{https://github.com/sumatrasys}) \quad ORCID: 0009-0009-5026-0306}
 
 \date{November 2026}
 
@@ -652,7 +650,7 @@ def generate_pdf_proofs():
     story_dcc = []
     story_dcc.append(Paragraph("IEEE DATA COMPRESSION CONFERENCE (DCC)", venue_style))
     story_dcc.append(Paragraph("Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression", title_style))
-    story_dcc.append(Paragraph("<b>Saleesh</b> (<code>github.com/saleesh4u</code>) and the <b>URU Project Contributors</b><br/>Independent Systems Research, Bengaluru, India &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306", authors_style))
+    story_dcc.append(Paragraph("<b>Saleesh</b> (Project Architect, <code>github.com/saleesh4u</code>)<br/><b>Sumatra Singularity</b> (Project Contact: <code>github.com/sumatrasys</code>) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306", authors_style))
     story_dcc.append(HRFlowable(width="100%", thickness=0.8, color=colors.HexColor('#0F172A'), spaceBefore=2, spaceAfter=8))
 
     story_dcc.append(Paragraph("<b>Abstract</b>", abstract_title))
@@ -762,7 +760,7 @@ def generate_pdf_proofs():
     story_fast = []
     story_fast.append(Paragraph("USENIX CONFERENCE ON FILE AND STORAGE TECHNOLOGIES (FAST) / ACM SYSTOR", venue_style))
     story_fast.append(Paragraph("Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces", title_style))
-    story_fast.append(Paragraph("<b>Saleesh</b> (<code>github.com/saleesh4u</code>)<br/>Independent Systems Research, Bengaluru, India &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306<br/><i>(Author Preprint / Camera-Ready Version; Anonymous for Double-Blind Submissions)</i>", authors_style))
+    story_fast.append(Paragraph("<b>Saleesh</b> (Project Architect, <code>github.com/saleesh4u</code>)<br/><b>Sumatra Singularity</b> (Project Contact: <code>github.com/sumatrasys</code>) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306<br/><i>(Author Preprint / Camera-Ready Version; Anonymous for Double-Blind Submissions)</i>", authors_style))
     story_fast.append(HRFlowable(width="100%", thickness=0.8, color=colors.HexColor('#0F172A'), spaceBefore=2, spaceAfter=8))
 
     story_fast.append(Paragraph("<b>Abstract</b>", abstract_title))
@@ -900,7 +898,7 @@ def generate_pdf_proofs():
     story_joss = []
     story_joss.append(Paragraph("JOURNAL OF OPEN SOURCE SOFTWARE (JOSS)", venue_style))
     story_joss.append(Paragraph("URU and ZUR: A Content-Addressed, Self-Healing Archival System and Benchmarking Suite for Scientific Workloads", title_style))
-    story_joss.append(Paragraph("<b>Saleesh</b> (<code>github.com/saleesh4u</code>) and the <b>URU Project Contributors</b><br/>Independent Systems Research, Bengaluru, India &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306", authors_style))
+    story_joss.append(Paragraph("<b>Saleesh</b> (Project Architect, <code>github.com/saleesh4u</code>)<br/><b>Sumatra Singularity</b> (Project Contact: <code>github.com/sumatrasys</code>) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306", authors_style))
     story_joss.append(HRFlowable(width="100%", thickness=0.8, color=colors.HexColor('#0F172A'), spaceBefore=2, spaceAfter=8))
 
     story_joss.append(Paragraph("<b>Summary & Statement of Need</b>", heading1_style))
