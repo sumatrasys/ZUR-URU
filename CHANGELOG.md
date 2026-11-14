@@ -5,7 +5,22 @@ All notable changes to the URU Project and ZUR Format are documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-**Project Architect & Contact:** [https://github.com/saleesh4u](https://github.com/saleesh4u)
+**Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
+**Project Contact & Organization:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
+**Repository:** [https://github.com/sumatrasys/ZUR-URU](https://github.com/sumatrasys/ZUR-URU)  
+
+## [0.4.6beta] - 2026-11-14 — Organization Rebrand, GUI Header Modernization, Workspace Sanitization & Agent Resumption Architecture
+
+### Architectural & Project Continuity
+- **Organization & Target Repository:** Established canonical GitHub repository at `https://github.com/sumatrasys/ZUR-URU` under organization **Sumatra Singularity** with Project Architect **Saleesh** (`github.com/saleesh4u`) and Project Contact **Sumatra Singularity** (`github.com/sumatrasys`).
+- **Harmonized Academic Affiliations:** Synchronized JOSS, IEEE DCC, and USENIX FAST manuscripts and camera-ready proofs with `Sumatra Singularity (github.com/sumatrasys)`, updating all LaTeX templates, Word manuscripts, and BibTeX citation blocks.
+- **Repository Sanitization & LLM Token Optimization:** Purged over 11,000 non-code build intermediates, duplicated staging trees (`dist_cli_binaries`, `dist_gui`, `dist_installer`), and unpacked corpus files. Authored canonical `PROJECT_STRUCTURE.md` navigation map to ensure instantaneous context resumption for developers and LLM agents.
+- **Authoritative Release Manifest:** Consolidated all 33 production release archives, standalone GUI binaries, native Inno Setup 7 installers, AppImages, and verified SHA-256 sums exclusively within `dist/`.
+
+### Desktop GUI & UX
+- **Top-Left Header De-Duplication (WPF, Linux Slint, macOS Slint):** Resolved dual-header visual clutter by eliminating redundant OS title bar edition tagging and standardizing on a sleek unified header: single high-resolution anchor emblem, bold `URU` branding, refined edition badge (`Community Free Edition` or `★ Master's Edition ★`), subtle hairline separator, and inline horizontal menu bar.
+- **Linux & macOS Slint Shells:** Standardized window titles and replaced redundant `ARCHIVE` text blocks with integrated edition pills matching Windows Fluent aesthetics.
+
 
 ## [0.4.5beta] - 2026-11-06 — DungBeetle26 Benchmarks, Flash Preservation Architecture, Proactive Self-Healing & Semantic Cruft Pruning
 

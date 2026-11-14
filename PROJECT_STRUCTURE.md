@@ -109,5 +109,35 @@ Technical documentation and GitHub Pages source:
 
 1. **Strictly No GitHub Push**: Never run `git push` under any circumstances without explicit user instruction. All commits must remain local on branch `main`.
 2. **Target Repository**: The official target repository is `https://github.com/sumatrasys/ZUR-URU` under organization **Sumatra Singularity**.
-3. **No Intermediate Clutter**: Do not leave uncompressed distribution folders (`dist_cli_binaries`, `dist_gui`, `dist_installer`) or extracted corpus trees (`Academic Research/DungBeetle26`) on disk.
-4. **Rust Target Directory**: Always specify `CARGO_TARGET_DIR=/home/saleeshwsl2/.cache/cargo_target` during builds.
+3. **Project Architect & Contact**: Project Architect is **Saleesh** (`github.com/saleesh4u`); Project Contact is **Sumatra Singularity** (`github.com/sumatrasys`).
+4. **No Intermediate Clutter**: Do not leave uncompressed distribution folders (`dist_cli_binaries`, `dist_gui`, `dist_installer`) or extracted corpus trees (`Academic Research/DungBeetle26`) on disk. All frozen release packages live in `dist/`.
+5. **Rust Target Directory**: Always specify `CARGO_TARGET_DIR=/home/saleeshwsl2/.cache/cargo_target` during builds to avoid polluting crate directories with intermediate files.
+
+---
+
+## 🔄 Smooth Session Resumption Runbook (For New AI Sessions)
+
+When starting or resuming a chat session:
+1. **Check Working State**:
+   ```bash
+   git status
+   ```
+   Ensure branch is `main`. All development commits remain local.
+2. **Quick Health Check**:
+   ```bash
+   CARGO_TARGET_DIR=/home/saleeshwsl2/.cache/cargo_target cargo check --workspace --manifest-path "URU Utility/Cargo.toml"
+   ```
+3. **Academic Data Integrity Check**:
+   ```bash
+   python3 scripts/generate_joss_tables.py \
+     --json "Academic Research/Benchmarks_And_Data/db26_tier1_basic_results.json" \
+     --outdir "Academic Research/Benchmarks_And_Data/joss_generated" \
+     --expect-trials 5 --manifest-bytes 516266718 \
+     --check-text "Academic Research/Papers/JOSS_URU_Software_Paper.md"
+   ```
+4. **Key Documents to Read**:
+   - `PROJECT_STRUCTURE.md` (This file — high-level roadmap)
+   - `docs/DEVELOPER_HANDBOOK.md` (Engineering handbook and runbook)
+   - `docs/PROJECT_STATUS_AND_ROADMAP.md` (Detailed status and sprint goals)
+   - `CHANGELOG.md` (Recent updates and version history)
+

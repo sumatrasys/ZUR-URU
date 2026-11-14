@@ -1,18 +1,39 @@
 # URU & ZUR — Master Developer Handbook & Resumption Bible
 
 > **Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
-> **Project Contact:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
+> **Project Contact & Organization:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
+> **Target Repository:** [https://github.com/sumatrasys/ZUR-URU](https://github.com/sumatrasys/ZUR-URU)  
 > **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`  
-> **Current Version:** `0.3.3` (Dual MIT / Apache-2.0 License)  
+> **Current Version:** `0.4.0-beta.1` (Decoupled 3-Tier Licensing: Format Apache-2.0 / Engine GPL-3.0 / Brand Proprietary)  
 > **Status:** Production-Ready Core, 114 Unit & Integration Tests Passing (100% Pass Rate)  
-> **Release Artifacts:** Standalone GUI `UruApp.exe` (**68 MB**), Production Installer `UruSetup-v0.3.0-win64.exe` (**76 MB**)  
-> **Last Updated:** October 2026  
+> **Authoritative Releases:** `dist/` (33 frozen multi-platform installers, AppImages, and packages)  
+> **Last Updated:** November 2026  
 
 ---
 
 ## ⚡ Emergency Resumption Runbook (Quick Start for New Agents / Developers)
 
+> [!CAUTION]
+> **CRITICAL GOLDEN RULES FOR AI AGENTS & VIBECODERS:**
+> 1. **STRICTLY NO GIT PUSH:** Never execute `git push` under any circumstances without explicit user permission. All commits remain strictly local on branch `main`.
+> 2. **CARGO BUILD CACHE:** Always set `CARGO_TARGET_DIR=/home/saleeshwsl2/.cache/cargo_target` when invoking cargo to keep the source tree clean of heavy compilation artifacts.
+> 3. **DO NOT CREATE DUPLICATE DIST TREES:** All release artifacts live exclusively in `dist/`. Never regenerate deleted intermediate directories (`dist_cli_binaries/`, `dist_gui/`, `dist_installer/`).
+> 4. **NAVIGATION:** Inspect `PROJECT_STRUCTURE.md` at root for directory ownership and file locations.
+
 If a developer or AI assistant resumes development unexpectedly after a disconnect, server restart, or context compaction, execute these verification commands in sequence:
+
+### 0. Quick Sanity & Health Verification (Run First)
+```bash
+# Verify all 15 crates compile cleanly without workspace pollution:
+CARGO_TARGET_DIR=/home/saleeshwsl2/.cache/cargo_target cargo check --workspace --manifest-path "URU Utility/Cargo.toml"
+
+# Verify academic reproducibility & paper data claims:
+python3 scripts/generate_joss_tables.py \
+  --json "Academic Research/Benchmarks_And_Data/db26_tier1_basic_results.json" \
+  --outdir "Academic Research/Benchmarks_And_Data/joss_generated" \
+  --expect-trials 5 --manifest-bytes 516266718 \
+  --check-text "Academic Research/Papers/JOSS_URU_Software_Paper.md"
+```
 
 ### 1. Automated Zero-Tolerance Full Windows Build (Rust + ShellExt + .NET 10 GUI + Inno Setup)
 The entire Windows release pipeline (Rust MSVC binaries, C++ COM shell extension, .NET 10 WPF self-contained GUI, strict staging, and Inno Setup 7 compilation) is automated in one unified master script:
