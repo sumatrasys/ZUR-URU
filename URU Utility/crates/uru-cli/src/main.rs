@@ -119,13 +119,17 @@ enum Commands {
         #[arg(long = "block-size", alias = "solid-block-size")]
         block_size: Option<String>,
 
+        /// Target average FastCDC chunk size for content deduplication (e.g. 4K, 8K, 16K, 32K, 64K, 128K, 256K, 1M)
+        #[arg(long = "chunk-size", alias = "cdc-chunk-size")]
+        chunk_size: Option<String>,
+
         /// FastCDC chunking profile: standard (1), vector / simd (2), or jumping (3)
         #[arg(long = "cdc", alias = "cdc-profile")]
         cdc: Option<String>,
 
         /// File sorting order before chunking: simhash (default), natural (path), or ext (extension)
-        #[arg(long = "sort", alias = "sort-order")]
-        sort: Option<String>,
+        #[arg(long = "sort-order", alias = "sort")]
+        sort_order: Option<String>,
 
         /// Enforce reproducible byte-deterministic archive generation (zeroes timestamps and random seeds)
         #[arg(long = "deterministic", default_value = "false")]
@@ -959,8 +963,9 @@ fn main() -> anyhow::Result<()> {
             profile,
             ultra_dense,
             block_size,
+            chunk_size,
             cdc,
-            sort,
+            sort_order,
             deterministic,
             sfx,
             post_quantum,
@@ -1247,10 +1252,13 @@ fn main() -> anyhow::Result<()> {
             if let Some(ref bs) = block_size {
                 features.push(format!("Block-Size: {}", bs));
             }
+            if let Some(ref cs) = chunk_size {
+                features.push(format!("Chunk-Size: {}", cs));
+            }
             if let Some(ref c) = cdc {
                 features.push(format!("CDC: {}", c));
             }
-            if let Some(ref s) = sort {
+            if let Some(ref s) = sort_order {
                 features.push(format!("Sort: {}", s));
             }
             if deterministic {
@@ -1269,17 +1277,21 @@ fn main() -> anyhow::Result<()> {
             let parsed_block_size = block_size.as_deref().map(|s| {
                 uru_core::MemoryGovernor::parse_size(s).expect("Invalid --block-size parameter") as usize
             });
+            let parsed_chunk_size = chunk_size.as_deref().map(|s| {
+                uru_core::MemoryGovernor::parse_size(s).expect("Invalid --chunk-size parameter") as usize
+            });
             let parsed_cdc = cdc.as_deref().map(|s| match s.to_lowercase().trim() {
                 "vector" | "simd" | "2" => uru_core::zur_spec::cdc_profiles::VECTORCDC_SIMD,
                 "standard" | "fastcdc" | "1" => uru_core::zur_spec::cdc_profiles::FASTCDC_STANDARD,
                 "jumping" | "ultra" | "3" => uru_core::zur_spec::cdc_profiles::ULTRACDC_JUMPING,
                 _ => panic!("Invalid --cdc profile: '{}'. Choose standard, vector, or jumping", s),
             });
-            let parsed_sort: Option<uru_core::SortOrder> = sort.as_deref().map(|s| s.parse().expect("Invalid --sort parameter"));
+            let parsed_sort: Option<uru_core::SortOrder> = sort_order.as_deref().map(|s| s.parse().expect("Invalid --sort-order parameter"));
 
             let archival_knobs = uru_core::ArchivalKnobs {
                 solid_block_size: parsed_block_size,
                 cdc_profile: parsed_cdc,
+                chunk_size: parsed_chunk_size,
                 sort_order: parsed_sort,
             };
 

@@ -168,6 +168,7 @@ impl std::str::FromStr for SortOrder {
 pub struct ArchivalKnobs {
     pub solid_block_size: Option<usize>,
     pub cdc_profile: Option<u8>,
+    pub chunk_size: Option<usize>,
     pub sort_order: Option<SortOrder>,
 }
 
@@ -1778,6 +1779,9 @@ impl UruEngine {
                     }
                     if let Some(p) = k.cdc_profile {
                         writer.set_cdc_profile(p);
+                    }
+                    if let Some(cs) = k.chunk_size {
+                        writer.set_chunk_size(cs);
                     }
                 }
 

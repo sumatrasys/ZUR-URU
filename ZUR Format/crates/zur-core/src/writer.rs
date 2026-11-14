@@ -77,6 +77,7 @@ pub struct ZurWriter<W: Write + Seek> {
     entry_paths: Vec<(u64, String)>,
     blind_index: bool,
     dual_anchor: bool,
+    chunk_size: Option<usize>,
     last_block_offset: u64,
     checkpoint_seq: u64,
 }
@@ -259,6 +260,7 @@ impl<W: Write + Seek> ZurWriter<W> {
             entry_paths: Vec::new(),
             blind_index: true,
             dual_anchor: false,
+            chunk_size: None,
             last_block_offset: 0,
             checkpoint_seq: 0,
         })
@@ -270,6 +272,19 @@ impl<W: Write + Seek> ZurWriter<W> {
 
     pub fn set_solid_block_size(&mut self, size: usize) {
         self.accumulator.set_max_raw_size(size);
+    }
+
+    pub fn set_chunk_size(&mut self, size: usize) {
+        self.chunk_size = Some(size);
+    }
+
+    pub fn with_chunk_size(mut self, size: usize) -> Self {
+        self.set_chunk_size(size);
+        self
+    }
+
+    pub fn chunk_size(&self) -> Option<usize> {
+        self.chunk_size
     }
 
     pub fn set_tensor_hint(&mut self, elem_size: Option<usize>) {
@@ -500,7 +515,21 @@ impl<W: Write + Seek> ZurWriter<W> {
         let mut extents = Vec::new();
 
         if !content.is_empty() {
-            let chunks: Vec<_> = if content.len() <= crate::fastcdc::MIN_CHUNK_SIZE {
+            let chunks: Vec<_> = if let Some(avg_size) = self.chunk_size {
+                let min_size = (avg_size / 4).max(1024);
+                let max_size = (avg_size * 4).max(min_size * 2);
+                if content.len() <= min_size {
+                    vec![crate::fastcdc::ChunkInfo {
+                        offset: 0,
+                        length: content.len(),
+                    }]
+                } else {
+                    match &self.gear_table {
+                        Some(gt) => FastCdc::with_all(&content, min_size, avg_size, max_size, gt.as_ref()).collect(),
+                        None => FastCdc::with_sizes(&content, min_size, avg_size, max_size).collect(),
+                    }
+                }
+            } else if content.len() <= crate::fastcdc::MIN_CHUNK_SIZE {
                 vec![crate::fastcdc::ChunkInfo {
                     offset: 0,
                     length: content.len(),
