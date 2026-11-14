@@ -540,7 +540,7 @@ begin
     if ChkAdvDisableEasterEggs.Checked then
       WizardSelectTasks('disable_easter_eggs')
     else
-      WizardDeselectTasks('disable_easter_eggs');
+      WizardSelectTasks('!disable_easter_eggs');
   end;
 end;
 
@@ -551,7 +551,7 @@ begin
     if ChkAdvDisableEasterEggs.Checked then
       WizardSelectTasks('disable_easter_eggs')
     else
-      WizardDeselectTasks('disable_easter_eggs');
+      WizardSelectTasks('!disable_easter_eggs');
   end;
 end;
 

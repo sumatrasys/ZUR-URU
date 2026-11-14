@@ -52,7 +52,7 @@ def compile_inno_installer(iss_name: str, expected_output: Path):
         raise RuntimeError(f"[-] Inno Setup compiler (ISCC.exe) not found! Cannot build {expected_output.name}")
     
     iss_file = REPO_ROOT / "platforms/windows/installer" / iss_name
-    win_iss_path = f"\\\\wsl$\\Debian{iss_file.resolve().as_posix()}"
+    win_iss_path = subprocess.check_output(["wslpath", "-w", str(iss_file.resolve())], text=True).strip()
     print(f"    [*] Compiling {iss_name} using Inno Setup 7 ({iscc_bin.name})...")
     res = subprocess.run([str(iscc_bin), win_iss_path], cwd="/mnt/c", stdin=subprocess.DEVNULL, capture_output=True, text=True)
     if res.returncode != 0:
