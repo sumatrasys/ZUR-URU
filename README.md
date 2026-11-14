@@ -233,23 +233,27 @@ curl -sLO https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/
 <summary><strong>📋 Official SHA-256 Fingerprints (v0.4.0-beta.1)</strong></summary>
 
 ```
-0ee744af66222eaf6cea68a4ab372af03ca321838ccf93c7d24267da645f3e0d  PKGBUILD
-77be094cb297a07af8ed3922577d9bc18a2aa8bcab205075094d936265e1370e  Uru-v0.4.0-beta.1-x86_64.AppImage
-a6b2e09efc0ee3bc7b3999f6e94fdb9095d7a334c286351df605563c929955c7  UruSetup-v0.4.0-beta.1-arm64.exe
-9fa9c156ada5c93d35366b28ca90d4fb27977982bfb396c8685198eb533d087d  UruSetup-v0.4.0-beta.1-win64.exe
-a68ce1a39d085e9a6590af5742cd5dc1d853879bde066e59dd6746f247df2f7f  uru-0.4.0-beta.1-1-x86_64.pkg.tar.zst
-f09ffb1216e0c4fc20e37d10244c0ae2aa10e138176e9132cb2b124c3ef24345  uru-0.4.0beta1-1-x86_64.pkg.tar.xz
-b352774c1b3cea2e11be767f97b5edf6310d04e07af2f5d602e9a747d25bcb59  uru-0.4.0~beta.1-1.aarch64.rpm
-0b0321d86e30d05f9fadafe6d0fbce3be51be93f96fbf869beb4f3e148aeddf1  uru-0.4.0~beta.1-1.x86_64.rpm
-d2cc586d2b58b35dd3474cac684ed85db41c7ce835c8108508293925c6302826  uru-v0.4.0-beta.1-linux-arm64.tar.gz
-ce1ba9b87df49bd7c7f0d6ea088bc77d9d9b5ee7105434e080e377c16d31eb7a  uru-v0.4.0-beta.1-linux-x86_64.tar.gz
-ae03f920269cb11458dbd2f3bf786372d782928ee441975a44565b5c00a41919  uru-v0.4.0-beta.1-macos-arm64.tar.gz
-1c5b529afd4d1f2a7c53c37e185054caa6efa4bd91ed91a6dc4bc1454f3b660d  uru-v0.4.0-beta.1-macos-x86_64.tar.gz
-db65d94156673a8cb3d41ffe97fa0037120b7f1dac6136bc288fa9c7da37a8d2  uru-v0.4.0-beta.1-windows-arm64.zip
-77704ea69bc27b3156a311027542917cddb2c3e48a8694332095f46ac1b0e4c6  uru-v0.4.0-beta.1-windows-x86_64.zip
-42ce74e1ff4525b8d3850a2f1fc321fc05c449dc5e0062ebbf682aca9b28ef39  uru_0.4.0-beta.1_arm64.deb
-7e6b06c50c18aed190c11ef7556ab66f64f096fb816c8726b3e8cc27f9304062  uru_0.4.0~beta.1_amd64.deb
-c921f5138355f0df38e34a6a9c1f0a964a7d014a66f8e5f24b223bf85c4ec930  uru_0.4.0~beta.1_arm64.deb
+d1f28a143a9140598c4ea79962b4aae3fe30f0201ca3b5285659d48cc71bc259  PKGBUILD
+2183391f354382598174502b51d855628820b38d6bde95002839196a23b4f977  Uru-v0.4.0-beta.1-macos-arm64-GUI.tar.gz
+254355c44de0229b143971c11c80346ac45e46a60a696ba91fcce9125ad27f37  Uru-v0.4.0-beta.1-macos-x86_64-GUI.tar.gz
+7d974ad3c2b7fefc971fecded3eaa533005c077dccd74bc6801facb21307d5c1  Uru-v0.4.0-beta.1-windows-arm64-GUI.zip
+b5ad06bcd73c2eda40bf796510d9db4907ecaf00daa34e8f082db5d442212ff9  Uru-v0.4.0-beta.1-windows-x86_64-GUI.zip
+c85100f8b6004d7a7856613f06525fe76608008ebe1a0a2b390da5fd3763436f  Uru-v0.4.0-beta.1-x86_64.AppImage
+61cd3170147ab6a24cd137e90a199097473f9372a50845611a75e75536ce4d88  UruSetup-v0.4.0-beta.1-arm64.exe
+6fd8345b47c2f3856aa3b590192da2a4b24766c5ac898d6c54d563b103e268cd  UruSetup-v0.4.0-beta.1-win64.exe
+9fa1e05510604dd4211a77ce6958beaeecca8d9fee9e59dc9c9a4a10f641f767  uru-0.4.0-beta.1-1-x86_64.pkg.tar.zst
+6711bc7a152ff01604b724a0a1bcfb63ee12e247ba19cc3f5c3b402d213d228c  uru-0.4.0~beta.1-1.aarch64.rpm
+f378ff6a73ade87f8e26b7583757dd856a48e942bc337516b8ade9dbdc6d9408  uru-0.4.0~beta.1-1.x86_64.rpm
+5c4d4f6627ec18d68457edd40cd44627181286dc05fd07e6de1d31d28fbe64af  uru-gui-v0.4.0-beta.1-linux-x86_64.tar.gz
+34a5c1cccd1e20a01f83be09f5a141a70466bf584b479ea180c5d6c672e6d66a  uru-v0.4.0-beta.1-linux-arm64.tar.gz
+8cb3626429c2f018898d49376d9c4209c64980c48ef108f47a8b9976a7450a49  uru-v0.4.0-beta.1-linux-x86_64.tar.gz
+aae2dd9becfb7a88cd221c3c11a451b919c74a110d5c5f601359000f7a206140  uru-v0.4.0-beta.1-macos-arm64.tar.gz
+34dc68e33f2cc57f0894976150dc288d525338f404f97aa48a9facb6522aaf4c  uru-v0.4.0-beta.1-macos-x86_64.tar.gz
+56bf02d5c79fef80f32b9fc02d7fbfb7eea264d2db7bd20725403d58daadca3b  uru-v0.4.0-beta.1-windows-arm64.zip
+38d26d890ddbf941d3d6ce56cf79576932d4a0b7741a0f04ed298d93288eab3c  uru-v0.4.0-beta.1-windows-x86_64.zip
+3bb047862ce2e10631a6ad1586e352afce7090de70fc2280aefae0d95356ca96  uru_0.4.0~beta.1_amd64.deb
+854d5e95bab5f458539101a902e160873750770c97cf185ac06f754869973840  uru_0.4.0~beta.1_arm64.deb
+dc094006c09a7d5a65564e8b8b0aeb0cb88a37bf7047aad8620bdcfb14af4364  uru_research_papers_and_benchmarks_v1.0.zip
 ```
 
 </details>
@@ -280,6 +284,9 @@ uru a secure_backup.zur /sensitive/data/ --password "MySecretPassphrase" --quant
 
 # Set a strict dynamic RAM ceiling to safeguard system multitasking
 uru a bigdata.zur /large/dir/ --max-memory 4GB
+
+# Research ablation & fine-grained tuning (block size, CDC target chunk size, sort order)
+uru create benchmark.zur /path/to/data/ --block-size 16M --chunk-size 32K --sort-order natural --deterministic
 ```
 
 ### 2. Zero-Trust Extraction & Safe Quarantine
