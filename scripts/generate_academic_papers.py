@@ -836,9 +836,9 @@ def build_paper_joss():
             "(libzur-minimal), URU bridges general-purpose file archivers (e.g. 7-Zip, TAR, ZIP) and content-addressed backup engines. "
             "The .zur format decouples the deduplication boundary from the compression boundary: incoming file streams are partitioned "
             "into variable-length chunks via FastCDC, fingerprinted with cryptographic BLAKE3 digests, and packed into 4 MiB compressed "
-            "macro-blocks. This two-tier topology trades 12.2% to 28.9% larger container size relative to monolithic LZMA2 solid archives "
-            "(evaluating 52.4 MiB / 9.40x for ZUR Ultra-Dense and 60.2 MiB / 8.18x for ZUR Fast vs. 46.7 MiB / 10.55x for 7-Zip solid on DungBeetle26 Tier 1 Basic) "
-            "in exchange for O(1) block-level random access (90.1 to 93.3 ms), 7x lower decompression RAM, and virtual filesystem mountability. Furthermore, "
+            "macro-blocks. This two-tier topology trades container size relative to monolithic LZMA2 solid archives "
+            "(on DungBeetle26 Tier 1, ZUR Ultra-Dense is 12.2% larger than 7-Zip solid at 52.4 MiB / 9.40x vs 46.7 MiB / 10.55x, while ZUR Fast is 28.9% larger at 60.2 MiB / 8.18x) "
+            "in exchange for O(1) block-level random access (90.1 to 93.3 ms), bounded decompression memory (ZUR Balanced achieves 7.0x lower decompression RAM at 236.0 MB vs 1662.0 MB for 7-Zip solid, while ZUR Fast requires 133.2 MB, a 12.5x reduction), and virtual filesystem mountability. Furthermore, "
             "URU integrates systematic Cauchy Reed-Solomon erasure coding for autonomous bit-rot repair, Locality-Sensitive Hashing (SimHash) for "
             "solid-block clustering, and an automated benchmark corpus (DungBeetle26, spanning 492.35 MiB Tier 1 and an exploratory ~5.2 GiB Tier 2 standard workload)."
         ),
@@ -1068,7 +1068,7 @@ def build_paper_joss():
         "Reproducibility Note & Artifact Provenance: All empirical results in this paper can be independently reproduced using the tagged software release and benchmark suite: "
         "(1) Evaluated Software Version: URU v0.4.0-beta.1 (Git commit f1f679a), implemented in Rust 1.82+ and C99 (libzur-minimal); "
         "(2) Benchmark Suite & Table Generation: scripts/benchmark_db26.py (executing 5 measured trials per format with cache drops on tmpfs) and scripts/generate_joss_tables.py; "
-        "(3) Canonical Frozen Benchmark Corpus: DungBeetle26 Tier 1 Basic (516,266,718 uncompressed bytes across 7,151 files in 12 categories combining authentic upstream assets with deterministic synthetic stress workloads), with checksum manifest archived at Academic Research/Benchmarks_And_Data/DungBeetle26/tier1_basic_manifest.sha256; "
+        "(3) Canonical Frozen Benchmark Corpus: DungBeetle26 Tier 1 Basic (516,266,718 uncompressed bytes across 7,151 files in 12 categories combining authentic upstream assets with deterministic synthetic stress workloads), with checksum manifest archived at Academic Research/Benchmarks_And_Data/DungBeetle26/tier1_basic_manifest.sha256 (within the deposited Zenodo artifact and open-source repository); "
         "(4) Public Archive: Raw benchmark data (db26_tier1_basic_results.json, db26_tier1_basic_results.csv), execution logs, and full hardware telemetry (ENVIRONMENT.json) are permanently deposited in Zenodo (DOI: 10.5281/zenodo.14051010)."
     )
 
@@ -1190,8 +1190,8 @@ def build_paper_fast():
         "evictions; (2) Normalized Multi-Factor Eviction Scoring: A parameterized scoring model S(D) ranking directories by taxonomy confidence, "
         "capacity reclamation potential, and modification recency; (3) Reversible Restoration Stub Protocol: The .uru-evicted.json atomic tombstone "
         "specification with BLAKE3 cryptographic verification and nanosecond st_mtime_ns timestamp preservation; (4) Crash-Consistent Lifecycle "
-        "State Machine: A formal lifecycle specification and failpoint verification (I1-I5) guaranteeing that no workspace data is corrupted or lost "
-        "across abrupt process termination or failed writes."
+        "State Machine: A formal lifecycle specification and failpoint verification (I1-I5) establishing and empirically validating safety invariants under the tested failpoints "
+        "across abrupt process termination and interrupted writes."
     )
 
     add_heading_numbered(doc, "2", "Semantic Artifact Taxonomy & Normalized Scoring", level=1)
@@ -1254,7 +1254,10 @@ def build_paper_fast():
         "(2) I2 (Verify-Before-Commit Invariant): Containerization requires full verification via ZurReader, frame magic checks, and BLAKE3 digests before proceeding; "
         "(3) I3 (Atomic Metadata Commitment): Writing .uru-evicted.json is fsynced to disk prior to any unlinking; "
         "(4) I4 (Crash-Consistent Eviction): A crash during recursive unlinking leaves both the verified container and a partial directory; recovery safely detects this and allows complete rehydration or idempotent repair (uru sweep --restore --force); "
-        "(5) I5 (Nanosecond Timestamp Preservation): Enforcing exact st_mtime_ns via utimensat prevents compiler rebuild skew. Cargo build in a rehydrated workspace completes in 72 to 109 ms, matching the 85 ms zero-eviction baseline, with zero .rs files recompiled and zero rustc compiler invocations triggered, as verified by verbose build logs (cargo build -v)."
+        "(5) I5 (Nanosecond Timestamp Preservation): Enforcing exact st_mtime_ns via utimensat prevents compiler rebuild skew. Cargo build in a rehydrated workspace completes with medians of 0.075 s on single-crate and 0.082 s on multi-crate workloads across N=5 trials (spanning 72 to 109 ms, matching the 0.085 s zero-eviction baseline), with zero .rs files recompiled and zero rustc compiler invocations triggered, as verified by verbose build logs (cargo build -v)."
+    )
+    doc.add_paragraph(
+        "Concrete Detection Signals for Dirty-State Recovery: A workspace directory is deterministically flagged as dirty upon discovering an authentic .uru-evicted.json metadata stub alongside a valid .zur container when the target directory path still exists on disk (indicating an interrupted recursive unlink during Phase 3, FP-2) or when a partially unpacked destination directory fails byte-count or BLAKE3 extent verification (indicating an interrupted rehydration during Phase 4, FP-3). In either case, the atomic presence of both the verified container and metadata stub allows uru sweep --restore --force to sweep partial remnants and rehydrate a clean, bit-exact directory hierarchy."
     )
 
     add_heading_numbered(doc, "4", "Empirical Evaluation", level=1)
@@ -1467,16 +1470,16 @@ def build_paper_fast():
 def build_paper_dcc():
     print("[*] Generating Paper 3: IEEE DCC Bitshuffle Paper...")
     fig1, fig2 = generate_paper3_plots()
-    doc = setup_academic_document()
+    doc = setup_academic_document(double_blind=True)
 
     add_academic_title(
         doc,
         title="Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression",
         venue="IEEE Data Compression Conference (DCC)",
-        authors="Saleesh",
-        affiliations="Independent Researcher, Bengaluru, India (github.com/saleesh4u)",
+        authors="Anonymous Author(s)",
+        affiliations="Anonymous Institution(s) • IEEE DCC Double-Blind Submission",
         date="November 2026",
-        orcid="0009-0009-5026-0306"
+        orcid=""
     )
 
     add_abstract(
@@ -1493,10 +1496,10 @@ def build_paper_dcc():
             "We formulate comprehensive Shannon entropy bounds: whole-word "
             "joint entropy H_word(X), order-0 byte entropy H_byte(X), and bit-plane marginal entropy H_bit(X), demonstrating the fundamental inequality "
             "H_word <= H_byte <= H_bit. On authentic layer-0 production checkpoint tensors (Mistral 7B BF16, Whisper-Large-v3 FP16, CLIP ViT-L/14 FP32), "
-            "Bitshuffle pre-filtering reduces compressed payload size by up to 23.6% over vanilla Zstandard at level 3 (calculated as 1 - 1.61/2.11 = 23.7% ≈ 23.6%, achieving 1.11x to 2.11x compression ratios). "
+            "Bitshuffle pre-filtering reduces compressed payload size by up to 23.7% over vanilla Zstandard at level 3 (calculated as 1 - 1.61/2.11 = 23.7%, achieving 1.11x to 2.11x compression ratios). "
             "On 16-bit floating-point weights (BF16 and FP16), byte-grouping yields 0.7% to 2.3% smaller payloads than Bitshuffle (calculated as 1 - CR_bshuf/CR_bytegroup: 1.34x vs 1.32x, 1.32x vs 1.29x, 1.13x vs 1.11x), "
-            "while Bitshuffle is 1.5% smaller on FP32 CLIP (2.11x vs 2.08x, calculated as 1 - 2.08/2.11 = 1.42% ≈ 1.5%; 14.6% smaller than Zstandard level 19 at 1.80x; both substantially outperforming vanilla Zstandard at 1.61x). Over vanilla Zstandard, "
-            "Bitshuffle reduces payload size by up to 23.6% on FP32 by isolating the 8-bit exponent and 14.31 trailing zero bits into contiguous homogeneous bit-planes. "
+            "while Bitshuffle is 1.4% smaller on FP32 CLIP (2.11x vs 2.08x, calculated as 1 - 2.08/2.11 = 1.42% ≈ 1.4%; 14.6% smaller than Zstandard level 19 at 1.80x; both substantially outperforming vanilla Zstandard at 1.61x). Over vanilla Zstandard, "
+            "Bitshuffle reduces payload size by up to 23.7% on FP32 by isolating the 8-bit exponent and 14.31 trailing zero bits into contiguous homogeneous bit-planes. "
             "All codecs were validated via bit-exact round-trip SHA-256 decompression verification."
         ),
         keywords="Data Compression, Neural Network Weights, Floating-Point, Bitshuffle, ZipNN, Shannon Entropy, AVX2 SIMD, Zstandard"
@@ -1576,9 +1579,18 @@ def build_paper_dcc():
         "empirical measurements demonstrate that byte-grouping is 0.7% to 2.3% smaller than bit-plane transposition (1.34x vs 1.32x on Mistral BF16 slice; "
         "1.32x vs 1.29x on Mistral BF16 full; 1.13x vs 1.11x on Whisper FP16). Byte-grouping avoids the bit-plane subadditivity penalty, preserving intra-byte correlation for downstream "
         "LZ match finders. In contrast, on 32-bit single-precision weights (FP32 CLIP), Bitshuffle achieves 2.11x vs 2.08x for byte-grouping "
-        "(1.5% smaller payload), 14.6% smaller than Zstandard level 19 (1.80x), and 1.61x for vanilla Zstandard level 3 (a 23.6% payload reduction). In FP32, entropy analysis indicates an average of 14.31 trailing zero "
+        "(1.4% smaller payload, 1 - 2.08/2.11 = 1.42% ≈ 1.4%), 14.6% smaller than Zstandard level 19 (1.80x), and 1.61x for vanilla Zstandard level 3 (a 23.7% payload reduction, 1 - 1.61/2.11 = 23.7%). In FP32, entropy analysis indicates an average of 14.31 trailing zero "
         "bits per word; Bitshuffle isolates all 32 bit-planes individually, cleanly separating sparse zero-planes and exponent planes into contiguous zero-runs "
         "that compress with high efficiency."
+    )
+    doc.add_paragraph(
+        "IEEE 754 FP32 Memory Layout and Straddling Dynamics: Specifically, under the standard big-endian memory layout for IEEE 754 single-precision "
+        "floating-point numbers, an FP32 word consists of 1 sign bit, 8 exponent bits, and 23 mantissa bits partitioned across 4 bytes: "
+        "Byte 0 holds [s, e_7, ..., e_1], Byte 1 holds [e_0, m_22, ..., m_16], Byte 2 holds [m_15, ..., m_8], and Byte 3 holds [m_7, ..., m_0]. "
+        "Consequently, byte-grouping partitions the word along 8-bit boundaries where Byte 1 inevitably straddles both the least significant exponent bit e_0 "
+        "and the 7 most significant mantissa bits m_22..m_16, creating an intra-byte entropy mixture. Bitshuffle resolves this boundary collision "
+        "by isolating all 32 bit-planes into individual contiguous streams, allowing pure exponent bit-planes and homogeneous trailing-zero mantissa planes "
+        "to be compressed without cross-field interference."
     )
     doc.add_paragraph(
         "Trailing Zeros Definition: Trailing zero bits are defined as consecutive zero bits starting from the least significant bit (LSB, bit 0) "
@@ -1592,7 +1604,7 @@ def build_paper_dcc():
     doc.add_paragraph(
         "Entropy Invariance & Synthetic Gaussian Modeling: For N = 32,768 i.i.d. draws from a normal distribution N(0, 0.08^2) cast into 16-bit "
         "BF16 representation (avoiding 127/128 boundary artifacts, 64 KiB buffer), empirical bit-plane entropy evaluates to H_bit = 11.04 bits per word (H_word = 10.41, H_byte = 10.65). "
-        "This rigorously satisfies the theoretical Shannon entropy ordering H_word <= H_byte <= H_bit across independent bit-planes."
+        "This rigorously satisfies the theoretical Shannon entropy ordering H_word <= H_byte <= H_bit across independent bit-planes (qualified as the expected sum under the independent Bernoulli bit-plane model for i.i.d. draws, rather than an unconstrained dictionary compression bound)."
     )
 
     add_heading_numbered(doc, "4", "Algorithm: 16-Plane Vectorized Transposition", level=1)
@@ -1608,7 +1620,7 @@ def build_paper_dcc():
         "register to itself is bit-exact equivalent to an independent logical left shift by 1 bit across all 32 constituent bytes. In each loop iteration, "
         "_mm256_movemask_epi8 samples bit 7 (the most significant bit) of each byte. Seven successive modular additions shift bits 6, 5, 4, 3, 2, 1, 0 "
         "into bit position 7, extracting the 8 bit-planes in descending order. Bit-exact equivalence was formally asserted against the scalar reference "
-        "routine across 10^7 randomized test vectors with zero discrepancies."
+        "routine across 10^7 randomized test vectors with zero discrepancies, verified via test_vectorized_shift_equivalence_10m() in bench_simd_transposition.rs."
     )
 
     add_heading_numbered(doc, "5", "Empirical Evaluation", level=1)
@@ -1620,10 +1632,11 @@ def build_paper_dcc():
         "(3) CLIP ViT-L/14: openai/clip-vit-large-patch14 (Git revision 8d052a0, MIT license), evaluating layer-0 vision encoder q_proj (4.00 MiB) in FP32; and "
         "(4) Synthetic Gaussian: zero-mean normal distribution (N = 32,768 elements, σ = 0.08, 64 KiB) in BF16. "
         "Every codec output was strictly validated against ground-truth SHA-256 hashes via automated round-trip decompression. "
+        "Neural weights were fetched via fetch_dcc_tensors.py from official Hugging Face repositories at pinned Git commits, with local integrity cryptographically confirmed against manifest.sha256. "
         "Table I reports empirical data directly measured from dcc_tensor_results.csv:"
     )
 
-    t_eval_headers = ["Model / Checkpoint", "Tensor", "Type", "Trailing Zeros", "H_word [↓]", "H_byte [↓]", "H_bit [↓]", "Zstd L3 [↑]", "Byte-Grouping (ours) [↑]", "Bitshuffle [↑]", "bpw [↓]", "Quick Interpretation"]
+    t_eval_headers = ["Model / Checkpoint", "Tensor", "Type", "Avg TZ (bits/elem) [↑]", "H_word [↓]", "H_byte [↓]", "H_bit [↓]", "Zstd L3 [↑]", "Byte-Grouping (ours) [↑]", "Bitshuffle [↑]", "bpw [↓]", "Quick Interpretation"]
     t_eval_rows = []
     with open(DATA_DIR / "dcc_tensor_results.csv", "r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
@@ -1689,7 +1702,7 @@ def build_paper_dcc():
     add_heading_numbered(doc, "7", "Conclusion", level=1)
     doc.add_paragraph(
         "Both bit-plane transposition (Bitshuffle) and byte-grouping resolve the floating-point entropy dilution problem without altering "
-        "weights or losing precision. Bitshuffle delivers up to 23.6% size reductions over vanilla Zstandard at level 3 (14.6% over Zstandard level 19) on FP32 neural weights, leveraging trailing-zero "
+        "weights or losing precision. Bitshuffle delivers up to 23.7% size reductions over vanilla Zstandard at level 3 (14.6% over Zstandard level 19) on FP32 neural weights, leveraging trailing-zero "
         "sparsity and exponent alignment, while byte-grouping yields 0.7% to 2.3% smaller payloads on 16-bit BF16 and FP16 checkpoints. "
         "All codec outputs are verified via bit-exact round-trip SHA-256 validation."
     )
