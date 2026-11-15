@@ -885,10 +885,10 @@ def build_paper_joss():
         "URU is packaged as a standard Cargo crate requiring Rust 1.75+:\n"
         "• Installation (from source): cargo install --path uru-cli\n"
         "• Installation (from repository): cargo install --git https://github.com/sumatrasys/ZUR-URU uru-cli\n"
-        "• Pack dataset: uru a --profile balanced -p 10 archive.zur dataset/\n"
-        "• Verify container & parity: uru scrub --repair archive.zur\n"
-        "• O(1) Random extraction: uru x archive.zur target/file.dat -o /destination/\n"
-        "• Semantic workspace sweep: uru sweep --scan /workspace && uru sweep --evict /workspace"
+        "• Create container: uru a --profile balanced -p 10 archive.zur dataset/\n"
+        "• Verify container & repair: uru scrub --repair archive.zur\n"
+        "• O(1) random extraction: uru x archive.zur target/file.dat -o /destination/\n"
+        "• Workspace triage: uru sweep --scan /workspace/ && uru sweep --evict /workspace/ && uru sweep --restore /workspace/"
     )
 
     add_heading_numbered(doc, "5", "Software Design & Architecture", level=1)
@@ -1254,10 +1254,10 @@ def build_paper_fast():
         "(2) I2 (Verify-Before-Commit Invariant): Containerization requires full verification via ZurReader, frame magic checks, and BLAKE3 digests before proceeding; "
         "(3) I3 (Atomic Metadata Commitment): Writing .uru-evicted.json is fsynced to disk prior to any unlinking; "
         "(4) I4 (Crash-Consistent Eviction): A crash during recursive unlinking leaves both the verified container and a partial directory; recovery safely detects this and allows complete rehydration or idempotent repair (uru sweep --restore --force); "
-        "(5) I5 (Nanosecond Timestamp Preservation): Enforcing exact st_mtime_ns via utimensat prevents compiler rebuild skew. Cargo build in a rehydrated workspace completes with medians of 0.075 s on single-crate and 0.082 s on multi-crate workloads across N=5 trials (spanning 72 to 109 ms, matching the 0.085 s zero-eviction baseline), with zero .rs files recompiled and zero rustc compiler invocations triggered, as verified by verbose build logs (cargo build -v)."
+        "(5) I5 (Nanosecond Timestamp Preservation): Enforcing exact st_mtime_ns via utimensat prevents compiler rebuild skew. Cargo build in a rehydrated workspace completes with medians of 0.075 s on single-crate and 0.082 s on multi-crate workloads across N=5 trials (spanning a per-trial range of 72 to 109 ms across individual runs, matching the 0.085 s zero-eviction baseline), with zero .rs files recompiled and zero rustc compiler invocations triggered, as verified by verbose build logs (cargo build -v)."
     )
     doc.add_paragraph(
-        "Concrete Detection Signals for Dirty-State Recovery: A workspace directory is deterministically flagged as dirty upon discovering an authentic .uru-evicted.json metadata stub alongside a valid .zur container when the target directory path still exists on disk (indicating an interrupted recursive unlink during Phase 3, FP-2) or when a partially unpacked destination directory fails byte-count or BLAKE3 extent verification (indicating an interrupted rehydration during Phase 4, FP-3). In either case, the atomic presence of both the verified container and metadata stub allows uru sweep --restore --force to sweep partial remnants and rehydrate a clean, bit-exact directory hierarchy."
+        "Concrete Detection Signals for Dirty-State Recovery: A workspace directory is deterministically flagged as dirty upon discovering an authentic .uru-evicted.json metadata stub alongside a valid .zur container when the target directory path still exists on disk (indicating an interrupted recursive unlink during Phase 3, FP-2) or when a partially unpacked destination directory fails byte-count or BLAKE3 extent verification (indicating an interrupted rehydration during Phase 4, FP-3). In either case, the atomic presence of both the verified container and metadata stub allows uru sweep --restore --force to sweep partial remnants and rehydrate a clean, bit-exact directory hierarchy. Finally, under abrupt process termination before Phase 2 completion (FP-4, asynchronous SIGKILL), no metadata stub is committed; partial .zur.tmp files are identified via suffix and safely discarded, leaving the original source tree authoritative and allowing a subsequent invocation to re-run or resume eviction idempotently without intermediate state corruption."
     )
 
     add_heading_numbered(doc, "4", "Empirical Evaluation", level=1)
@@ -1619,7 +1619,7 @@ def build_paper_dcc():
         "x + x = 2x ≡ x << 1. Because _mm256_add_epi8 executes independently on each 8-bit SIMD lane with no inter-byte carry propagation, adding a vector "
         "register to itself is bit-exact equivalent to an independent logical left shift by 1 bit across all 32 constituent bytes. In each loop iteration, "
         "_mm256_movemask_epi8 samples bit 7 (the most significant bit) of each byte. Seven successive modular additions shift bits 6, 5, 4, 3, 2, 1, 0 "
-        "into bit position 7, extracting the 8 bit-planes in descending order. Bit-exact equivalence was formally asserted against the scalar reference "
+        "into bit position 7, extracting the 8 bit-planes in descending order. Bit-exact equivalence was rigorously validated against the scalar reference "
         "routine across 10^7 randomized test vectors with zero discrepancies, verified via test_vectorized_shift_equivalence_10m() in bench_simd_transposition.rs."
     )
 
@@ -1651,7 +1651,7 @@ def build_paper_dcc():
                 row["Model"],
                 row["Tensor"],
                 row["Dtype"],
-                f"{float(row['TrailingZeros']):.1f} b",
+                f"{float(row['TrailingZeros']):.2f} b",
                 h_word_str,
                 f"{float(row['H_byte']):.2f}",
                 f"{float(row['H_bit']):.2f}",
@@ -1667,7 +1667,7 @@ def build_paper_dcc():
         [1.0, 0.8, 0.4, 0.5, 0.5, 0.5, 0.5, 0.5, 0.7, 0.5, 0.4, 0.9],
         t_eval_headers,
         t_eval_rows,
-        caption="Empirical Lossless Compression Performance across Production Foundation Model Tensors. Direction: [↑] = Higher is better; [↓] = Lower is better.",
+        caption="Empirical Lossless Compression Performance across Production Foundation Model Tensors. Avg TZ (bits/elem) denotes average trailing zero bits per word element (b = bits/elem, measured from LSB upward). Direction: [↑] = Higher is better; [↓] = Lower is better.",
         label="I"
     )
 

@@ -7,19 +7,22 @@ AR ?= ar
 
 OBJS = src/libzur.o src/archive_read_support_format_zur.o
 
-all: libzur.a bin/zur-dump
+all: libzur.a libzur.so bin/zur-dump
 
 libzur.a: $(OBJS)
 	$(AR) rcs $@ $^
 
+libzur.so: $(OBJS)
+	$(CC) -shared -fPIC $(CFLAGS) $^ -o $@
+
 src/%.o: src/%.c include/libzur.h
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -fPIC -c $< -o $@
 
 bin/zur-dump: examples/zur-dump.c libzur.a
 	@mkdir -p bin
 	$(CC) $(CFLAGS) $< libzur.a -o $@
 
 clean:
-	rm -rf src/*.o *.a bin
+	rm -rf src/*.o *.a *.so bin
 
 .PHONY: all clean

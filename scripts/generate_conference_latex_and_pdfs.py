@@ -124,7 +124,7 @@ serving as a diagnostic baseline to interpret empirical compression behavior. We
 \textbf{Synthetic Gaussian Modeling}: For $N = 32,768$ i.i.d. draws from a normal distribution $\mathcal{N}(0, 0.08^2)$ cast into 16-bit BF16 representation (avoiding 127/128 boundary artifacts, 64~KiB buffer), empirical bit-plane entropy evaluates to $H_{\text{bit}} = 11.04$ bits per word ($H_{\text{word}} = 10.41, H_{\text{byte}} = 10.65$). This matches the expected sum under the independent Bernoulli bit-plane model for i.i.d. draws: the sign bit ($H \approx 1.00$ bit), the 8 exponent bits cluster around biased values ($H \approx 3.04$ bits), and the 7 trailing mantissa bits behave as pseudo-random Bernoulli trials ($H \approx 7.00$ bits), summing to $1.00 + 3.04 + 7.00 = 11.04$ bpw ($H_{\text{word}} \le H_{\text{byte}} \le H_{\text{bit}}$).
 
 \section{AVX2 Vectorized Bit-Plane Transposition Microbenchmark}
-To evaluate hardware vector performance independently of entropy coding and Python runtime overhead, we implement a standalone native AVX2 SIMD transposition kernel (\texttt{bench\_simd\_transposition.rs}). The kernel processes 32 elements (64 bytes for 16-bit words; 128 bytes across 4 slices for 32-bit words) in parallel across 256-bit vector registers. In 8-bit modular two's-complement integer arithmetic ($\mathbb{Z}/256\mathbb{Z}$), vector addition $x + x = 2x \equiv x \ll 1$. Because \texttt{\_mm256\_add\_epi8} operates strictly within each 8-bit lane with no inter-byte carry propagation, adding a vector register to itself is bit-exact equivalent to an independent logical left shift by 1 bit across all 32 constituent bytes. In each loop iteration, \texttt{\_mm256\_movemask\_epi8} samples bit 7 (MSB) of each byte. Seven successive modular additions shift bits 6, 5, 4, 3, 2, 1, 0 into bit position 7, extracting the 8 bit-planes in descending order. Bit-exact equivalence was formally asserted against the scalar reference routine across $10^7$ randomized test vectors with zero discrepancies (implemented and verified via \texttt{test\_vectorized\_shift\_equivalence\_10m()} in \texttt{bench\_simd\_transposition.rs}). Measured peak throughput reaches up to 12.70~GB/s on L3 cache-resident buffers.
+To evaluate hardware vector performance independently of entropy coding and Python runtime overhead, we implement a standalone native AVX2 SIMD transposition kernel (\texttt{bench\_simd\_transposition.rs}). The kernel processes 32 elements (64 bytes for 16-bit words; 128 bytes across 4 slices for 32-bit words) in parallel across 256-bit vector registers. In 8-bit modular two's-complement integer arithmetic ($\mathbb{Z}/256\mathbb{Z}$), vector addition $x + x = 2x \equiv x \ll 1$. Because \texttt{\_mm256\_add\_epi8} operates strictly within each 8-bit lane with no inter-byte carry propagation, adding a vector register to itself is bit-exact equivalent to an independent logical left shift by 1 bit across all 32 constituent bytes. In each loop iteration, \texttt{\_mm256\_movemask\_epi8} samples bit 7 (MSB) of each byte. Seven successive modular additions shift bits 6, 5, 4, 3, 2, 1, 0 into bit position 7, extracting the 8 bit-planes in descending order. Bit-exact equivalence was rigorously validated against the scalar reference routine across $10^7$ randomized test vectors with zero discrepancies (implemented and verified via \texttt{test\_vectorized\_shift\_equivalence\_10m()} in \texttt{bench\_simd\_transposition.rs}). Measured peak throughput reaches up to 12.70~GB/s on L3 cache-resident buffers.
 
 \section{Empirical Evaluation}
 Evaluation of the complete compression pipeline was conducted on authentic production model checkpoints and theoretical distributions using an Intel Core i5-8350U (4 physical cores / 8 hardware threads @ 1.70~GHz, 24~GB RAM) running Linux 6.6 with Zstandard v1.5.5 (L3/L19) using NumPy reference transforms. Checkpoint sources include Mistral 7B (revision \texttt{26b1a73}, Apache-2.0)~\cite{jiang2023mistral}, Whisper-Large-v3 (revision \texttt{af7e5e7}, MIT)~\cite{radford2022whisper}, and CLIP ViT-L/14 (revision \texttt{8d052a0}, MIT)~\cite{radford2021clip}. All evaluated weight tensors were extracted from official Hugging Face repositories at pinned Git commit revisions using the automated acquisition script \texttt{fetch\_dcc\_tensors.py}, which resolves shard indices, streams the specific layer tensor, and validates cryptographic SHA-256 digests against \texttt{manifest.sha256}. Every codec output was strictly validated against ground-truth SHA-256 hashes via automated round-trip decompression. Table~\ref{tab:dcc_results} reports empirical data directly measured from \texttt{dcc\_tensor\_results.csv}.
@@ -132,17 +132,17 @@ Evaluation of the complete compression pipeline was conducted on authentic produ
 \begin{table*}[t]
 \centering
 \small
-\caption{Empirical Lossless Compression Performance across Production Foundation Model Tensors. Direction: [$\uparrow$] = Higher is better; [$\downarrow$] = Lower is better.}
+\caption{Empirical Lossless Compression Performance across Production Foundation Model Tensors. Direction: [$\uparrow$] = Higher is better; [$\downarrow$] = Lower is better. Avg TZ (bits/elem) denotes average trailing zero bits per word element ($b = \text{bits/elem}$, measured from LSB upward).}
 \label{tab:dcc_results}
 \begin{tabular}{lllrrrrrrrr}
 \toprule
 \textbf{Model / Checkpoint} & \textbf{Tensor Specification} & \textbf{Type} & \textbf{Avg TZ (bits/elem) [$\uparrow$]} & \textbf{$H_{\text{word}}$ [$\downarrow$]} & \textbf{$H_{\text{byte}}$ [$\downarrow$]} & \textbf{$H_{\text{bit}}$ [$\downarrow$]} & \textbf{Zstd L3 [$\uparrow$]} & \textbf{Byte-Grouping (ours) [$\uparrow$]} & \textbf{Bitshuffle [$\uparrow$]} & \textbf{bpw [$\downarrow$]} \\
 \midrule
-Synthetic Gaussian & i.i.d. Normal ($\sigma=0.08$) & BF16 & 1.0 b & 10.41 & 10.65 & 11.04 & 1.28$\times$ & \textbf{1.34$\times$} & \textbf{1.36$\times$} & 11.79 \\
-Mistral 7B (Slice)~\cite{jiang2023mistral} & \texttt{k\_proj} ($1024\times 4096$) & BF16 & 1.0 b & 11.51 & 11.56 & 12.09 & 1.21$\times$ & \textbf{1.34$\times$} & 1.32$\times$ & 12.14 \\
-Mistral 7B (Full)~\cite{jiang2023mistral} & \texttt{q\_proj} ($4096\times 4096$) & BF16 & 1.0 b & 11.83 & 11.88 & 12.75 & 1.18$\times$ & \textbf{1.32$\times$} & 1.29$\times$ & 12.37 \\
-Whisper-Large-v3~\cite{radford2022whisper} & \texttt{q\_proj} ($1280\times 1280$) & FP16 & 1.0 b & 14.22 & 14.23 & 14.95 & 1.05$\times$ & \textbf{1.13$\times$} & 1.11$\times$ & 14.41 \\
-CLIP ViT-L/14~\cite{radford2021clip} & \texttt{q\_proj} ($1024\times 1024$) & FP32 & 14.3 b & N/A & 14.65 & 15.34 & 1.61$\times$ & 2.08$\times$ & \textbf{2.11$\times$} & \textbf{15.17} \\
+Synthetic Gaussian & i.i.d. Normal ($\sigma=0.08$) & BF16 & 1.03 b & 10.41 & 10.65 & 11.04 & 1.28$\times$ & \textbf{1.34$\times$} & \textbf{1.36$\times$} & 11.79 \\
+Mistral 7B (Slice)~\cite{jiang2023mistral} & \texttt{k\_proj} ($1024\times 4096$) & BF16 & 1.01 b & 11.51 & 11.56 & 12.09 & 1.21$\times$ & \textbf{1.34$\times$} & 1.32$\times$ & 12.14 \\
+Mistral 7B (Full)~\cite{jiang2023mistral} & \texttt{q\_proj} ($4096\times 4096$) & BF16 & 1.01 b & 11.83 & 11.88 & 12.75 & 1.18$\times$ & \textbf{1.32$\times$} & 1.29$\times$ & 12.37 \\
+Whisper-Large-v3~\cite{radford2022whisper} & \texttt{q\_proj} ($1280\times 1280$) & FP16 & 1.00 b & 14.22 & 14.23 & 14.95 & 1.05$\times$ & \textbf{1.13$\times$} & 1.11$\times$ & 14.41 \\
+CLIP ViT-L/14~\cite{radford2021clip} & \texttt{q\_proj} ($1024\times 1024$) & FP32 & 14.31 b & N/A & 14.65 & 15.34 & 1.61$\times$ & 2.08$\times$ & \textbf{2.11$\times$} & \textbf{15.17} \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -345,7 +345,7 @@ The state machine enforces five fundamental safety invariants:
     \item \textbf{$I_2$ (Verify-Before-Commit Invariant)}: Transition from \texttt{ARCHIVING} to \texttt{CONTAINERIZED} requires end-to-end container verification: opening via \texttt{ZurReader}, validating frame magic and block headers, and verifying BLAKE3 digests~\cite{oconnor2020blake3}.
     \item \textbf{$I_3$ (Atomic Metadata Commitment)}: Transition to \texttt{STUB\_COMMITTED} writes the JSON metadata stub (\texttt{.uru-evicted.json}) and forces durability via \texttt{fsync()} before any unlinking begins. The stub records the original directory hierarchy, permissions, total file count, total byte size, and root BLAKE3 hash~\cite{zadok2000fist}.
     \item \textbf{$I_4$ (Crash-Consistent Eviction)}: If a crash occurs in \texttt{STUB\_COMMITTED} during the recursive unlinking of the source directory, both the verified \texttt{.zur} container and a residual directory exist. Recovery detection safely marks this as dirty and permits complete rehydration or idempotent cleanup (\texttt{uru sweep --restore --force}).
-    \item \textbf{$I_5$ (Nanosecond Timestamp Preservation)}: File creation and restoration routines capture and enforce \texttt{st\_mtime\_ns} via \texttt{utimensat()}. Restored Rust \texttt{target/} directories complete subsequent \texttt{cargo build} invocations with medians of 0.075~s on single-crate and 0.082~s on multi-crate workloads across $N=5$ trials (spanning 72--109~ms, matching the 0.085~s zero-eviction control baseline) with zero \texttt{.rs} files recompiled and zero compiler invocations triggered, as verified by verbose build logs (\texttt{cargo build -v}).
+    \item \textbf{$I_5$ (Nanosecond Timestamp Preservation)}: File creation and restoration routines capture and enforce \texttt{st\_mtime\_ns} via \texttt{utimensat()}. Restored Rust \texttt{target/} directories complete subsequent \texttt{cargo build} invocations with medians of 0.075~s on single-crate and 0.082~s on multi-crate workloads across $N=5$ trials (spanning a per-trial range of 72--109~ms across individual runs, matching the 0.085~s zero-eviction control baseline) with zero \texttt{.rs} files recompiled and zero compiler invocations triggered, as verified by verbose build logs (\texttt{cargo build -v}).
 \end{enumerate}
 
 \subsection{Failure Modes and Critical Failpoints}
@@ -371,12 +371,12 @@ To evaluate recoverability across failure windows, we systematically tested reco
 \textbf{FP-1} & Aborted archive write before stub & Source intact ($I_1$) & \textbf{5/5 PASS} \\
 \textbf{FP-2} & Crash during recursive unlink & Dirty recovery ($I_4$) & \textbf{5/5 PASS} \\
 \textbf{FP-3} & Interrupted rehydration write & Retry recovers ($I_3$) & \textbf{5/5 PASS} \\
-\textbf{FP-4} & Live async SIGKILL termination & Safe process halt & \textbf{5/5 PASS} \\
+\textbf{FP-4} & Live async SIGKILL termination & Safe halt / retry ($I_1$) & \textbf{5/5 PASS} \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\textbf{Concrete Detection Signals for Dirty-State Recovery}: A workspace directory is deterministically flagged as dirty upon discovering an authentic \texttt{.uru-evicted.json} metadata stub alongside a valid \texttt{.zur} container when the target directory path still exists on disk (indicating an interrupted recursive unlink during Phase 3, FP-2) or when a partially unpacked destination directory fails byte-count or BLAKE3 extent verification (indicating an interrupted rehydration during Phase 4, FP-3). In either case, the atomic presence of both the verified container and metadata stub allows \texttt{uru sweep --restore --force} to sweep partial remnants and rehydrate a clean, bit-exact directory hierarchy.
+\textbf{Concrete Detection Signals for Dirty-State Recovery}: A workspace directory is deterministically flagged as dirty upon discovering an authentic \texttt{.uru-evicted.json} metadata stub alongside a valid \texttt{.zur} container when the target directory path still exists on disk (indicating an interrupted recursive unlink during Phase 3, FP-2) or when a partially unpacked destination directory fails byte-count or BLAKE3 extent verification (indicating an interrupted rehydration during Phase 4, FP-3). In either case, the atomic presence of both the verified container and metadata stub allows \texttt{uru sweep --restore --force} to sweep partial remnants and rehydrate a clean, bit-exact directory hierarchy. Finally, under abrupt process termination before Phase 2 completion (FP-4, asynchronous SIGKILL), no metadata stub is committed; partial \texttt{.zur.tmp} files are identified via suffix and safely discarded, leaving the original source tree authoritative and allowing a subsequent invocation to re-run or resume eviction idempotently without intermediate state corruption.
 
 \section{Restoration Mechanisms}
 URU provides two rehydration modalities:
@@ -579,19 +579,19 @@ cargo install --path uru-cli
 # Option B: Install directly via Cargo from Git repository
 cargo install --git https://github.com/sumatrasys/ZUR-URU uru-cli
 
-# Create a self-healing ZUR container (Balanced profile)
+# Create a self-healing ZUR container (Balanced profile, 10% Reed-Solomon parity)
 uru a --profile balanced -p 10 archive.zur dataset/
 
-# Verify container integrity and Reed-Solomon parity
+# Verify container integrity and autonomous self-repair
 uru scrub --repair archive.zur
 
 # Extract specific file with O(1) random seeking
 uru x archive.zur target/file.dat -o /destination/
 
-# Autonomously triage workspace bloat
-uru sweep --scan /workspace
-uru sweep --evict /workspace
-uru sweep --restore /workspace
+# Non-destructive developer workspace storage triage
+uru sweep --scan /workspace/
+uru sweep --evict /workspace/
+uru sweep --restore /workspace/
 \end{verbatim}
 
 \section*{Software Design and Core Features}
@@ -976,7 +976,7 @@ def generate_pdf_proofs():
                 Paragraph(r["Model"], table_cell),
                 Paragraph(r["Tensor"], table_cell),
                 Paragraph(r["Dtype"], table_cell_bold),
-                Paragraph(f"{float(r['TrailingZeros']):.1f} b", table_cell),
+                Paragraph(f"{float(r['TrailingZeros']):.2f} b", table_cell),
                 Paragraph(hw_str, table_cell),
                 Paragraph(f"{float(r['H_byte']):.2f}", table_cell),
                 Paragraph(f"{float(r['H_bit']):.2f}", table_cell),
@@ -996,7 +996,7 @@ def generate_pdf_proofs():
         ('BOTTOMPADDING', (0,0), (-1,-1), 3),
     ]))
     story_dcc.append(t_dcc)
-    story_dcc.append(Paragraph("Table I: Empirical Lossless Compression Performance across Production Foundation Model Tensors.", caption_style))
+    story_dcc.append(Paragraph("Table I: Empirical Lossless Compression Performance across Production Foundation Model Tensors. Avg TZ (bits/elem) denotes average trailing zero bits per word element (b = bits/elem, measured from LSB upward).", caption_style))
 
     story_dcc.append(Paragraph("<b>Memory Streaming & AVX2 Scaling Dynamics</b>: Benchmark results across buffer scales (dcc_scaling_results.csv, N=10 trials pinned to core 2) illustrate physical hardware throughput: (1) Hardware Vector Acceleration: The standalone 256-bit AVX2 transposition kernel (_mm256_movemask_epi8) achieves 5.01 to 12.70 GB/s across buffer sizes on an Intel Core i5-8350U, achieving a 5.69x to 10.50x speedup over the 64-bit scalar transposition routine (0.88 to 1.21 GB/s); the full memory-to-memory bitshuffle transposition transform sustains 0.15 to 0.38 GB/s; (2) End-to-End Pipeline Throughput: Evaluated on authentic neural weight checkpoints in the Python compression harness (benchmark_dcc_rigorous.py), the full Bitshuffle + Zstd pipeline achieves compression throughput of 9.94 to 20.35 MB/s (dominated by downstream LZ77 match-finding and entropy coding), with pipelined decompression throughput of 7.02 to 13.78 MB/s (0.01 to 0.02 GB/s) and 100% bit-exact SHA-256 roundtrip verification.", body_style))
 
@@ -1179,7 +1179,7 @@ def generate_pdf_proofs():
     story_fast.append(Paragraph("5. Durability Invariants & Formal State Machine", heading1_style))
     story_fast.append(Paragraph(
         "Directory eviction and rehydration follow a formal state machine to ensure crash consistency: <b>INTACT -&gt; (Initiate Eviction) -&gt; ARCHIVING -&gt; (Verify BLAKE3 &amp; Frames) -&gt; CONTAINERIZED -&gt; (Write &amp; Fsync Stub) -&gt; STUB_COMMITTED -&gt; (Safe Recursive Unlink) -&gt; EVICTED -&gt; (Restore Command) -&gt; REHYDRATING -&gt; (Validate Extents &amp; mtime) -&gt; RESTORED</b>.<br/><br/>"
-        "<b>Five Formal Safety Invariants</b>: (1) <i>I1 (Authoritative Source)</i>: In INTACT and ARCHIVING, the live directory is authoritative; partial .zur.tmp containers are discarded on abort without modifying source trees; (2) <i>I2 (Verify-Before-Commit)</i>: Containerization requires full verification via ZurReader, frame magic checks, and BLAKE3 digests before proceeding; (3) <i>I3 (Atomic Metadata Commitment)</i>: Writing .uru-evicted.json is fsynced to disk prior to any unlinking; (4) <i>I4 (Crash-Consistent Eviction)</i>: A crash during recursive unlinking leaves both the verified container and a partial directory; recovery safely detects this and allows complete rehydration or idempotent repair (uru sweep --restore --force); (5) <i>I5 (Nanosecond Timestamp Preservation)</i>: Enforcing exact st_mtime_ns via utimensat prevents compiler rebuild skew with medians of 0.075 s on single-crate and 0.082 s on multi-crate workloads across N=5 trials (spanning 72--109 ms, matching the 0.085 s zero-eviction baseline).",
+        "<b>Five Formal Safety Invariants</b>: (1) <i>I1 (Authoritative Source)</i>: In INTACT and ARCHIVING, the live directory is authoritative; partial .zur.tmp containers are discarded on abort without modifying source trees; (2) <i>I2 (Verify-Before-Commit)</i>: Containerization requires full verification via ZurReader, frame magic checks, and BLAKE3 digests before proceeding; (3) <i>I3 (Atomic Metadata Commitment)</i>: Writing .uru-evicted.json is fsynced to disk prior to any unlinking; (4) <i>I4 (Crash-Consistent Eviction)</i>: A crash during recursive unlinking leaves both the verified container and a partial directory; recovery safely detects this and allows complete rehydration or idempotent repair (uru sweep --restore --force); (5) <i>I5 (Nanosecond Timestamp Preservation)</i>: Enforcing exact st_mtime_ns via utimensat prevents compiler rebuild skew with medians of 0.075 s on single-crate and 0.082 s on multi-crate workloads across N=5 trials (spanning a per-trial range of 72--109 ms across individual runs, matching the 0.085 s zero-eviction baseline).",
         body_style
     ))
 
@@ -1189,8 +1189,8 @@ def generate_pdf_proofs():
         "• <b>Pre-Staged Test 1 (Truncated archive write without stub)</b>: <b>5/5 PASSED</b> (asserted that URU scan treats source tree as authoritative, rejects corrupt archive, and preserves source 100% untouched);<br/>"
         "• <b>Pre-Staged Test 2 (Dirty destination prior to rehydration)</b>: <b>5/5 PASSED</b> (asserted that secondary --restore cleanly overwrites residual destination files and recovers 100% of files bit-exactly with zero subsequent recompilations);<br/>"
         "• <b>Pre-Staged Test 3 (Interrupted rehydration destination)</b>: <b>5/5 PASSED</b> (asserted that stub and container are retained and retry completes bit-exact recovery);<br/>"
-        "• <b>Dynamic SIGKILL Termination Smoke Test</b>: <b>5/5 PASSED</b> (asserted that sending SIGKILL to an active process confirms termination and leaves workspace in an uncorrupted state that recovers cleanly).<br/>"
-        "<b>Concrete Detection Signals for Dirty-State Recovery</b>: A workspace directory is deterministically flagged as dirty upon discovering an authentic .uru-evicted.json metadata stub alongside a valid .zur container when the target directory path still exists on disk (indicating an interrupted recursive unlink during Phase 3, FP-2) or when a partially unpacked destination directory fails byte-count or BLAKE3 extent verification (indicating an interrupted rehydration during Phase 4, FP-3). In either case, the atomic presence of both the verified container and metadata stub allows uru sweep --restore --force to sweep partial remnants and rehydrate a clean, bit-exact directory hierarchy.<br/>"
+        "• <b>Dynamic SIGKILL Termination Smoke Test</b>: <b>5/5 PASSED</b> (asserted that sending SIGKILL to an active process confirms termination, leaves no unverified unlinking, and workspace recovers cleanly upon retry without committed stubs).<br/>"
+        "<b>Concrete Detection Signals for Dirty-State Recovery</b>: A workspace directory is deterministically flagged as dirty upon discovering an authentic .uru-evicted.json metadata stub alongside a valid .zur container when the target directory path still exists on disk (indicating an interrupted recursive unlink during Phase 3, FP-2) or when a partially unpacked destination directory fails byte-count or BLAKE3 extent verification (indicating an interrupted rehydration during Phase 4, FP-3). In either case, the atomic presence of both the verified container and metadata stub allows uru sweep --restore --force to sweep partial remnants and rehydrate a clean, bit-exact directory hierarchy. Finally, under abrupt process termination before Phase 2 completion (FP-4, asynchronous SIGKILL), no metadata stub is committed; partial .zur.tmp files are identified via suffix and safely discarded, leaving the original source tree authoritative and allowing a subsequent invocation to re-run or resume eviction idempotently without intermediate state corruption.<br/>"
         "<i>Scope Note</i>: Evaluated under WSL2 Linux 6.6 on x86_64; host physical power-loss and block-level kernel fault injection are out of virtualization scope.",
         body_style
     ))
@@ -1370,10 +1370,10 @@ def generate_pdf_proofs():
     story_joss.append(Paragraph("<b>Installation &amp; Quickstart</b>", heading1_style))
     story_joss.append(Paragraph(
         "Install via Cargo: <code>cargo install --path uru-cli</code> (from source) or <code>cargo install --git https://github.com/sumatrasys/ZUR-URU uru-cli</code> (git)<br/>"
-        "• Pack container: <code>uru a --profile balanced -p 10 archive.zur dataset/</code><br/>"
-        "• Verify integrity &amp; parity: <code>uru scrub --repair archive.zur</code><br/>"
+        "• Create container: <code>uru a --profile balanced -p 10 archive.zur dataset/</code><br/>"
+        "• Verify container &amp; repair: <code>uru scrub --repair archive.zur</code><br/>"
         "• Random access extract: <code>uru x archive.zur target/file.dat -o /destination/</code><br/>"
-        "• Workspace triage: <code>uru sweep --scan /workspace &amp;&amp; uru sweep --evict /workspace</code>",
+        "• Workspace triage: <code>uru sweep --scan /workspace/ &amp;&amp; uru sweep --evict /workspace/ &amp;&amp; uru sweep --restore /workspace/</code>",
         body_style
     ))
 
