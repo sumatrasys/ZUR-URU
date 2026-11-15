@@ -16,11 +16,13 @@ This document serves as an authoritative architectural roadmap and LLM navigatio
 ├── ZUR Format/          # ZUR container format: C99 reference reader & Rust zur-core crate
 ├── platforms/           # Platform-specific shells (Windows WPF, Linux Slint, macOS bundle)
 ├── pdk/                 # Plugin Development Kit (APIs in C/Rust/Python + official plugins)
-├── Academic Research/   # Scientific manuscripts (JOSS, DCC, FAST), telemetry, & ablation studies
+├── Academic Research/   # Scientific manuscripts (JOSS, DCC, FAST), telemetry, & reproduction suite
 ├── DungBeetle26/        # Standardized benchmarking corpus harness & measurement suite
 ├── dist/                # Pre-packaged distributions, native installers, and SHA-256 sums
 ├── scripts/             # Release automation, packaging, telemetry, & validation scripts
-├── docs/                # Technical documentation, architecture specs, and GitHub Pages web
+├── docs/                # Canonical documentation center (specs, handbooks, web portal, archives)
+├── release_windows/     # Ephemeral Windows x86_64 installer build staging directory (git-ignored)
+├── release_windows_arm64/# Ephemeral Windows ARM64 installer build staging directory (git-ignored)
 ├── CHANGELOG.md         # Full project version history
 ├── LICENSE              # PolyForm Noncommercial 1.0.0 (Master's) + Apache 2.0 (Community)
 └── PROJECT_STRUCTURE.md # This guide
@@ -97,11 +99,35 @@ Authoritative output directory containing all frozen production binaries, instal
 - `io_calibrate.py`: I/O calibrator measuring sequential NVMe throughput for academic benchmarks.
 - `sync_versions.py`: Synchronizes semantic version strings across all crates, scripts, and docs.
 
-### 9. `docs/` (Web & Architecture Documentation)
-Technical documentation and GitHub Pages source:
-- `SYSTEMS_ARCHITECTURE.md`: Deep architectural dive into memory tiers, thread pool, and I/O channels.
-- `DEVELOPER_HANDBOOK.md`: Contributor guide and environment setup instructions.
-- `index.html`: Public marketing and documentation homepage.
+### 9. `docs/` (Canonical Documentation & Knowledge Center)
+The **sole authoritative documentation hub** for the entire project:
+- `docs/README.md`: Master documentation index and navigation directory.
+- **Core Specifications:**
+  - `SYSTEMS_ARCHITECTURE.md`: Deep architectural dive into memory tiers, thread pool, and I/O channels.
+  - `ZUR_CONTAINER_SPECIFICATION.md`: Byte-level container layout, 4 MiB blocks, chunk descriptor tables, and Reed-Solomon parity.
+  - `CRYPTOGRAPHIC_SPECIFICATION.md`: Post-quantum Kyber-1024, BLAKE3, ChaCha20-Poly1305, Argon2id.
+  - `DISTRIBUTED_COMPUTING_SPEC.md`: P2P mesh distribution, consistent hashing DHT ring, gossip replication.
+  - `WINDOWS_INTEGRATION_AND_INSTALLER.md`: ShellExt, sparse packages, Inno Setup engine.
+  - `DEVELOPER_HANDBOOK.md`: Contributor guide, build setups, and C-ABI workflows.
+  - `PLUGIN_DEVELOPMENT_GUIDE.md` & `INDUSTRY_PLUGIN_GUIDE.md`: C-ABI PDK reference and domain applications.
+  - `PROJECT_STATUS_AND_ROADMAP.md`: Release roadmap, sprint milestones, and component statuses.
+  - `LICENSING_AND_IP_STRATEGY.md`: Dual-licensing model, commercial terms, and trademark governance.
+  - `PROJECT_CONTINUITY_AND_IP_DOSSIER.md`: Master architectural and intellectual property continuity ledger.
+  - `PATENT_AND_RESEARCH_SPECIFICATION.md`: Formal patent claims, algorithms, and technical novelties.
+- **Packaging Templates (`docs/packaging/`):**
+  - `liburu.pc`, `libzur.pc`: Standard pkg-config definitions for Linux/UNIX distribution.
+- **Archival Dossiers (`docs/archive/`):**
+  - `feedback/`: Technical feedback PDFs, review notes, and storage brainstorms.
+  - `presentations/`: `URU_Executive_Showcase.pptx`.
+  - `manuals/`: `THE_URU_BIBLE.docx`, `RECENT_UPDATES.docx`.
+  - `historical_papers/`: Early whitepapers, patent brainstorms, and historical drafts.
+- **Web Portal (GitHub Pages):**
+  - `index.html`, `CNAME`, `robots.txt`, `sitemap.xml`, `logo.png`, `sumatra_logo.png`, `sumatra_banner.jpg`.
+
+### 10. `release_windows/` & `release_windows_arm64/` (Ephemeral Build Staging)
+Temporary build-staging directories ignored by git (`.gitignore`).
+- **Purpose:** Used strictly by `platforms/windows/installer/stage_release.sh` to assemble compiled binaries (`uru.exe`, `UruApp.exe`, `UruShellExt.dll`), icons, and clean docs before invoking Inno Setup (`uru_setup.iss`).
+- **Rule:** Never edit, commit, or manually store documents in these directories. All canonical documents reside in `docs/`.
 
 ---
 

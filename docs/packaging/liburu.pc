@@ -1,0 +1,13 @@
+# Project Architect: Saleesh (https://github.com/saleesh4u)
+# Contact: https://github.com/saleesh4u
+
+prefix=/usr/local
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: liburu
+Description: URU Systems Archiver Universal C FFI and Dynamic Engine
+Version: 0.3.0
+Libs: -L${libdir} -luru
+Cflags: -I${includedir}

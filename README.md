@@ -134,7 +134,7 @@ The `.ZUR` container format utilizes a bidirectional seekable binary framing sch
 <a id="competitive-benchmarks"></a><a id="-competitive-benchmarks"></a>
 ## 📊 Competitive Benchmarks
 
-*Benchmarked on Lenovo ThinkPad T480 (Intel Core i5-8350U @ 1.70 GHz, 4 physical cores / 8 hardware threads, 24 GB DDR4 RAM, SanDisk SD9TN8W512G1001 512 GB SATA III M.2 SSD, Windows 11 Pro host / WSL2 Debian 13 guest, pinned via `taskset -c 2` on tmpfs). Dataset: DungBeetle26 Tier 1 Basic (982.9 MiB uncompressed, 23 categories).*
+*Benchmarked on Lenovo ThinkPad T480 (Intel Core i5-8350U @ 1.70 GHz, 4 physical cores / 8 hardware threads, 24 GB DDR4 RAM, SanDisk SD9TN8W512G1001 512 GB SATA III M.2 SSD, Windows 11 Pro host / WSL2 Debian 13 guest, pinned via `taskset -c 2` on tmpfs). Dataset: DungBeetle26 Tier 1 Basic (frozen mixed-provenance corpus combining authentic upstream assets and deterministic synthetic workloads; 516,266,718 bytes / 492.35 MiB uncompressed, 7,151 files across 12 categories).*
 
 | Feature / Metric | Legacy Tar.Gz | WinRAR 7.x | 7-Zip (LZMA2) | Zstandard CLI | **URU & ZUR Engine** |
 |:---|:---:|:---:|:---:|:---:|:---:|
@@ -362,21 +362,24 @@ int main(void) {
 <a id="technical-documentation"></a><a id="-technical-documentation"></a><a id="docs"></a>
 ## 📖 Technical Documentation
 
-Comprehensive engineering manuals and architectural specifications are maintained in the [`docs/`](docs) directory:
+Comprehensive engineering manuals and architectural specifications are maintained in the [`docs/`](docs) directory (see [**Documentation Master Index**](docs/README.md)):
 
 | Specification / Guide | Scope & Architectural Focus | Direct Link |
 |:---|:---|:---:|
+| **Documentation Master Index** | Exhaustive directory and index of all specifications, handbooks, and archives | [📖 Read Guide](docs/README.md) |
 | **Systems Architecture** | Hardware SIMD pipeline, FastCDC chunking engine & virtual filesystem | [📖 Read Guide](docs/SYSTEMS_ARCHITECTURE.md) |
 | **ZUR Container Specification** | Byte-level container format, Reed-Solomon RS16 framing & Merkle roots | [📖 Read Guide](docs/ZUR_CONTAINER_SPECIFICATION.md) |
 | **Project Continuity & IP Dossier** | Comprehensive engineering ledger, mathematical models & system invariants | [📖 Read Guide](docs/PROJECT_CONTINUITY_AND_IP_DOSSIER.md) |
 | **Academic Research & Methodology** | Publication trilogy (JOSS, FAST, DCC), benchmark data & experimental rigor | [📖 Read Guide](Academic%20Research/README.md) |
 | **Developer Handbook** | Contributor setup, test harnesses, libFuzzer fuzzing & CI/CD workflows | [📖 Read Guide](docs/DEVELOPER_HANDBOOK.md) |
-| **Plugin Development Guide (PDK)** | Authoring native C-ABI dynamic capability packs and specialized domain codecs | [📖 Read Guide](pdk/README.md) |
+| **Plugin Development Guide (PDK)** | C-ABI dynamic capability packs, OEM hardware acceleration & domain codecs | [📖 Read Guide](docs/PLUGIN_DEVELOPMENT_GUIDE.md) |
+| **Industry Innovation Guide** | FinTech tick streams, DICOM medical imaging & AI foundation model tensor packing | [📖 Read Guide](docs/INDUSTRY_PLUGIN_GUIDE.md) |
 | **Windows Shell Integration** | Windows 11 `IExplorerCommand` context menu & Inno Setup scripts | [📖 Read Guide](docs/WINDOWS_INTEGRATION_AND_INSTALLER.md) |
 | **Distributed Computing Spec** | Peer-to-peer cluster backup, chunk swarms & Raft consensus | [📖 Read Guide](docs/DISTRIBUTED_COMPUTING_SPEC.md) |
 | **Licensing & IP Strategy** | Dual-licensing model, commercial terms, patents & trademarks | [📖 Read Guide](docs/LICENSING_AND_IP_STRATEGY.md) |
-| **Patent & Research Spec** | Deep technical patent claim specifications & academic publication designs | [📖 Read Guide](Academic%20Research/Methodology/PATENT_AND_RESEARCH_SPECIFICATION.md) |
+| **Patent & Research Spec** | Deep technical patent claim specifications & academic publication designs | [📖 Read Guide](docs/PATENT_AND_RESEARCH_SPECIFICATION.md) |
 | **Project Status & Roadmap** | Production milestone tracker, readiness checklist & v1.0.0 roadmap | [📖 Read Guide](docs/PROJECT_STATUS_AND_ROADMAP.md) |
+| **Archival Dossiers & Manuals** | Executive slide decks, reviewer feedback, and historical reference works | [📖 Read Guide](docs/archive) |
 
 ---
 

@@ -136,9 +136,8 @@ def create_methodology_doc():
     )
     doc.add_paragraph(
         "The primary thesis of this research program asserts that content-class-aware chunking, SIMD byte-shuffling of "
-        "IEEE-754 mantissa streams, and kernel-native reflink copy-on-write deduplication achieve simultaneously superior "
-        "compression ratios and orders-of-magnitude lower flash storage wear (Write Amplification Factor minimization) "
-        "compared to monolithic sliding-window dictionary algorithms."
+        "IEEE-754 mantissa streams, and bounded macro-block containerization achieve high compression density, fast "
+        "random-access retrieval, and autonomous in-band bit-rot self-healing compared to monolithic sliding-window dictionary algorithms."
     )
 
     # 2. Research Taxonomy
@@ -211,10 +210,10 @@ def create_methodology_doc():
         r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
 
     data_corp = [
-        ("DB26 Tier 1: Basic", "General & Mixed Developer", "982.9 MiB", "C/Rust sources, JSON, text, mixed binaries, docs (23 classes)"),
-        ("DB26 Tier 2: Standard", "Full Multi-Class Corpus", "8.86 GiB", "AI tensors, uncompressed raw media, DuckDB, GIS rasters, rootfs"),
+        ("DB26 Tier 1: Basic", "General & Mixed Developer", "492.35 MiB", "C/Rust sources, JSON, text, mixed binaries, docs (12 categories, 7,151 files; frozen mixed-provenance)"),
+        ("DB26 Tier 2: Standard", "Exploratory Standard Workload", "~5.2 GiB target", "AI tensors, uncompressed raw media, DuckDB, GIS rasters, rootfs (12 categories; under active curation)"),
         ("AI / ML Neural Weights", "Authentic DL Checkpoints", "47.2 MiB", "Mistral-7B (BF16), Whisper-Large-v3 (FP16), CLIP (FP32)"),
-        ("Developer Workspace", "Authentic Multi-Ecosystem", "392.49 MiB", "Rust target/, Node node_modules/, Python .venv (3,556 files)"),
+        ("Developer Workspace", "Authentic Multi-Ecosystem", "392.19 MiB", "Rust target/, Node node_modules/, Python .venv (3,556 files)"),
         ("Flash Preservation", "Incremental Container WAF", "Variable", "FastCDC sub-block splicing vs. solid rewrite WAF")
     ]
 
@@ -243,15 +242,15 @@ def create_methodology_doc():
         r.font.color.rgb = RGBColor(0x0F, 0x17, 0x2A)
 
     doc.add_paragraph(
-        "All benchmarks adhere strictly to ACM Artifact Review and Badging (Artifacts Evaluated - Reusable) standards. "
-        "Experiments are conducted under rigorous environmental controls to eliminate host bias and transient jitter:"
+        "All benchmarks are structured to support independent reproduction and rigorous verification across diverse host environments. "
+        "Experiments are conducted under controlled execution environments to ensure empirical fidelity and reproducibility:"
     )
 
     protocols = [
         ("Hardware Baseline Specification", "Lenovo ThinkPad T480 (Intel Core i5-8350U @ 1.70 GHz, 4 physical cores / 8 hardware threads, 24 GB DDR4 RAM, SanDisk SD9TN8W512G1001 512 GB SATA III M.2 SSD, Windows 11 Pro host, WSL2 Debian 13 guest). Archived in ENVIRONMENT.json."),
-        ("Quad-Core Thread Affinity", "Rayon and OpenMP thread pools are configured for 4 worker threads (RAYON_NUM_THREADS=4, OMP_NUM_THREADS=4) matching physical core topology."),
-        ("I/O Decoupling via RAM Disk", "All benchmarking executes inside a tmpfs RAM disk (/tmp) to isolate algorithmic compression and decompression throughput from physical solid-state drive (SATA SSD) garbage collection or controller caching jitter."),
-        ("Statistical Significance", "Each trial consists of discarding warm-up iterations followed by timed runs. We report medians and Interquartile Ranges (IQR) to guard against transient system interrupts."),
+        ("vCPU Pinning & Thread Affinity", "Single-vCPU evaluations are pinned to vCPU 2 via taskset -c 2. Rayon and OpenMP thread pools are configured for 4 worker threads (RAYON_NUM_THREADS=4, OMP_NUM_THREADS=4) matching physical core topology."),
+        ("Storage Tiering & I/O Decoupling", "Tier 1 Basic benchmarks (492.35 MiB) execute inside a tmpfs RAM disk (/tmp/db26_bench/) to isolate algorithmic compression and decompression throughput from physical storage jitter. Large-scale exploratory Tier 2 workloads (~5.2 GiB target) and storage triage workloads execute on ext4 storage backed by a SanDisk SATA III SSD."),
+        ("Statistical Dispersion & Warm-Up", "DB26 executes N=5 trials with run 0 discarded as cold cache warm-up. Semantic triage executes N=5 trials per component and failpoint. Neural tensor benchmarks execute N=5 trials for Zstd L3 and N=3 trials for Zstd L19. We report medians and Interquartile Ranges (IQR)."),
         ("Bit-Exact Integrity Verification", "Every decompressed file tree is verified against independent SHA-256 ground truth digests; zero mismatches occurred across all trials."),
         ("Multi-Engine Baselines", "URU is benchmarked head-to-head against 7zz (v23.01), zstd (v1.5.7), Info-ZIP (v3.0), tar.gz (GNU tar + gzip L6), and WinRAR (RAR5 solid). An official PAR2 (v0.8.1) 10% redundancy baseline is evaluated against ZUR's integrated Cauchy Reed-Solomon self-healing.")
     ]
@@ -386,21 +385,28 @@ def create_methodology_doc():
         r.font.color.rgb = RGBColor(0x0F, 0x17, 0x2A)
 
     doc.add_paragraph(
-        "To enable external auditors and reviewers to replicate every figure and table with a single command, "
-        "the 'Academic Research/Benchmarks_And_Data' directory contains an automated containerized reproduction suite:"
+        "To enable external auditors and reviewers to replicate every figure and table with straightforward commands, "
+        "the reproduction suite can be executed natively or inside the containerized environment:"
     )
 
     code_block = doc.add_paragraph()
     code_block.paragraph_format.space_before = Pt(4)
     code_block.paragraph_format.space_after = Pt(8)
     r_code = code_block.add_run(
-        "# 1. Launch Reproducible Container\n"
-        "docker build -f Academic\\ Research/Benchmarks_And_Data/Dockerfile.reproduce -t uru-academic .\n"
-        "docker run --privileged --rm -v $(pwd)/results:/workspace/results uru-academic\n\n"
-        "# 2. Native Benchmark Execution\n"
-        "bash 'Academic Research/Benchmarks_And_Data/run_academic_benchmark.sh'\n"
-        "python3 'Academic Research/Benchmarks_And_Data/plot_pareto_frontiers.py'\n"
-        "python3 'Academic Research/Benchmarks_And_Data/generate_latex_tables.py'"
+        "# 1. Standalone Execution (Inside unzipped research bundle benchmarks/)\n"
+        "cd benchmarks\n"
+        "sha256sum -c manifest.sha256\n"
+        "python3 benchmark_triage_rigorous.py\n"
+        "python3 benchmark_dcc_rigorous.py\n"
+        "rustc --edition 2021 -O -C target-cpu=native -o bench_simd_transposition bench_simd_transposition.rs\n"
+        "./bench_simd_transposition\n\n"
+        "# 2. Containerized Reproduction Execution (Docker)\n"
+        "docker build -t uru-academic-bench -f benchmarks/Dockerfile.reproduce .\n"
+        "docker run --rm -it uru-academic-bench\n\n"
+        "# 3. Full Monorepo Execution (Source Tree)\n"
+        "python3 'Academic Research/Benchmarks_And_Data/benchmark_triage_rigorous.py'\n"
+        "python3 'Academic Research/Benchmarks_And_Data/benchmark_dcc_rigorous.py'\n"
+        "python3 'Academic Research/Benchmarks_And_Data/benchmark_db26.py' --tier tier1_basic --iterations 5 --core 2"
     )
     r_code.font.name = 'Consolas'
     r_code.font.size = Pt(9)

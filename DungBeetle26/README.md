@@ -80,7 +80,7 @@ To accommodate everything from rapid CI/CD smoke tests to multi-gigabyte enterpr
 
 ## 4. Two-Track Academic Evaluation
 
-Unlike legacy benchmarks that treat every file as an undifferentiated bag of bytes, `DungBeetle26` provides [`sidecar_metadata.json`](sidecar_metadata.json) describing data types, tensor shapes, and column boundaries:
+Unlike legacy benchmarks that treat every file as an undifferentiated bag of bytes, `DungBeetle26` includes embedded `sidecar_metadata.json` describing data types, tensor shapes, and column boundaries:
 
 1. **Track 1: Structure-Blind (General Archiver Standard)**  
    Compressors receive raw byte streams without structural hints. Evaluates raw general-purpose codecs (7-Zip, WinRAR, Zstandard, Gzip).
@@ -91,15 +91,14 @@ Unlike legacy benchmarks that treat every file as an undifferentiated bag of byt
 
 ## 5. Provenance, Licensing & Bit-Exact Verification
 
-All components in `DungBeetle26` originate from verified public domain, CC0, US Government Open Data, or permissive open-source licenses (Apache 2.0 / MIT). Upstream assets and their authoritative URLs are locked in [`manifest.sha256`](manifest.sha256).
+`DungBeetle26` Tier 1 Basic is a **frozen mixed-provenance corpus** combining authentic upstream open-access assets (cURL, NYC Taxi Parquet, NCBI FASTA/FASTQ, Alpine Linux rootfs, Enwik8) with calibrated deterministic synthetic stress workloads (weight drift tensors, microservice JSON traces, adversarial entropy boundaries). All components originate from verified public domain, CC0, US Government Open Data, or permissive open-source licenses (Apache 2.0 / MIT).
 
-### Official Published Distribution Archives (.ZIP Only)
-To ensure unconditional universal cross-platform compatibility across all operating systems, runtimes, and benchmarking scripts, official frozen release datasets are **published exclusively as standard ZIP archives (.zip)**:
+### Canonical Distribution Archive (.zip)
+To ensure universal cross-platform compatibility across operating systems and benchmarking scripts, official frozen release datasets are published as standard ZIP archives (.zip):
 
-* **Tier 1 (Basic / Compact):** [`dungbeetle26_tier1_basic_v1.0.zip`](packages/dungbeetle26_tier1_basic_v1.0.zip) (500 MB)  
-  `SHA-256: 0cce4eeef7dc0579aa4c578307073e4e07cc3c07ff97629d4b82eaf6dfa398c2`
-* **Tier 2 (Standard Enterprise):** [`dungbeetle26_tier2_standard_v1.0.zip`](packages/dungbeetle26_tier2_standard_v1.0.zip) (2.2 GB)  
-  `SHA-256: b7ba68aea3e4e99621a3466e3e01064a81957dbe29c50f3e50e73e794c90b2fa`
+* **Tier 1 (Basic / Compact - Canonical Frozen Benchmark):** [`dungbeetle26_tier1_basic_v1.0.zip`](packages/dungbeetle26_tier1_basic_v1.0.zip) (156.54 MiB compressed / 516,266,718 bytes uncompressed, 7,151 files across 12 categories)  
+  `SHA-256: 46aa7e930e04942816a45769fea107dfd21a0e3b4c6a3c103dd1f90ade20ff02`
+* **Tier 2 (Standard Enterprise - Exploratory Workload):** ~5.2 GiB target across 12 categories. Under active curation for cluster-scale evaluations; not part of the frozen submission evaluation suite.
 
 ---
 

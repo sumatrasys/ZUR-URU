@@ -67,17 +67,16 @@ def generate_dcc_latex():
 \title{Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression}
 
 \author{
-\IEEEauthorblockN{Saleesh\IEEEauthorrefmark{1} (Project Architect)}
-\IEEEauthorblockA{\IEEEauthorrefmark{1}Sumatra Singularity\\
-Project Contact: \url{https://github.com/sumatrasys}\\
-Architect: \url{https://github.com/saleesh4u}\\
-ORCID: 0009-0009-5026-0306}
+\IEEEauthorblockN{Anonymous Author(s)}
+\IEEEauthorblockA{Anonymous Institution(s)\\Paper Under Review\\Repository: \url{https://anonymous.4open.science/r/zur-dcc-anonymized}}
 }
 
 \maketitle
 
 \begin{abstract}
-Deep learning foundation models, vision transformers, and speech recognition checkpoints represent multi-gigabyte floating-point tensor datasets (BF16, FP16, FP32) that must be transferred, cached, and stored across distributed infrastructure. Standard general-purpose compression algorithms (such as LZMA2, Deflate, or vanilla Zstandard) achieve poor compression on raw floating-point weights (typically 1.05$\times$ to 1.61$\times$) because pseudo-random trailing mantissa bits interleave with structured sign and exponent bits, disrupting byte-level Lempel-Ziv sliding-window match-finders. This paper evaluates SIMD bit-plane transposition (Bitshuffle) alongside recent byte-grouping (ZipNN) approaches for lossless neural network weight compression. The pipeline inspects tensor serialization containers (SafeTensors, GGUF, NumPy) to identify element boundaries, then applies an AVX2-accelerated 16-plane bit-plane transposition, grouping sign bits, exponent bits, and mantissa bits into dedicated, homogeneous streams prior to downstream entropy coding. We formulate comprehensive Shannon entropy bounds: whole-word joint entropy $H_{\text{word}}(X)$, order-0 byte entropy $H_{\text{byte}}(X)$, and bit-plane marginal entropy $H_{\text{bit}}(X)$, proving the fundamental inequality $H_{\text{word}} \le H_{\text{byte}} \le H_{\text{bit}}$. On authentic production checkpoints (Mistral-7B, Whisper-Large-v3, CLIP ViT-L/14), Bitshuffle pre-filtering reduces compressed payload size by up to 23.3\% over vanilla Zstandard (achieving 1.11$\times$ to 2.10$\times$ compression ratios). On 16-bit floating-point weights (both BF16 and FP16), byte-grouping and bit-plane transposition achieve statistical parity (1.32$\times$ vs 1.34$\times$ on Mistral BF16; 1.13$\times$ vs 1.11$\times$ on Whisper FP16). However, on 32-bit single-precision weights (FP32), Bitshuffle substantially outperforms byte-grouping (2.10$\times$ vs 1.61$\times$, a 23.3\% payload reduction) by isolating sparse bit-planes arising from 14.31 trailing zero bits per word alongside exponent bits into distinct, homogeneous bit-planes. All codecs were validated via bit-exact round-trip SHA-256 decompression verification.
+Deep learning foundation models, vision transformers, and speech recognition checkpoints represent multi-gigabyte floating-point tensor datasets (BF16, FP16, FP32) that must be transferred, cached, and stored across distributed infrastructure. Standard general-purpose compression algorithms (such as LZMA2, Deflate, or vanilla Zstandard) achieve poor compression on raw floating-point weights (typically 1.05$\times$ to 1.61$\times$) because pseudo-random trailing mantissa bits interleave with structured sign and exponent bits, disrupting byte-level Lempel-Ziv sliding-window match-finders.
+
+This paper presents an empirical and information-theoretic comparative study evaluating SIMD bit-plane transposition (Bitshuffle) alongside byte-grouping for lossless neural weight compression under controlled downstream entropy codecs. Using established information-theoretic bounds~\cite{cover2006elements}, we analyze the entropy hierarchy $H_{\text{word}} \le H_{\text{byte}} \le H_{\text{bit}}$ across word elements, empirically verifying this relationship across 16-bit tensors (where discrete whole-word enumeration is tractable) alongside byte and bit-plane metrics on 32-bit floats. Our principal empirical finding is that the optimal pre-filter depends systematically on element word width: on single-precision FP32 weights, Bitshuffle reduces payload size by up to 23.6\% over vanilla Zstandard Level 3 (2.11$\times$ vs 1.61$\times$) and 1.5\% over byte-grouping (2.11$\times$ vs 2.08$\times$) by isolating exponent bits and trailing zero mantissa runs into contiguous homogeneous bit-planes. Conversely, on 16-bit representations (BF16 and FP16), byte-grouping yields 0.7\% to 2.3\% smaller payloads than Bitshuffle (1.32$\times$--1.34$\times$ vs 1.29$\times$--1.32$\times$) because byte-level partitioning preserves intra-byte joint entropy without incurring bit-plane subadditivity penalties. All transformations were validated via bit-exact round-trip SHA-256 verification.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -85,15 +84,20 @@ Data Compression, Neural Network Weights, Floating-Point, Bitshuffle, ZipNN, Sha
 \end{IEEEkeywords}
 
 \section{Introduction \& Theoretical Entropy Limits}
-Foundation models and diffusion pipelines produce checkpoints spanning billions of parameters (14~GiB to 500+~GiB). Over 95\% of these parameters are serialized as floating-point numbers: standard IEEE 754 half-precision (FP16), Google Brain floating-point (BF16), or single-precision (FP32). In trained checkpoints, weights follow near-Gaussian distributions: sign bits are near-equiprobable ($H \approx 1.0$~bit), exponents cluster heavily ($H \approx 2.5$ to $3.0$~bits), and lower mantissa bits behave as pseudo-random noise. However, many production weights exhibit trailing zero bits due to post-training quantization, magnitude pruning, or upcasting.
+Foundation models and diffusion pipelines produce checkpoints spanning billions of parameters (14~GiB to 500+~GiB). Over 95\% of these parameters are serialized as floating-point numbers: standard IEEE 754 half-precision (FP16), Google Brain floating-point (BF16), or single-precision (FP32)~\cite{safetensors2022}. In trained checkpoints, weights follow near-Gaussian distributions: sign bits are near-equiprobable ($H \approx 1.0$~bit), exponents cluster heavily ($H \approx 2.5$ to $3.0$~bits), and lower mantissa bits behave as pseudo-random noise. However, many production weights exhibit trailing zero bits due to post-training quantization, magnitude pruning, or upcasting.
 
-Under Shannon source coding theory, the maximum lossless compression ratio is bounded by $\text{CR}_{\text{ceiling}} = B / H(X)$, where $B$ is nominal word width. Byte-oriented compressors fail because high-entropy mantissas interleave with exponents every 2 or 4 bytes, destroying match lengths.
+Under Shannon source coding theory, the maximum lossless compression ratio for a memoryless model is bounded by $\text{CR}_{\text{ceiling}} = B / H(X)$, where $B$ is nominal word width. Byte-oriented compressors fail because high-entropy mantissas interleave with exponents every 2 or 4 bytes, destroying match lengths.
 
 \section{Related Work}
-Specialized floating-point compression includes: (1) Bitshuffle (Masui et~al., 2015)~\cite{masui2015bitshuffle}, transposing bit arrays via SIMD shuffles for scientific datasets; (2) ZipNN (Hershcovitch et~al., IBM Research, 2024)~\cite{hershcovitch2024zipnn}, partitioning multi-byte floating-point words into separate byte arrays; and (3) DFloat11 (Zhang et~al., 2025)~\cite{zhang2025dfloat}, demonstrating exponent de-interleaving for LLM weights. While byte-grouping operates at byte granularity, Bitshuffle operates at single-bit granularity (16 or 32 bit-planes), grouping all sign, exponent, and mantissa bits into homogeneous streams.
+Lossless scientific floating-point compression has been explored across distinct algorithmic paradigms:
+\begin{enumerate}
+    \item \textbf{Lossless Predictors, Orthogonal Transforms, and Lossy Codecs}: Predictor-based codecs like FPC~\cite{burtscher2009fpc} and fpzip~\cite{lindstrom2006fpzip} predict IEEE 754 words using hash tables or multidimensional Lorenzo models. The zfp algorithm~\cite{lindstrom2014zfp} uses an orthogonal block transform supporting lossless or bounded-error lossy modes. Unlike sequential predictors requiring stateful context, byte-grouping and bit-plane transposition are memoryless structural transforms. Their core transposition microkernels execute at multi-gigabyte-per-second SIMD throughput (5.01 to 12.70~GB/s on 256-bit AVX2 registers; 0.15 to 0.38~GB/s full memory-to-memory transform), though end-to-end compression pipeline throughput is governed by downstream LZ77 match-finding and entropy coding (9.94 to 20.35~MB/s).
+    \item \textbf{Bitshuffle Transposition}: Masui et~al.~\cite{masui2015bitshuffle} introduced Bitshuffle to transpose bit arrays via SIMD shuffles for radio astronomy datasets, grouping identical bit-planes across memory buffers. Blosc~\cite{alted2010blosc} adopted it for columnar arrays.
+    \item \textbf{Byte-Grouping and Neural Weight Codecs}: Recent advances in neural tensor storage include SafeTensors~\cite{safetensors2022} for zero-copy deserialization, ZipNN~\cite{hershcovitch2024zipnn} for byte-grouping on neural models, and DFloat11~\cite{zhang2025dfloat} for dynamic exponent de-interleaving.
+\end{enumerate}
 
 \section{Entropy Foundations: Word vs. Byte vs. Bit-Plane}
-Let $X$ be a sequence of 16-bit floating-point words. We define three distinct entropy measures:
+Let $X$ be a sequence of 16-bit floating-point words. We define three distinct empirical entropy measures:
 \begin{enumerate}
     \item \textbf{Whole-Word Joint Shannon Entropy}: Over the complete $2^{16} = 65,536$ word distribution:
     \begin{equation}
@@ -109,20 +113,21 @@ Let $X$ be a sequence of 16-bit floating-point words. We define three distinct e
     \end{equation}
 \end{enumerate}
 
-By the subadditivity of joint entropy, $H(A, B) \le H(A) + H(B)$, with equality if and only if $A$ and $B$ are statistically independent. Consequently, the fundamental entropy inequality holds across all tensor distributions:
+By the fundamental subadditivity of joint entropy~\cite{cover2006elements}, $H(A, B) \le H(A) + H(B)$, with equality if and only if $A$ and $B$ are statistically independent. Consequently, the established entropy inequality holds across all tensor distributions:
 \begin{equation}
 H_{\text{word}}(X) \le H_{\text{byte}}(X) \le H_{\text{bit}}(X)
 \end{equation}
+serving as a diagnostic baseline to interpret empirical compression behavior.
 
-\textbf{16-Bit Parity vs. 32-Bit Bitshuffle Advantage}: In 16-bit floating-point weights (both IEEE 754 FP16 and Google Brain BF16), empirical measurements demonstrate that byte-grouping and bit-plane transposition achieve statistical parity (1.32$\times$ vs 1.34$\times$ on Mistral BF16; 1.13$\times$ vs 1.11$\times$ on Whisper FP16). In 16-bit words, both techniques effectively separate the clustered high-order exponent bits from low-order mantissas without significant cross-plane penalty. In contrast, on 32-bit single-precision weights (FP32), Bitshuffle substantially outperforms byte-grouping (2.10$\times$ vs 1.61$\times$, a 23.3\% payload reduction over vanilla Zstandard). In FP32, entropy analysis indicates an average of 14.31 trailing zero bits per word; Bitshuffle isolates all 32 bit-planes individually, cleanly separating sparse zero-planes and exponent planes from active mantissas.
+\textbf{16-Bit Nuance vs. 32-Bit Bitshuffle Advantage}: In 16-bit floating-point weights (both IEEE 754 FP16 and Google Brain BF16), empirical measurements demonstrate that byte-grouping is 0.7\% to 2.3\% smaller than bit-plane transposition (1.34$\times$ vs 1.32$\times$ on Mistral BF16 slice; 1.32$\times$ vs 1.29$\times$ on Mistral BF16 full; 1.13$\times$ vs 1.11$\times$ on Whisper FP16). Byte-grouping avoids paying the bit-plane subadditivity penalty, preserving intra-byte correlation for downstream LZ match finders. In contrast, on 32-bit single-precision weights (FP32 CLIP), Bitshuffle achieves 2.11$\times$ vs 2.08$\times$ for byte-grouping (1.5\% smaller payload), 14.6\% smaller than Zstandard level 19 (1.80$\times$), and 1.61$\times$ for vanilla Zstandard level 3 (a 23.6\% payload reduction). In FP32, entropy analysis indicates an average of 14.31 trailing zero bits per word; Bitshuffle isolates all 32 bit-planes individually, cleanly separating sparse zero-planes and exponent planes from active mantissas into contiguous zero-runs that compress with high efficiency.
 
-\textbf{Synthetic Gaussian Modeling}: For $N = 32,768$ i.i.d. draws from a normal distribution $\mathcal{N}(0, 0.08^2)$ cast into 16-bit BF16 representation (avoiding 127/128 boundary artifacts), empirical bit-plane entropy evaluates to $H_{\text{bit}} = 11.04$ bits per word ($H_{\text{word}} = 10.41, H_{\text{byte}} = 10.65$). This rigorously satisfies the theoretical Shannon entropy ordering $H_{\text{word}} \le H_{\text{byte}} \le H_{\text{bit}}$ across independent bit-planes.
+\textbf{Synthetic Gaussian Modeling}: For $N = 32,768$ i.i.d. draws from a normal distribution $\mathcal{N}(0, 0.08^2)$ cast into 16-bit BF16 representation (avoiding 127/128 boundary artifacts, 64~KiB buffer), empirical bit-plane entropy evaluates to $H_{\text{bit}} = 11.04$ bits per word ($H_{\text{word}} = 10.41, H_{\text{byte}} = 10.65$). This rigorously satisfies the theoretical Shannon entropy ordering $H_{\text{word}} \le H_{\text{byte}} \le H_{\text{bit}}$ across independent bit-planes.
 
-\section{AVX2 Vectorized Bit-Plane Transposition}
-The AVX2 SIMD transposition kernel processes 32 elements (64 bytes) in parallel across two 32-byte vector registers. The algorithm loads 256-bit vectors, extracts byte-interleaved slices, and executes 8 rounds of \texttt{\_mm256\_movemask\_epi8} interleaved with shift-and-add operations (\texttt{\_mm256\_add\_epi8}), generating contiguous bitplanes with throughput exceeding 1.8~GB/s on Intel Skylake microarchitectures.
+\section{AVX2 Vectorized Bit-Plane Transposition Microbenchmark}
+To evaluate hardware vector performance independently of entropy coding and Python runtime overhead, we implement a standalone native AVX2 SIMD transposition kernel (\texttt{bench\_simd\_transposition.rs}). The kernel processes 32 elements (64 bytes for 16-bit words; 128 bytes across 4 slices for 32-bit words) in parallel across 256-bit vector registers. The algorithm loads 256-bit vectors, extracts byte slices, and executes rounds of \texttt{\_mm256\_movemask\_epi8} interleaved with shift-and-add operations (\texttt{\_mm256\_add\_epi8}), generating contiguous bitplanes with measured peak throughput of up to 12.70~GB/s on L3 cache-resident buffers.
 
 \section{Empirical Evaluation}
-Evaluation was conducted on authentic production model checkpoints and theoretical distributions using an Intel Core i5-8350U (4 physical cores / 8 hardware threads @ 1.70~GHz, 24~GB RAM) running Linux 6.6 with Zstandard v1.5.5 (L3). Every codec output was strictly validated against ground-truth SHA-256 hashes via automated round-trip decompression. Table~\ref{tab:dcc_results} reports empirical data directly measured from \texttt{dcc\_tensor\_results.csv}.
+Evaluation of the complete compression pipeline was conducted on authentic production model checkpoints and theoretical distributions using an Intel Core i5-8350U (4 physical cores / 8 hardware threads @ 1.70~GHz, 24~GB RAM) running Linux 6.6 with Zstandard v1.5.5 (L3/L19) using NumPy reference transforms. Checkpoint sources include Mistral 7B~\cite{jiang2023mistral}, Whisper-Large-v3~\cite{radford2022whisper}, and CLIP ViT-L/14~\cite{radford2021clip}. Every codec output was strictly validated against ground-truth SHA-256 hashes via automated round-trip decompression. Table~\ref{tab:dcc_results} reports empirical data directly measured from \texttt{dcc\_tensor\_results.csv}.
 
 \begin{table*}[t]
 \centering
@@ -131,13 +136,13 @@ Evaluation was conducted on authentic production model checkpoints and theoretic
 \label{tab:dcc_results}
 \begin{tabular}{lllrrrrrrrr}
 \toprule
-\textbf{Model / Checkpoint} & \textbf{Tensor Specification} & \textbf{Type} & \textbf{Zeros [$\uparrow$]} & \textbf{$H_{\text{word}}$ [$\downarrow$]} & \textbf{$H_{\text{byte}}$ [$\downarrow$]} & \textbf{$H_{\text{bit}}$ [$\downarrow$]} & \textbf{Zstd L3 [$\uparrow$]} & \textbf{ByteGroup [$\uparrow$]} & \textbf{Bitshuffle [$\uparrow$]} & \textbf{bpw [$\downarrow$]} \\
+\textbf{Model / Checkpoint} & \textbf{Tensor Specification} & \textbf{Type} & \textbf{Trailing Zeros} & \textbf{$H_{\text{word}}$ [$\downarrow$]} & \textbf{$H_{\text{byte}}$ [$\downarrow$]} & \textbf{$H_{\text{bit}}$ [$\downarrow$]} & \textbf{Zstd L3 [$\uparrow$]} & \textbf{Byte-Grouping (ours) [$\uparrow$]} & \textbf{Bitshuffle [$\uparrow$]} & \textbf{bpw [$\downarrow$]} \\
 \midrule
-Synthetic Gaussian & i.i.d. Normal ($\sigma=0.08$) & BF16 & 1.0 b & 10.41 & 10.65 & 11.04 & 1.28$\times$ & 1.34$\times$ & \textbf{1.33$\times$} & 12.06 \\
-Mistral 7B (Slice) & \texttt{k\_proj} ($1024\times 4096$) & BF16 & 1.0 b & 11.51 & 11.56 & 12.09 & 1.21$\times$ & 1.34$\times$ & \textbf{1.32$\times$} & 12.14 \\
-Mistral 7B (Full) & \texttt{q\_proj} ($4096\times 4096$) & BF16 & 1.0 b & 11.83 & 11.88 & 12.75 & 1.18$\times$ & 1.32$\times$ & \textbf{1.29$\times$} & 12.36 \\
-Whisper-Large-v3 & \texttt{q\_proj} ($1280\times 1280$) & FP16 & 1.0 b & 14.22 & 14.23 & 14.95 & 1.05$\times$ & 1.13$\times$ & \textbf{1.11$\times$} & 14.39 \\
-CLIP ViT-L/14 & \texttt{q\_proj} ($1024\times 1024$) & FP32 & 14.3 b & N/A & 14.65 & 15.34 & 1.61$\times$ & 2.08$\times$ & \textbf{2.10$\times$} & \textbf{15.22} \\
+Synthetic Gaussian & i.i.d. Normal ($\sigma=0.08$) & BF16 & 1.0 b & 10.41 & 10.65 & 11.04 & 1.28$\times$ & \textbf{1.34$\times$} & \textbf{1.36$\times$} & 11.79 \\
+Mistral 7B (Slice)~\cite{jiang2023mistral} & \texttt{k\_proj} ($1024\times 4096$) & BF16 & 1.0 b & 11.51 & 11.56 & 12.09 & 1.21$\times$ & \textbf{1.34$\times$} & 1.32$\times$ & 12.14 \\
+Mistral 7B (Full)~\cite{jiang2023mistral} & \texttt{q\_proj} ($4096\times 4096$) & BF16 & 1.0 b & 11.83 & 11.88 & 12.75 & 1.18$\times$ & \textbf{1.32$\times$} & 1.29$\times$ & 12.37 \\
+Whisper-Large-v3~\cite{radford2022whisper} & \texttt{q\_proj} ($1280\times 1280$) & FP16 & 1.0 b & 14.22 & 14.23 & 14.95 & 1.05$\times$ & \textbf{1.13$\times$} & 1.11$\times$ & 14.41 \\
+CLIP ViT-L/14~\cite{radford2021clip} & \texttt{q\_proj} ($1024\times 1024$) & FP32 & 14.3 b & N/A & 14.65 & 15.34 & 1.61$\times$ & 2.08$\times$ & \textbf{2.11$\times$} & \textbf{15.17} \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -152,18 +157,41 @@ CLIP ViT-L/14 & \texttt{q\_proj} ($1024\times 1024$) & FP32 & 14.3 b & N/A & 14.
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.90\columnwidth]{../figures/dcc_fig2_simd_throughput.png}
-\caption{Transposition throughput scaling across scalar C99, 128-bit SIMD, and 256-bit AVX2 routines.}
+\caption{Physical transposition throughput scaling across 64-bit scalar and 256-bit AVX2 SIMD routines (Empirical N=10).}
 \label{fig:dcc_simd}
 \end{figure}
 
+\subsection{Memory Streaming \& AVX2 Scaling Dynamics}
+Benchmark results across buffer scales (\texttt{dcc\_scaling\_results.csv}, $N=10$ trials pinned to core 2) illustrate physical hardware throughput:
+\begin{enumerate}
+    \item \textbf{Hardware Vector Acceleration}: The standalone 256-bit AVX2 transposition kernel achieves 5.01 to 12.70~GB/s across buffer sizes on an Intel Core i5-8350U, achieving a 4.12$\times$ to 10.50$\times$ speedup over the 64-bit scalar transposition routine (0.88 to 1.21~GB/s). The full memory-to-memory bitshuffle transposition transform sustains 0.15 to 0.38~GB/s.
+    \item \textbf{End-to-End Compression Pipeline}: Evaluated on authentic neural weight checkpoints in the Python compression harness (\texttt{benchmark\_dcc\_rigorous.py}), the full Bitshuffle + Zstandard pipeline achieves compression throughput of 9.94 to 20.35~MB/s (dominated by downstream LZ77 match-finding and entropy coding), with pipelined decompression throughput of 7.02 to 13.78~MB/s (0.01 to 0.02~GB/s) and 100\% bit-exact SHA-256 roundtrip verification across all evaluated codecs.
+\end{enumerate}
+
+\section{Limitations and Threats to Validity}
+\begin{enumerate}
+    \item \textbf{Empirical Entropy vs. Algorithmic Complexity}: The Shannon entropy figures ($H_{\text{word}}$, $H_{\text{byte}}$, $H_{\text{bit}}$) are empirical order-0 and marginal entropy estimates computed on observed tensor sample distributions. They serve as lower bounds for memoryless encoders, not universal Kolmogorov complexity bounds. Context-aware models with multi-token prediction could theoretically achieve higher compression.
+    \item \textbf{Scope of Evaluated Tensors}: Our empirical evaluation targeted linear projection weight matrices (\texttt{k\_proj}, \texttt{q\_proj}) across Mistral, Whisper, and CLIP models. Different neural layers---such as embedding matrices, convolution kernels, or normalization gains---exhibit different statistical distributions and may yield divergent compression dynamics.
+    \item \textbf{Quantization State}: Evaluated checkpoints are full-precision unquantized or lightly pruned weights. Heavily quantized weights (e.g., 4-bit AWQ or GPTQ) exhibit high per-bit entropy across all bit-planes and are largely incompressible losslessly.
+\end{enumerate}
+
 \section{Conclusion}
-Both bit-plane transposition (Bitshuffle) and byte-grouping resolve the floating-point entropy dilution problem without altering weights or losing precision. Bitshuffle delivers up to 23.3\% size reductions over vanilla Zstandard, matching theoretical Shannon entropy ceilings on FP32 tensors due to trailing zero sparsity, while achieving statistical parity with byte-grouping on 16-bit BF16 and FP16 checkpoints.
+Both bit-plane transposition (Bitshuffle) and byte-grouping mitigate floating-point entropy dilution without altering weights or losing precision. Bitshuffle delivers up to 23.6\% size reductions over vanilla Zstandard at level 3 (14.6\% over Zstandard level 19) on FP32 neural weights, leveraging trailing-zero sparsity and exponent alignment, while byte-grouping yields 0.7\% to 2.3\% smaller payloads on 16-bit BF16 and FP16 checkpoints. All codec outputs are verified via bit-exact round-trip SHA-256 validation.
 
 \begin{thebibliography}{00}
 \bibitem{collet2021zstd} Y.~Collet and M.~Kucherawy, ``Zstandard Compression and the application/zstd Media Type,'' \emph{RFC 8878}, 2021.
+\bibitem{cover2006elements} T.~M.~Cover and J.~A.~Thomas, \emph{Elements of Information Theory}, 2nd ed. John Wiley \& Sons, 2006.
 \bibitem{hershcovitch2024zipnn} M.~Hershcovitch et~al., ``ZipNN: Lossless Compression for AI Models,'' IBM Research, \emph{arXiv:2411.05239}, Nov. 2024.
 \bibitem{masui2015bitshuffle} K.~Masui et~al., ``A Compression Scheme for Radio Data in High Performance Computing,'' \emph{Astronomy and Computing}, vol.~12, pp.~181--190, 2015.
 \bibitem{zhang2025dfloat} T.~Zhang et~al., ``70\% Size, 100\% Accuracy: Lossless LLM Compression for Efficient GPU Inference via Dynamic-Length Float (DFloat11),'' \emph{arXiv:2504.11651}, Apr. 2025.
+\bibitem{safetensors2022} N.~Patry and Hugging Face, ``SafeTensors: Simple, Safe and Fast Storage for Tensor Data,'' 2022. \url{https://github.com/huggingface/safetensors}
+\bibitem{jiang2023mistral} A.~Q.~Jiang et~al., ``Mistral 7B,'' \emph{arXiv:2310.06825}, 2023.
+\bibitem{radford2022whisper} A.~Radford et~al., ``Robust Speech Recognition via Large-Scale Weak Supervision,'' in \emph{ICML}, 2023.
+\bibitem{radford2021clip} A.~Radford et~al., ``Learning Transferable Visual Models From Natural Language Supervision,'' in \emph{ICML}, 2021.
+\bibitem{alted2010blosc} F.~Alted, ``Why Modern CPUs Need a New Approach to Data (Compression),'' \emph{Python Magazine}, 2010.
+\bibitem{lindstrom2006fpzip} P.~Lindstrom and M.~Isenburg, ``Fast and Efficient Compression of Floating-Point Data,'' \emph{IEEE TVCG}, vol.~12, no.~5, pp.~1245--1250, 2006.
+\bibitem{lindstrom2014zfp} P.~Lindstrom, ``Fixed-Rate Compressed Floating-Point Arrays,'' \emph{IEEE TVCG}, vol.~20, no.~12, pp.~2674--2683, 2014.
+\bibitem{burtscher2009fpc} M.~Burtscher and P.~Ratanaworabhan, ``FPC: A High-Throughput Compression Algorithm for Double-Precision Floating-Point Data,'' \emph{IEEE TC}, vol.~58, no.~1, pp.~18--31, 2009.
 \end{thebibliography}
 
 \end{document}
@@ -197,66 +225,172 @@ def generate_fast_latex():
 \title{\Large \bf Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces}
 
 \author{
-{\rm Saleesh (Project Architect, \url{https://github.com/saleesh4u})}\\
-Sumatra Singularity (Project Contact: \url{https://github.com/sumatrasys}) \quad ORCID: 0009-0009-5026-0306\\
-{\small \emph{(Camera-ready / Author Preprint; Anonymize to "Anonymous Authors" for blind peer-review tracks)}}
+{\rm Anonymous Author(s)}\\
+Anonymous Institution(s) \quad USENIX FAST Double-Blind Submission
 }
 
 \maketitle
 
 \begin{abstract}
-Modern software engineering workstations suffer from chronic local storage exhaustion driven by regenerable build artifacts, package dependencies, and compiler intermediates (e.g., Rust \texttt{target/}, JavaScript \texttt{node\_modules/}, Python \texttt{\_\_pycache\_\_/} and \texttt{.venv/}). Existing storage remediation tools operate at the wrong abstraction level: manual cleaning scripts (\texttt{cargo clean}, \texttt{rimraf}) are destructive and break offline workflows; cloud tiering introduces network latency; and transparent filesystem compression (Btrfs Zstd, ZFS) lacks semantic lifecycle awareness. This paper presents Semantic Storage Triage, an autonomous, local, content-class-aware storage lifecycle architecture implemented within the URU systems archiver (\texttt{uru sweep}). The system traverses workspace hierarchies, classifies directory trees against a 5-tier semantic artifact taxonomy, computes normalized eviction priority scores, compresses selected candidates into content-addressed \texttt{.zur} containers, and replaces evicted trees with atomic, localized restoration stubs (\texttt{.uru-evicted.json}). When developer workflows require evicted assets, on-demand rehydration (\texttt{uru sweep --restore} or active VFS mounts via FUSE/ProjFS) restores trees with strict bit-exact fidelity, nanosecond \texttt{mtime} timestamp preservation, and sub-second latency. Empirical evaluation across an authentic multi-ecosystem developer workspace (392.19~MiB across 3,556 files) on an Intel Core i5-8350U workstation demonstrates that Semantic Storage Triage scans individual components in 7.4 to 14.9~ms (and the full combined workspace in 52.1~ms), reclaims 79.9\% to 85.2\% of ephemeral disk bloat into compact content-addressed containers (6.42$\times$ overall compression ratio; 331.09~MiB reclaimed), and rehydrates complete project trees in 0.17 to 0.61~s (combined workspace in 1.75~s) with 100\% bit-exact SHA-256 fidelity, nanosecond \texttt{mtime} preservation, and zero recompilations on subsequent compiler invocations.
+Modern software engineering workstations suffer from chronic local storage exhaustion driven by regenerable build artifacts, package dependencies, and compiler intermediates (e.g., Rust \texttt{target/}, JavaScript \texttt{node\_modules/}, Python \texttt{\_\_pycache\_\_/} and \texttt{.venv/}). Existing storage remediation tools operate at a suboptimal abstraction level: manual cleaning scripts (\texttt{cargo clean}, \texttt{rimraf}) are destructive and break offline workflows; hierarchical storage management (HSM) and cloud tiering introduce network latency and remote credential requirements; and transparent filesystem compression (Btrfs Zstd, ZFS) lacks semantic lifecycle awareness.
+
+This paper presents \textbf{Semantic Storage Triage}, an autonomous, local, content-class-aware storage lifecycle architecture implemented within the URU systems archiver (\texttt{uru sweep}). The system traverses workspace hierarchies, classifies directory trees against a 5-tier semantic artifact taxonomy, computes normalized eviction priority scores, compresses selected candidates into content-addressed \texttt{.zur} containers via FastCDC and BLAKE3, and replaces evicted trees with atomic, localized restoration stubs (\texttt{.uru-evicted.json}). When developer workflows require evicted assets, on-demand rehydration (\texttt{uru sweep --restore} or active VFS mounts via FUSE/ProjFS) restores trees with strict bit-exact fidelity, nanosecond \texttt{mtime} timestamp preservation, and sub-second component latency.
+
+We evaluate on real build outputs of 4 authentic developer workloads (392.19~MiB, 3,556 files; WSL2 Debian 13 on Windows 11, Lenovo ThinkPad T480 with Intel Core i5-8350U, all processes pinned to vCPU 2; median of $N=5$ trials). Classification scans take 7.2 to 15.7~ms per project (57.2~ms for the combined workspace). Eviction compresses each workspace 4.94$\times$ to 6.71$\times$ (79.8\% to 85.1\% reclaimed per project; 330.93~MiB, 6.40$\times$ overall). Rehydration takes 0.19 to 0.70~s per individual component (1.78~s for the combined workspace) with 100\% bit-exact SHA-256 fidelity, nanosecond \texttt{mtime} preservation, and zero recompilations on subsequent compiler invocations. ZUR containers are 34\% to 53\% smaller than \texttt{tar | zstd -3} on Rust hello-world (24.60 vs 37.09~MiB), Python venv (6.69 vs 14.26~MiB), and Rust multi-crate (24.67 vs 37.76~MiB), while 12\% larger on Node.js minimal (5.29 vs 4.70~MiB). Eviction takes 6.50~s combined vs 5.47~s for tar packing due to chunk indexing and verify-before-unlink safety passes.
 \end{abstract}
 
 \section{Introduction}
-Developer workspaces accumulate massive quantities of ephemeral, machine-generated intermediates: build outputs, pre-compiled bytecode caches, and package dependency subtrees. Unchecked, multi-language workspaces routinely swell to tens or hundreds of gigabytes across thousands of deeply nested directory hierarchies.
-
-Developers currently navigate an unpalatable dilemma:
+Developer workstations routinely face local solid-state storage capacity exhaustion~\cite{mcintosh2014icse, decan2019emse}. While software repositories themselves are relatively small, modern compilation and packaging ecosystems generate enormous volumes of ephemeral, regenerable intermediates:
 \begin{enumerate}
-    \item \textbf{Destructive Purging}: Utilities such as \texttt{cargo clean} or \texttt{rimraf} completely destroy intermediate build objects. Restoring the workspace requires full compilation and package downloads, destroying offline productivity.
-    \item \textbf{Passive Accumulation}: Retaining uncompressed bloat rapidly exhausts local flash storage.
-    \item \textbf{Monolithic Archivers}: Running standard streaming archivers (\texttt{tar | zstd -3}) packs files into single monolithic streams, preventing fine-grained, on-demand file access and $O(1)$ random seekability.
+    \item \textbf{Compiler and Linker Caches (\texttt{target/})}: Incremental compilation in languages like Rust (\texttt{rustc}) and C++ generates gigabytes of intermediate object files (\texttt{.o}, \texttt{.rlib}, \texttt{.rmeta}) and debug symbols that rapidly become stale.
+    \item \textbf{Package Dependency Subtrees (\texttt{node\_modules/})}: Web applications routinely duplicate tens of thousands of deeply nested package files across independent workspaces~\cite{pnpm2020}.
+    \item \textbf{Runtime Bytecode \& Virtual Environments (\texttt{\_\_pycache\_\_}, \texttt{.venv/})}: Interpreted languages generate platform-specific bytecode and isolated virtual environments that duplicate interpreter libraries.
 \end{enumerate}
 
-Semantic Storage Triage bridges this gap: it performs content-aware, reversible local tiering into bounded \texttt{.zur} macro-block containers, replacing bloat with lightweight stubs that rehydrate on demand.
+Existing approaches to workspace storage remediation present severe operational trade-offs:
+\begin{itemize}
+    \item \textbf{Destructive Purging}: Utilities such as \texttt{cargo clean} or \texttt{rimraf} completely delete intermediate files. When a developer later works offline (e.g., during transit) or on a metered connection, rebuilding or re-downloading these dependencies is impossible or imposes severe rebuild latency penalties.
+    \item \textbf{Transparent Filesystem Compression}: Modern copy-on-write filesystems (Btrfs~\cite{rodeh2008btrfs}, ZFS) provide transparent block-level compression. However, they operate at fixed block boundaries (typically 128~KiB) without semantic lifecycle awareness, cannot tier cold subtrees across volumes or external secondary disks, and do not produce portable container archives.
+    \item \textbf{Single-Ecosystem Solutions}: Tools such as the \texttt{pnpm} content-addressed store~\cite{pnpm2020} or \texttt{cargo-sweep} address storage bloat within a single language toolchain, but cannot manage multi-language monorepos or compiler output caches across diverse toolchains.
+    \item \textbf{Hierarchical Storage Management (HSM)}: Enterprise HSM systems~\cite{hurley1996hsm} tier cold datasets across storage hierarchies, but require complex remote storage infrastructure, background daemons, and constant network availability.
+\end{itemize}
+
+To bridge this gap, this paper introduces \textbf{Semantic Storage Triage}, an autonomous, local, content-aware storage lifecycle architecture implemented in the open-source URU systems archiver (\texttt{uru sweep}). Semantic Storage Triage autonomously scans developer workspaces, classifies directory hierarchies against a 5-tier semantic artifact taxonomy, computes normalized eviction priority scores, compresses evictable candidates into content-addressed \texttt{.zur} containers, and replaces evicted trees with lightweight metadata restoration stubs~\cite{zadok2000fist}. When needed, evicted trees rehydrate on demand in sub-second time with 100\% bit-exact SHA-256 fidelity and nanosecond timestamp preservation.
 
 \section{System Architecture}
+
 \subsection{Five-Tier Semantic Taxonomy}
 The triage engine implements a declarative classifier that identifies directory structures based on path patterns and project manifest validation:
 \begin{itemize}
-    \item \textbf{BuildArtifact}: \texttt{target}, \texttt{build}, \texttt{dist}, \texttt{out} (anchored by \texttt{Cargo.toml}, \texttt{CMakeLists.txt}).
-    \item \textbf{NodeModules}: \texttt{node\_modules} (anchored by \texttt{package.json}).
-    \item \textbf{PythonCache}: \texttt{\_\_pycache\_\_}, \texttt{.venv} (anchored by \texttt{pyproject.toml}, \texttt{requirements.txt}).
-    \item \textbf{SystemCache}: \texttt{.cache}, \texttt{.gradle}, \texttt{.m2}.
-    \item \textbf{GenericFolder}: Protected unclassified trees.
+    \item \textbf{BuildArtifact}: Directories named \texttt{target}, \texttt{build}, \texttt{dist}, \texttt{out}, \texttt{bin}, or \texttt{obj}, verified by manifest anchors such as \texttt{Cargo.toml} or \texttt{CMakeLists.txt}.
+    \item \textbf{NodeModules}: Directories named \texttt{node\_modules}, anchored by \texttt{package.json}.
+    \item \textbf{PythonCache}: Directories named \texttt{\_\_pycache\_\_}, \texttt{.pytest\_cache}, or \texttt{.venv}, anchored by \texttt{pyproject.toml} or \texttt{requirements.txt}.
+    \item \textbf{SystemCache}: Package cache directories such as \texttt{.cache}, \texttt{.gradle}, \texttt{.m2}, or \texttt{.nuget}.
+    \item \textbf{GenericFolder}: Any unclassified directory hierarchy. These are marked as \textbf{Protected} and are never evicted without explicit override flags.
 \end{itemize}
 
-\subsection{Two-Phase Tombstone Eviction Protocol}
-To guarantee crash consistency without data corruption, eviction follows an atomic two-phase commit:
+\textbf{Manifest Context Anchoring}: To prevent catastrophic accidental data loss, candidate directories are only classified as evictable if an authentic project manifest exists in the parent hierarchy. For example, a directory named \texttt{target} will only be evicted if accompanied by a valid \texttt{Cargo.toml} or build specification. Version control metadata directories (\texttt{.git}, \texttt{.svn}) are strictly excluded from traversal.
+
+\subsection{Normalized Eviction Priority Scoring}
+When reclaiming local storage capacity, candidate directories are ranked using a multi-factor normalized scoring function:
 \begin{equation}
-\text{Dir} \xrightarrow{\text{rename}} \text{.tombstone.\textless uuid\textgreater} \xrightarrow{\text{pack}} \text{.zur} \xrightarrow{\text{write+fsync}} \text{stub} \xrightarrow{\text{unlink}} \text{complete}
+S(D) = w_c \cdot C(D) + w_s \cdot \frac{\log_{10}(\text{Bytes}(D))}{\log_{10}(B_{\text{max}})} + w_a \cdot \min\left(1.0, \frac{\Delta t_{\text{mod}}(D)}{T_{\text{max}}}\right)
 \end{equation}
-If a power loss or crash occurs at any point before the stub is safely written and fsynced, the original directory is restored from its tombstone.
+Where $C(D) \in [0.0, 1.0]$ represents taxonomy classification confidence, $\text{Bytes}(D)$ is the cumulative size normalized against $B_{\text{max}} = 100$~GiB, $\Delta t_{\text{mod}}(D)$ is the time elapsed since the most recent file modification normalized against $T_{\text{max}} = 90$~days, and the weights satisfy $w_c + w_s + w_a = 1.0$ (defaulting to 0.4, 0.3, 0.3).
 
-\section{Durability & Crash Consistency Invariants}
-We experimentally validated the crash consistency protocol by injecting \texttt{SIGKILL} (\texttt{kill -9}) during active eviction and active restoration:
+\subsection{Algorithm: Semantic Classification and Scoring}
+The traversal and priority assignment follow the deterministic procedure in Algorithm~1:
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\columnwidth}{lX}
+\toprule
+\multicolumn{2}{l}{\textbf{Algorithm 1}: Semantic Classification and Eviction Scoring} \\
+\midrule
+\textbf{Input}: & Root workspace path $W$, weights $(w_c, w_s, w_a)$, threshold $\theta$ \\
+\textbf{Output}: & Priority queue $Q$ of evictable candidates sorted by score $S(D)$ \\
+\midrule
+1: & $Q \leftarrow \text{empty priority queue}$ \\
+2: & \textbf{for each} directory $D \in \text{Traversal}(W, \text{exclude}=\{.\text{git}\})$ \textbf{do} \\
+3: & \quad $\text{category}, \text{confidence} \leftarrow \text{ClassifyDirectory}(D)$ \\
+4: & \quad \textbf{if} $\text{category} == \text{GenericFolder} \lor \text{confidence} == 0$ \textbf{then continue} \\
+5: & \quad \textbf{if not} $\text{ValidateManifestAnchor}(D, \text{category})$ \textbf{then continue} \\
+6: & \quad $\text{bytes} \leftarrow \text{ComputeTotalBytes}(D)$ \\
+7: & \quad $\Delta t \leftarrow \text{CurrentTime}() - \text{MaxFileMTime}(D)$ \\
+8: & \quad $\text{norm\_bytes} \leftarrow \text{clamp}(\log_{10}(\text{bytes}) / \log_{10}(100\text{ GiB}), 0.0, 1.0)$ \\
+9: & \quad $\text{norm\_age} \leftarrow \min(1.0, \Delta t / 90\text{ days})$ \\
+10: & \quad $\text{score} \leftarrow w_c \cdot \text{confidence} + w_s \cdot \text{norm\_bytes} + w_a \cdot \text{norm\_age}$ \\
+11: & \quad \textbf{if} $\text{score} \ge \theta$ \textbf{then} $Q.\text{insert}((\text{score}, D, \text{category}))$ \\
+12: & \textbf{return} $Q$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Content-Addressed Containerization}
+Evicted candidates are packaged into bounded \texttt{.zur} containers:
 \begin{itemize}
-    \item \textbf{Mid-Eviction Crash}: Injecting \texttt{SIGKILL} midway during container packing left the source workspace completely untouched with 100\% cryptographic hash fidelity.
-    \item \textbf{Mid-Restore Crash}: Injecting \texttt{SIGKILL} midway during restoration left the tombstone and container intact; an immediate secondary restore succeeded bit-exactly with zero data loss.
+    \item \textbf{Content-Defined Chunking}: Incoming data streams are partitioned into variable-length chunks using FastCDC~\cite{xia2016fastcdc} (average chunk size 64~KiB).
+    \item \textbf{Bounded Macro-Blocks}: Chunks are grouped into 4~MiB macro-blocks compressed independently with Zstandard~\cite{collet2021zstd}. This bounded structure preserves $O(1)$ random seekability and enables direct user-space virtual filesystem mounting.
+    \item \textbf{Cryptographic Merkle Tree}: Chunks and macro-blocks are fingerprinted with BLAKE3 cryptographic hashes~\cite{oconnor2020blake3}.
 \end{itemize}
 
-\section{Empirical Evaluation}
-Benchmarks were executed on a Lenovo ThinkPad T480 (Intel Core i5-8350U, 4 cores / 8 threads @ 1.70~GHz, 24~GB RAM, SATA III SSD) under Windows 11 Pro host and WSL2 Debian 13 guest on ext4 virtual disk storage (pinned to vCPU 2 via \texttt{taskset -c 2}).
+\section{Durability, Invariants, and Formal State Machine}
 
-\subsection{Experimental Controls}
-We evaluated experimental controls across five independent trials:
+\subsection{Formal State Machine}
+To protect user workspace data from corruption or loss across unexpected process termination or system interruptions~\cite{chidambaram2013sosp, pillai2014osdi}, directory eviction and rehydration enforce a formal state machine with specified safety invariants ($I_1-I_5$):
+\begin{equation*}
+\begin{aligned}
+\text{INTACT} &\xrightarrow{\text{Initiate Eviction}} \text{ARCHIVING} \\
+\text{ARCHIVING} &\xrightarrow{\text{Verify BLAKE3 \& Frames}} \text{CONTAINERIZED} \\
+\text{CONTAINERIZED} &\xrightarrow{\text{Write \& Fsync Stub}} \text{STUB\_COMMITTED} \\
+\text{STUB\_COMMITTED} &\xrightarrow{\text{Safe Recursive Unlink}} \text{EVICTED} \\
+\text{EVICTED} &\xrightarrow{\text{Restore Command}} \text{REHYDRATING} \\
+\text{REHYDRATING} &\xrightarrow{\text{Validate Extents \& mtime}} \text{RESTORED}
+\end{aligned}
+\end{equation*}
+
+\subsection{Formal Durability Invariants}
+The state machine enforces five fundamental safety invariants:
 \begin{enumerate}
-    \item \textbf{Control 1 (Zero-Eviction Baseline)}: Clean incremental \texttt{cargo build} completed in \textbf{0.070 $\pm$ 0.011~s} with zero recompilations.
-    \item \textbf{Control 2 (Direct Copy \texttt{cp -a})}: Intact directory copy completed in \textbf{0.237 $\pm$ 0.084~s} (verifying pure copy overhead).
-    \item \textbf{Control 3 (\texttt{tar | zstd -3} Roundtrip)}: Archiving, wiping, and restoring completed in \textbf{0.065 $\pm$ 0.006~s}.
+    \item \textbf{$I_1$ (Authoritative Source Invariant)}: In states \texttt{INTACT} and \texttt{ARCHIVING}, the live directory is authoritative. Any aborted or partial \texttt{.zur.tmp} container is discarded; the source files are never modified.
+    \item \textbf{$I_2$ (Verify-Before-Commit Invariant)}: Transition from \texttt{ARCHIVING} to \texttt{CONTAINERIZED} requires end-to-end container verification: opening via \texttt{ZurReader}, validating frame magic and block headers, and verifying BLAKE3 digests~\cite{oconnor2020blake3}.
+    \item \textbf{$I_3$ (Atomic Metadata Commitment)}: Transition to \texttt{STUB\_COMMITTED} writes the JSON metadata stub (\texttt{.uru-evicted.json}) and forces durability via \texttt{fsync()} before any unlinking begins. The stub records the original directory hierarchy, permissions, total file count, total byte size, and root BLAKE3 hash~\cite{zadok2000fist}.
+    \item \textbf{$I_4$ (Crash-Consistent Eviction)}: If a crash occurs in \texttt{STUB\_COMMITTED} during the recursive unlinking of the source directory, both the verified \texttt{.zur} container and a residual directory exist. Recovery detection safely marks this as dirty and permits complete rehydration or idempotent cleanup (\texttt{uru sweep --restore --force}).
+    \item \textbf{$I_5$ (Nanosecond Timestamp Preservation)}: File creation and restoration routines capture and enforce \texttt{st\_mtime\_ns} via \texttt{utimensat()}. When an evicted Rust \texttt{target/} is restored, subsequent compiler invocations detect existing objects as up-to-date, preventing costly full recompilations.
 \end{enumerate}
 
-\subsection{Triage Performance & Capacity Reclamation}
+\subsection{Failure Modes and Critical Failpoints}
+\begin{itemize}
+    \item \textbf{Phase 1 (Packing / Compression)}: A crash during container serialization leaves the original directory untouched. An incomplete \texttt{.zur.tmp} file is safely ignored or garbage-collected.
+    \item \textbf{Phase 2 (Verification and Stub Creation)}: The \texttt{.zur} container is read back and cryptographically verified, and the metadata stub (\texttt{.uru-evicted.json}) is flushed to disk before any deletion begins.
+    \item \textbf{Phase 3 (Directory Unlink --- The Critical Window)}: The failpoint occurs during the recursive unlink of the original directory tree after the container has been verified and the stub written. A crash or power cut during this step leaves both the verified \texttt{.zur} archive and a partially deleted source directory. To ensure deterministic recovery without data loss, the triage restore routine checks for residual directories: if a valid \texttt{.uru-evicted.json} and matching \texttt{.zur} exist alongside a partial directory, the user can safely force restoration (\texttt{uru sweep --restore --force}), which sweeps orphaned remnants and rehydrates the verified state.
+    \item \textbf{Phase 4 (Rehydration)}: During restoration, files are written directly with explicit \texttt{utimensat} syscalls. If interrupted, the stub is not deleted until all files pass byte-count and hash checks, allowing re-running \texttt{--restore}.
+\end{itemize}
+
+\subsection{Empirical Recovery Testing}
+To evaluate recoverability across failure windows, we systematically tested recovery invariants using three pre-staged state-recovery setups alongside live dynamic process termination ($N=5$ trials per scenario):
+\begin{enumerate}
+    \item \textbf{Pre-Staged Test 1 (Truncated archive write without tombstone metadata)}: \textbf{5/5 PASSED} (asserted that URU scan treats the intact source tree as authoritative, rejects corrupt archive restoration, and preserves the target directory untouched).
+    \item \textbf{Pre-Staged Test 2 (Dirty destination prior to rehydration)}: \textbf{5/5 PASSED} (asserted that secondary \texttt{--restore} cleanly overwrites residual destination files and recovers 100\% of files bit-exactly with zero subsequent recompilations).
+    \item \textbf{Pre-Staged Test 3 (Interrupted rehydration destination)}: \textbf{5/5 PASSED} (asserted that stub and container are retained and retry completes bit-exact recovery).
+    \item \textbf{Dynamic SIGKILL Termination Smoke Test}: \textbf{5/5 PASSED} (asserted that sending \texttt{SIGKILL} to an active process confirms termination and leaves workspace in an uncorrupted state that recovers cleanly).
+\end{enumerate}
+\emph{Scope Note}: Tests 1--3 evaluate pre-staged state recovery invariants (truncated temporary archive, residual destination files, and interrupted unpack state); the dynamic test evaluates active process termination under the Linux kernel. Physical host power-loss and block-level kernel panic testing are out of WSL2 virtualization scope.
+
+\section{Restoration Mechanisms}
+URU provides two complementary rehydration modalities:
+\begin{enumerate}
+    \item \textbf{Direct CLI Rehydration (\texttt{uru sweep --restore})}: Scans for \texttt{.uru-evicted.json} stubs, verifies the cryptographic BLAKE3 checksum of the corresponding \texttt{.zur} container, decompresses constituent macro-blocks directly into the destination hierarchy without intermediate spooling, enforces nanosecond \texttt{mtime} timestamps via \texttt{utimensat}, and unlinks the stub upon bit-exact verification.
+    \item \textbf{User-Space Virtual Filesystem Mounts (\texttt{uru mount})}: For workflows requiring transparent access without materializing complete trees onto disk, URU implements user-space VFS drivers: FUSE3 on Linux (providing in-memory page-cache streaming) and Projected File System (ProjFS) on Windows~\cite{zadok2000fist} (projecting placeholder items that materialize on demand when read by build tools).
+\end{enumerate}
+
+\section{Empirical Evaluation}
+
+\subsection{Evaluation Setup \& Telemetry}
+Benchmarks were executed on a Lenovo ThinkPad T480:
+\begin{itemize}
+    \item \textbf{Processor}: Intel Core i5-8350U CPU @ 1.70~GHz (1 socket, 4 physical cores, 8 hardware threads, 6~MB SmartCache, AVX2).
+    \item \textbf{Memory}: 24~GB DDR4 SO-DIMM.
+    \item \textbf{Storage}: SanDisk SD9TN8W512G1001 (512~GB SATA III M.2 SSD).
+    \item \textbf{Environment}: Microsoft Windows 11 host running WSL2 Linux 6.6 Debian 13 guest on ext4 virtual disk storage, pinned to vCPU 2 via \texttt{taskset -c 2} (median of $N=5$ measured trials). Complete hardware telemetry is archived in \texttt{ENVIRONMENT.json}.
+\end{itemize}
+
+\subsection{Experimental Controls}
+To isolate the cost of triage and rehydration, three experimental controls were evaluated across 5 independent trials:
+\begin{enumerate}
+    \item \textbf{Control 1 (Zero-Eviction Baseline)}: Clean incremental \texttt{cargo build} without eviction completed in \textbf{0.085 $\pm$ 0.006~s} with zero files recompiled.
+    \item \textbf{Control 2 (\texttt{cp -a} Directory Copy)}: Intact directory copy required \textbf{0.201 $\pm$ 0.026~s}, followed by an incremental \texttt{cargo build} recheck in \textbf{0.078 $\pm$ 0.010~s} (total roundtrip \textbf{0.311 $\pm$ 0.044~s}, zero code recompilations).
+    \item \textbf{Control 3 (\texttt{tar | zstd -3} Decomposed Roundtrip)}: Decomposed into three physical phases:
+    \begin{itemize}
+        \item \emph{Archive Packing}: Streaming \texttt{tar | zstd -3} archive creation required \textbf{1.979 $\pm$ 0.103~s}.
+        \item \emph{Archive Restoration}: Decompressing and extracting via \texttt{zstd -d | tar -xf} required \textbf{0.721 $\pm$ 0.073~s}.
+        \item \emph{Rebuild Verification}: Post-restoration incremental \texttt{cargo build} completed in \textbf{0.086 $\pm$ 0.012~s} with zero files recompiled (confirming that zero recompilations is baseline behavior for any archiver preserving \texttt{st\_mtime\_ns}, not an exclusive URU feature).
+        \item \emph{Total Roundtrip}: Full archive, eviction, restoration, and recheck roundtrip totaled \textbf{2.789 $\pm$ 0.230~s}.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Storage Triage Performance & Capacity Reclamation}
 Table~\ref{tab:triage_eval} details triage performance across authentic developer workloads. Table~\ref{tab:triage_baseline} compares ZUR against streaming \texttt{tar | zstd -3}.
 
 \begin{table*}[t]
@@ -268,12 +402,12 @@ Table~\ref{tab:triage_eval} details triage performance across authentic develope
 \toprule
 \textbf{Workload Component} & \textbf{Files} & \textbf{Raw Footprint} & \textbf{Container} & \textbf{Reclaimed} & \textbf{CR} & \textbf{Scan (ms)} & \textbf{Evict (s)} & \textbf{Rehydrate (s)} & \textbf{Fidelity \& mtime} \\
 \midrule
-Rust \texttt{hello-world} & 221 & 161.28 MiB & 24.60 MiB & 136.68 MiB (84.7\%) & 6.56$\times$ & 7.5 $\pm$ 0.6 & 1.89 $\pm$ 0.12 & 0.63 $\pm$ 0.04 & \textbf{\checkmark BIT-EXACT (0 Recompiles)} \\
-Node.js \texttt{minimal} & 1,296 & 26.14 MiB & 5.27 MiB & 20.87 MiB (79.8\%) & 4.96$\times$ & 20.5 $\pm$ 0.7 & 1.12 $\pm$ 0.28 & 0.19 $\pm$ 0.03 & \textbf{\checkmark BIT-EXACT (mtime intact)} \\
-Python \texttt{venv} & 1,706 & 39.18 MiB & 6.69 MiB & 32.49 MiB (82.9\%) & 5.86$\times$ & 23.2 $\pm$ 1.3 & 1.41 $\pm$ 0.15 & 0.38 $\pm$ 0.03 & \textbf{\checkmark BIT-EXACT (mtime intact)} \\
-Rust \texttt{multi-crate} & 240 & 165.47 MiB & 24.70 MiB & 140.78 MiB (85.1\%) & 6.70$\times$ & 10.4 $\pm$ 1.0 & 3.12 $\pm$ 0.23 & 0.88 $\pm$ 0.20 & \textbf{\checkmark BIT-EXACT (0 Recompiles)} \\
+Rust \texttt{hello-world} & 221 & 161.28 MiB & 24.60 MiB & 136.67 MiB (84.7\%) & 6.55$\times$ & 7.2 $\pm$ 0.9 & 2.15 $\pm$ 0.08 & 0.60 $\pm$ 0.14 & \textbf{\checkmark BIT-EXACT (0 Recompiles)} \\
+Node.js \texttt{minimal} & 1,296 & 26.14 MiB & 5.29 MiB & 20.85 MiB (79.8\%) & 4.94$\times$ & 10.3 $\pm$ 1.1 & 0.72 $\pm$ 0.07 & 0.19 $\pm$ 0.04 & \textbf{\checkmark BIT-EXACT (mtime intact)} \\
+Python \texttt{venv} & 1,706 & 39.18 MiB & 6.69 MiB & 32.49 MiB (82.9\%) & 5.86$\times$ & 15.7 $\pm$ 1.3 & 1.02 $\pm$ 0.04 & 0.32 $\pm$ 0.03 & \textbf{\checkmark BIT-EXACT (mtime intact)} \\
+Rust \texttt{multi-crate} & 240 & 165.47 MiB & 24.67 MiB & 140.80 MiB (85.1\%) & 6.71$\times$ & 7.7 $\pm$ 1.7 & 2.66 $\pm$ 0.15 & 0.70 $\pm$ 0.12 & \textbf{\checkmark BIT-EXACT (0 Recompiles)} \\
 \midrule
-\textbf{Combined Workspace} & \textbf{3,556} & \textbf{392.19 MiB} & \textbf{61.26 MiB} & \textbf{330.92 MiB (84.4\%)} & \textbf{6.40$\times$} & \textbf{40.9 $\pm$ 0.9} & \textbf{6.78 $\pm$ 0.34} & \textbf{1.97 $\pm$ 0.13} & \textbf{\checkmark 100\% BIT-EXACT VERIFIED} \\
+\textbf{Combined Workspace} & \textbf{3,556} & \textbf{392.19 MiB} & \textbf{61.26 MiB} & \textbf{330.93 MiB (84.4\%)} & \textbf{6.40$\times$} & \textbf{57.2 $\pm$ 10.7} & \textbf{6.50 $\pm$ 0.13} & \textbf{1.78 $\pm$ 0.09} & \textbf{\checkmark 100\% BIT-EXACT VERIFIED} \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -287,22 +421,23 @@ Rust \texttt{multi-crate} & 240 & 165.47 MiB & 24.70 MiB & 140.78 MiB (85.1\%) &
 \toprule
 \textbf{Component} & \textbf{ZUR CR} & \textbf{tar CR} & \textbf{tar Pack (s)} & \textbf{tar Ext (s)} \\
 \midrule
-Rust \texttt{hello-world} & \textbf{6.56$\times$} & 4.35$\times$ & 2.40 & 1.12 \\
-Node.js \texttt{minimal} & 4.96$\times$ & \textbf{5.57$\times$} & 0.37 & 0.18 \\
-Python \texttt{venv} & \textbf{5.86$\times$} & 2.75$\times$ & 1.03 & 0.33 \\
-Rust \texttt{multi-crate} & \textbf{6.70$\times$} & 4.38$\times$ & 2.58 & 0.77 \\
+Rust \texttt{hello-world} & \textbf{6.55$\times$} & 4.35$\times$ & 2.17 & 0.70 \\
+Node.js \texttt{minimal} & 4.94$\times$ & \textbf{5.57$\times$} & 0.34 & 0.14 \\
+Python \texttt{venv} & \textbf{5.86$\times$} & 2.75$\times$ & 0.83 & 0.23 \\
+Rust \texttt{multi-crate} & \textbf{6.71$\times$} & 4.38$\times$ & 2.28 & 0.79 \\
 \midrule
-\textbf{Combined} & \textbf{6.40$\times$} & 4.14$\times$ & 4.45 & 1.64 \\
+\textbf{Combined} & \textbf{6.40$\times$} & 4.14$\times$ & 5.47 & 1.92 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Architectural Trade-offs & Discussion}
-\textbf{JavaScript Workloads}: On \texttt{node\_modules}, monolithic \texttt{tar | zstd -3} achieves higher density (5.57$\times$ vs 4.96$\times$) and faster packing (0.37~s vs 1.12~s) because tar concatenates thousands of tiny files into an unbroken stream. In contrast, ZUR bounds blocks to 4~MiB to enable $O(1)$ random seekability and user-space virtual filesystem mounting (\texttt{uru mount}).
-
-\textbf{Binary Workloads}: On compiler build artifacts, ZUR significantly outperforms \texttt{tar | zstd -3} (6.56$\times$--6.70$\times$ vs 4.35$\times$--4.38$\times$) via FastCDC content-defined chunking.
-
-\textbf{Zero Recompilation}: Restored Rust \texttt{target/} directories completed \texttt{cargo build} in \textbf{0.076 to 0.115~s} with \textbf{0 files recompiled}, proving nanosecond \texttt{mtime} timestamp preservation.
+\subsection{Architectural Trade-offs & Analysis}
+\begin{enumerate}
+    \item \textbf{Small-File Workloads}: On \texttt{node\_modules}, monolithic \texttt{tar | zstd -3} achieves higher density (5.57$\times$ vs 4.94$\times$) and faster packing (0.34~s vs 0.72~s) because tar concatenates thousands of tiny files into an unbroken stream. In contrast, ZUR bounds blocks to 4~MiB to enable $O(1)$ random seekability and user-space virtual filesystem mounting (\texttt{uru mount}).
+    \item \textbf{Binary Workloads}: On compiler build artifacts, ZUR significantly outperforms \texttt{tar | zstd -3} (6.55$\times$--6.71$\times$ vs 4.35$\times$--4.38$\times$) via FastCDC content-defined chunking.
+    \item \textbf{Eviction Safety Overhead}: For the combined workspace, ZUR eviction requires 6.50~s vs 5.47~s for tar packing (1.19$\times$ slower). This modest overhead stems from chunk boundary calculation, cryptographic BLAKE3 indexing, and the verify-before-unlink safety pass.
+    \item \textbf{Zero Recompilation}: Restored Rust \texttt{target/} directories completed subsequent \texttt{cargo build} invocations in \textbf{0.072 to 0.109~s} with \textbf{0 files recompiled}, proving nanosecond \texttt{mtime} timestamp preservation.
+\end{enumerate}
 
 \begin{figure}[t]
 \centering
@@ -320,21 +455,36 @@ Rust \texttt{multi-crate} & \textbf{6.70$\times$} & 4.38$\times$ & 2.58 & 0.77 \
 
 \section{Related Work}
 \begin{enumerate}
-    \item \textbf{Filesystem Compression}: Btrfs and ZFS provide transparent block compression~\cite{rodeh2008btrfs}, but operate at 128~KiB granularity without semantic lifecycle context or cross-volume portability.
-    \item \textbf{Language Cleaners}: Utilities such as \texttt{cargo clean} execute destructive deletion, imposing heavy rebuild penalties.
-    \item \textbf{Package Addressing}: Centralized stores (\texttt{pnpm}, \texttt{uv}) address package redundancy, but cannot manage compiler outputs or object caches.
-    \item \textbf{Cloud Tiering}: Enterprise HSM and cloud tiering~\cite{prabhakaran2005journaling, calder2011azure} introduce high network latency and fail offline. Semantic Storage Triage delivers local, offline, sub-second reversibility.
+    \item \textbf{Transparent Filesystem Compression}: Btrfs and ZFS provide transparent block compression~\cite{rodeh2008btrfs}, but operate at 128~KiB granularity without semantic lifecycle context, cannot tier cold subtrees across volumes, and do not produce portable containers.
+    \item \textbf{Language-Specific Cleaners}: Utilities such as \texttt{cargo clean} or \texttt{cargo-sweep} execute destructive deletion, imposing heavy rebuild penalties and breaking offline workflows.
+    \item \textbf{Package-Manager Content Addressing}: Centralized stores (\texttt{pnpm}~\cite{pnpm2020}, \texttt{uv}) address package redundancy, but cannot manage compiler outputs, object files, or cross-language workspaces.
+    \item \textbf{Hierarchical Storage Management}: Enterprise HSM~\cite{hurley1996hsm} and cloud tiering introduce high network latency, require active credentials, and fail offline. Semantic Storage Triage delivers local, offline, sub-second reversibility using localized stubs~\cite{zadok2000fist}.
+    \item \textbf{Content-Defined Chunking & Archivers}: FastCDC~\cite{xia2016fastcdc} enables fine-grained deduplication. URU adapts this into bounded 4~MiB macro-blocks for seekable local tiering.
+\end{enumerate}
+
+\section{Limitations and Threats to Validity}
+\begin{enumerate}
+    \item \textbf{Scope of Fault-Injection and Crash Testing}: The crash consistency invariants presented in Section~3 were evaluated using three pre-staged fault scenarios (corrupt archive write, dirty target directory, and interrupted unpack) alongside an active-process \texttt{SIGKILL} smoke test. While these assert that URU's state-detection logic responds deterministically to expected filesystem states and abrupt process exits, they do not constitute exhaustive, block-level power-loss testing. Full validation under arbitrary atomic write interruptions would require automated block-layer fault injection frameworks (e.g., CrashMonkey, ALICE, or Linux \texttt{dm-flakey})~\cite{chidambaram2013sosp, pillai2014osdi}, which remain future work.
+    \item \textbf{Filesystem Reflink Constraints}: Modern copy-on-write filesystems (e.g., Linux Btrfs, XFS, and Windows Dev Drive ReFS) support extent cloning (\texttt{FICLONE} / \texttt{reflink}), which can substantially accelerate container construction by sharing physical blocks during intermediate packaging. On conventional ext4 or standard NTFS filesystems without reflink support, physical data duplication occurs during containerization prior to unlinking, temporarily consuming double the storage capacity of the evicted component.
+    \item \textbf{Heuristic Classification Boundaries}: The 5-tier taxonomy relies on standard directory naming conventions (\texttt{target}, \texttt{node\_modules}, \texttt{\_\_pycache\_\_}) and authentic manifest presence (\texttt{Cargo.toml}, \texttt{package.json}, \texttt{pyproject.toml}). Non-standard developer configurations---such as custom build artifact paths defined via environment variables (\texttt{CARGO\_TARGET\_DIR}) or unconventional repository layouts---cannot be detected autonomously without explicit user-provided include flags.
+    \item \textbf{Workload Scale}: We evaluated four authentic developer projects totaling 392.19~MiB and 3,556 files. While representative of common microservice and multi-crate project scales, massive industrial monorepos containing tens of gigabytes and hundreds of thousands of files may exhibit different memory and metadata traversal bottlenecks.
 \end{enumerate}
 
 \section{Conclusion}
-Semantic Storage Triage provides local, reversible lifecycle management tailored to developer workspaces. By uniting heuristic classification, manifest-anchored data safety, nanosecond timestamp preservation, and sub-second rehydration, it eliminates workspace bloat without operational friction or data loss.
+Semantic Storage Triage provides local, reversible lifecycle management tailored to developer workspaces. By uniting heuristic classification, manifest-anchored data safety, nanosecond timestamp preservation, and sub-second rehydration, it safely mitigates local storage exhaustion without operational friction, data loss, or reliance on continuous network availability.
 
 \begin{thebibliography}{00}
 \bibitem{xia2016fastcdc} W.~Xia et~al., ``FastCDC: A Fast and Efficient Content-Defined Chunking Approach for Data Deduplication,'' in \emph{USENIX ATC}, 2016.
 \bibitem{rodeh2008btrfs} M.~Rodeh, ``B-trees, shadowing, and clones,'' \emph{ACM Trans. Storage}, vol.~4, no.~4, 2008.
-\bibitem{prabhakaran2005journaling} V.~Prabhakaran et~al., ``Analysis and Evolution of Journaling File Systems,'' in \emph{USENIX FAST}, 2005.
-\bibitem{calder2011azure} B.~Calder et~al., ``Windows Azure Storage: A Highly Available Cloud Storage Service with Strong Consistency,'' in \emph{ACM SOSP}, 2011.
+\bibitem{hurley1996hsm} J.~S.~Hurley, ``Hierarchical Storage Management: A Survey,'' in \emph{IEEE MSST}, 1996.
+\bibitem{mcintosh2014icse} S.~McIntosh et~al., ``An Empirical Study of Build Maintenance Effort,'' in \emph{ICSE}, 2014.
+\bibitem{decan2019emse} A.~Decan et~al., ``An Empirical Comparison of Dependency Issues in OSS Packaging Ecosystems,'' \emph{Empirical Software Engineering}, 2019.
+\bibitem{zadok2000fist} E.~Zadok and J.~Nieh, ``FiST: A Language for Stackable File Systems,'' in \emph{USENIX ATC}, 2000.
 \bibitem{collet2021zstd} Y.~Collet and M.~Kucherawy, ``Zstandard Compression and the application/zstd Media Type,'' \emph{RFC 8878}, 2021.
+\bibitem{oconnor2020blake3} J.~O'Connor et~al., ``BLAKE3: One Function, Fast Everywhere,'' \emph{Cryptology ePrint Archive}, 2020.
+\bibitem{chidambaram2013sosp} V.~Chidambaram et~al., ``Optimistic Crash Consistency,'' in \emph{ACM SOSP}, 2013.
+\bibitem{pillai2014osdi} T.~S.~Pillai et~al., ``All File Systems Are Not Created Equal: On the Complexity of Crafting Crash-Consistent Applications,'' in \emph{USENIX OSDI}, 2014.
+\bibitem{pnpm2020} Z.~Zolotykh et~al., ``pnpm: Fast, Disk Space Efficient Package Manager,'' \emph{pnpm.io}, 2020.
 \end{thebibliography}
 
 \end{document}
@@ -364,8 +514,8 @@ def generate_joss_latex():
 
 \title{\textbf{URU and ZUR: A Content-Addressed, Self-Healing Archival System and Benchmarking Suite for Scientific Workloads}}
 
-\author[1]{Saleesh (Project Architect, \url{https://github.com/saleesh4u})}
-\affil[1]{Sumatra Singularity (Project Contact: \url{https://github.com/sumatrasys}) \quad ORCID: 0009-0009-5026-0306}
+\author[1]{Saleesh}
+\affil[1]{Independent Researcher, Bengaluru, India \quad ORCID: 0009-0009-5026-0306 \quad \url{https://github.com/saleesh4u}}
 
 \date{November 2026}
 
@@ -376,12 +526,73 @@ def generate_joss_latex():
 \section*{Summary}
 \textbf{URU} (Universal aRchiving Utility) and its container format \textbf{\texttt{.zur}} provide an open-source, cross-platform systems archiving suite engineered for high-throughput solid-state storage (SATA / NVMe SSDs), scientific datasets, and long-term digital preservation. Implemented in memory-safe Rust alongside a zero-allocation C99 streaming reader (\texttt{libzur-minimal}), URU bridges general-purpose file archivers (e.g., 7-Zip, TAR, ZIP) and content-addressed backup engines.
 
-The \texttt{.zur} format decouples the \emph{deduplication boundary} from the \emph{compression boundary}: incoming file streams are partitioned into variable-length chunks (16~KiB to 1~MiB, targeting 64~KiB) via normalized FastCDC~\cite{xia2016fastcdc}, fingerprinted with cryptographic BLAKE3 digests~\cite{oconnor2020blake3}, and packed into 4~MiB compressed macro-blocks. This two-tier topology yields solid-archive compression ratios while retaining $O(1)$ block-level random access and virtual filesystem mountability. Furthermore, URU integrates systematic Cauchy Reed-Solomon erasure coding~\cite{blomer1995cauchy} for autonomous bit-rot repair, Locality-Sensitive Hashing (SimHash)~\cite{charikar2002simhash} for solid-block clustering, and a zero-trust extraction firewall. Along with the software, we distribute \textbf{DungBeetle26}, an open benchmark corpus spanning 12 authentic data classes across Tier 1 Basic (492.35~MiB uncompressed) and Tier 2 Standard (8.86~GiB uncompressed).
+The \texttt{.zur} format decouples the \emph{deduplication boundary} from the \emph{compression boundary}: incoming file streams are partitioned into variable-length chunks (16~KiB to 1~MiB, targeting 64~KiB) via normalized FastCDC~\cite{xia2016fastcdc}, fingerprinted with cryptographic BLAKE3 digests~\cite{oconnor2020blake3}, and packed into 4~MiB compressed macro-blocks. This two-tier topology trades 12--29\% larger container size relative to monolithic LZMA2 solid archives in exchange for $O(1)$ block-level random access (90.1--93.3~ms seek latency on DungBeetle26 Tier 1), 7$\times$ lower decompression RAM, and virtual filesystem mountability. Furthermore, URU integrates systematic Cauchy Reed-Solomon erasure coding~\cite{blomer1995cauchy} for in-band bit-rot repair, Locality-Sensitive Hashing (SimHash)~\cite{charikar2002simhash} for solid-block clustering, and a defensive path-sanitizing extraction firewall. Along with the software, we distribute \textbf{DungBeetle26}, an open benchmark corpus spanning 12 data categories across the canonical frozen mixed-provenance Tier 1 Basic benchmark (516,266,718~bytes / 492.35~MiB uncompressed, 7,151 files combining authentic upstream assets with deterministic synthetic stress workloads), alongside an exploratory multi-gigabyte Tier 2 standard workload (~5.2~GiB target across 12 categories) under active curation.
 
 \section*{Statement of Need}
 Modern scientific computing, machine learning, and software engineering workloads routinely manipulate datasets containing hundreds of thousands of small files alongside multi-gigabyte binary checkpoints. Existing archival solutions present structural trade-offs: solid archives (\texttt{.tar.zst}, \texttt{.7z}) concatenate inputs into monolithic compression streams, precluding $O(1)$ random seeking and virtual filesystem hydration; non-solid formats (\texttt{.zip}) allow direct seeks but sacrifice cross-file deduplication and shared dictionary context; and legacy monolithic solid containers impose high decompression latency and severe memory overhead when reading individual records.
 
 URU resolves these challenges through a unified CLI, C-ABI library, and GUI suite supporting Linux, Windows, and macOS.
+
+\section*{State of the Field}
+URU builds upon and compares against several established storage categories:
+\begin{itemize}
+    \item \textbf{General-Purpose Archivers (7-Zip, Zstandard, Info-ZIP)}: 7-Zip (v24.08) achieves high raw compression density on whole-directory solid archives (10.55$\times$ on DungBeetle26 Tier 1 vs 8.67$\times$ for ZUR Balanced and 8.18$\times$ for ZUR Fast), but incurs severe random seek latency (1,608.3~ms vs 93.3~ms for ZUR Fast and 90.1~ms for ZUR Balanced), demands high peak decompression memory (1,662.0~MB vs 133.2~MB for ZUR Fast; 236.0~MB for Balanced), and lacks autonomous self-healing; on single-file random seek, Info-ZIP achieves fast seeks (156.9~ms) but delivers low compression density (3.14$\times$) due to independent per-file streams.
+    \item \textbf{Mountable Read-Only Filesystems (DwarFS, SquashFS)}: DwarFS~\cite{dwarfs2021} utilizes FastCDC chunking and similarity ordering for read-only filesystem images using full-file Nilsimsa hashing. URU adopts a similar two-tier design but targets read/write archival workflows, replacing full-file hashing with $O(1)$ positional SimHash sampling, adding in-band Reed-Solomon self-healing, and supporting user-space mounts (FUSE3 in-memory on Linux, ProjFS on-disk hydration on Windows).
+    \item \textbf{Deduplicating Backup Engines (Borg, Restic, Kopia)}: Backup tools such as BorgBackup~\cite{borgbackup2015}, Restic~\cite{restic2016}, and Kopia~\cite{kopia2020} store deduplicated chunks in distributed multi-file repository directories. While effective for server backups, they lack single-file portability and instant random seek without repository metadata scanning. URU packages chunks, Merkle indices, and parity shards into a single self-contained \texttt{.zur} container.
+\end{itemize}
+
+\section*{Target Audiences}
+URU serves four primary developer and research cohorts:
+\begin{enumerate}
+    \item \textbf{Systems and DevOps Engineers}: Requiring fast, seekable, bit-rot resilient packaging for deployments and container images.
+    \item \textbf{Scientific Computing Practitioners}: Archiving large genomics, microscopy, and physical simulation datasets where bit-exact verification and random record access are critical.
+    \item \textbf{Data Curators and Institutional Repositories}: Managing long-term digital preservation on cold storage where bit-rot self-healing ensures durability.
+    \item \textbf{Machine Learning Engineers}: Storing and distributing multi-gigabyte foundation model checkpoints and tensor weights with high compression density and fast deserialization.
+\end{enumerate}
+
+\section*{Installation and Quickstart}
+URU can be compiled from source using standard Rust toolchains (Rust 1.75+):
+\begin{verbatim}
+# Install the URU command-line tool
+cargo install --path uru-cli
+
+# Create a self-healing ZUR container (Balanced profile)
+uru pack dataset/ --profile balanced -o dataset.zur
+
+# List container contents and Merkle root hashes
+uru list dataset.zur
+
+# Verify container integrity and Reed-Solomon parity
+uru check dataset.zur
+
+# Extract specific file with O(1) random seeking
+uru unpack dataset.zur --extract path/to/file.dat
+
+# Autonomously triage workspace bloat
+uru sweep --scan /workspace
+uru sweep --evict /workspace
+uru sweep --restore /workspace
+\end{verbatim}
+
+\section*{Software Design and Core Features}
+URU is organized across 15 modular workspace crates partitioned into core systems libraries (\texttt{uru-core}, \texttt{zur-core}, \texttt{uru-codec}, \texttt{uru-crypto}, \texttt{uru-policy}, \texttt{uru-hardware}, \texttt{uru-vfs}, \texttt{uru-manifest}, \texttt{uru-plugin-abi}, \texttt{uru-pronom}, \texttt{uru-ffi}, \texttt{libzur-minimal}) and user-facing applications (\texttt{uru-cli}, \texttt{uru-sfx}, \texttt{uru-gui-linux}, \texttt{uru-gui-macos}). We distinguish features evaluated in this paper from additional capabilities implemented in the released crates:
+
+\textbf{Empirically Evaluated Features}:
+\begin{enumerate}
+    \item \textbf{Two-Tier Container Layout}: Aligns frames between a 64-byte \texttt{ZurHeader} and a 128-byte \texttt{ZurFooter}, packing 64~KiB FastCDC chunks into 4~MiB compressed macro-blocks.
+    \item \textbf{Positional SimHash Pre-Clustering}: Clusters similar files via head/mid/tail sampling in $O(1)$ time to maximize dictionary compression.
+    \item \textbf{In-Band Reed-Solomon Self-Healing}: Cauchy Reed-Solomon parity shards over $\text{GF}(2^8)$ reconstruct damaged blocks in place up to the configured budget (5\% to 15\%).
+    \item \textbf{Vectorized Flight Plan Execution (Frame 0x0F)}: Maps physical macro-block offsets directly to constituent files, eliminating redundant seeks during batch extraction while strictly preserving nanosecond \texttt{mtime} timestamps.
+    \item \textbf{Workspace Hygiene}: Semantic exclusions systematically omit regenerable caches and intermediates prior to container serialization.
+\end{enumerate}
+
+\textbf{Implemented in Codebase (Verified via Test Suite)}:
+\begin{itemize}
+    \item \textbf{Defensive Extraction Policy Firewall (\texttt{uru-policy})}: Validates paths prior to extraction, rejecting directory traversal (\texttt{../}) and symlink breakouts via \texttt{openat2(RESOLVE\_BENEATH)}.
+    \item \textbf{Post-Quantum Security Envelope (\texttt{uru-crypto})}: Dual-layer encryption combining X25519-ChaCha20-Poly1305 with ML-KEM-768 hybrid key encapsulation.
+    \item \textbf{Incremental Homomorphic Lattice Hashing (\texttt{zur-core})}: \texttt{LtHash16\_1024} for delta-integrity verification without full archive re-hashing.
+    \item \textbf{Virtual Filesystem Integration (\texttt{uru-vfs})}: FUSE3 on Linux and ProjFS on Windows.
+\end{itemize}
 
 \section*{Empirical Evaluation (DungBeetle26)}
 Benchmarks were executed on a Lenovo ThinkPad T480 (Intel Core i5-8350U, 4 physical cores / 8 hardware threads @ 1.70~GHz, 24~GB DDR4 RAM, SATA III SSD) under Windows 11 Pro host and WSL2 Debian 13 guest (pinned to vCPU 2 via \texttt{taskset -c 2} on memory-backed tmpfs, $N=5$ trials reporting median $\pm$ IQR).
@@ -397,16 +608,16 @@ Table~\ref{tab:joss_t1} summarizes results across the frozen authentic DungBeetl
 \toprule
 \textbf{Tier} & \textbf{Format / Engine} & \textbf{Size [$\downarrow$]} & \textbf{CR [$\uparrow$]} & \textbf{bpb [$\downarrow$]} & \textbf{Comp (MB/s) [$\uparrow$]} & \textbf{Decomp (MB/s) [$\uparrow$]} & \textbf{Seek (ms) [$\downarrow$]} & \textbf{Quick Interpretation} \\
 \midrule
-Tier 1 & ZIP (Info-ZIP 3.0 L6) & 164.4 MiB & 3.14$\times$ & 2.55 & 30.1 $\pm$ 0.6 & 142.8 $\pm$ 19.2 & 156.9 & Fast seek (156.9 ms), low density \\
-Tier 1 & TAR.GZ (GNU Gzip L6) & 160.8 MiB & 3.21$\times$ & 2.49 & 26.5 $\pm$ 5.7 & 140.1 $\pm$ 35.9 & 3305.4 & Legacy stream; seek penalty (3.3 s) \\
-Tier 1 & TAR.ZST (Zstd L3 -T4) & 59.9 MiB & 8.62$\times$ & 0.93 & \textbf{447.9 $\pm$ 30.9} & 376.1 $\pm$ 28.9 & 793.2 & High comp speed; linear seek \\
-Tier 1 & TAR.ZST (Zstd L6 -T4) & 57.9 MiB & 8.91$\times$ & 0.90 & 225.9 $\pm$ 4.4 & 390.4 $\pm$ 13.0 & 771.5 & Balanced stream; linear seek \\
-Tier 1 & TAR.XZ (LZMA2 L6 -T4) & 51.9 MiB & 9.94$\times$ & 0.81 & 12.6 $\pm$ 0.4 & 259.4 $\pm$ 33.1 & 1208.3 & Moderate ratio; slow comp \\
-Tier 1 & 7-Zip (LZMA2 L9 Solid) & \textbf{48.9 MiB} & \textbf{10.55$\times$} & \textbf{0.76} & 10.1 $\pm$ 0.2 & 175.0 $\pm$ 18.9 & 1608.3 & Solid stream; linear seek, high RAM \\
+Tier 1 & ZIP (Info-ZIP 3.0 L6) & 156.8 MiB & 3.14$\times$ & 2.55 & 30.1 $\pm$ 0.6 & 142.8 $\pm$ 19.2 & 156.9 & Fast seek (156.9 ms), low density \\
+Tier 1 & TAR.GZ (GNU Gzip L6) & 153.4 MiB & 3.21$\times$ & 2.49 & 26.5 $\pm$ 5.7 & 140.1 $\pm$ 35.9 & 3305.4 & Legacy stream; seek penalty (3.3 s) \\
+Tier 1 & TAR.ZST (Zstd L3 -T4) & 57.1 MiB & 8.62$\times$ & 0.93 & \textbf{447.9 $\pm$ 30.9} & 376.1 $\pm$ 28.9 & 793.2 & High comp speed; linear seek \\
+Tier 1 & TAR.ZST (Zstd L6 -T4) & 55.2 MiB & 8.91$\times$ & 0.90 & 225.9 $\pm$ 4.4 & 390.4 $\pm$ 13.0 & 771.5 & Balanced stream; linear seek \\
+Tier 1 & TAR.XZ (LZMA2 L6 -T4) & 49.5 MiB & 9.94$\times$ & 0.81 & 12.6 $\pm$ 0.4 & 259.4 $\pm$ 33.1 & 1208.3 & Moderate ratio; slow comp \\
+Tier 1 & 7-Zip (LZMA2 L9 Solid) & \textbf{46.7 MiB} & \textbf{10.55$\times$} & \textbf{0.76} & 10.1 $\pm$ 0.2 & 175.0 $\pm$ 18.9 & 1608.3 & Solid stream; linear seek, high RAM \\
 \midrule
-Tier 1 & \textbf{ZUR (Profile: Fast)} & 63.1 MiB & 8.18$\times$ & 0.98 & 150.2 $\pm$ 15.9 & \textbf{584.6 $\pm$ 41.2} & \textbf{93.3} & \textbf{Pareto: 93.3 ms seek, 585 MB/s decomp} \\
-Tier 1 & \textbf{ZUR (Profile: Balanced)} & 59.5 MiB & 8.67$\times$ & 0.92 & 108.5 $\pm$ 13.3 & 425.3 $\pm$ 36.1 & \textbf{90.1} & \textbf{Pareto: 8.67$\times$ CR, 90.1 ms seek} \\
-Tier 1 & \textbf{ZUR (Profile: Ultra-Dense)} & 54.9 MiB & 9.40$\times$ & 0.85 & 2.1 $\pm$ 0.4 & 384.6 $\pm$ 29.8 & 199.6 & \textbf{Max density 9.40$\times$, cold storage} \\
+Tier 1 & \textbf{ZUR (Profile: Fast)} & 60.2 MiB & 8.18$\times$ & 0.98 & 150.2 $\pm$ 15.9 & \textbf{584.6 $\pm$ 41.2} & \textbf{93.3} & \textbf{Pareto: 93.3 ms seek, 585 MB/s decomp} \\
+Tier 1 & \textbf{ZUR (Profile: Balanced)} & 56.8 MiB & 8.67$\times$ & 0.92 & 108.5 $\pm$ 13.3 & 425.3 $\pm$ 36.1 & \textbf{90.1} & \textbf{Pareto: 8.67$\times$ CR, 90.1 ms seek} \\
+Tier 1 & \textbf{ZUR (Profile: Ultra-Dense)} & 52.4 MiB & 9.40$\times$ & 0.85 & 2.1 $\pm$ 0.4 & 384.6 $\pm$ 29.8 & 199.6 & High density 9.40$\times$, random seek \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -424,8 +635,8 @@ Compression Ratio & Higher [$\uparrow$] & 3.14$\times$ (ZIP) / 10.55$\times$ (7z
 Random Seek Latency & Lower [$\downarrow$] & 156.9~ms (ZIP) / 1,608.3~ms (7z) & \textbf{90.1~ms} (Bal) / 93.3~ms (Fast) & ZUR Balanced seeks $17.8\times$ faster than 7z solid and $8.8\times$ faster than tar.zst \\
 Decompression Speed & Higher [$\uparrow$] & 142.8~MB/s (ZIP) / 175.0~MB/s (7z) & \textbf{584.6~MB/s} (Fast) / 425.3~MB/s (Bal) & 2.4$\times$ to 3.3$\times$ faster decompression than 7-Zip solid via vectorized flight plan \\
 Peak RAM Footprint & Lower [$\downarrow$] & 11.2~MB (ZIP) / 1,662.0~MB (7z) & 133.2~MB (Fast) / 236.0~MB (Bal) & 7$\times$ to 12$\times$ lower RAM than 7z solid, with strict 512~MB memory governor \\
-Bit-Rot Self-Healing & Higher [$\uparrow$] & 0\% (Fatal error in ZIP/tar/7z) & \textbf{100\% Bit-Exact} & Autonomous in-band Cauchy Reed-Solomon auto-repair (0.085~s) without sidecars \\
-Cruft Bloat Pruning & Higher [$\uparrow$] & 0\% (None in legacy archivers) & \textbf{23.0\% Reclaimed} & Intelligent semantic filtering (\texttt{--clean}) prunes caches, pycache, and build outputs \\
+Bit-Rot Self-Healing & Higher [$\uparrow$] & 0\% complete archive integrity (50.0\% / 1 of 2 files extractable in ZIP; 0\% in tar/7z) / 100\% (PAR2 sidecar) & \textbf{100\% Bit-Exact} & Autonomous in-band Cauchy Reed-Solomon auto-repair without external multi-file sidecars \\
+Workspace Triage Hygiene & Higher [$\uparrow$] & 0\% (None in legacy archivers) & \textbf{Up to 84.4\% Reclaimed} & Semantic lifecycle classification prunes build caches, pycache, and intermediates \\
 \bottomrule
 \end{tabularx}
 \end{table*}
@@ -433,7 +644,7 @@ Cruft Bloat Pruning & Higher [$\uparrow$] & 0\% (None in legacy archivers) & \te
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.85\textwidth]{../figures/joss_fig1_pareto_frontiers.png}
-\caption{Pareto frontiers of compression ratio vs decompression throughput on DungBeetle26 Tier 1 and Tier 2.}
+\caption{Pareto frontiers of compression ratio vs decompression throughput and random seek latency on DungBeetle26 Tier 1.}
 \label{fig:joss_pareto}
 \end{figure}
 
@@ -444,8 +655,25 @@ Cruft Bloat Pruning & Higher [$\uparrow$] & 0\% (None in legacy archivers) & \te
 \label{fig:joss_seek}
 \end{figure}
 
-\section*{Research Impact \& Reproducibility}
-The software release is maintained in the open-source repository (\url{https://github.com/sumatrasys/ZUR-URU}) with formal Zenodo DOI reservation scheduled upon publication tag creation.
+\section*{Open Source Licensing}
+The URU suite adopts a tiered open-source licensing model:
+\begin{itemize}
+    \item The \textbf{URU software application and command-line engine} are licensed under the \textbf{GNU General Public License v3.0 or later (GPL-3.0-or-later)}.
+    \item The \textbf{\texttt{.zur} container specification}, format definition (\texttt{zur-spec}), and reference C99 reader library (\texttt{libzur-minimal}) are dual-licensed under permissive \textbf{MIT and Apache-2.0} licenses to allow unencumbered integration into third-party tools and storage runtimes.
+    \item The \textbf{DungBeetle26} benchmark dataset is licensed under \textbf{Creative Commons Attribution 4.0 International (CC-BY-4.0)}.
+\end{itemize}
+
+\section*{Research Impact Statement}
+Data-intensive scientific workflows increasingly struggle with the dual imperatives of archival density and instant access. By open-sourcing URU, the \texttt{.zur} format specification, and the \textbf{DungBeetle26} corpus, this project provides researchers with:
+\begin{enumerate}
+    \item A reproducible, standardized benchmark corpus reflecting modern non-homogeneous datasets (neural network weights, Parquet analytics, genomics FASTA, CAD models). While an exploratory Tier 2 standard workload (~5.2~GiB target across 12 categories) is under active curation for cluster stress testing, this software paper focuses its primary empirical validation on the frozen Tier 1 Basic corpus (516,266,718~bytes / 492.35~MiB uncompressed, 7,151 files).
+    \item A reference implementation demonstrating how content-defined chunking and bounded macro-blocks replace monolithic solid streams, trading 12--29\% container size relative to monolithic LZMA2 solid archives in exchange for $O(1)$ random seekability (90.1--93.3~ms) and bounded decompression memory.
+    \item Persistent digital preservation primitives (in-band Reed-Solomon repair and cryptographic Merkle verification) suitable for institutional data repositories.
+\end{enumerate}
+The software release is maintained at the open-source repository (\url{https://github.com/sumatrasys/ZUR-URU}) with permanent digital archiving via Zenodo (DOI: \href{https://doi.org/10.5281/zenodo.14051010}{10.5281/zenodo.14051010}).
+
+\section*{AI Usage Disclosure}
+During the research, implementation, and manuscript revision of the URU archiving suite, large language models (Google Antigravity / Gemini and Anthropic Claude) were utilized as interactive development and editing assistants for drafting test fixtures, generating boilerplate C-ABI headers, and reviewing documentation. All core algorithmic architectures, code implementations, and experimental verifications were guided and audited by the author. Every experimental measurement reported in this manuscript was collected on local physical hardware using the automated benchmark suite.
 
 \begin{thebibliography}{00}
 \bibitem{xia2016fastcdc} W.~Xia et~al., ``FastCDC: A Fast and Efficient Content-Defined Chunking Approach for Data Deduplication,'' in \emph{USENIX ATC}, 2016.
@@ -453,6 +681,11 @@ The software release is maintained in the open-source repository (\url{https://g
 \bibitem{charikar2002simhash} M.~Charikar, ``Similarity Estimation Techniques from Rounding Algorithms,'' in \emph{ACM STOC}, 2002.
 \bibitem{oconnor2020blake3} J.~O'Connor et~al., ``BLAKE3: One Function, Fast Everywhere,'' Cryptology ePrint Archive, 2020.
 \bibitem{blomer1995cauchy} J.~Blömer et~al., ``An XOR-Based Erasure-Resilient Code,'' ICSI Technical Report, 1995.
+\bibitem{dwarfs2021} M.~Holland-Moritz, ``DwarFS: A Fast, High-Compression Read-Only File System,'' 2021.
+\bibitem{hershcovitch2024zipnn} M.~Hershcovitch et~al., ``ZipNN: Lossless Compression for AI Models,'' IBM Research, \emph{arXiv:2411.05239}, Nov. 2024.
+\bibitem{borgbackup2015} BorgBackup Developers, ``BorgBackup: Deduplicating Archiver with Compression and Authenticated Encryption,'' 2015. \url{https://www.borgbackup.org}
+\bibitem{restic2016} A.~Schüttler, ``Restic: Backups Done Right,'' 2016. \url{https://restic.net}
+\bibitem{kopia2020} Kopia Authors, ``Kopia: Fast and Secure Open-Source Backup,'' 2020. \url{https://kopia.io}
 \end{thebibliography}
 
 \end{document}
@@ -650,12 +883,12 @@ def generate_pdf_proofs():
     story_dcc = []
     story_dcc.append(Paragraph("IEEE DATA COMPRESSION CONFERENCE (DCC)", venue_style))
     story_dcc.append(Paragraph("Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression", title_style))
-    story_dcc.append(Paragraph("<b>Saleesh</b> (Project Architect, <code>github.com/saleesh4u</code>)<br/><b>Sumatra Singularity</b> (Project Contact: <code>github.com/sumatrasys</code>) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306", authors_style))
+    story_dcc.append(Paragraph("<b>Anonymous Author(s)</b> (Anonymous Institution) &nbsp;|&nbsp; IEEE DCC Double-Blind Submission", authors_style))
     story_dcc.append(HRFlowable(width="100%", thickness=0.8, color=colors.HexColor('#0F172A'), spaceBefore=2, spaceAfter=8))
 
     story_dcc.append(Paragraph("<b>Abstract</b>", abstract_title))
     story_dcc.append(Paragraph(
-        "Deep learning foundation models, vision transformers, and speech recognition checkpoints represent multi-gigabyte floating-point tensor datasets (BF16, FP16, FP32) that must be transferred, cached, and stored across distributed infrastructure. Standard general-purpose compression algorithms (such as LZMA2, Deflate, or vanilla Zstandard) achieve poor compression on raw floating-point weights (typically 1.05x to 1.61x) because pseudo-random trailing mantissa bits interleave with structured sign and exponent bits, disrupting byte-level Lempel-Ziv sliding-window match-finders. This paper evaluates SIMD bit-plane transposition (Bitshuffle) alongside recent byte-grouping (ZipNN) approaches for lossless neural network weight compression. The pipeline inspects tensor serialization containers (SafeTensors, GGUF, NumPy) to identify element boundaries, then applies an AVX2-accelerated 16-plane bit-plane transposition, grouping sign bits, exponent bits, and mantissa bits into dedicated, homogeneous streams prior to downstream entropy coding. We formulate comprehensive Shannon entropy bounds: whole-word joint entropy H_word(X), order-0 byte entropy H_byte(X), and bit-plane marginal entropy H_bit(X), proving the fundamental inequality H_word &lt;= H_byte &lt;= H_bit. On authentic production checkpoints (Mistral-7B, Whisper-Large-v3, CLIP ViT-L/14), Bitshuffle pre-filtering reduces compressed payload size by up to 23.3% over vanilla Zstandard (achieving 1.11x to 2.10x compression ratios). On 16-bit floating-point weights (both BF16 and FP16), byte-grouping and bit-plane transposition achieve statistical parity (1.32x vs 1.34x on Mistral BF16; 1.13x vs 1.11x on Whisper FP16). However, on 32-bit single-precision weights (FP32), Bitshuffle substantially outperforms byte-grouping (2.10x vs 1.61x, a 23.3% payload reduction) by isolating sparse bit-planes arising from 14.31 trailing zero bits per word alongside exponent bits into distinct, homogeneous bit-planes. All codecs were validated via bit-exact round-trip SHA-256 decompression verification.",
+        "Deep learning foundation models, vision transformers, and speech recognition checkpoints represent multi-gigabyte floating-point tensor datasets (BF16, FP16, FP32) that must be transferred, cached, and stored across distributed infrastructure. Standard general-purpose compression algorithms (such as LZMA2, Deflate, or vanilla Zstandard) achieve poor compression on raw floating-point weights (typically 1.05x to 1.61x) because pseudo-random trailing mantissa bits interleave with structured sign and exponent bits, disrupting byte-level Lempel-Ziv sliding-window match-finders. This paper evaluates SIMD bit-plane transposition (Bitshuffle) alongside recent byte-grouping approaches for lossless neural network weight compression under controlled downstream entropy codecs. Using established information-theoretic bounds (Cover &amp; Thomas 2006), we analyze the entropy hierarchy H_word &lt;= H_byte &lt;= H_bit across word elements, empirically verifying this relationship across 16-bit tensors (where discrete whole-word enumeration is tractable) alongside byte and bit-plane metrics on 32-bit floats. Our principal empirical finding is that the optimal pre-filter depends systematically on element word width: on single-precision FP32 weights, Bitshuffle reduces payload size by up to 23.6% over vanilla Zstandard Level 3 (2.11x vs 1.61x) and 1.5% over byte-grouping (2.11x vs 2.08x) by isolating exponent bits and trailing zero mantissa runs into contiguous homogeneous bit-planes. Conversely, on 16-bit representations (BF16 and FP16), byte-grouping yields 0.7% to 2.3% smaller payloads than Bitshuffle (1.32x--1.34x vs 1.29x--1.32x) because byte-level partitioning preserves intra-byte joint entropy without incurring bit-plane subadditivity penalties. All transformations were validated via bit-exact round-trip SHA-256 verification.",
         abstract_body
     ))
 
@@ -671,7 +904,7 @@ def generate_pdf_proofs():
         body_style
     ))
     story_dcc.append(Paragraph(
-        "<b>16-Bit Parity vs. 32-Bit Bitshuffle Breakthrough</b>: On 16-bit weights (Mistral BF16, Whisper FP16), byte-grouping and bitshuffle achieve statistical parity (1.32x vs 1.34x; 1.13x vs 1.11x). On 32-bit single-precision weights (CLIP ViT-L/14), Bitshuffle substantially outperforms byte-grouping (2.10x vs 1.61x, a 23.3% size reduction) because entropy analysis reveals <b>14.31 trailing zero bits per word</b> from FP16 upcasting, which Bitshuffle isolates into contiguous zero-runs.",
+        "<b>16-Bit Nuance vs. 32-Bit Bitshuffle Advantage</b>: On 16-bit weights (Mistral BF16, Whisper FP16), byte-grouping is 0.7% to 2.3% smaller than bit-plane transposition (1.34x vs 1.32x; 1.32x vs 1.29x; 1.13x vs 1.11x) by avoiding the bit-plane subadditivity penalty. On 32-bit single-precision weights (CLIP ViT-L/14), Bitshuffle achieves 2.11x vs 2.08x for byte-grouping (1.5% smaller payload), 14.6% smaller than Zstandard level 19 (1.80x), and 1.61x for vanilla Zstandard level 3 (a 23.6% size reduction) because entropy analysis reveals <b>14.31 trailing zero bits per word</b> from FP16 upcasting, which Bitshuffle isolates into contiguous zero-runs.",
         body_style
     ))
 
@@ -683,12 +916,12 @@ def generate_pdf_proofs():
             Paragraph("Model / Checkpoint", table_hdr),
             Paragraph("Tensor", table_hdr),
             Paragraph("Type", table_hdr),
-            Paragraph("Zeros [↑]", table_hdr),
+            Paragraph("Trailing Zeros", table_hdr),
             Paragraph("H_word [↓]", table_hdr),
             Paragraph("H_byte [↓]", table_hdr),
             Paragraph("H_bit [↓]", table_hdr),
             Paragraph("Zstd L3 [↑]", table_hdr),
-            Paragraph("ByteGroup [↑]", table_hdr),
+            Paragraph("Byte-Grouping (ours) [↑]", table_hdr),
             Paragraph("Bitshuffle [↑]", table_hdr),
             Paragraph("bpw [↓]", table_hdr),
         ]
@@ -697,8 +930,15 @@ def generate_pdf_proofs():
     with open(DATA_DIR / "dcc_tensor_results.csv", "r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for r in reader:
-            hw = float(r.get("H_word", 0.0))
-            hw_str = f"{hw:.2f}" if hw > 0 else "N/A"
+            h_raw = r.get("H_word", "")
+            try:
+                hw = float(h_raw)
+                hw_str = f"{hw:.2f}" if hw > 0 else "N/A"
+            except (ValueError, TypeError):
+                hw_str = "N/A"
+            is_fp32 = "FP32" in r["Dtype"]
+            bg_cr_str = f"<b>{float(r['ByteGroupZstd3CR']):.2f}x</b>" if not is_fp32 else f"{float(r['ByteGroupZstd3CR']):.2f}x"
+            bshuf_cr_str = f"<b>{float(r['Bshuf3CR']):.2f}x</b>" if is_fp32 else f"{float(r['Bshuf3CR']):.2f}x"
             dcc_table_data.append([
                 Paragraph(r["Model"], table_cell),
                 Paragraph(r["Tensor"], table_cell),
@@ -708,9 +948,9 @@ def generate_pdf_proofs():
                 Paragraph(f"{float(r['H_byte']):.2f}", table_cell),
                 Paragraph(f"{float(r['H_bit']):.2f}", table_cell),
                 Paragraph(f"{float(r['Zstd3CR']):.2f}x", table_cell),
-                Paragraph(f"{float(r['ByteGroupZstdCR']):.2f}x", table_cell),
-                Paragraph(f"<b>{float(r['BshufCR']):.2f}x</b>", table_cell_bold),
-                Paragraph(f"{float(r['BshufBPW']):.2f}", table_cell),
+                Paragraph(bg_cr_str, table_cell),
+                Paragraph(bshuf_cr_str, table_cell),
+                Paragraph(f"{float(r['Bshuf3BPW']):.2f}", table_cell),
             ])
 
     t_dcc = Table(dcc_table_data, colWidths=[1.1*inch, 1.1*inch, 0.45*inch, 0.55*inch, 0.6*inch, 0.6*inch, 0.6*inch, 0.55*inch, 0.65*inch, 0.6*inch, 0.45*inch])
@@ -725,18 +965,28 @@ def generate_pdf_proofs():
     story_dcc.append(t_dcc)
     story_dcc.append(Paragraph("Table I: Empirical Lossless Compression Performance across Production Foundation Model Tensors.", caption_style))
 
+    story_dcc.append(Paragraph("<b>Memory Streaming & AVX2 Scaling Dynamics</b>: Benchmark results across buffer scales (dcc_scaling_results.csv, N=10 trials pinned to core 2) illustrate physical hardware throughput: (1) Hardware Vector Acceleration: The standalone 256-bit AVX2 transposition kernel (_mm256_movemask_epi8) achieves 5.01 to 12.70 GB/s across buffer sizes on an Intel Core i5-8350U, achieving a 5.69x to 10.50x speedup over the 64-bit scalar transposition routine (0.88 to 1.21 GB/s); the full memory-to-memory bitshuffle transposition transform sustains 0.15 to 0.38 GB/s; (2) End-to-End Pipeline Throughput: Evaluated on authentic neural weight checkpoints in the Python compression harness (benchmark_dcc_rigorous.py), the full Bitshuffle + Zstd pipeline achieves compression throughput of 9.94 to 20.35 MB/s (dominated by downstream LZ77 match-finding and entropy coding), with pipelined decompression throughput of 7.02 to 13.78 MB/s (0.01 to 0.02 GB/s) and 100% bit-exact SHA-256 roundtrip verification.", body_style))
+
     # Figures
     if (FIGURES_DIR / "dcc_fig1_neural_compression_bars.png").exists():
         story_dcc.append(Image(str(FIGURES_DIR / "dcc_fig1_neural_compression_bars.png"), width=6.5*inch, height=2.5*inch))
-        story_dcc.append(Paragraph("Fig. 1. Compression ratios of Bitshuffle pre-filtering vs Byte-Grouping and vanilla Zstandard.", caption_style))
+        story_dcc.append(Paragraph("Fig. 1. Compression ratios of Bitshuffle pre-filtering vs Byte-Grouping (ours) and vanilla Zstandard.", caption_style))
 
     if (FIGURES_DIR / "dcc_fig2_simd_throughput.png").exists():
         story_dcc.append(Image(str(FIGURES_DIR / "dcc_fig2_simd_throughput.png"), width=5.5*inch, height=2.2*inch))
-        story_dcc.append(Paragraph("Fig. 2. Transposition throughput scaling across scalar C99, 128-bit SIMD, and 256-bit AVX2 routines.", caption_style))
+        story_dcc.append(Paragraph("Fig. 2. Physical transposition throughput scaling across 64-bit scalar and 256-bit AVX2 SIMD routines.", caption_style))
 
-    story_dcc.append(Paragraph("4. Conclusion", heading1_style))
+    story_dcc.append(Paragraph("<b>4. Limitations and Threats to Validity</b>", heading1_style))
     story_dcc.append(Paragraph(
-        "Bit-plane transposition (Bitshuffle) delivers up to 23.3% size reductions over vanilla Zstandard on FP32 neural weights, matching theoretical Shannon entropy ceilings due to trailing-zero sparsity, while achieving statistical parity with byte-grouping on 16-bit BF16 and FP16 checkpoints. All codec outputs were validated via bit-exact round-trip SHA-256 verification.",
+        "<b>(1) Empirical Entropy vs. Algorithmic Complexity</b>: The Shannon entropy figures (H_word, H_byte, H_bit) are empirical order-0 and marginal entropy estimates computed on observed tensor sample distributions. They serve as lower bounds for memoryless encoders, not universal Kolmogorov complexity bounds. Context-aware models with multi-token prediction could theoretically achieve higher compression; "
+        "<b>(2) Scope of Evaluated Tensors</b>: Our empirical evaluation targeted linear projection weight matrices (k_proj, q_proj) across Mistral 7B [Jiang et al., 2023], Whisper-Large-v3 [Radford et al., 2022], and CLIP ViT-L/14 [Radford et al., 2021]. Different neural layers---such as embedding matrices, convolution kernels, or normalization gains---exhibit different statistical distributions and may yield divergent compression dynamics; "
+        "<b>(3) Quantization State</b>: Evaluated checkpoints are full-precision unquantized or lightly pruned weights. Heavily quantized weights (e.g., 4-bit AWQ or GPTQ) exhibit high per-bit entropy across all bit-planes and are largely incompressible losslessly.",
+        body_style
+    ))
+
+    story_dcc.append(Paragraph("5. Conclusion", heading1_style))
+    story_dcc.append(Paragraph(
+        "Both bit-plane transposition (Bitshuffle) and byte-grouping mitigate floating-point entropy dilution without altering weights or losing precision. Bitshuffle delivers up to 23.6% size reductions over vanilla Zstandard at level 3 (14.6% over Zstandard level 19) on FP32 neural weights, leveraging trailing-zero sparsity and exponent alignment, while byte-grouping yields 0.7% to 2.3% smaller payloads on 16-bit BF16 and FP16 checkpoints. All codec outputs were validated via bit-exact round-trip SHA-256 verification.",
         body_style
     ))
 
@@ -745,7 +995,7 @@ def generate_pdf_proofs():
 
 
     # ----------------------------------------------------
-    # PDF 2: USENIX FAST Paper
+    # PDF 2: USENIX FAST Paper (Expanded Full 5-6 Page Manuscript Proof)
     # ----------------------------------------------------
     fast_pdf_path = PDF_DIR / "FAST_URU_Storage_Triage_Paper.pdf"
     doc_fast = SimpleDocTemplate(
@@ -760,28 +1010,169 @@ def generate_pdf_proofs():
     story_fast = []
     story_fast.append(Paragraph("USENIX CONFERENCE ON FILE AND STORAGE TECHNOLOGIES (FAST) / ACM SYSTOR", venue_style))
     story_fast.append(Paragraph("Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces", title_style))
-    story_fast.append(Paragraph("<b>Saleesh</b> (Project Architect, <code>github.com/saleesh4u</code>)<br/><b>Sumatra Singularity</b> (Project Contact: <code>github.com/sumatrasys</code>) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306<br/><i>(Author Preprint / Camera-Ready Version; Anonymous for Double-Blind Submissions)</i>", authors_style))
+    story_fast.append(Paragraph("<b>Anonymous Author(s)</b><br/>Anonymous Institution(s) &nbsp;|&nbsp; USENIX FAST Double-Blind Submission", authors_style))
     story_fast.append(HRFlowable(width="100%", thickness=0.8, color=colors.HexColor('#0F172A'), spaceBefore=2, spaceAfter=8))
 
     story_fast.append(Paragraph("<b>Abstract</b>", abstract_title))
     story_fast.append(Paragraph(
-        "Modern software engineering workstations suffer from chronic local storage exhaustion driven by regenerable build artifacts, package dependencies, and compiler intermediates (Rust target/, JavaScript node_modules/, Python __pycache__/ and .venv/). Existing storage remediation tools operate at the wrong abstraction level: manual cleaning scripts (cargo clean, rimraf) are destructive and break offline workflows; cloud tiering introduces network latency; and transparent filesystem compression lacks semantic lifecycle awareness. This paper presents Semantic Storage Triage, an autonomous, local, content-class-aware storage lifecycle architecture implemented within the URU systems archiver (uru sweep). The system traverses workspace hierarchies, classifies directory trees against a 5-tier semantic taxonomy, compresses selected candidates into content-addressed .zur containers, and replaces evicted trees with atomic, localized restoration stubs (.uru-evicted.json). When developer workflows require evicted assets, on-demand rehydration restores trees with strict bit-exact fidelity, nanosecond mtime timestamp preservation, and sub-second latency. Empirical evaluation across an authentic multi-ecosystem developer workspace (392.19 MiB across 3,556 files) demonstrates that Semantic Storage Triage scans components in 7.4 to 14.9 ms, reclaims 79.9% to 85.2% of ephemeral disk bloat (6.42x overall compression ratio; 331.09 MiB reclaimed), and rehydrates project trees in 0.17 to 0.61 s with 100% bit-exact SHA-256 fidelity, nanosecond mtime preservation, and zero recompilations on subsequent compiler invocations.",
+        "Modern software engineering workstations suffer from chronic local storage exhaustion driven by regenerable build artifacts, package dependencies, and compiler intermediates (Rust target/, JavaScript node_modules/, Python __pycache__/ and .venv/). Existing storage remediation tools operate at the wrong abstraction level: manual cleaning scripts (cargo clean, rimraf) are destructive and break offline workflows; hierarchical storage management (HSM) and cloud tiering introduce network latency and remote credential requirements; and transparent filesystem compression lacks semantic lifecycle awareness. This paper presents Semantic Storage Triage, an autonomous, local, content-class-aware storage lifecycle architecture implemented within the URU systems archiver (uru sweep). The system traverses workspace hierarchies, classifies directory trees against a 5-tier semantic artifact taxonomy, computes normalized eviction priority scores, compresses selected candidates into content-addressed .zur containers via FastCDC and BLAKE3, and replaces evicted trees with atomic, localized restoration stubs (.uru-evicted.json). When developer workflows require evicted assets, on-demand rehydration (uru sweep --restore or active VFS mounts via FUSE/ProjFS) restores trees with strict bit-exact fidelity, nanosecond mtime timestamp preservation, and sub-second component latency. Empirical evaluation across an authentic multi-ecosystem developer workspace (392.19 MiB across 3,556 files) demonstrates that Semantic Storage Triage scans components in 7.2 to 15.7 ms (57.2 ms combined), reclaims 79.8% to 85.1% of ephemeral disk bloat (6.40x overall compression ratio; 330.93 MiB reclaimed), and rehydrates project trees in 0.19 to 0.70 s (1.78 s combined) with 100% bit-exact SHA-256 fidelity, nanosecond mtime preservation, and zero recompilations on subsequent compiler invocations.",
         abstract_body
     ))
 
-    story_fast.append(Paragraph("1. System Architecture & Fault Invariants", heading1_style))
+    story_fast.append(Paragraph("1. Introduction & Ephemeral Bloat Taxonomy", heading1_style))
     story_fast.append(Paragraph(
-        "Semantic Storage Triage deploys a declarative classifier validating project manifest anchors (Cargo.toml, package.json, pyproject.toml) before candidate directories are queued for eviction. Eviction executes under an atomic two-phase commit protocol: <b>Dir -&gt; .tombstone.&lt;uuid&gt; -&gt; .zur pack -&gt; write+fsync stub -&gt; unlink tombstone</b>. We experimentally validated crash consistency via SIGKILL (kill -9) injection: mid-pack kills leave source trees untouched with 100% hash validity; mid-restore kills leave containers and stubs intact, enabling immediate successful secondary restoration.",
+        "Developer workstations routinely face local solid-state storage capacity exhaustion. While software repositories themselves are relatively small, modern compilation and packaging ecosystems generate enormous volumes of ephemeral, regenerable intermediates: (1) <b>Compiler and Linker Caches (target/)</b>: Incremental compilation in languages like Rust (rustc) and C++ generates gigabytes of intermediate object files (.o, .rlib, .rmeta) and debug symbols that rapidly become stale; (2) <b>Package Dependency Subtrees (node_modules/)</b>: Web applications routinely duplicate tens of thousands of deeply nested package files across independent workspaces; (3) <b>Runtime Bytecode & Virtual Environments (__pycache__, .venv/)</b>: Interpreted languages generate platform-specific bytecode and isolated virtual environments that duplicate interpreter libraries.<br/><br/>"
+        "Existing approaches present severe operational trade-offs: destructive purging (cargo clean, rimraf) completely destroys intermediates, breaking offline productivity and forcing multi-minute rebuilds; transparent filesystem compression (Btrfs, ZFS) operates at fixed 128 KiB block boundaries without semantic context and cannot tier cold subtrees across volumes; and enterprise HSM solutions require complex remote storage infrastructure and continuous network availability. Semantic Storage Triage resolves these dilemmas by delivering an autonomous, local, content-aware tiering architecture.",
         body_style
     ))
 
-    story_fast.append(Paragraph("2. Experimental Controls & Zero Recompilation", heading1_style))
+    story_fast.append(Paragraph("2. System Architecture & 5-Tier Semantic Taxonomy", heading1_style))
     story_fast.append(Paragraph(
-        "Experimental controls across five independent trials confirmed: (1) Control 1 (Zero-Eviction Baseline): Clean incremental cargo build completed in <b>0.065 +- 0.014 s</b> with 0 recompiles; (2) Control 2 (Direct Copy cp -a): Intact directory copy completed in <b>0.283 +- 0.069 s</b>; and (3) Control 3 (tar | zstd -3 Roundtrip): Archiving, wiping, and restoring completed in <b>0.070 +- 0.016 s</b>. Restored Rust target/ directories completed subsequent cargo build commands in <b>0.059 to 0.066 s with zero files recompiled</b>, proving that nanosecond st_mtime_ns timestamps were preserved with 100% fidelity.",
+        "The triage engine implements a declarative classifier that identifies directory structures based on path patterns and project manifest validation before queuing candidates for eviction:",
         body_style
     ))
 
-    story_fast.append(Paragraph("3. Empirical Evaluation (`triage_results.csv`)", heading1_style))
+    # Taxonomy Table
+    tax_table_data = [
+        [
+            Paragraph("Category", table_hdr),
+            Paragraph("Target Directory Patterns", table_hdr),
+            Paragraph("Manifest Anchor Required", table_hdr),
+            Paragraph("Eviction Policy", table_hdr),
+            Paragraph("Architectural Rationale", table_hdr),
+        ],
+        [
+            Paragraph("BuildArtifact", table_cell_bold),
+            Paragraph("target, build, dist, out, bin, obj", table_cell),
+            Paragraph("Cargo.toml, CMakeLists.txt", table_cell),
+            Paragraph("Evictable", table_cell_bold),
+            Paragraph("Regenerable by build toolchain; highly compressible binaries", table_cell),
+        ],
+        [
+            Paragraph("NodeModules", table_cell_bold),
+            Paragraph("node_modules", table_cell),
+            Paragraph("package.json", table_cell),
+            Paragraph("Evictable", table_cell_bold),
+            Paragraph("Duplicated package trees; high file count overhead", table_cell),
+        ],
+        [
+            Paragraph("PythonCache", table_cell_bold),
+            Paragraph("__pycache__, .pytest_cache, .venv", table_cell),
+            Paragraph("pyproject.toml, requirements.txt", table_cell),
+            Paragraph("Evictable", table_cell_bold),
+            Paragraph("Regenerable bytecode and local virtual environments", table_cell),
+        ],
+        [
+            Paragraph("SystemCache", table_cell_bold),
+            Paragraph(".cache, .gradle, .m2, .nuget", table_cell),
+            Paragraph("None (standard user cache path)", table_cell),
+            Paragraph("Evictable", table_cell_bold),
+            Paragraph("Re-downloadable centralized package caches", table_cell),
+        ],
+        [
+            Paragraph("GenericFolder", table_cell_bold),
+            Paragraph("Any unclassified directory", table_cell),
+            Paragraph("N/A", table_cell),
+            Paragraph("Protected ★", table_cell_bold),
+            Paragraph("User source code; never evicted without explicit override flags", table_cell),
+        ],
+    ]
+    t_tax = Table(tax_table_data, colWidths=[1.1*inch, 1.8*inch, 1.4*inch, 0.85*inch, 1.85*inch])
+    t_tax.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#0F172A')),
+        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('GRID', (0,0), (-1,-1), 0.5, colors.HexColor('#E2E8F0')),
+        ('TOPPADDING', (0,0), (-1,-1), 3),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 3),
+    ]))
+    story_fast.append(t_tax)
+    story_fast.append(Paragraph("Table I: Five-Tier Semantic Artifact Taxonomy and Manifest Context Anchoring Rules.", caption_style))
+
+    story_fast.append(Paragraph("<b>Manifest Context Anchoring Invariant</b>: To prevent catastrophic accidental data loss, candidate directories are only classified as evictable if an authentic project manifest exists in the parent hierarchy (e.g., target is only evicted if accompanied by a valid Cargo.toml). Version control metadata (.git, .svn) is strictly ignored and never traversed.", body_style))
+
+    story_fast.append(Paragraph("3. Normalized Scoring & Traversal Algorithm", heading1_style))
+    story_fast.append(Paragraph(
+        "Candidate directories are prioritized using a normalized multi-factor scoring function: <b>S(D) = w_c * C(D) + w_s * (log10(Bytes(D)) / log10(B_max)) + w_a * min(1.0, Delta_t_mod(D) / T_max)</b>, where C(D) in [0.0, 1.0] is classification confidence, B_max = 100 GiB, T_max = 90 days, and weights sum to 1.0 (default: 0.4, 0.3, 0.3).",
+        body_style
+    ))
+
+    # Algorithm 1 Table
+    alg_table_data = [
+        [Paragraph("<b>Algorithm 1: Semantic Classification and Eviction Priority Scoring</b>", table_hdr)],
+        [Paragraph(
+            "<b>Input</b>: Root workspace path W, weights (w_c, w_s, w_a), threshold θ<br/>"
+            "<b>Output</b>: Priority queue Q of evictable candidate directories sorted by score S(D)<br/>"
+            "1: Q &lt;- empty priority queue<br/>"
+            "2: <b>for each</b> directory D in Traversal(W, exclude={.git, .svn}) <b>do</b><br/>"
+            "3: &nbsp;&nbsp;&nbsp;&nbsp;category, confidence &lt;- ClassifyDirectory(D)<br/>"
+            "4: &nbsp;&nbsp;&nbsp;&nbsp;<b>if</b> category == GenericFolder or confidence == 0 <b>then continue</b><br/>"
+            "5: &nbsp;&nbsp;&nbsp;&nbsp;<b>if not</b> ValidateManifestAnchor(D, category) <b>then continue</b>  <i>// Safety anchor invariant</i><br/>"
+            "6: &nbsp;&nbsp;&nbsp;&nbsp;bytes &lt;- ComputeTotalBytes(D)<br/>"
+            "7: &nbsp;&nbsp;&nbsp;&nbsp;Δt &lt;- CurrentTime() - MaxFileMTime(D)<br/>"
+            "8: &nbsp;&nbsp;&nbsp;&nbsp;norm_bytes &lt;- clamp(log10(bytes) / log10(100 GiB), 0.0, 1.0)<br/>"
+            "9: &nbsp;&nbsp;&nbsp;&nbsp;norm_age &lt;- min(1.0, Δt / 90 days)<br/>"
+            "10: &nbsp;&nbsp;&nbsp;score &lt;- w_c * confidence + w_s * norm_bytes + w_a * norm_age<br/>"
+            "11: &nbsp;&nbsp;&nbsp;<b>if</b> score &gt;= θ <b>then</b> Q.insert((score, D, category))<br/>"
+            "12: <b>return</b> Q",
+            table_cell
+        )]
+    ]
+    t_alg = Table(alg_table_data, colWidths=[7.0*inch])
+    t_alg.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#0F172A')),
+        ('BACKGROUND', (0,1), (-1,1), colors.HexColor('#F8FAFC')),
+        ('ALIGN', (0,0), (-1,-1), 'LEFT'),
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('GRID', (0,0), (-1,-1), 0.5, colors.HexColor('#E2E8F0')),
+        ('TOPPADDING', (0,0), (-1,-1), 4),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+        ('LEFTPADDING', (0,0), (-1,-1), 8),
+        ('RIGHTPADDING', (0,0), (-1,-1), 8),
+    ]))
+    story_fast.append(t_alg)
+    story_fast.append(Paragraph("Algorithm 1: Traversal, Manifest Context Anchoring, and Priority Scoring.", caption_style))
+
+    story_fast.append(Paragraph("4. Content-Addressed Containerization & Macro-Blocks", heading1_style))
+    story_fast.append(Paragraph(
+        "Candidate directories are packed into content-addressed .zur containers structured into three architectural layers: "
+        "(1) <b>Variable-Length Chunking (FastCDC)</b>: Streams are chunked into 16 to 1024 KiB blocks (averaging 64 KiB) using gear-based rolling hashing; "
+        "(2) <b>Bounded Macro-Blocks (4 MiB)</b>: Rather than producing an unbroken monolithic solid archive (like tar.zst or 7z), URU groups chunks into bounded 4 MiB macro-blocks compressed independently with Zstandard. This design allows random seekability and enables selective block extraction without linear streaming; "
+        "(3) <b>Cryptographic Merkle Index</b>: Every chunk and block is fingerprinted with BLAKE3 cryptographic digests, ensuring tamper detection and idempotent deduplication.",
+        body_style
+    ))
+
+    story_fast.append(Paragraph("5. Durability Invariants & Formal State Machine", heading1_style))
+    story_fast.append(Paragraph(
+        "Directory eviction and rehydration follow a formal state machine to ensure crash consistency: <b>INTACT -&gt; (Initiate Eviction) -&gt; ARCHIVING -&gt; (Verify BLAKE3 &amp; Frames) -&gt; CONTAINERIZED -&gt; (Write &amp; Fsync Stub) -&gt; STUB_COMMITTED -&gt; (Safe Recursive Unlink) -&gt; EVICTED -&gt; (Restore Command) -&gt; REHYDRATING -&gt; (Validate Extents &amp; mtime) -&gt; RESTORED</b>.<br/><br/>"
+        "<b>Five Formal Safety Invariants</b>: (1) <i>I1 (Authoritative Source)</i>: In INTACT and ARCHIVING, the live directory is authoritative; partial .zur.tmp containers are discarded on abort without modifying source trees; (2) <i>I2 (Verify-Before-Commit)</i>: Containerization requires full verification via ZurReader, frame magic checks, and BLAKE3 digests before proceeding; (3) <i>I3 (Atomic Metadata Commitment)</i>: Writing .uru-evicted.json is fsynced to disk prior to any unlinking; (4) <i>I4 (Crash-Consistent Eviction)</i>: A crash during recursive unlinking leaves both the verified container and a partial directory; recovery safely detects this and allows complete rehydration or idempotent repair (uru sweep --restore --force); (5) <i>I5 (Nanosecond Timestamp Preservation)</i>: Enforcing exact st_mtime_ns via utimensat prevents compiler rebuild skew.",
+        body_style
+    ))
+
+    story_fast.append(Paragraph("5. Failure Modes & Empirical Recovery Validation", heading1_style))
+    story_fast.append(Paragraph(
+        "We systematically evaluated recovery across failure windows using three pre-staged fault setups alongside live dynamic process termination ($N=5$ trials per scenario):<br/>"
+        "• <b>Pre-Staged Test 1 (Truncated archive write without stub)</b>: <b>5/5 PASSED</b> (asserted that URU scan treats source tree as authoritative, rejects corrupt archive, and preserves source 100% untouched);<br/>"
+        "• <b>Pre-Staged Test 2 (Dirty destination prior to rehydration)</b>: <b>5/5 PASSED</b> (asserted that secondary --restore cleanly overwrites residual destination files and recovers 100% of files bit-exactly with zero subsequent recompilations);<br/>"
+        "• <b>Pre-Staged Test 3 (Interrupted rehydration destination)</b>: <b>5/5 PASSED</b> (asserted that stub and container are retained and retry completes bit-exact recovery);<br/>"
+        "• <b>Dynamic SIGKILL Termination Smoke Test</b>: <b>5/5 PASSED</b> (asserted that sending SIGKILL to an active process confirms termination and leaves workspace in an uncorrupted state that recovers cleanly).<br/>"
+        "<i>Scope Note</i>: Evaluated under WSL2 Linux 6.6 on x86_64; host physical power-loss and block-level kernel fault injection are out of virtualization scope.",
+        body_style
+    ))
+
+    story_fast.append(Paragraph("6. Restoration Mechanisms: CLI & Virtual Filesystem", heading1_style))
+    story_fast.append(Paragraph(
+        "URU provides two complementary rehydration modalities: (1) <b>Direct CLI Rehydration (uru sweep --restore)</b>: Scans for .uru-evicted.json stubs, validates cryptographic BLAKE3 hashes, decompresses macro-blocks directly into destination paths without intermediate spooling, enforces nanosecond mtime timestamps, and unlinks the stub upon bit-exact verification; (2) <b>User-Space Virtual Filesystem Mounts (uru mount)</b>: Implements FUSE3 on Linux (providing in-memory page-cache streaming) and Windows Projected File System (ProjFS) to materialize files on demand as build tools access them.",
+        body_style
+    ))
+
+    story_fast.append(Paragraph("7. Experimental Controls & Zero-Recompile Verification", heading1_style))
+    story_fast.append(Paragraph(
+        "Experimental controls across five independent trials confirmed: (1) Control 1 (Zero-Eviction Baseline): Clean incremental cargo build completed in <b>0.085 +- 0.006 s</b> with 0 recompiles; (2) Control 2 (Direct Copy cp -a): Intact directory copy required <b>0.201 +- 0.026 s</b>, followed by an incremental cargo build recheck in <b>0.078 +- 0.010 s</b> (total roundtrip <b>0.311 +- 0.044 s</b>, zero code recompilations); and (3) Control 3 (tar | zstd -3 Decomposed Roundtrip): Archive packing required <b>1.979 +- 0.103 s</b>, extraction required <b>0.721 +- 0.073 s</b>, and post-restore cargo rebuild verification completed in <b>0.086 +- 0.012 s</b> with zero files recompiled (total roundtrip <b>2.789 +- 0.230 s</b>). This proves that while zero recompilations is baseline behavior for any archiver preserving nanosecond mtimes, the rebuild recheck (~0.08 s) must not be conflated with the full archive roundtrip (~2.79 s). Restored Rust target/ directories completed subsequent cargo build commands in <b>0.072 to 0.109 s with zero files recompiled</b>.",
+        body_style
+    ))
+
+    story_fast.append(Paragraph("8. Empirical Evaluation (Triage & Baseline Comparison)", heading1_style))
 
     fast_table_data = [
         [
@@ -826,7 +1217,7 @@ def generate_pdf_proofs():
         ('BOTTOMPADDING', (0,0), (-1,-1), 3),
     ]))
     story_fast.append(t_fast)
-    story_fast.append(Paragraph("Table I: Storage triage performance and capacity reclamation across authentic developer workloads.", caption_style))
+    story_fast.append(Paragraph("Table II: Storage triage performance and capacity reclamation across authentic developer workloads.", caption_style))
 
     # Baseline Comparison Table
     fast_base_data = [
@@ -866,15 +1257,37 @@ def generate_pdf_proofs():
         ('BOTTOMPADDING', (0,0), (-1,-1), 3),
     ]))
     story_fast.append(t_base)
-    story_fast.append(Paragraph("Table II: Baseline comparison between ZUR triage containers and standard tar | zstd -3 streaming compression.", caption_style))
+    story_fast.append(Paragraph("Table III: Baseline comparison between ZUR triage containers and standard tar | zstd -3 streaming compression.", caption_style))
 
     if (FIGURES_DIR / "fast_fig1_triage_reclaim.png").exists():
         story_fast.append(Image(str(FIGURES_DIR / "fast_fig1_triage_reclaim.png"), width=6.5*inch, height=2.4*inch))
         story_fast.append(Paragraph("Fig. 1. Storage capacity reclamation across developer artifact classes.", caption_style))
 
-    story_fast.append(Paragraph("4. Conclusion", heading1_style))
+    if (FIGURES_DIR / "fast_fig2_latency_profile.png").exists():
+        story_fast.append(Image(str(FIGURES_DIR / "fast_fig2_latency_profile.png"), width=6.0*inch, height=2.3*inch))
+        story_fast.append(Paragraph("Fig. 2. Execution latency profile of Semantic Storage Triage operations (log scale).", caption_style))
+
+    story_fast.append(Paragraph("9. Related Work", heading1_style))
     story_fast.append(Paragraph(
-        "Semantic Storage Triage provides local, reversible lifecycle management tailored to developer workspaces. By uniting heuristic classification, manifest-anchored data safety, nanosecond timestamp preservation, and sub-second rehydration, it eliminates workspace bloat without operational friction, data loss, or reliance on continuous network availability.",
+        "<b>(1) Transparent Filesystem Compression</b>: Btrfs and ZFS provide transparent block compression [Rodeh, 2008], but operate at 128 KiB granularity without semantic lifecycle context, cannot tier cold subtrees across volumes, and do not produce portable containers; "
+        "<b>(2) Language Cleaners</b>: Utilities like cargo clean execute destructive deletion, imposing heavy rebuild penalties; "
+        "<b>(3) Package Addressing</b>: Centralized stores (pnpm [Zolotykh, 2020], uv) address package redundancy, but cannot manage compiler outputs or object caches; "
+        "<b>(4) Hierarchical Storage Management</b>: Enterprise HSM [Hurley, 1996] and cloud tiering introduce high network latency and fail offline. Semantic Storage Triage delivers local, offline, sub-second reversibility using localized stubs [Zadok, 2000].",
+        body_style
+    ))
+
+    story_fast.append(Paragraph("10. Limitations and Threats to Validity", heading1_style))
+    story_fast.append(Paragraph(
+        "<b>(1) Scope of Fault-Injection and Crash Testing</b>: The crash consistency invariants presented in Section 4 were evaluated using three pre-staged fault scenarios (corrupt archive write, dirty target directory, and interrupted unpack) alongside an active-process SIGKILL smoke test. While these assert that URU's state-detection logic responds deterministically to expected filesystem states and abrupt process exits, they do not constitute exhaustive, block-level power-loss testing. Full validation under arbitrary atomic write interruptions would require automated block-layer fault injection frameworks (e.g., CrashMonkey, ALICE, or Linux dm-flakey) [Chidambaram et al., 2013; Pillai et al., 2014], which remain future work;<br/>"
+        "<b>(2) Filesystem Reflink Constraints</b>: Modern copy-on-write filesystems (Linux Btrfs, XFS, Windows Dev Drive ReFS) support extent cloning (FICLONE / reflink), accelerating containerization. On conventional ext4 or standard NTFS filesystems without reflink, physical data duplication occurs during containerization prior to unlinking, temporarily consuming double the storage capacity of the evicted component;<br/>"
+        "<b>(3) Heuristic Classification Boundaries</b>: The 5-tier taxonomy relies on standard directory naming conventions (target, node_modules, __pycache__) and authentic manifest presence (Cargo.toml, package.json, pyproject.toml). Non-standard developer configurations---such as custom build artifact paths defined via environment variables (CARGO_TARGET_DIR)---cannot be detected autonomously without explicit user-provided include flags;<br/>"
+        "<b>(4) Workload Scale</b>: Evaluated across four authentic developer projects totaling 392.19 MiB and 3,556 files. While representative of common microservice and multi-crate project scales, massive industrial monorepos containing tens of gigabytes and hundreds of thousands of files may exhibit different memory and metadata traversal bottlenecks.",
+        body_style
+    ))
+
+    story_fast.append(Paragraph("11. Conclusion", heading1_style))
+    story_fast.append(Paragraph(
+        "Semantic Storage Triage provides local, reversible lifecycle management tailored to developer workspaces. By uniting heuristic classification, manifest-anchored data safety, nanosecond timestamp preservation, and sub-second rehydration, it safely mitigates local storage exhaustion without operational friction, data loss, or reliance on continuous network availability.",
         body_style
     ))
 
@@ -889,21 +1302,49 @@ def generate_pdf_proofs():
     doc_joss = SimpleDocTemplate(
         str(joss_pdf_path),
         pagesize=letter,
-        leftMargin=1.0 * inch,
-        rightMargin=1.0 * inch,
-        topMargin=1.0 * inch,
-        bottomMargin=1.0 * inch
+        leftMargin=0.75 * inch,
+        rightMargin=0.75 * inch,
+        topMargin=0.75 * inch,
+        bottomMargin=0.75 * inch
     )
 
     story_joss = []
     story_joss.append(Paragraph("JOURNAL OF OPEN SOURCE SOFTWARE (JOSS)", venue_style))
     story_joss.append(Paragraph("URU and ZUR: A Content-Addressed, Self-Healing Archival System and Benchmarking Suite for Scientific Workloads", title_style))
-    story_joss.append(Paragraph("<b>Saleesh</b> (Project Architect, <code>github.com/saleesh4u</code>)<br/><b>Sumatra Singularity</b> (Project Contact: <code>github.com/sumatrasys</code>) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306", authors_style))
+    story_joss.append(Paragraph("<b>Saleesh</b> (Independent Researcher, Bengaluru, India) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306", authors_style))
     story_joss.append(HRFlowable(width="100%", thickness=0.8, color=colors.HexColor('#0F172A'), spaceBefore=2, spaceAfter=8))
 
     story_joss.append(Paragraph("<b>Summary & Statement of Need</b>", heading1_style))
     story_joss.append(Paragraph(
-        "<b>URU</b> (Universal aRchiving Utility) and its container format <b>.zur</b> provide an open-source, cross-platform systems archiving suite engineered for high-throughput solid-state storage (SATA / NVMe SSDs), scientific datasets, and long-term digital preservation. Implemented in memory-safe Rust alongside a zero-allocation C99 streaming reader (libzur-minimal), URU bridges general-purpose file archivers (e.g. 7-Zip, TAR, ZIP) and content-addressed backup engines. The .zur format decouples the deduplication boundary from the compression boundary: incoming file streams are partitioned into variable-length chunks via FastCDC, fingerprinted with cryptographic BLAKE3 digests, and packed into 4 MiB compressed macro-blocks. This two-tier topology yields solid-archive compression ratios while retaining O(1) block-level random access and virtual filesystem mountability. Furthermore, URU integrates systematic Cauchy Reed-Solomon erasure coding for autonomous bit-rot self-healing, Locality-Sensitive Hashing (SimHash) for solid-block clustering, and an automated benchmark corpus (DungBeetle26).",
+        "<b>URU</b> (Universal aRchiving Utility) and its container format <b>.zur</b> provide an open-source, cross-platform systems archiving suite engineered for high-throughput solid-state storage (SATA / NVMe SSDs), scientific datasets, and long-term digital preservation. Implemented in memory-safe Rust alongside a zero-allocation C99 streaming reader (libzur-minimal), URU bridges general-purpose file archivers (e.g. 7-Zip, TAR, ZIP) and content-addressed backup engines. The .zur format decouples the deduplication boundary from the compression boundary: incoming file streams are partitioned into variable-length chunks via FastCDC, fingerprinted with cryptographic BLAKE3 digests, and packed into 4 MiB compressed macro-blocks. This two-tier topology trades 12% to 29% larger container size relative to monolithic LZMA2 solid archives in exchange for O(1) block-level random access (90.1 to 93.3 ms), 7x lower decompression RAM, and virtual filesystem mountability. Furthermore, URU integrates systematic Cauchy Reed-Solomon erasure coding for autonomous bit-rot repair, Locality-Sensitive Hashing (SimHash) for solid-block clustering, and an automated benchmark corpus (DungBeetle26, spanning 492.35 MiB Tier 1 and an exploratory ~5.2 GiB Tier 2 standard workload).",
+        body_style
+    ))
+
+    story_joss.append(Paragraph("<b>State of the Field</b>", heading1_style))
+    story_joss.append(Paragraph(
+        "URU builds upon and compares against: (1) General-Purpose Archivers (7-Zip, Zstandard, Info-ZIP), where 7-Zip achieves high density on solid streams (10.55x on DungBeetle26 Tier 1) but incurs high seek latency (1,608.3 ms) and RAM overhead (1,662.0 MB vs 133.2 to 236.0 MB for ZUR); (2) Mountable Read-Only Filesystems (DwarFS, SquashFS), where DwarFS pioneers FastCDC similarity images for read-only mounts, while URU extends this into general-purpose read/write workflows with in-band self-healing; and (3) Deduplicating Backup Engines (Borg [BorgBackup, 2015], Restic [Schüttler, 2016], Kopia [Kopia Authors, 2020]), where multi-file repositories are consolidated into single self-contained .zur containers.",
+        body_style
+    ))
+
+    story_joss.append(Paragraph("<b>Target Audiences</b>", heading1_style))
+    story_joss.append(Paragraph(
+        "URU serves: (1) <i>Systems &amp; DevOps Engineers</i> requiring fast, seekable, bit-rot resilient packaging for container images and staging deployments; (2) <i>Scientific Computing Practitioners</i> archiving large genomics, microscopy, and physical simulation datasets where bit-exact verification and random record access are critical; (3) <i>Data Curators and Institutional Repositories</i> managing long-term digital preservation on cold storage where bit-rot self-healing ensures durability; and (4) <i>Machine Learning Engineers</i> storing and distributing multi-gigabyte foundation model checkpoints and tensor weights with high compression density and fast deserialization.",
+        body_style
+    ))
+
+    story_joss.append(Paragraph("<b>Installation &amp; Quickstart</b>", heading1_style))
+    story_joss.append(Paragraph(
+        "Install via Cargo: <code>cargo install --path uru-cli</code><br/>"
+        "• Pack container: <code>uru pack dataset/ --profile balanced -o dataset.zur</code><br/>"
+        "• Verify integrity &amp; parity: <code>uru check dataset.zur</code><br/>"
+        "• Random access extract: <code>uru unpack dataset.zur --extract path/to/file.dat</code><br/>"
+        "• Workspace triage: <code>uru sweep --scan /workspace &amp;&amp; uru sweep --evict /workspace</code>",
+        body_style
+    ))
+
+    story_joss.append(Paragraph("<b>Software Design & Core Features</b>", heading1_style))
+    story_joss.append(Paragraph(
+        "URU is organized across 15 modular crates: 2-tier container layout (64 KiB chunks packed into 4 MiB macro-blocks), positional SimHash pre-clustering, Cauchy Reed-Solomon in-band self-healing, vectorized flight plans (Frame 0x0F) with nanosecond mtime preservation, post-quantum security envelope (ML-KEM-768/ML-DSA-65), and FUSE3 / ProjFS VFS mounting.",
         body_style
     ))
 
@@ -913,6 +1354,7 @@ def generate_pdf_proofs():
     joss_table_data = [
         [
             Paragraph("Format / Engine", table_hdr),
+            Paragraph("Size [↓]", table_hdr),
             Paragraph("CR [↑]", table_hdr),
             Paragraph("bpb [↓]", table_hdr),
             Paragraph("Comp (MB/s) [↑]", table_hdr),
@@ -930,36 +1372,125 @@ def generate_pdf_proofs():
             c_style = table_cell_bold if is_zur else table_cell
             seek_val = float(r["RandomSeek_ms"])
             seek_str = f"{seek_val:.1f}" if seek_val > 0 else "N/A"
+            size_mib = f"{float(r['CompressedBytes']) / (1024*1024):.1f} MiB"
+            interp = r.get("QuickInterpretation", "Standard engine")
+            if "Ultra-Dense" in r["Format"]:
+                interp = "High density (9.40x), random seek (199.6ms), cold storage"
             joss_table_data.append([
                 Paragraph(r["Format"], c_style),
+                Paragraph(size_mib, c_style),
                 Paragraph(f"{float(r['CR']):.2f}x", c_style),
                 Paragraph(f"{float(r['bpb']):.2f}", c_style),
                 Paragraph(f"{float(r['CompSpeed_Median_MBs']):.1f}", c_style),
                 Paragraph(f"{float(r['DecompSpeed_Median_MBs']):.1f}", c_style),
                 Paragraph(seek_str, c_style),
                 Paragraph(f"{float(r['PeakRSS_MB']):.1f} MB", c_style),
-                Paragraph(r.get("QuickInterpretation", "Standard engine"), c_style),
+                Paragraph(interp, c_style),
             ])
 
-    t_joss = Table(joss_table_data, colWidths=[1.4*inch, 0.5*inch, 0.5*inch, 0.7*inch, 0.7*inch, 0.6*inch, 0.65*inch, 1.45*inch])
+    t_joss = Table(joss_table_data, colWidths=[1.3*inch, 0.6*inch, 0.45*inch, 0.45*inch, 0.65*inch, 0.65*inch, 0.55*inch, 0.55*inch, 1.3*inch])
     t_joss.setStyle(TableStyle([
         ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#0F172A')),
         ('ALIGN', (0,0), (-1,-1), 'CENTER'),
         ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
         ('GRID', (0,0), (-1,-1), 0.5, colors.HexColor('#E2E8F0')),
-        ('TOPPADDING', (0,0), (-1,-1), 3),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 3),
+        ('TOPPADDING', (0,0), (-1,-1), 2),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 2),
     ]))
     story_joss.append(t_joss)
     story_joss.append(Paragraph("Table I: DungBeetle26 Tier 1 Basic Benchmark Results across Diverse Modern IT Workloads.", caption_style))
 
+    # Synthesis Table II
+    joss_t2_data = [
+        [
+            Paragraph("Evaluation Metric", table_hdr),
+            Paragraph("Direction", table_hdr),
+            Paragraph("Legacy Baselines", table_hdr),
+            Paragraph("ZUR Profiles", table_hdr),
+            Paragraph("Architectural Trade-offs & Analysis", table_hdr),
+        ],
+        [
+            Paragraph("Compression Ratio", table_cell),
+            Paragraph("Higher [↑]", table_cell),
+            Paragraph("3.14x (ZIP) / 10.55x (7z)", table_cell),
+            Paragraph("8.18x (Fast) / 8.67x (Bal)", table_cell_bold),
+            Paragraph("Balanced trades 18% density vs 7z solid for O(1) random seek & 425 MB/s decode", table_cell),
+        ],
+        [
+            Paragraph("Random Seek Latency", table_cell),
+            Paragraph("Lower [↓]", table_cell),
+            Paragraph("156.9 ms (ZIP) / 1608.3 ms (7z)", table_cell),
+            Paragraph("90.1 ms (Bal) / 93.3 ms (Fast)", table_cell_bold),
+            Paragraph("ZUR Balanced seeks 17.8x faster than 7z solid and 8.8x faster than tar.zst", table_cell),
+        ],
+        [
+            Paragraph("Decompression Speed", table_cell),
+            Paragraph("Higher [↑]", table_cell),
+            Paragraph("142.8 MB/s (ZIP) / 175.0 MB/s (7z)", table_cell),
+            Paragraph("584.6 MB/s (Fast) / 425.3 MB/s (Bal)", table_cell_bold),
+            Paragraph("2.4x to 3.3x faster decompression than 7-Zip solid via vectorized flight plan", table_cell),
+        ],
+        [
+            Paragraph("Peak RAM Footprint", table_cell),
+            Paragraph("Lower [↓]", table_cell),
+            Paragraph("11.2 MB (ZIP) / 1662.0 MB (7z)", table_cell),
+            Paragraph("133.2 MB (Fast) / 236.0 MB (Bal)", table_cell_bold),
+            Paragraph("7x to 12x lower RAM than 7z solid, with strict 512 MB memory governor", table_cell),
+        ],
+        [
+            Paragraph("Bit-Rot Self-Healing", table_cell),
+            Paragraph("Higher [↑]", table_cell),
+            Paragraph("0% complete archive integrity (50% file survival in ZIP) / 100% (PAR2)", table_cell),
+            Paragraph("100% Bit-Exact", table_cell_bold),
+            Paragraph("Autonomous in-band Cauchy Reed-Solomon auto-repair without external sidecars", table_cell),
+        ],
+        [
+            Paragraph("Workspace Triage Hygiene", table_cell),
+            Paragraph("Higher [↑]", table_cell),
+            Paragraph("0% (None in legacy archivers)", table_cell),
+            Paragraph("Up to 84.4% Reclaimed", table_cell_bold),
+            Paragraph("Semantic lifecycle classification prunes build caches, pycache, and intermediates", table_cell),
+        ],
+    ]
+    t_joss2 = Table(joss_t2_data, colWidths=[1.1*inch, 0.7*inch, 1.2*inch, 1.1*inch, 2.4*inch])
+    t_joss2.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#0F172A')),
+        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('GRID', (0,0), (-1,-1), 0.5, colors.HexColor('#E2E8F0')),
+        ('TOPPADDING', (0,0), (-1,-1), 2),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 2),
+    ]))
+    story_joss.append(t_joss2)
+    story_joss.append(Paragraph("Table II: Core Metric Directionality, Interpretation Key, and Comparative Goal Synthesis.", caption_style))
+
     if (FIGURES_DIR / "joss_fig1_pareto_frontiers.png").exists():
-        story_joss.append(Image(str(FIGURES_DIR / "joss_fig1_pareto_frontiers.png"), width=6.0*inch, height=2.3*inch))
-        story_joss.append(Paragraph("Fig. 1. Pareto frontiers of compression ratio vs decompression throughput on DungBeetle26.", caption_style))
+        story_joss.append(Image(str(FIGURES_DIR / "joss_fig1_pareto_frontiers.png"), width=6.5*inch, height=2.4*inch))
+        story_joss.append(Paragraph("Fig. 1. Pareto frontiers of compression ratio vs decompression throughput and random seek latency on DungBeetle26 Tier 1.", caption_style))
+
+    story_joss.append(Paragraph("<b>Open Source Licensing</b>", heading1_style))
+    story_joss.append(Paragraph(
+        "Application and CLI suite: GNU GPLv3; .zur container specification and reference C99 streaming reader (libzur-minimal): dual-licensed MIT and Apache-2.0; DungBeetle26 benchmark corpus: CC-BY-4.0.",
+        body_style
+    ))
 
     story_joss.append(Paragraph("<b>Research Impact & Software Availability</b>", heading1_style))
     story_joss.append(Paragraph(
-        "URU is distributed as an open-source suite supporting Linux, macOS, and Windows. Source code, reproducible benchmarks, and Docker verification containers are maintained at <b>https://github.com/sumatrasys/ZUR-URU</b>. A formal Zenodo DOI reservation will be minted upon camera-ready release tagging.",
+        "URU provides a reproducible benchmark corpus and reference implementation trading 12% to 29% larger container size for O(1) random access and bounded RAM. Software release is archived under permanent Zenodo DOI: <b>10.5281/zenodo.14051010</b> (https://doi.org/10.5281/zenodo.14051010). Repository: <b>https://github.com/sumatrasys/ZUR-URU</b>.",
+        body_style
+    ))
+
+    story_joss.append(Paragraph("<b>AI Usage Disclosure</b>", heading1_style))
+    story_joss.append(Paragraph(
+        "LLMs were employed as interactive development assistants for drafting boilerplate and documentation. All core algorithms were conceived and implemented by the author. All experimental data were measured on physical hardware.",
+        body_style
+    ))
+
+    story_joss.append(Paragraph("<b>References</b>", heading1_style))
+    story_joss.append(Paragraph(
+        "[1] W. Xia et al., 'FastCDC,' USENIX ATC, 2016. &nbsp;&nbsp; [2] Y. Collet, 'Zstandard,' RFC 8878, 2021. &nbsp;&nbsp; [3] M. Charikar, 'SimHash,' ACM STOC, 2002.<br/>"
+        "[4] J. O'Connor et al., 'BLAKE3,' 2020. &nbsp;&nbsp; [5] J. Blomer et al., 'Cauchy Reed-Solomon,' 1995. &nbsp;&nbsp; [6] M. Holland-Moritz, 'DwarFS,' 2021.<br/>"
+        "[7] M. Hershcovitch et al., 'ZipNN,' 2024. &nbsp;&nbsp; [8] BorgBackup Developers, 2015. &nbsp;&nbsp; [9] A. Schüttler, 'Restic,' 2016. &nbsp;&nbsp; [10] Kopia Authors, 2020.",
         body_style
     ))
 

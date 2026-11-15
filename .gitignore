@@ -100,6 +100,7 @@ private_ip/
 internal_ip/
 discussions/
 *.dossier*
+docs/archive/
 docs/THE_URU_BIBLE.docx
 docs/RECENT_UPDATES.docx
 docs/PATENT_AND_RESEARCH_SPECIFICATION.md

@@ -1,0 +1,13 @@
+# Project Architect: Saleesh (https://github.com/saleesh4u)
+# Contact: https://github.com/saleesh4u
+
+prefix=/usr/local
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: libzur
+Description: Minimal standalone C99 reader and container engine for .zur archives
+Version: 0.3.0
+Libs: -L${libdir} -lzur
+Cflags: -I${includedir}

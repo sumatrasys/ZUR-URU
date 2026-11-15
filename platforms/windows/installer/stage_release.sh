@@ -182,7 +182,8 @@ cp -rf "${STAGE_DIR}/Languages/"* "/mnt/c/Temp/UruPublish/Languages/"
 # -----------------------------------------------------------------------------
 mkdir -p "${STAGE_DIR}/docs"
 cp -rf "${REPO_ROOT}/docs/"* "${STAGE_DIR}/docs/"
-echo "[+] Staged Offline Documentation"
+rm -rf "${STAGE_DIR}/docs/archive" 2>/dev/null || true
+echo "[+] Staged Offline Documentation (Archive excluded from installer payload)"
 
 # -----------------------------------------------------------------------------
 # 7. Plugin Development Kit (PDK)

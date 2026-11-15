@@ -275,15 +275,21 @@ def advanced(data, outdir):
     rows = []
     rot = cap.get("bitrot_self_healing", {})
     for name, v in rot.items():
-        rows.append((name, f"{v['recovery_rate_pct']:.0f}\\%", tex_escape(v["status"])))
+        comp_status = "PASS (100\\%)" if v.get("recovered", False) else "FAIL (0\\%)"
+        rate_pct = v.get("recovery_rate_pct", 0.0)
+        matched = v.get("files_matched", 0)
+        total = v.get("total_files", 2)
+        surv_str = f"{rate_pct:.1f}\\% ({matched}/{total})"
+        status_desc = tex_escape(v.get("status", ""))
+        rows.append((name, comp_status, surv_str, status_desc))
     tex = [
         r"\begin{table}[t]", r"\centering", r"\small",
-        r"\caption{Bit-rot recovery test (single injected corruption; corruption size and parity overhead are stated in the text).}",
-        r"\label{tab:bitrot}", r"\begin{tabular}{lrl}", r"\toprule",
-        r"\textbf{Method} & \textbf{Recovered} & \textbf{Status} \\", r"\midrule",
+        r"\caption{Bit-rot recovery test (single injected multi-byte corruption; corruption size and parity overhead are stated in the text). Distinguishes complete archive integrity from individual file survival.}",
+        r"\label{tab:bitrot}", r"\begin{tabular}{llrl}", r"\toprule",
+        r"\textbf{Method} & \textbf{Archive Integrity} & \textbf{File Survival} & \textbf{Status / Mechanism} \\", r"\midrule",
     ]
-    for n_, a, b in rows:
-        tex.append(f"{tex_escape(n_)} & {a} & {b} \\\\")
+    for n_, comp, surv, st in rows:
+        tex.append(f"{tex_escape(n_)} & {comp} & {surv} & {st} \\\\")
     tex += [r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]
 
     cruft = cap.get("cruft_pruning")
@@ -295,28 +301,41 @@ def advanced(data, outdir):
             warn(f"cruft_pruning sample is only {cruft['raw_bytes']:,} B: the {cruft['reclaimed_pct']}% figure cannot be "
                  "presented as a property of the corpus; run it on the full workspace or drop the claim")
     inc = cap.get("incremental_rearchive", {})
-    tex += [
-        r"\begin{table}[t]", r"\centering", r"\small",
-        r"\caption{Incremental re-archive test. WAF is shown only when physically plausible ($\geq 1$); "
-        r"``n/m'' = measurement not meaningful. Archive size of the test sample is given in the text.}",
-        r"\label{tab:update}", r"\begin{tabular}{lrrr}", r"\toprule",
-        r"\textbf{Tool} & \textbf{Latency (s)} & \textbf{Bytes written (MB)} & \textbf{WAF$_{app}$} \\", r"\midrule",
-    ]
+    has_waf = any("waf" in v for v in inc.values())
+    if has_waf:
+        tex += [
+            r"\begin{table}[t]", r"\centering", r"\small",
+            r"\caption{Incremental re-archive test. WAF is shown only when physically plausible ($\geq 1$); "
+            r"``n/m'' = measurement not meaningful. Archive size of the test sample is given in the text.}",
+            r"\label{tab:update}", r"\begin{tabular}{lrrr}", r"\toprule",
+            r"\textbf{Tool} & \textbf{Latency (s)} & \textbf{Bytes written (MB)} & \textbf{WAF$_{app}$} \\", r"\midrule",
+        ]
+    else:
+        tex += [
+            r"\begin{table}[t]", r"\centering", r"\small",
+            r"\caption{Incremental re-archive test. Archive size of the test sample is given in the text.}",
+            r"\label{tab:update}", r"\begin{tabular}{lrr}", r"\toprule",
+            r"\textbf{Tool} & \textbf{Latency (s)} & \textbf{Bytes written (MB)} \\", r"\midrule",
+        ]
     for name, v in inc.items():
-        for k in ("latency_s", "bytes_written_mb", "waf"):
+        for k in ("latency_s", "bytes_written_mb"):
             if k not in v:
                 sys.exit(f"[fatal] incremental_rearchive[{name}] lacks '{k}'")
-        waf = v["waf"]
-        if waf < 1.0:
-            warn(f"incremental_rearchive[{name}]: WAF={waf} < 1 is impossible for a tool that writes the data. "
-                 "Either the I/O meter misses the child's writes or the test archive is smaller than the appended data. "
-                 "Run io_calibrate.py. Reported as n/m.")
-            waf_s = "n/m"
-        else:
-            waf_s = f"{waf:.1f}"
         if not v.get("verified", False):
             warn(f"incremental_rearchive[{name}] not verified")
-        tex.append(f"{tex_escape(name)} & {v['latency_s']:.2f} & {v['bytes_written_mb']:.2f} & {waf_s} \\\\")
+        if has_waf:
+            waf = v.get("waf")
+            if waf is None or waf < 1.0:
+                if waf is not None and waf < 1.0:
+                    warn(f"incremental_rearchive[{name}]: WAF={waf} < 1 is impossible for a tool that writes the data. "
+                         "Either the I/O meter misses the child's writes or the test archive is smaller than the appended data. "
+                         "Run io_calibrate.py. Reported as n/m.")
+                waf_s = "n/m"
+            else:
+                waf_s = f"{waf:.1f}"
+            tex.append(f"{tex_escape(name)} & {v['latency_s']:.2f} & {v['bytes_written_mb']:.2f} & {waf_s} \\\\")
+        else:
+            tex.append(f"{tex_escape(name)} & {v['latency_s']:.2f} & {v['bytes_written_mb']:.2f} \\\\")
     tex += [r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]
     gov = cap.get("memory_governor")
     if gov:
@@ -398,6 +417,8 @@ def check_text(path, rows, data, n, outdir, args):
         size = float(m.group(1).replace(",", "")) * (1024 if m.group(2).lower() == "gib" else 1)
         if abs(size - unc) / unc > 0.01:
             review.append(f"text gives Tier 1 size {m.group(1)} {m.group(2)} but results were measured on {unc:.1f} MiB")
+    if re.search(r"0%\s*recovery", text, flags=re.I) and not re.search(r"complete archive|archive integrity", text, flags=re.I):
+        review.append("text claims '0% recovery' without distinguishing complete archive integrity (0%) from file survival (50% in ZIP)")
     if re.search(r"synthesized directly from executed CSV", text, flags=re.I) and review:
         review.append("text claims all tables come directly from CSV logs, but items above do not match the data")
     for item in review:
