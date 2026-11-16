@@ -12,10 +12,29 @@
 
     <Grid Margin="24,20,24,24">
         <StackPanel HorizontalAlignment="Center" Width="460">
-            <!-- Brand Logo & Header -->
-            <Image Source="/logo.png" Width="56" Height="56" HorizontalAlignment="Center" Margin="0,0,0,8" RenderOptions.BitmapScalingMode="HighQuality" />
-            <TextBlock Text="URU" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" HorizontalAlignment="Center" />
-            <TextBlock Text="Universal aRchiving Utility" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" Margin="0,2,0,2" />
+            <!-- Brand Logos & Header -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,10">
+                <Image Source="/logo.png" Width="52" Height="52" Margin="0,0,14,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                <Image Source="/sumatra_logo.png" Width="52" Height="52" RenderOptions.BitmapScalingMode="HighQuality" />
+            </StackPanel>
+            <TextBlock Text="URU" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" HorizontalAlignment="Center" />
+            <TextBlock Text="Universal aRchiving Utility" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" Margin="0,2,0,4" />
+
+            <!-- Sumatra Singularity Attribution -->
+            <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource GoldBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,4,0,12" HorizontalAlignment="Stretch">
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="A Product of Sumatra Singularity" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" HorizontalAlignment="Center" />
+                    <TextBlock Margin="0,2,0,0" HorizontalAlignment="Center" Cursor="Hand" MouseLeftButtonDown="LinkRepo_Click" ToolTip="Click to open repository in browser">
+                        <Run Text="Repository: " Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
+                        <Run Text="https://github.com/sumatrasys/ZUR-URU" Foreground="{DynamicResource SkyBrush}" FontWeight="SemiBold" TextDecorations="Underline" FontSize="11" />
+                    </TextBlock>
+                    <TextBlock Margin="0,2,0,0" HorizontalAlignment="Center" Cursor="Hand" MouseLeftButtonDown="LinkOrg_Click" ToolTip="Click to open organization in browser">
+                        <Run Text="Organization: " Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
+                        <Run Text="https://github.com/sumatrasys" Foreground="{DynamicResource SkyBrush}" FontWeight="SemiBold" TextDecorations="Underline" FontSize="11" />
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
             <TextBlock Text="Version 0.4.0-beta.1 (Windows Native 64-bit)" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,0,0,14" />
 
             <!-- Product Overview -->
@@ -102,7 +121,8 @@
 
             <!-- Bottom Action Row -->
             <DockPanel HorizontalAlignment="Stretch">
-                <Button Content="❤️ Sponsor on GitHub" Style="{DynamicResource DialogActionButtonStyle}" DockPanel.Dock="Left" Click="BtnDonate_Click" Height="32" Padding="14,0" ToolTip="Support ongoing development and research (https://github.com/sponsors/saleesh4u)" />
+                <Button Content="🌐 GitHub Repo" Style="{DynamicResource DialogActionButtonStyle}" DockPanel.Dock="Left" Click="BtnRepo_Click" Height="32" Padding="12,0" Margin="0,0,8,0" ToolTip="Open official repository (https://github.com/sumatrasys/ZUR-URU)" />
+                <Button Content="❤️ Sponsor" Style="{DynamicResource DialogActionButtonStyle}" DockPanel.Dock="Left" Click="BtnDonate_Click" Height="32" Padding="12,0" ToolTip="Support ongoing development and research (https://github.com/sponsors/saleesh4u)" />
                 <Button Content="Close" Style="{DynamicResource PrimaryGoldButtonStyle}" DockPanel.Dock="Right" Click="BtnClose_Click" Width="90" Height="32" />
             </DockPanel>
         </StackPanel>

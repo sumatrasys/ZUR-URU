@@ -143,6 +143,7 @@ namespace UruApp.Views
                 if (ChkMonthlyUpdates != null) ChkMonthlyUpdates.IsChecked = s.CheckForUpdatesMonthly;
                 if (ChkEnableEasterEggs != null) ChkEnableEasterEggs.IsChecked = s.EnableEasterEggs;
                 UpdateUpdateStatusUi();
+                UpdateEasterEggStatusLabel();
 
                 // Feature Gating: Hide Experimental Lab in Community Free Edition; only visible in Master's Edition
                 if (TabItemExperimental != null)
@@ -625,6 +626,42 @@ namespace UruApp.Views
                 File.WriteAllText(statePath, newJson);
             }
             catch { }
+        }
+
+        private void BtnDisableEasterEggs_Click(object sender, RoutedEventArgs e)
+        {
+            var s = AppSettings.Current;
+            s.EnableEasterEggs = false;
+            s.Save();
+            SyncEasterEggsToCliState(false);
+            if (ChkEnableEasterEggs != null) ChkEnableEasterEggs.IsChecked = false;
+            UpdateEasterEggStatusLabel();
+            MessageBox.Show(this,
+                "All Easter eggs and novelty animations have been disabled across URU GUI and CLI.",
+                "Easter Eggs Disabled", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void BtnEnableEasterEggs_Click(object sender, RoutedEventArgs e)
+        {
+            var s = AppSettings.Current;
+            s.EnableEasterEggs = true;
+            s.Save();
+            SyncEasterEggsToCliState(true);
+            if (ChkEnableEasterEggs != null) ChkEnableEasterEggs.IsChecked = true;
+            UpdateEasterEggStatusLabel();
+            MessageBox.Show(this,
+                "Easter eggs and developer animations have been enabled.",
+                "Easter Eggs Enabled", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void UpdateEasterEggStatusLabel()
+        {
+            if (TxtEasterEggStatus != null)
+            {
+                bool enabled = AppSettings.Current.EnableEasterEggs;
+                TxtEasterEggStatus.Text = enabled ? "[Active / Enabled]" : "[Disabled / Quiet]";
+                TxtEasterEggStatus.Foreground = enabled ? (System.Windows.Media.Brush)FindResource("GoldBrush") : (System.Windows.Media.Brush)FindResource("TextSecondaryBrush");
+            }
         }
     }
 }

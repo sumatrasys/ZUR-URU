@@ -228,6 +228,34 @@ namespace UruApp.Models
             catch { }
 
             ApplyWindowsRegistry();
+            SyncEasterEggsToCli(EnableEasterEggs);
+        }
+
+        public static void SyncEasterEggsToCli(bool enabled)
+        {
+            try
+            {
+                string homeDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                string uruDir = Path.Combine(homeDir, ".uru");
+                Directory.CreateDirectory(uruDir);
+                string statePath = Path.Combine(uruDir, "state.json");
+
+                var dict = new Dictionary<string, object>();
+                if (File.Exists(statePath))
+                {
+                    try
+                    {
+                        string existingJson = File.ReadAllText(statePath);
+                        var existing = JsonSerializer.Deserialize<Dictionary<string, object>>(existingJson);
+                        if (existing != null) dict = existing;
+                    }
+                    catch { }
+                }
+                dict["easter_eggs_enabled"] = enabled;
+                string newJson = JsonSerializer.Serialize(dict, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(statePath, newJson);
+            }
+            catch { }
         }
 
         public string GetEffectiveTempFolder(string? currentWorkingDir = null)

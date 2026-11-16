@@ -142,6 +142,8 @@
                             <Separator />
                             <MenuItem x:Name="MenuUpgradeMaster" Header="⭐ _Upgrade to Master's Edition..." Click="MenuUpgradeMaster_Click" />
                             <MenuItem x:Name="MenuMatrixTheme" Header="🕶️ _The Matrix Green Theme" Click="MenuMatrixTheme_Click" Visibility="Collapsed" />
+                            <MenuItem x:Name="MenuDemoEasterEggs" Header="🎭 _Demo Easter Eggs..." Click="MenuDemoEasterEggs_Click" InputGestureText="Ctrl+Shift+E" Visibility="Collapsed" />
+                            <MenuItem x:Name="MenuDisableEasterEggs" Header="🚫 _Disable All Easter Eggs" Click="MenuDisableEasterEggs_Click" Visibility="Collapsed" />
                             <Separator />
                             <MenuItem x:Name="MenuDonate" Header="❤️ _Support &amp; Donate to URU..." Click="BtnDonate_Click" />
                             <MenuItem x:Name="MenuAbout" Header="_About URU..." Click="MenuAbout_Click" />

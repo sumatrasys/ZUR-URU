@@ -20,7 +20,7 @@ mod easter_eggs;
     author = "Saleesh (Project Architect, https://github.com/saleesh4u) • Sumatra Singularity (Project Contact, https://github.com/sumatrasys)",
     version = env!("CARGO_PKG_VERSION"),
     long_version = concat!(env!("CARGO_PKG_VERSION"), " (Public Beta — Please retain original files during pre-1.0 evaluation)"),
-    about = "Universal aRchiving Utility",
+    about = "Universal aRchiving Utility\nBrought to you by Sumatra Singularity (https://github.com/sumatrasys)",
     long_about = "Universal aRchiving Utility (URU) is an ultra-modern systems utility built in Rust.\nFeatures hardware-saturating asynchronous I/O, SIMD multi-hashing, and zero-trust sandboxing.\n\nProject Architect: Saleesh (https://github.com/saleesh4u)\nProject Contact & Organization: Sumatra Singularity (https://github.com/sumatrasys)\nTarget Repository: https://github.com/sumatrasys/ZUR-URU\n\n⚠️ Pre-1.0 Public Beta Notice: Container formats and features are in active evaluation. Maintain independent copies of critical data.\n\nSupport Open-Source Development: https://github.com/sponsors/saleesh4u",
     after_help = "ORGANIZATION & ARCHITECTURE:\n  Project Architect: Saleesh (https://github.com/saleesh4u)\n  Project Contact & Organization: Sumatra Singularity (https://github.com/sumatrasys)\n  Target Repository: https://github.com/sumatrasys/ZUR-URU\n\nSUPPORT & DONATIONS:\n  URU (Universal aRchiving Utility) is free and open-source software built for high-performance systems.\n  If URU saves you time, hardware bandwidth, or storage, please support ongoing development:\n  👉 https://github.com/sponsors/saleesh4u\n\n  Run 'uru donate' to open the donation page directly."
 )]
@@ -741,7 +741,8 @@ fn main() -> anyhow::Result<()> {
         Some(c) => c,
         None => {
             println!("{}", uru_core::get_uru_cli_banner());
-            println!("URU - Universal aRchiving Utility (v0.3.0)");
+            println!("URU - Universal aRchiving Utility (v{})", env!("CARGO_PKG_VERSION"));
+            println!("Brought to you by Sumatra Singularity (https://github.com/sumatrasys)\n");
             println!("Project Architect: Saleesh (https://github.com/saleesh4u)\n");
             println!("Usage: uru <COMMAND> [OPTIONS]\n");
             println!("Common Commands:");
@@ -1521,6 +1522,7 @@ fn main() -> anyhow::Result<()> {
             println!("╔══════════════════════════════════════════════════════════════╗");
             println!("║              URU SILICON TOPOLOGY PROBER                     ║");
             println!("╚══════════════════════════════════════════════════════════════╝");
+            println!("Brought to you by Sumatra Singularity (https://github.com/sumatrasys)\n");
             println!("  CPU Model:      {}", topo.cpu_model);
             println!(
                 "  Architecture:   {} ({} Physical Cores, {} Logical Cores)",

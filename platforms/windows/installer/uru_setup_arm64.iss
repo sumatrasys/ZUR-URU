@@ -300,9 +300,6 @@ var
   LblRbAdvPortable: TLabel;
   LblAdvStandardDesc: TLabel;
   LblAdvPortableDesc: TLabel;
-  ChkAdvDisableEasterEggs: TNewCheckBox;
-  LblChkAdvDisableEasterEggs: TLabel;
-  LblAdvDisableEasterEggsDesc: TLabel;
 
   // Interactive Feature Showcase on Welcome Page
   BbPanel: TPanel;
@@ -534,29 +531,6 @@ begin
   if RbAdvPortable <> nil then RbAdvPortable.Checked := True;
 end;
 
-procedure OnAdvDisableEasterEggsClick(Sender: TObject);
-begin
-  if ChkAdvDisableEasterEggs <> nil then
-  begin
-    ChkAdvDisableEasterEggs.Checked := not ChkAdvDisableEasterEggs.Checked;
-    if ChkAdvDisableEasterEggs.Checked then
-      WizardSelectTasks('disable_easter_eggs')
-    else
-      WizardSelectTasks('!disable_easter_eggs');
-  end;
-end;
-
-procedure OnAdvDisableEasterEggsBoxClick(Sender: TObject);
-begin
-  if ChkAdvDisableEasterEggs <> nil then
-  begin
-    if ChkAdvDisableEasterEggs.Checked then
-      WizardSelectTasks('disable_easter_eggs')
-    else
-      WizardSelectTasks('!disable_easter_eggs');
-  end;
-end;
-
 procedure OnNoIconsCheckLabelClick(Sender: TObject);
 begin
   if WizardForm.NoIconsCheck <> nil then
@@ -616,7 +590,6 @@ begin
        (AControl = LblUpgradeDesc) or (AControl = LblCleanDesc) or
        (AControl = LblDefaultsDesc) or (AControl = LblAdvancedDesc) or
        (AControl = LblAdvStandardDesc) or (AControl = LblAdvPortableDesc) or
-       (AControl = LblAdvDisableEasterEggsDesc) or
        (AControl = WizardForm.PageDescriptionLabel) or (AControl = WizardForm.WelcomeLabel2) or
        (AControl = WizardForm.FinishedLabel) or (AControl = WizardForm.SelectDirBrowseLabel) or
        (AControl = WizardForm.DiskSpaceLabel) or (AControl = WizardForm.ComponentsDiskSpaceLabel) or
@@ -864,15 +837,6 @@ begin
   if LblAdvStandardDesc <> nil then LblAdvStandardDesc.Font.Color := SecondaryTextColor;
   if LblRbAdvPortable <> nil then LblRbAdvPortable.Font.Color := PrimaryTextColor;
   if LblAdvPortableDesc <> nil then LblAdvPortableDesc.Font.Color := SecondaryTextColor;
-  if LblChkAdvDisableEasterEggs <> nil then LblChkAdvDisableEasterEggs.Font.Color := PrimaryTextColor;
-  if LblAdvDisableEasterEggsDesc <> nil then LblAdvDisableEasterEggsDesc.Font.Color := SecondaryTextColor;
-  if ChkAdvDisableEasterEggs <> nil then
-  begin
-    ChkAdvDisableEasterEggs.StyleElements := [];
-    ChkAdvDisableEasterEggs.ParentBackground := False;
-    ChkAdvDisableEasterEggs.Color := PageBgColor;
-    ChkAdvDisableEasterEggs.Font.Color := PrimaryTextColor;
-  end;
 
   // Surfaces of custom pages
   if (ExistingInstallPage <> nil) and (ExistingInstallPage.Surface <> nil) then
@@ -1302,43 +1266,6 @@ begin
   LblAdvPortableDesc.Caption :=
     'Extracts a clean, self-contained portable folder (ideal for USB flash drives or external SSDs). Skips all registry modifications, shortcuts, and shell extensions.';
 
-  // Advanced Options: Easter Egg / Personality Configuration
-  ChkAdvDisableEasterEggs := TNewCheckBox.Create(AdvTypePage);
-  ChkAdvDisableEasterEggs.Parent := AdvTypePage.Surface;
-  ChkAdvDisableEasterEggs.Left := ScaleX(8);
-  ChkAdvDisableEasterEggs.Top := ScaleY(174);
-  ChkAdvDisableEasterEggs.Width := ScaleX(20);
-  ChkAdvDisableEasterEggs.Height := ScaleY(20);
-  ChkAdvDisableEasterEggs.Caption := '';
-  ChkAdvDisableEasterEggs.Checked := False;
-  ChkAdvDisableEasterEggs.OnClick := @OnAdvDisableEasterEggsBoxClick;
-
-  LblChkAdvDisableEasterEggs := TLabel.Create(AdvTypePage);
-  LblChkAdvDisableEasterEggs.Parent := AdvTypePage.Surface;
-  LblChkAdvDisableEasterEggs.AutoSize := False;
-  LblChkAdvDisableEasterEggs.ShowAccelChar := False;
-  LblChkAdvDisableEasterEggs.Left := ScaleX(32);
-  LblChkAdvDisableEasterEggs.Top := ScaleY(176);
-  LblChkAdvDisableEasterEggs.Width := ScaleX(380);
-  LblChkAdvDisableEasterEggs.Height := ScaleY(18);
-  LblChkAdvDisableEasterEggs.Font.Style := [fsBold];
-  LblChkAdvDisableEasterEggs.Font.Size := 10;
-  LblChkAdvDisableEasterEggs.Caption := 'Disable Easter Eggs & Novelty Animations (Quiet Mode)';
-  LblChkAdvDisableEasterEggs.Cursor := crHandPoint;
-  LblChkAdvDisableEasterEggs.OnClick := @OnAdvDisableEasterEggsClick;
-
-  LblAdvDisableEasterEggsDesc := TLabel.Create(AdvTypePage);
-  LblAdvDisableEasterEggsDesc.Parent := AdvTypePage.Surface;
-  LblAdvDisableEasterEggsDesc.AutoSize := False;
-  LblAdvDisableEasterEggsDesc.WordWrap := True;
-  LblAdvDisableEasterEggsDesc.ShowAccelChar := False;
-  LblAdvDisableEasterEggsDesc.Left := ScaleX(32);
-  LblAdvDisableEasterEggsDesc.Top := ScaleY(196);
-  LblAdvDisableEasterEggsDesc.Width := ScaleX(380);
-  LblAdvDisableEasterEggsDesc.Height := ScaleY(44);
-  LblAdvDisableEasterEggsDesc.Caption :=
-    'Suppresses playful ceremonial dialogues (e.g. Master elevation paper boat covenant), retro terminal sound effects, and novelty UI animations for a strictly quiet professional experience.';
-
   // E. CREATE CUSTOM WELCOME HEADINGS, THEME TOGGLE & FEATURE SHOWCASE
   WizardForm.WelcomeLabel1.Visible := False;
   WizardForm.WelcomeLabel2.Visible := False;
@@ -1704,12 +1631,6 @@ begin
       LblAdvPortableDesc.Width := TargetWidth;
       LblAdvPortableDesc.Height := ScaleY(52);
     end;
-    if LblChkAdvDisableEasterEggs <> nil then LblChkAdvDisableEasterEggs.Width := TargetWidth;
-    if LblAdvDisableEasterEggsDesc <> nil then
-    begin
-      LblAdvDisableEasterEggsDesc.Width := TargetWidth;
-      LblAdvDisableEasterEggsDesc.Height := ScaleY(44);
-    end;
   end
   else if CurPageID = wpSelectProgramGroup then
   begin
@@ -1995,7 +1916,7 @@ begin
       SaveStringToFile(ExpandConstant('{app}\portable.dat'), '1', False);
 
       // Create local settings with updates enabled and no preloaded plugins
-      EasterEnabled := not (((ChkAdvDisableEasterEggs <> nil) and ChkAdvDisableEasterEggs.Checked) or WizardIsTaskSelected('disable_easter_eggs'));
+      EasterEnabled := not WizardIsTaskSelected('disable_easter_eggs');
       SettingsJson :=
         '{' + #13#10 +
         '  "CheckForUpdatesMonthly": true,' + #13#10 +
@@ -2021,7 +1942,7 @@ begin
     // 1. Write or Update settings.json (preserve existing custom fields if upgrading)
     if not (ExistingInstallFound and (RbUpgrade <> nil) and RbUpgrade.Checked and FileExists(SettingsFile)) then
     begin
-      EasterEnabled := not (((ChkAdvDisableEasterEggs <> nil) and ChkAdvDisableEasterEggs.Checked) or WizardIsTaskSelected('disable_easter_eggs'));
+      EasterEnabled := not WizardIsTaskSelected('disable_easter_eggs');
       SettingsJson :=
         '{' + #13#10 +
         '  "CheckForUpdatesMonthly": ' + BoolToJson(UpdatesEnabled) + ',' + #13#10 +

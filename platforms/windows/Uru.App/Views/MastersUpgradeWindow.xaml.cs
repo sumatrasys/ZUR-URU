@@ -4,6 +4,7 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Windows;
 using UruApp.Models;
@@ -27,10 +28,42 @@ namespace UruApp.Views
             }
         }
 
+        private void BtnProceedToGuild_Click(object sender, RoutedEventArgs e)
+        {
+            // Requirement 3: Only when the user clicks 'yes' / proceed does the Guild screen appear
+            GridDeveloperNotice.Visibility = Visibility.Collapsed;
+            GridMaestriGuild.Visibility = Visibility.Visible;
+            Title = "The Guild of the Uru Maestri — Master's Edition Elevation";
+        }
+
+        private void BtnBackToNotice_Click(object sender, RoutedEventArgs e)
+        {
+            GridMaestriGuild.Visibility = Visibility.Collapsed;
+            GridDeveloperNotice.Visibility = Visibility.Visible;
+            Title = "URU Master's Edition — Developer Edition Activation";
+        }
+
+        private void BtnDecline_Click(object sender, RoutedEventArgs e)
+        {
+            DialogResult = false;
+            Close();
+        }
+
         private void BtnCancel_Click(object sender, RoutedEventArgs e)
         {
             DialogResult = false;
             Close();
+        }
+
+        private void BtnDisableEasterEggs_Click(object sender, RoutedEventArgs e)
+        {
+            var s = AppSettings.Current;
+            s.EnableEasterEggs = false;
+            s.Save();
+            SyncEasterEggsToCli(false);
+            MessageBox.Show(this,
+                "All Easter eggs and novelty animations have been disabled across URU GUI and CLI.",
+                "Easter Eggs Disabled", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void BtnAcceptUpgrade_Click(object sender, RoutedEventArgs e)
@@ -82,6 +115,32 @@ namespace UruApp.Views
             DialogResult = true;
             Close();
         }
+
+        private static void SyncEasterEggsToCli(bool enabled)
+        {
+            try
+            {
+                string homeDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                string uruDir = Path.Combine(homeDir, ".uru");
+                Directory.CreateDirectory(uruDir);
+                string statePath = Path.Combine(uruDir, "state.json");
+
+                var dict = new Dictionary<string, object>();
+                if (File.Exists(statePath))
+                {
+                    try
+                    {
+                        string existingJson = File.ReadAllText(statePath);
+                        var existing = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(existingJson);
+                        if (existing != null) dict = existing;
+                    }
+                    catch { }
+                }
+                dict["easter_eggs_enabled"] = enabled;
+                string newJson = System.Text.Json.JsonSerializer.Serialize(dict, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(statePath, newJson);
+            }
+            catch { }
+        }
     }
 }
-

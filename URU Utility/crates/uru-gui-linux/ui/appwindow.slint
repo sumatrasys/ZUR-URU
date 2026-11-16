@@ -2641,10 +2641,16 @@ export component AppWindow inherits Window {
                         width: 36px; height: 36px; border-radius: 6px; background: accent-col;
                         Text { text: "U"; color: #000000; font-size: 20px; font-weight: 900; horizontal-alignment: center; vertical-alignment: center; }
                     }
+                    Image {
+                        source: @image-url("sumatra_logo.png");
+                        width: 36px;
+                        height: 36px;
+                    }
                     VerticalLayout {
                         spacing: 2px;
                         Text { text: "Universal aRchiving Utility (URU)"; color: txt-prim; font-size: 15px; font-weight: 800; }
-                        Text { text: "Version 0.4.0-beta.1 • Linux Native"; color: #38bdf8; font-size: 11px; font-weight: 600; }
+                        Text { text: "A Product of Sumatra Singularity • https://github.com/sumatrasys/ZUR-URU"; color: accent-col; font-size: 10.5px; font-weight: 700; }
+                        Text { text: "Version 0.4.0-beta.1 • Linux Native"; color: #38bdf8; font-size: 10px; font-weight: 600; }
                     }
                 }
 

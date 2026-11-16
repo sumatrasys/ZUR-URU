@@ -52,6 +52,7 @@ pub fn run_cockpit_server(
     println!("╔═════════════════════════════════════════════════════════════════════════════╗");
     println!("║                 URU INTERACTIVE DESKTOP & COCKPIT GUI                       ║");
     println!("╚═════════════════════════════════════════════════════════════════════════════╝");
+    println!("Brought to you by Sumatra Singularity (https://github.com/sumatrasys)\n");
     println!("  ✔ Cockpit Server active at: \x1b[1;36m{}\x1b[0m", url);
     println!("  ✔ Press Ctrl+C in terminal to stop server\n");
 

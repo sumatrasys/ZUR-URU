@@ -350,6 +350,24 @@ namespace UruApp
                 e.Handled = true;
                 MenuArchiveDiff_Click(sender, e);
             }
+            else if (e.Key == Key.M && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) == (ModifierKeys.Control | ModifierKeys.Alt))
+            {
+                // Requirement 5: Only Master's Edition enables shortcuts to demo Easter eggs
+                if (AppSettings.Current.IsMasterEdition && AppSettings.Current.EnableEasterEggs)
+                {
+                    e.Handled = true;
+                    StartMatrixAwakeningSequence();
+                }
+            }
+            else if (e.Key == Key.E && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                // Requirement 5: Only Master's Edition enables shortcuts to demo Easter eggs
+                if (AppSettings.Current.IsMasterEdition && AppSettings.Current.EnableEasterEggs)
+                {
+                    e.Handled = true;
+                    DemoEasterEggs();
+                }
+            }
             else if (e.Key == Key.Escape && m_isPreviewOpen)
             {
                 e.Handled = true;
@@ -1682,6 +1700,15 @@ namespace UruApp
                         MenuUpgradeMaster.Header = "⭐ Master's Edition [Active]";
                         MenuUpgradeMaster.IsEnabled = false;
                     }
+                    if (MenuDemoEasterEggs != null)
+                    {
+                        MenuDemoEasterEggs.Visibility = s.EnableEasterEggs ? Visibility.Visible : Visibility.Collapsed;
+                    }
+                    if (MenuDisableEasterEggs != null)
+                    {
+                        MenuDisableEasterEggs.Visibility = Visibility.Visible;
+                        MenuDisableEasterEggs.Header = s.EnableEasterEggs ? "🚫 _Disable All Easter Eggs" : "✅ _Enable Easter Eggs";
+                    }
                 }
                 else
                 {
@@ -1701,6 +1728,8 @@ namespace UruApp
                         MenuUpgradeMaster.Header = "⭐ _Upgrade to Master's Edition...";
                         MenuUpgradeMaster.IsEnabled = true;
                     }
+                    if (MenuDemoEasterEggs != null) MenuDemoEasterEggs.Visibility = Visibility.Collapsed;
+                    if (MenuDisableEasterEggs != null) MenuDisableEasterEggs.Visibility = Visibility.Collapsed;
                 }
             }
             catch { }
@@ -2986,14 +3015,64 @@ namespace UruApp
 
         private void MenuAbout_Click(object sender, RoutedEventArgs e)
         {
-            m_aboutClickCount++;
-            if (m_aboutClickCount >= 7)
+            // Requirement 5: Only Master's Edition enables shortcuts/triggers to demo Easter eggs
+            if (AppSettings.Current.IsMasterEdition && AppSettings.Current.EnableEasterEggs)
             {
-                m_aboutClickCount = 0;
-                StartMatrixAwakeningSequence();
-                return;
+                m_aboutClickCount++;
+                if (m_aboutClickCount >= 7)
+                {
+                    m_aboutClickCount = 0;
+                    StartMatrixAwakeningSequence();
+                    return;
+                }
             }
             new AboutWindow { Owner = this }.ShowDialog();
+        }
+
+        private void MenuDemoEasterEggs_Click(object sender, RoutedEventArgs e)
+        {
+            DemoEasterEggs();
+        }
+
+        private void MenuDisableEasterEggs_Click(object sender, RoutedEventArgs e)
+        {
+            var s = AppSettings.Current;
+            bool newState = !s.EnableEasterEggs;
+            s.EnableEasterEggs = newState;
+            s.Save();
+            UpdateEditionDisplay();
+            MessageBox.Show(this,
+                newState ? "Easter eggs and developer demo shortcuts have been enabled." : "All Easter eggs and novelty animations have been disabled across URU GUI and CLI.",
+                newState ? "Easter Eggs Enabled" : "Easter Eggs Disabled",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void DemoEasterEggs()
+        {
+            if (!AppSettings.Current.IsMasterEdition || !AppSettings.Current.EnableEasterEggs) return;
+
+            var result = MessageBox.Show(this,
+                "★ URU Master's Edition — Easter Egg Demo Console ★\n\n" +
+                "Select 'Yes' to run the 1999 CRT Phosphor Matrix Awakening Sequence,\n" +
+                "or 'No' to view the IT Crowd / Fleet Ceremony homage.\n\n" +
+                "Note: You can disable all Easter eggs anytime from Settings -> Experimental Lab.",
+                "Master's Edition Easter Egg Demo",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Question);
+
+            if (result == MessageBoxResult.Yes)
+            {
+                StartMatrixAwakeningSequence();
+            }
+            else if (result == MessageBoxResult.No)
+            {
+                MessageBox.Show(this,
+                    "URU IT CROWD & MARINER HOMAGE:\n\n" +
+                    "\"Hello, IT. Have you tried turning it off and on again?\"\n\n" +
+                    "\"Behold the vessel of Ur. Lightweight, buoyant, impervious to data decay.\"\n\n" +
+                    "— The Guild of the URU Maestri",
+                    "The Maestri Homage", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
         }
 
         private void MenuArchiveDiff_Click(object sender, RoutedEventArgs e)
