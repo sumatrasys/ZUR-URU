@@ -10,17 +10,17 @@ class Uru < Formula
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-aarch64-apple-darwin.tar.gz"
-      sha256 "d661d571a649f76cb32a33ab6029a4894d9e435d5638866510292c674bb0e0f2" # Updated on release
+      sha256 "fc0070a265a3146b230172448dfc9a66f6af9e8f0e346c75427e93849103565a" # Updated on release
     else
       url "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-x86_64-apple-darwin.tar.gz"
-      sha256 "720d506ae8e96d29ec00911e74e727630587e45410d933c0cc5acfd0a665e886" # Updated on release
+      sha256 "b6872a8f9997ac1ec2bbfb24f63348f238ada9e2c71b8aa71b4555bfbebf4628" # Updated on release
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
       url "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "4a1589ea6ba1516c23cc5ee61dc22560896c215a32b30f833f4883c9e67d07d0"
+      sha256 "291fb9f47e1cf1e9591279240eb2d0eea5c6102a42862a83b399b32440ecaea5"
     else
       url "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-x86_64-unknown-linux-musl.tar.gz"
       sha256 "b63bfb9020770df4ca674daf16c84f9c9569a4be1de4684973bf9a5433aba076"

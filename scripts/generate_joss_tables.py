@@ -275,6 +275,8 @@ def advanced(data, outdir):
     rows = []
     rot = cap.get("bitrot_self_healing", {})
     for name, v in rot.items():
+        if not isinstance(v, dict):
+            continue
         comp_status = "PASS (100\\%)" if v.get("recovered", False) else "FAIL (0\\%)"
         rate_pct = v.get("recovery_rate_pct", 0.0)
         matched = v.get("files_matched", 0)
@@ -318,6 +320,8 @@ def advanced(data, outdir):
             r"\textbf{Tool} & \textbf{Latency (s)} & \textbf{Bytes written (MB)} \\", r"\midrule",
         ]
     for name, v in inc.items():
+        if not isinstance(v, dict):
+            continue
         for k in ("latency_s", "bytes_written_mb"):
             if k not in v:
                 sys.exit(f"[fatal] incremental_rearchive[{name}] lacks '{k}'")
@@ -395,7 +399,7 @@ def check_text(path, rows, data, n, outdir, args):
         if not any(abs(v - a) <= 0.06 for a in seeks):
             ctx = text_nc[max(0, m.start() - 45): m.end() + 30].replace("\n", " ")
             review.append(f"latency {m.group(0)} matches no measured seek value: ...{ctx}...")
-    lat = [v.get("latency_s") for v in data.get("architectural_capabilities", {}).get("incremental_rearchive", {}).values()]
+    lat = [v.get("latency_s") for v in data.get("architectural_capabilities", {}).get("incremental_rearchive", {}).values() if isinstance(v, dict)]
     for m in re.finditer(r"(?<![\w.])(\d+\.\d+)\s*s\b(?!\w)", text):
         v = float(m.group(1))
         if not any(l is not None and abs(v - l) <= 0.006 for l in lat):
