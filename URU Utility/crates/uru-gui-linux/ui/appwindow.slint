@@ -553,14 +553,6 @@ export component AppWindow inherits Window {
                     alignment: end;
 
                     PillBadge {
-                        text: "⚠️ PREVIEW (CALL FOR CONTRIBUTORS)";
-                        text-color: #fbbf24;
-                        bg-color: #291e0a;
-                        border-col: #f59e0b;
-                        clicked => { root.show-about = true; }
-                    }
-
-                    PillBadge {
                         text: "❤️ DONATE";
                         text-color: #fda4af;
                         bg-color: #2b1a24;
@@ -1826,7 +1818,7 @@ export component AppWindow inherits Window {
         x: 358px;
         y: 38px;
         width: 250px;
-        height: 155px;
+        height: 75px;
         z: 60;
         background: bg-card-col;
         border-width: 1px;
@@ -1839,17 +1831,6 @@ export component AppWindow inherits Window {
             padding: 5px;
             spacing: 2px;
 
-            DropdownItem {
-                icon-text: "⭐";
-                text: "Contribute to Linux GUI (GitHub)...";
-                text-color: #38bdf8;
-                hover-bg: b-col;
-                accent-color: #38bdf8;
-                clicked => {
-                    root.active-menu = -1;
-                    root.open-repo-clicked();
-                }
-            }
             DropdownItem {
                 icon-text: "ℹ";
                 text: "About URU Archiver...";
@@ -2654,23 +2635,6 @@ export component AppWindow inherits Window {
                     }
                 }
 
-                // Community Technical Preview Notice
-                Rectangle {
-                    background: #2b1f07;
-                    border-radius: 6px;
-                    border-width: 1px;
-                    border-color: #f59e0b;
-                    padding: 8px;
-                    VerticalLayout {
-                        spacing: 3px;
-                        Text { text: "⚠️ COMMUNITY TECHNICAL PREVIEW — INCOMPLETE RELEASE"; color: #fbbf24; font-size: 10.5px; font-weight: 800; }
-                        Text {
-                            text: "The Linux native GUI is under active development. Community contributors, Rust developers, and UI designers are warmly welcomed to help build advanced native UI features for Linux & macOS! Contribute on GitHub.";
-                            color: #fef3c7; font-size: 10px; wrap: word-wrap;
-                        }
-                    }
-                }
-
                 // Engine Architecture Specifications
                 Rectangle {
                     background: bg-card-col;
@@ -2725,7 +2689,7 @@ export component AppWindow inherits Window {
                         border-radius: 6px;
                         horizontal-stretch: 1;
                         TouchArea { clicked => { root.open-repo-clicked(); } }
-                        Text { text: "⭐ GitHub / Contribute"; color: #000000; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                        Text { text: "⭐ GitHub Repository"; color: #000000; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
                     }
                     Rectangle {
                         height: 32px;
