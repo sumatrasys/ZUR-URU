@@ -820,10 +820,10 @@ def build_paper_joss():
     add_academic_title(
         doc,
         title="URU and ZUR: A Content-Addressed, Self-Healing Archival System and Benchmarking Suite for Scientific Workloads",
-        venue="Journal of Open Source Software (JOSS)",
+        venue="Journal of Open Source Software (JOSS) | Working Paper Draft",
         authors="Saleesh",
-        affiliations="Independent Researcher, Bengaluru, India (github.com/saleesh4u)",
-        date="November 2026",
+        affiliations="Sumatra Singularity, Bengaluru, India (github.com/sumatrasys/ZUR-URU)\n[Working Paper Draft — In Preparation for Formal Peer-Reviewed Publication]",
+        date="November 2026 (Draft v1.2)",
         orcid="0009-0009-5026-0306"
     )
 
@@ -1071,14 +1071,14 @@ def build_paper_joss():
         "(4) Public Archive: Raw benchmark data (db26_tier1_basic_results.json, db26_tier1_basic_results.csv), execution logs, and full hardware telemetry (ENVIRONMENT.json) are permanently archived on Zenodo under DOI 10.5281/zenodo.14197368."
     )
 
-    add_heading_numbered(doc, "8", "AI Disclosure & Acknowledgements", level=1)
+    add_heading_numbered(doc, "8", "Declaration on Generative AI and Assisted Technologies", level=1)
     doc.add_paragraph(
-        "During the research, implementation, and manuscript revision of the URU archiving suite, large language models "
-        "(Google Antigravity / Gemini and Anthropic Claude Code) were employed as interactive pair-programming and editing tools "
-        "for generating test fixtures, validating C/Rust ABI bindings, and formatting publication assets. All core algorithms "
-        "(Cauchy Reed-Solomon erasure coding, SimHash pre-clustering, bit-plane transposition, and FastCDC chunk scheduling) "
-        "were conceived, implemented, and verified by the author. All experimental data reported in this work were collected on "
-        "local physical hardware using the automated benchmark suites."
+        "During the research, implementation, and manuscript revision of the URU archiving suite, large language models and generative AI systems "
+        "(specifically Google Gemini, Anthropic Claude, DeepSeek, MiniMax, and Upstage Solar) were employed as interactive development, "
+        "literature synthesis, and editing assistants for drafting test fixtures, generating boilerplate C-ABI headers, and reviewing documentation. "
+        "All core algorithmic architectures (Cauchy Reed-Solomon erasure coding, SimHash pre-clustering, bit-plane transposition, and FastCDC chunk scheduling), "
+        "code implementations, and experimental verifications were conceived, implemented, and verified by the author. All experimental data reported in this work were collected on "
+        "local physical hardware using the automated benchmark suites. The author takes full intellectual and legal responsibility for the integrity, methodology, and conclusions of this paper."
     )
 
     add_heading_numbered(doc, "9", "References", level=1)
@@ -1146,11 +1146,11 @@ def build_paper_fast():
     add_academic_title(
         doc,
         title="Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces",
-        venue="USENIX FAST (Short Paper) / ACM SYSTOR",
-        authors="Anonymous Author(s)",
-        affiliations="Anonymous Institution(s) • USENIX FAST Double-Blind Submission",
-        date="November 2026",
-        orcid=""
+        venue="USENIX FAST / ACM SYSTOR | Working Paper Draft",
+        authors="Saleesh",
+        affiliations="Sumatra Singularity, Bengaluru, India (github.com/sumatrasys/ZUR-URU)\n[Working Paper Draft — In Preparation for Formal Peer-Reviewed Publication]",
+        date="November 2026 (Draft v1.2)",
+        orcid="0009-0009-5026-0306"
     )
 
     add_abstract(
@@ -1471,7 +1471,19 @@ def build_paper_fast():
         "local storage exhaustion without operational friction, data loss, or reliance on continuous network availability."
     )
 
-    add_heading_numbered(doc, "8", "References", level=1)
+    add_heading_numbered(doc, "8", "Declaration on Generative AI and Assisted Technologies", level=1)
+    doc.add_paragraph(
+        "The author confirms that generative artificial intelligence systems and large language models (specifically Google Gemini, Anthropic Claude, "
+        "DeepSeek, MiniMax, and Upstage Solar) were utilized during the research, implementation, and manuscript preparation of this work. "
+        "Their usage was strictly bounded to: (1) drafting repetitive code boilerplate, packaging scripts, and unit-test fixtures; "
+        "(2) assisting with typographical, grammatical, and formatting styling in LaTeX and Markdown; and (3) exploratory architectural brainstorming. "
+        "All core algorithmic innovations (including the 5-tier semantic artifact taxonomy, crash-consistency state machine, and atomic stub lifecycle), "
+        "systems architectures, physical benchmark executions, and telemetry measurements were conceived, designed, directed, and verified solely by the human author. "
+        "All experimental data reported in this manuscript were physically measured on local hardware. The author takes full intellectual and legal responsibility "
+        "for the contents, methodologies, and findings presented herein."
+    )
+
+    add_heading_numbered(doc, "9", "References", level=1)
     refs = [
         "[1] W. Xia et al., 'FastCDC: A Fast and Efficient Content-Defined Chunking Approach for Data Deduplication,' in USENIX ATC, 2016.",
         "[2] O. Rodeh, J. Bacik, and C. Mason, 'BTRFS: The Linux B-Tree Filesystem,' ACM Transactions on Storage (TOS), vol. 9, no. 3, pp. 9:1-9:32, 2013.",
@@ -1499,16 +1511,16 @@ def build_paper_fast():
 def build_paper_dcc():
     print("[*] Generating Paper 3: IEEE DCC Bitshuffle Paper...")
     fig1, fig2 = generate_paper3_plots()
-    doc = setup_academic_document(double_blind=True)
+    doc = setup_academic_document(double_blind=False)
 
     add_academic_title(
         doc,
         title="Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression",
-        venue="IEEE Data Compression Conference (DCC)",
-        authors="Anonymous Author(s)",
-        affiliations="Anonymous Institution(s) • IEEE DCC Double-Blind Submission",
-        date="November 2026",
-        orcid=""
+        venue="IEEE Data Compression Conference (DCC) | Working Paper Draft",
+        authors="Saleesh",
+        affiliations="Sumatra Singularity, Bengaluru, India (github.com/sumatrasys/ZUR-URU)\n[Working Paper Draft — In Preparation for Formal Peer-Reviewed Publication]",
+        date="November 2026 (Draft v1.2)",
+        orcid="0009-0009-5026-0306"
     )
 
     add_abstract(
@@ -1736,7 +1748,19 @@ def build_paper_dcc():
         "All codec outputs are verified via bit-exact round-trip SHA-256 validation."
     )
 
-    add_heading_numbered(doc, "8", "References", level=1)
+    add_heading_numbered(doc, "8", "Declaration on Generative AI and Assisted Technologies", level=1)
+    doc.add_paragraph(
+        "The author confirms that generative artificial intelligence systems and large language models (specifically Google Gemini, Anthropic Claude, "
+        "DeepSeek, MiniMax, and Upstage Solar) were utilized during the research, implementation, and manuscript preparation of this work. "
+        "Their usage was strictly bounded to: (1) drafting repetitive code boilerplate, C99 foreign-function interface bindings, and test harnesses; "
+        "(2) assisting with typographical, grammatical, and formatting styling in LaTeX and Markdown; and (3) exploratory architectural brainstorming. "
+        "All core algorithmic innovations (including the two-tier container topology and SIMD AVX2 bitshuffle transposition), experimental design, "
+        "and physical benchmark executions were conceived, designed, directed, and verified solely by the human author. All experimental measurements "
+        "reported in this manuscript were physically measured on local hardware. The author takes full intellectual and legal responsibility "
+        "for the contents, methodologies, and findings presented herein."
+    )
+
+    add_heading_numbered(doc, "9", "References", level=1)
     refs = [
         "[1] Y. Collet and M. Kucherawy, 'Zstandard Compression and the application/zstd Media Type,' RFC 8878, 2021.",
         "[2] M. Hershcovitch et al., 'ZipNN: Lossless Compression for AI Models,' IBM Research, arXiv:2411.05239, Nov 2024.",

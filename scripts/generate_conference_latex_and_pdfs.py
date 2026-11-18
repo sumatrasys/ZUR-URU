@@ -64,11 +64,14 @@ def generate_dcc_latex():
 
 \begin{document}
 
-\title{Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression}
+\title{Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression\\[0.5ex]\large\textnormal{[Working Paper Draft --- In Preparation for Publication]}}
 
 \author{
-\IEEEauthorblockN{Anonymous Author(s)}
-\IEEEauthorblockA{Anonymous Institution(s)\\Paper Under Review\\Repository: \url{https://anonymous.4open.science/r/zur-dcc-anonymized}}
+\IEEEauthorblockN{Saleesh}
+\IEEEauthorblockA{Sumatra Singularity\\
+Bengaluru, India\\
+ORCID: 0009-0009-5026-0306\\
+Repository: \url{https://github.com/sumatrasys/ZUR-URU}}
 }
 
 \maketitle
@@ -180,6 +183,9 @@ Benchmark results across buffer scales (\texttt{dcc\_scaling\_results.csv}, $N=1
 \section{Conclusion}
 Both bit-plane transposition (Bitshuffle) and byte-grouping mitigate floating-point entropy dilution without altering weights or losing precision. Bitshuffle delivers up to 23.7\% size reductions over vanilla Zstandard at level 3 (14.6\% over Zstandard level 19) on FP32 neural weights, leveraging trailing-zero sparsity and exponent alignment, while byte-grouping yields 1.35\% to 2.24\% smaller payloads on real 16-bit BF16 and FP16 checkpoints. All codec outputs are verified via bit-exact round-trip SHA-256 validation.
 
+\section*{Declaration on Generative AI and Assisted Technologies}
+During the research, implementation, and manuscript preparation of this work, large language models and generative AI systems (specifically Google Gemini, Anthropic Claude, DeepSeek, MiniMax, and Upstage Solar) were employed as interactive development, literature synthesis, and editing assistants. Their usage was strictly bounded to: (1) drafting repetitive code boilerplate, packaging scripts, and unit-test fixtures; (2) assisting with typographical, grammatical, and formatting styling in LaTeX; and (3) exploratory architectural brainstorming. All core algorithmic innovations (including the 5-tier semantic artifact taxonomy, crash-consistency state machine, and atomic stub lifecycle), systems architectures, physical benchmark executions, and telemetry measurements were conceived, designed, directed, and verified solely by the human author. All experimental data reported in this manuscript were physically measured on local hardware. The author takes full intellectual and legal responsibility for the contents, methodologies, and findings presented herein.
+
 \begin{thebibliography}{00}
 \bibitem{collet2021zstd} Y.~Collet and M.~Kucherawy, ``Zstandard Compression and the application/zstd Media Type,'' \emph{RFC 8878}, 2021.
 \bibitem{cover2006elements} T.~M.~Cover and J.~A.~Thomas, \emph{Elements of Information Theory}, 2nd ed. John Wiley \& Sons, 2006.
@@ -224,11 +230,12 @@ def generate_fast_latex():
 
 \date{}
 
-\title{\Large \bf Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces}
+\title{\Large \bf Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces\\[0.5ex]\normalsize\textnormal{[Working Paper Draft --- In Preparation for Publication]}}
 
 \author{
-{\rm Anonymous Author(s)}\\
-Anonymous Institution(s) \quad USENIX FAST Double-Blind Submission
+{\rm Saleesh}\\
+Sumatra Singularity, Bengaluru, India \quad ORCID: 0009-0009-5026-0306\\
+Repository: \url{https://github.com/sumatrasys/ZUR-URU}
 }
 
 \maketitle
@@ -500,6 +507,9 @@ Rust \texttt{multi-crate} & \textbf{6.71$\times$} & 4.38$\times$ & 2.28 & 0.79 \
 \section{Conclusion}
 Semantic Storage Triage provides local, reversible lifecycle management tailored to developer workspaces. By uniting heuristic classification, manifest-anchored data safety, nanosecond timestamp preservation, and sub-second rehydration, it safely mitigates local storage exhaustion without operational friction, data loss, or reliance on continuous network availability.
 
+\section*{Declaration on Generative AI and Assisted Technologies}
+During the research, implementation, and manuscript preparation of this work, large language models and generative AI systems (specifically Google Gemini, Anthropic Claude, DeepSeek, MiniMax, and Upstage Solar) were employed as interactive development, literature synthesis, and editing assistants. Their usage was strictly bounded to: (1) drafting repetitive code boilerplate, packaging scripts, and unit-test fixtures; (2) assisting with typographical, grammatical, and formatting styling in LaTeX; and (3) exploratory architectural brainstorming. All core algorithmic innovations (including the 5-tier semantic artifact taxonomy, crash-consistency state machine, and atomic stub lifecycle), systems architectures, physical benchmark executions, and telemetry measurements were conceived, designed, directed, and verified solely by the human author. All experimental data reported in this manuscript were physically measured on local hardware. The author takes full intellectual and legal responsibility for the contents, methodologies, and findings presented herein.
+
 \begin{thebibliography}{00}
 \bibitem{xia2016fastcdc} W.~Xia et~al., ``FastCDC: A Fast and Efficient Content-Defined Chunking Approach for Data Deduplication,'' in \emph{USENIX ATC}, 2016.
 \bibitem{rodeh2013btrfs} O.~Rodeh, J.~Bacik, and C.~Mason, ``BTRFS: The Linux B-Tree Filesystem,'' \emph{ACM Trans. Storage}, vol.~9, no.~3, pp.~1--32, 2013.
@@ -539,10 +549,10 @@ def generate_joss_latex():
     urlcolor=blue
 }
 
-\title{\textbf{URU and ZUR: A Content-Addressed, Self-Healing Archival System and Benchmarking Suite for Scientific Workloads}}
+\title{\textbf{URU and ZUR: A Content-Addressed, Self-Healing Archival System and Benchmarking Suite for Scientific Workloads}\\[0.5ex]\large\textnormal{[Working Paper Draft --- In Preparation for Publication]}}
 
 \author[1]{Saleesh}
-\affil[1]{Independent Researcher, Bengaluru, India \quad ORCID: 0009-0009-5026-0306 \quad Software Archive DOI: \href{https://doi.org/10.5281/zenodo.14197368}{10.5281/zenodo.14197368}}
+\affil[1]{Sumatra Singularity, Bengaluru, India \quad ORCID: 0009-0009-5026-0306 \quad Software Archive DOI: \href{https://doi.org/10.5281/zenodo.14197368}{10.5281/zenodo.14197368}}
 
 \date{November 2026}
 
@@ -712,8 +722,8 @@ Data-intensive scientific workflows increasingly struggle with the dual imperati
 \end{enumerate}
 The software release v0.4.0-beta.1 is maintained at the open-source repository (\url{https://github.com/sumatrasys/ZUR-URU}) and is permanently archived on Zenodo (DOI: \href{https://doi.org/10.5281/zenodo.14197368}{\texttt{10.5281/zenodo.14197368}}).
 
-\section*{AI Usage Disclosure}
-During the research, implementation, and manuscript revision of the URU archiving suite, large language models (Google Antigravity / Gemini and Anthropic Claude) were utilized as interactive development and editing assistants for drafting test fixtures, generating boilerplate C-ABI headers, and reviewing documentation. All core algorithmic architectures, code implementations, and experimental verifications were guided and audited by the author. Every experimental measurement reported in this manuscript was collected on local physical hardware using the automated benchmark suite.
+\section*{Declaration on Generative AI and Assisted Technologies}
+During the research, implementation, and manuscript revision of the URU archiving suite, large language models and generative AI systems (specifically Google Gemini, Anthropic Claude, DeepSeek, MiniMax, and Upstage Solar) were utilized as interactive development and editing assistants for drafting test fixtures, generating boilerplate C-ABI headers, and reviewing documentation. All core algorithmic architectures, code implementations, and experimental verifications were guided and audited by the author. Every experimental measurement reported in this manuscript was collected on local physical hardware using the automated benchmark suite. The author takes full intellectual and legal responsibility for the contents, methodologies, and findings presented herein.
 
 \begin{thebibliography}{00}
 \bibitem{xia2016fastcdc} W.~Xia et~al., ``FastCDC: A Fast and Efficient Content-Defined Chunking Approach for Data Deduplication,'' in \emph{USENIX ATC}, 2016.
@@ -921,9 +931,9 @@ def generate_pdf_proofs():
     )
 
     story_dcc = []
-    story_dcc.append(Paragraph("IEEE DATA COMPRESSION CONFERENCE (DCC)", venue_style))
+    story_dcc.append(Paragraph("IEEE DATA COMPRESSION CONFERENCE (DCC) | WORKING PAPER DRAFT", venue_style))
     story_dcc.append(Paragraph("Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression", title_style))
-    story_dcc.append(Paragraph("<b>Anonymous Author(s)</b> (Anonymous Institution) &nbsp;|&nbsp; IEEE DCC Double-Blind Submission", authors_style))
+    story_dcc.append(Paragraph("<b>Saleesh</b> (Sumatra Singularity, Bengaluru, India) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306 &nbsp;|&nbsp; https://github.com/sumatrasys/ZUR-URU", authors_style))
     story_dcc.append(HRFlowable(width="100%", thickness=0.8, color=colors.HexColor('#0F172A'), spaceBefore=2, spaceAfter=8))
 
     story_dcc.append(Paragraph("<b>Abstract</b>", abstract_title))
@@ -1030,6 +1040,12 @@ def generate_pdf_proofs():
         body_style
     ))
 
+    story_dcc.append(Paragraph("6. Declaration on Generative AI and Assisted Technologies", heading1_style))
+    story_dcc.append(Paragraph(
+        "During research, implementation, and manuscript preparation, large language models and generative AI systems (specifically Google Gemini, Anthropic Claude, DeepSeek, MiniMax, and Upstage Solar) were employed as interactive development, literature synthesis, and editing assistants for drafting repetitive code boilerplate, C99 foreign-function interface bindings, and test harnesses. All core algorithms, mathematical analyses, and empirical benchmark data were conceived, designed, directed, and physically measured on local hardware solely by the author. The author takes full intellectual and legal responsibility for the contents, methodologies, and findings presented herein.",
+        body_style
+    ))
+
     doc_dcc.build(story_dcc)
     print(f"[✓] IEEE DCC PDF proof generated: {dcc_pdf_path} ({dcc_pdf_path.stat().st_size // 1024} KB)")
 
@@ -1048,9 +1064,9 @@ def generate_pdf_proofs():
     )
 
     story_fast = []
-    story_fast.append(Paragraph("USENIX CONFERENCE ON FILE AND STORAGE TECHNOLOGIES (FAST) / ACM SYSTOR", venue_style))
+    story_fast.append(Paragraph("USENIX FAST / ACM SYSTOR | WORKING PAPER DRAFT", venue_style))
     story_fast.append(Paragraph("Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces", title_style))
-    story_fast.append(Paragraph("<b>Anonymous Author(s)</b><br/>Anonymous Institution(s) &nbsp;|&nbsp; USENIX FAST Double-Blind Submission", authors_style))
+    story_fast.append(Paragraph("<b>Saleesh</b> (Sumatra Singularity, Bengaluru, India) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306 &nbsp;|&nbsp; https://github.com/sumatrasys/ZUR-URU", authors_style))
     story_fast.append(HRFlowable(width="100%", thickness=0.8, color=colors.HexColor('#0F172A'), spaceBefore=2, spaceAfter=8))
 
     story_fast.append(Paragraph("<b>Abstract</b>", abstract_title))
@@ -1360,6 +1376,12 @@ def generate_pdf_proofs():
         body_style
     ))
 
+    story_fast.append(Paragraph("12. Declaration on Generative AI and Assisted Technologies", heading1_style))
+    story_fast.append(Paragraph(
+        "During research, implementation, and manuscript preparation, large language models and generative AI systems (specifically Google Gemini, Anthropic Claude, DeepSeek, MiniMax, and Upstage Solar) were employed as interactive development, literature synthesis, and editing assistants for drafting repetitive code boilerplate, packaging scripts, and unit-test fixtures. All core architectural designs (5-tier semantic artifact taxonomy, crash-consistency state machine, atomic stub lifecycle), physical benchmarks, and telemetry measurements were conceived, designed, directed, and physically measured on local hardware solely by the author. The author takes full intellectual and legal responsibility for the contents, methodologies, and findings presented herein.",
+        body_style
+    ))
+
     doc_fast.build(story_fast)
     print(f"[✓] USENIX FAST PDF proof generated: {fast_pdf_path} ({fast_pdf_path.stat().st_size // 1024} KB)")
 
@@ -1378,9 +1400,9 @@ def generate_pdf_proofs():
     )
 
     story_joss = []
-    story_joss.append(Paragraph("JOURNAL OF OPEN SOURCE SOFTWARE (JOSS)", venue_style))
+    story_joss.append(Paragraph("JOURNAL OF OPEN SOURCE SOFTWARE (JOSS) | WORKING PAPER DRAFT", venue_style))
     story_joss.append(Paragraph("URU and ZUR: A Content-Addressed, Self-Healing Archival System and Benchmarking Suite for Scientific Workloads", title_style))
-    story_joss.append(Paragraph("<b>Saleesh</b> (Independent Researcher, Bengaluru, India) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306 &nbsp;|&nbsp; Archive DOI: 10.5281/zenodo.14197368", authors_style))
+    story_joss.append(Paragraph("<b>Saleesh</b> (Sumatra Singularity, Bengaluru, India) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306 &nbsp;|&nbsp; Archive DOI: 10.5281/zenodo.14197368", authors_style))
     story_joss.append(HRFlowable(width="100%", thickness=0.8, color=colors.HexColor('#0F172A'), spaceBefore=2, spaceAfter=8))
 
     story_joss.append(Paragraph("<b>Summary & Statement of Need</b>", heading1_style))
@@ -1549,9 +1571,9 @@ def generate_pdf_proofs():
         body_style
     ))
 
-    story_joss.append(Paragraph("<b>AI Usage Disclosure</b>", heading1_style))
+    story_joss.append(Paragraph("<b>Declaration on Generative AI and Assisted Technologies</b>", heading1_style))
     story_joss.append(Paragraph(
-        "LLMs were employed as interactive development assistants for drafting boilerplate and documentation. All core algorithms were conceived and implemented by the author. All experimental data were measured on physical hardware.",
+        "During research, implementation, and manuscript revision of the URU archiving suite, large language models and generative AI systems (specifically Google Gemini, Anthropic Claude, DeepSeek, MiniMax, and Upstage Solar) were utilized as interactive development, literature synthesis, and editing assistants for drafting test fixtures, generating boilerplate C-ABI headers, and reviewing documentation. All core algorithmic architectures, code implementations, and experimental verifications were guided and audited by the author. Every experimental measurement reported in this manuscript was collected on local physical hardware using the automated benchmark suite. The author takes full intellectual and legal responsibility for the contents, methodologies, and findings presented herein.",
         body_style
     ))
 
