@@ -6,7 +6,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.3.0-beta.1"
+version = "0.8.3-beta.1"
 edition = "2021"
 # Project Architect: Saleesh (https://github.com/saleesh4u)
 # Project Contact & Organization: Sumatra Singularity (https://github.com/sumatrasys)

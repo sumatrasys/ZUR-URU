@@ -40,7 +40,7 @@ def package_tier(tier: str, parity: int = 0):
         sys.exit(f"Error: Tier directory {tier_dir} does not exist. Run fetch_dungbeetle.py --tier {tier} first.")
 
     PACKAGES_DIR.mkdir(parents=True, exist_ok=True)
-    pkg_base = f"dungbeetle26_{tier}_v1.0"
+    pkg_base = f"dungbeetle26_{tier}_v0.7.1"
 
     # Safeguard against disk exhaustion on virtual SSD
     target_dir = PACKAGES_DIR

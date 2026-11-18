@@ -8,7 +8,7 @@
 
 #define AppName "URU - Universal aRchiving Utility"
 #define ShortAppName "URU"
-#define AppVersion "0.4.0-beta.1"
+#define AppVersion "0.3.5-beta1"
 #define AppPublisher "Sumatra Singularity"
 #define AppURL "https://github.com/sumatrasys/ZUR-URU"
 #define AppContactURL "https://github.com/sumatrasys"
@@ -82,8 +82,8 @@ CloseApplications=no
 RestartApplications=no
 AlwaysRestart=no
 RestartIfNeededByRun=no
-VersionInfoVersion=0.4.0.0
-VersionInfoTextVersion=0.4.0-beta.1
+VersionInfoVersion=0.3.5.0
+VersionInfoTextVersion=0.3.5-beta1
 VersionInfoCompany={#AppPublisher}
 VersionInfoDescription={#AppName} Setup
 VersionInfoCopyright=Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and Sumatra Singularity (https://github.com/sumatrasys)

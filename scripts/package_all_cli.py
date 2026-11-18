@@ -15,9 +15,9 @@ import hashlib
 import subprocess
 from pathlib import Path
 
-VERSION = "0.4.0-beta.1"
-DEB_VERSION = "0.4.0~beta.1"
-ARCH_VERSION = "0.4.0beta1"
+VERSION = "0.4.2-beta1"
+DEB_VERSION = "0.4.2~beta1"
+ARCH_VERSION = "0.4.2beta1"
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DIST_DIR = ROOT_DIR / "dist"
 BINARIES_DIR = ROOT_DIR / "dist_cli_binaries"

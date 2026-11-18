@@ -15,7 +15,7 @@
 ---
 
 [![Website](https://img.shields.io/badge/Showcase-Live%20Web%20Landing%20Page-FFB300?style=for-the-badge&logo=googlechrome&logoColor=black)](https://sumatrasys.github.io/ZUR-URU/)
-[![Release](https://img.shields.io/badge/Release-v0.4.0--beta.1-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/sumatrasys/ZUR-URU/releases/tag/v0.4.0-beta.1)
+[![Release](https://img.shields.io/badge/Release-v0.4.2--beta1-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/sumatrasys/ZUR-URU/releases/tag/v0.4.2-beta1)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20Edition%202024-F74C00?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-GPL--3.0%20%2F%20Apache--2.0-00E676?style=for-the-badge&logo=open-source-initiative&logoColor=black)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%E2%80%A2%20macOS%20%E2%80%A2%20Linux-7C4DFF?style=for-the-badge&logo=linux&logoColor=white)](#platform-distributions--downloads)
@@ -33,7 +33,7 @@
 
 > [!CAUTION]
 > **PRE-1.0 PUBLIC BETA NOTICE & DATA INTEGRITY GUIDANCE:**  
-> URU is currently in active Public Beta (**v0.4.0-beta.1**) with the ZUR Container Format Specification Draft 4 (**v0.3.0-beta.1**). While extensively benchmarked across the multi-gigabyte DungBeetle26 corpus, users are advised to retain primary copies of critical data during the pre-1.0 evaluation period.
+> URU is currently in active Public Beta: CLI Engine (**v0.4.2-beta1**), Windows GUI (**v0.3.5-beta1**), Linux GUI (**v0.1.5-alpha1**), macOS GUI (**v0.1.3-alpha1**), ZUR Container Format (**v0.8.3-beta.1**), and DungBeetle26 Benchmark Corpus (**v0.7.1**). While extensively benchmarked across the multi-gigabyte DungBeetle26 corpus, users are advised to retain primary copies of critical data during the pre-1.0 evaluation period.
 
 > [!IMPORTANT]
 > **URU** replaces decades-old monolithic archivers (ZIP, TAR, 7z, RAR) with a memory-safe, hardware-vectorized pipeline engineered from the ground up in modern Rust. It introduces the **ZUR container specification**—a streamable, seekable, self-healing archive format built for the petabyte cloud era.
@@ -159,8 +159,8 @@ The `.ZUR` container format utilizes a bidirectional seekable binary framing sch
 URU features a hardware-monitoring terminal dashboard designed for system engineers, datacenter operators, and forensic analysts:
 
 ```
-┌─ URU v0.4.0-beta.1 TERMINAL COCKPIT ──────────────────────────────────────────┐
-│ Target: /srv/data/archive_dataset.zur                       Format: ZUR v0.3 │
+┌─ URU v0.4.2-beta1 TERMINAL COCKPIT ──────────────────────────────────────────┐
+│ Target: /srv/data/archive_dataset.zur                     Format: ZUR v0.8.3 │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ SPEED & COMPRESSION GAUGE                                                   │
 │ Throughput : [████████████████████████████████████░░░░] 122.4 MB/s (SIMD)   │
@@ -192,34 +192,53 @@ URU features a hardware-monitoring terminal dashboard designed for system engine
 <a id="platform-distributions--downloads"></a><a id="-platform-distributions--downloads"></a><a id="downloads"></a>
 ## 📦 Platform Distributions & Downloads
 
-All official release packages are hosted on [GitHub Releases (v0.4.0-beta.1)](https://github.com/sumatrasys/ZUR-URU/releases/tag/v0.4.0-beta.1) and cryptographically verified via SHA-256.
+Official release packages are hosted on [GitHub Releases](https://github.com/sumatrasys/ZUR-URU/releases) with decoupled component versioning and cryptographically verified via SHA-256.
+
+### Decoupled Ecosystem Versions:
+- **ZUR compression format**: `v0.8.3-beta.1`
+- **URU software Engine (CLI)**: `v0.4.2-beta1`
+- **URU Windows GUI**: `v0.3.5-beta1`
+- **URU MacOS GUI**: `v0.1.3-alpha1`
+- **URU Linux GUI**: `v0.1.5-alpha1`
+- **DungBeetle26 Benchmark Corpus**: `v0.7.1`
 
 ### 🪟 Windows 11 & Windows 10
 | Target Platform | Package Artifact | Type | Quick Installation |
 |:---|:---|:---:|:---|
-| **Windows 11 (x86-64)** | [`UruSetup-v0.4.0-beta.1-win64.exe`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/UruSetup-v0.4.0-beta.1-win64.exe) | Signed Inno Setup GUI + ShellExt | Double-click installer wizard |
-| **Windows 11 (x86-64)** | [`uru-v0.4.0-beta.1-windows-x86_64.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-windows-x86_64.zip) | Portable Zip (CLI + GUI + DLL) | Extract & run `install.bat` |
-| **Windows 11 (ARM64)** | [`UruSetup-v0.4.0-beta.1-arm64.exe`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/UruSetup-v0.4.0-beta.1-arm64.exe) | Signed Inno Setup Native ARM64 GUI | Double-click installer wizard |
-| **Windows 11 (ARM64)** | [`uru-v0.4.0-beta.1-windows-arm64.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-windows-arm64.zip) | Native ARM64 Portable Zip | Extract & run `install.bat` |
+| **Windows 11 (x86-64)** | [`UruSetup-v0.3.5-beta1-win64.exe`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.3.5-beta1/UruSetup-v0.3.5-beta1-win64.exe) | Signed Inno Setup GUI + ShellExt | Double-click installer wizard |
+| **Windows 11 (x86-64)** | [`Uru-v0.3.5-beta1-windows-x86_64-GUI.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.3.5-beta1/Uru-v0.3.5-beta1-windows-x86_64-GUI.zip) | Portable GUI Bundle | Extract & run `UruApp.exe` |
+| **Windows 11 (x86-64)** | [`uru-v0.4.2-beta1-windows-x86_64.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-x86_64.zip) | Portable CLI + DLL | Extract & run `install.bat` |
+| **Windows 11 (ARM64)** | [`UruSetup-v0.3.5-beta1-arm64.exe`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.3.5-beta1/UruSetup-v0.3.5-beta1-arm64.exe) | Signed Inno Setup Native ARM64 GUI | Double-click installer wizard |
+| **Windows 11 (ARM64)** | [`Uru-v0.3.5-beta1-windows-arm64-GUI.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.3.5-beta1/Uru-v0.3.5-beta1-windows-arm64-GUI.zip) | Native ARM64 Portable GUI | Extract & run `UruApp.exe` |
+| **Windows 11 (ARM64)** | [`uru-v0.4.2-beta1-windows-arm64.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-arm64.zip) | Native ARM64 CLI Zip | Extract & run `install.bat` |
 
 ### 🍏 macOS (Apple Silicon & Intel)
 | Target Platform | Package Artifact | Architecture | Quick Installation |
 |:---|:---|:---:|:---|
-| **macOS Apple Silicon** | [`uru-v0.4.0-beta.1-macos-arm64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-macos-arm64.tar.gz) | M1 / M2 / M3 / M4 (ARM64) • *Native macOS GUI (`Uru.app`) + CLI* | Extract & open `Uru.app` or run `install.sh` |
-| **macOS Intel Silicon** | [`uru-v0.4.0-beta.1-macos-x86_64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-macos-x86_64.tar.gz) | Intel Core / Xeon (x86_64) • *Portable Tarball (CLI + SFX)* | `tar -xzf uru-v0.4.0-beta.1-macos-x86_64.tar.gz && sudo ./uru-v0.4.0-beta.1-macos-x86_64/install.sh` |
+| **macOS Apple Silicon** | [`Uru-v0.1.3-alpha1-macos-arm64-GUI.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.1.3-alpha1/Uru-v0.1.3-alpha1-macos-arm64-GUI.tar.gz) | M1 / M2 / M3 / M4 (ARM64) • *Native macOS GUI (`Uru.app`)* | Extract & open `Uru.app` or run `install.sh` |
+| **macOS Apple Silicon** | [`uru-v0.4.2-beta1-macos-arm64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-macos-arm64.tar.gz) | M1 / M2 / M3 / M4 (ARM64) • *Portable CLI Engine* | `tar -xzf uru-v0.4.2-beta1-macos-arm64.tar.gz && sudo ./uru-v0.4.2-beta1-macos-arm64/install.sh` |
+| **macOS Intel Silicon** | [`Uru-v0.1.3-alpha1-macos-x86_64-GUI.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.1.3-alpha1/Uru-v0.1.3-alpha1-macos-x86_64-GUI.tar.gz) | Intel Core / Xeon (x86_64) • *Native macOS GUI (`Uru.app`)* | Extract & open `Uru.app` or run `install.sh` |
+| **macOS Intel Silicon** | [`uru-v0.4.2-beta1-macos-x86_64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-macos-x86_64.tar.gz) | Intel Core / Xeon (x86_64) • *Portable CLI Tarball* | `tar -xzf uru-v0.4.2-beta1-macos-x86_64.tar.gz && sudo ./uru-v0.4.2-beta1-macos-x86_64/install.sh` |
 
 ### 🐧 Linux (Debian/Ubuntu, Fedora/RHEL, Arch, AppImage & ARM)
 | Target Platform | Package Artifact | Distro Support | Quick Installation |
 |:---|:---|:---:|:---|
-| **Linux (Universal AppImage)** | [`Uru-v0.4.0-beta.1-x86_64.AppImage`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/Uru-v0.4.0-beta.1-x86_64.AppImage) | Universal Standalone (Any Linux Distro) • *Zero-Install GUI (`uru-gui`) + CLI* | `chmod +x Uru-v0.4.0-beta.1-x86_64.AppImage && ./Uru-v0.4.0-beta.1-x86_64.AppImage` |
-| **Linux (Debian-based x86_64)** | [`uru_0.4.0~beta.1_amd64.deb`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru_0.4.0~beta.1_amd64.deb) | Ubuntu, Debian, Mint (x86_64) • *Includes GUI + CLI + C-ABI* | `sudo dpkg -i uru_0.4.0~beta.1_amd64.deb` |
-| **Linux (RPM-based x86_64)** | [`uru-0.4.0~beta.1-1.x86_64.rpm`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-0.4.0~beta.1-1.x86_64.rpm) | Fedora, RHEL, openSUSE, Rocky Linux (x86_64) | `sudo dnf install uru-0.4.0~beta.1-1.x86_64.rpm` |
-| **Linux (RPM-based aarch64)** | [`uru-0.4.0~beta.1-1.aarch64.rpm`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-0.4.0~beta.1-1.aarch64.rpm) | Fedora, RHEL, openSUSE, Rocky Linux (ARM64) | `sudo dnf install uru-0.4.0~beta.1-1.aarch64.rpm` |
-| **Linux (Generic x86_64)** | [`uru-v0.4.0-beta.1-linux-x86_64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-linux-x86_64.tar.gz) | Portable Tarball (Any Linux) • *Includes GUI + CLI* | `tar -xzf uru-v0.4.0-beta.1-linux-x86_64.tar.gz && sudo ./uru-v0.4.0-beta.1-linux-x86_64/install.sh` |
-| **Linux (Arch-based)** | [`uru-0.4.0-beta.1-1-x86_64.pkg.tar.zst`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-0.4.0-beta.1-1-x86_64.pkg.tar.zst) | Arch Linux, Manjaro, EndeavourOS • *Includes GUI + CLI* | `sudo pacman -U uru-0.4.0-beta.1-1-x86_64.pkg.tar.zst` |
-| **Linux (Arch-based)** | [`PKGBUILD`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/PKGBUILD) | AUR / Native Makepkg Recipe | `makepkg -si PKGBUILD` |
-| **Linux (Debian-based ARM64)** | [`uru_0.4.0~beta.1_arm64.deb`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru_0.4.0~beta.1_arm64.deb) | Raspberry Pi OS, Graviton, Ampere (Native AArch64) | `sudo dpkg -i uru_0.4.0~beta.1_arm64.deb` |
-| **Linux (Generic ARM64)** | [`uru-v0.4.0-beta.1-linux-arm64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-linux-arm64.tar.gz) | Portable ARM64 (GNU / Musl) | `tar -xzf uru-v0.4.0-beta.1-linux-arm64.tar.gz && sudo ./uru-v0.4.0-beta.1-linux-arm64/install.sh` |
+| **Linux (Universal AppImage)** | [`Uru-v0.1.5-alpha1-x86_64.AppImage`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.1.5-alpha1/Uru-v0.1.5-alpha1-x86_64.AppImage) | Universal Standalone (Any Linux Distro) • *Linux GUI (`uru-gui`)* | `chmod +x Uru-v0.1.5-alpha1-x86_64.AppImage && ./Uru-v0.1.5-alpha1-x86_64.AppImage` |
+| **Linux (Desktop GUI Tarball)** | [`uru-gui-v0.1.5-alpha1-linux-x86_64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.1.5-alpha1/uru-gui-v0.1.5-alpha1-linux-x86_64.tar.gz) | Portable Desktop GUI Bundle (Slint + AppImage) | `tar -xzf uru-gui-v0.1.5-alpha1-linux-x86_64.tar.gz && ./uru-gui-v0.1.5-alpha1-linux-x86_64/launch_gui.sh` |
+| **Linux (Debian-based x86_64)** | [`uru_0.4.2~beta1_amd64.deb`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru_0.4.2~beta1_amd64.deb) | Ubuntu, Debian, Mint (x86_64) • *Includes CLI + C-ABI* | `sudo dpkg -i uru_0.4.2~beta1_amd64.deb` |
+| **Linux (RPM-based x86_64)** | [`uru-0.4.2~beta1-1.x86_64.rpm`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-0.4.2~beta1-1.x86_64.rpm) | Fedora, RHEL, openSUSE, Rocky Linux (x86_64) | `sudo dnf install uru-0.4.2~beta1-1.x86_64.rpm` |
+| **Linux (RPM-based aarch64)** | [`uru-0.4.2~beta1-1.aarch64.rpm`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-0.4.2~beta1-1.aarch64.rpm) | Fedora, RHEL, openSUSE, Rocky Linux (ARM64) | `sudo dnf install uru-0.4.2~beta1-1.aarch64.rpm` |
+| **Linux (Generic x86_64)** | [`uru-v0.4.2-beta1-linux-x86_64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-linux-x86_64.tar.gz) | Portable Tarball (Any Linux) • *CLI + Headers* | `tar -xzf uru-v0.4.2-beta1-linux-x86_64.tar.gz && sudo ./uru-v0.4.2-beta1-linux-x86_64/install.sh` |
+| **Linux (Arch-based)** | [`uru-0.4.2beta1-1-x86_64.pkg.tar.zst`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-0.4.2beta1-1-x86_64.pkg.tar.zst) | Arch Linux, Manjaro, EndeavourOS | `sudo pacman -U uru-0.4.2beta1-1-x86_64.pkg.tar.zst` |
+| **Linux (Arch-based)** | [`PKGBUILD`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/PKGBUILD) | AUR / Native Makepkg Recipe | `makepkg -si PKGBUILD` |
+| **Linux (Debian-based ARM64)** | [`uru_0.4.2~beta1_arm64.deb`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru_0.4.2~beta1_arm64.deb) | Raspberry Pi OS, Graviton, Ampere (Native AArch64) | `sudo dpkg -i uru_0.4.2~beta1_arm64.deb` |
+| **Linux (Generic ARM64)** | [`uru-v0.4.2-beta1-linux-arm64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-linux-arm64.tar.gz) | Portable ARM64 (GNU / Musl) | `tar -xzf uru-v0.4.2-beta1-linux-arm64.tar.gz && sudo ./uru-v0.4.2-beta1-linux-arm64/install.sh` |
+
+### 🪲 DungBeetle26 Benchmark Corpus
+| Dataset Tier | Artifact | Size | Scope & Description |
+|:---|:---|:---:|:---|
+| **Tier 1 (Basic / Compact)** | [`dungbeetle26_tier1_basic_v0.7.1.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.7.1/dungbeetle26_tier1_basic_v0.7.1.zip) | 157 MB (.zip) | Canonical frozen benchmark suite (982.9 MB uncompressed, 7,151 files across 12 categories). |
+| **Tier 2 (Standard Enterprise)** | [`dungbeetle26_tier2_standard_v0.7.1.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.7.1/dungbeetle26_tier2_standard_v0.7.1.zip) | 2.2 GB (.zip) | Comprehensive enterprise test workload (8.86 GB uncompressed, 4,170 files across 16 categories). |
 
 ---
 
@@ -227,7 +246,7 @@ All official release packages are hosted on [GitHub Releases (v0.4.0-beta.1)](ht
 
 Verify download integrity directly via:
 ```bash
-curl -sLO https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt
+curl -sLO https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt
 ```
 
 <details>

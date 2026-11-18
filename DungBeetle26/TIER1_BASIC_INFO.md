@@ -1,6 +1,6 @@
 # DungBeetle26 (DB26) - Tier 1: Basic (Compact)
 **Canonical Academic Benchmark Corpus for Modern & Futuristic Archival Systems**
-**Corpus Version:** `0.2.0` (Public Release)
+**Corpus Version:** `0.7.1` (Public Release)
 
 ## 1. Overview and Specifications
 - **Total Uncompressed Size:** 982.92 MB (1,030,668,527 bytes)

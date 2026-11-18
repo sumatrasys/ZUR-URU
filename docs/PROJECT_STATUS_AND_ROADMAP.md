@@ -1,11 +1,17 @@
 # URU & ZUR — Project Status, Engineering Milestones & Strategic Roadmap
 
-> **Document Version:** `1.7.0`  
-> **Project Version:** `0.4.0-beta.1` (Active Public Beta / Production Candidate)  
+> **Document Version:** `1.8.0`  
+> **Release Architecture:** Decoupled Product Suite:
+>   - **ZUR compression format:** `v0.8.3-beta.1`
+>   - **URU software Engine (CLI):** `v0.4.2-beta1`
+>   - **URU Windows GUI:** `v0.3.5-beta1`
+>   - **URU MacOS GUI:** `v0.1.3-alpha1`
+>   - **URU Linux GUI:** `v0.1.5-alpha1`
+>   - **DungBeetle26 (Basic & Standard):** `v0.7.1`  
 > **Target Release:** `v0.5.0` (Cloud Direct Paged B-Tree, Intel IAA QPL Offload & Shared Dictionary Frames) / `v1.0.0 LTS` (Major)  
 > **Last Updated:** November 18, 2026  
 > **Author & Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u) | ORCID: [0009-0009-5026-0306](https://orcid.org/0009-0009-5026-0306))  
-> **Project Contact & Parent Organization:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
+> **Project Contact & Parent Organization:** Sumatra Singularity, Keralam, India ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 > **Primary Repository:** [https://github.com/sumatrasys/ZUR-URU](https://github.com/sumatrasys/ZUR-URU)  
 > **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`
 

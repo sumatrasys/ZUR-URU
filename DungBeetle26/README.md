@@ -2,7 +2,7 @@
 ## The Next-Generation Canonical Benchmark Corpus for Information Archiving & Storage Systems
 
 > **Corpus Name:** `DungBeetle26` (DB26)  
-> **Corpus Version:** `0.2.0` (Public Academic Benchmark Release)  
+> **Corpus Version:** `0.7.1` (Public Academic Benchmark Release)  
 > **Biological Inspiration:** The horned dung beetle (*Onthophagus taurus*) is nature's undisputed physical champion, capable of pulling **1,141 times its own body weight**. In computer systems, `DungBeetle26` represents the ultimate archival challenge: compressing, deduplicating, securing, and randomly accessing dense, multi-gigabyte modern information workloads with minimal storage footprint.  
 > **Target Venues:** IEEE Data Compression Conference (DCC), USENIX Conference on File and Storage Technologies (FAST), ACM Transactions on Storage (TOS), and VLDB.
 
@@ -96,9 +96,9 @@ Unlike legacy benchmarks that treat every file as an undifferentiated bag of byt
 ### Canonical Distribution Archive (.zip)
 To ensure universal cross-platform compatibility across operating systems and benchmarking scripts, official frozen release datasets are published as standard ZIP archives (.zip):
 
-* **Tier 1 (Basic / Compact - Canonical Frozen Benchmark):** [`dungbeetle26_tier1_basic_v1.0.zip`](packages/dungbeetle26_tier1_basic_v1.0.zip) (156.54 MiB compressed / 516,266,718 bytes uncompressed, 7,151 files across 12 categories)  
+* **Tier 1 (Basic / Compact - Canonical Frozen Benchmark):** [`dungbeetle26_tier1_basic_v0.7.1.zip`](packages/dungbeetle26_tier1_basic_v0.7.1.zip) (156.54 MiB compressed / 516,266,718 bytes uncompressed, 7,151 files across 12 categories)  
   `SHA-256: 46aa7e930e04942816a45769fea107dfd21a0e3b4c6a3c103dd1f90ade20ff02`
-* **Tier 2 (Standard Enterprise - Exploratory Workload):** ~5.2 GiB target across 12 categories. Under active curation for cluster-scale evaluations; not part of the frozen submission evaluation suite.
+* **Tier 2 (Standard Enterprise - Exploratory Workload):** [`dungbeetle26_tier2_standard_v0.7.1.zip`](packages/dungbeetle26_tier2_standard_v0.7.1.zip) (~2.2 GiB target across 12 categories). Under active curation for cluster-scale evaluations.
 
 ---
 

@@ -16,12 +16,12 @@ extern "C" {
 
 /* Specification & Library Versioning */
 #define LIBZUR_VERSION_MAJOR      0
-#define LIBZUR_VERSION_MINOR      3
-#define LIBZUR_VERSION_PATCH      0
-#define LIBZUR_VERSION_STRING     "0.3.0-beta.1"
+#define LIBZUR_VERSION_MINOR      8
+#define LIBZUR_VERSION_PATCH      3
+#define LIBZUR_VERSION_STRING     "0.8.3-beta.1"
 #define ZUR_SPEC_DRAFT            4
 #define ZUR_WIRE_MAJOR            0
-#define ZUR_WIRE_MINOR            3
+#define ZUR_WIRE_MINOR            8
 
 /* Return and Error Codes */
 #define ZUR_OK                    0

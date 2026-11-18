@@ -35,7 +35,7 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="Version 0.4.0-beta.1 (Windows Native 64-bit)" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,0,0,14" />
+            <TextBlock Text="Version 0.3.5-beta1 (Windows Native 64-bit)" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,0,0,14" />
 
             <!-- Product Overview -->
             <TextBlock Text="A modern, high-performance systems archiving utility engineered in Rust with hardware SIMD vectorization and universal format support. Powered by the native .ZUR container format for content-defined deduplication (FastCDC), BLAKE3 Merkle tree integrity, and Reed-Solomon bitrot resilience."
@@ -51,7 +51,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="Container Architecture:" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                        <TextBlock Grid.Column="1" Text=".ZUR (Zero-redundancy Resilient Container)" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Grid.Column="1" Text=".ZUR v0.8.3-beta.1 (Zero-redundancy Resilient Container)" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" />
                     </Grid>
                     <Grid Margin="0,0,0,4">
                         <Grid.ColumnDefinitions>
@@ -59,7 +59,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="Core Architecture:" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                        <TextBlock Grid.Column="1" Text="uru-core &amp; zur-core v0.4.0-beta.1 (Native C-ABI)" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Grid.Column="1" Text="uru-core v0.4.2-beta1 &amp; zur-core v0.8.3-beta.1 (Native C-ABI)" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" />
                     </Grid>
                     <Grid Margin="0,0,0,4">
                         <Grid.ColumnDefinitions>

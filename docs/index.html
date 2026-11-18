@@ -45,7 +45,7 @@
         "applicationCategory": "SystemApplication",
         "applicationSubCategory": "File Compression & Storage Virtualization",
         "downloadUrl": "https://github.com/sumatrasys/ZUR-URU/releases",
-        "softwareVersion": "v0.4.0-beta.1",
+        "softwareVersion": "v0.4.2-beta1",
         "author": {
           "@type": "Person",
           "name": "Saleesh",
@@ -59,18 +59,18 @@
         "@type": "Dataset",
         "name": "DungBeetle26 Benchmark Corpus",
         "description": "20.1 GB canonical non-synthetic empirical benchmark dataset spanning 10 modern compute stress categories.",
-        "version": "0.2.0",
+        "version": "0.7.1",
         "distribution": [
           {
             "@type": "DataDownload",
             "encodingFormat": "application/zip",
-            "contentUrl": "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/dungbeetle26_tier1_basic_v1.0.zip",
+            "contentUrl": "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.7.1/dungbeetle26_tier1_basic_v0.7.1.zip",
             "name": "DungBeetle26 Tier 1 Basic"
           },
           {
             "@type": "DataDownload",
             "encodingFormat": "application/zip",
-            "contentUrl": "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/dungbeetle26_tier2_standard_v1.0.zip",
+            "contentUrl": "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.7.1/dungbeetle26_tier2_standard_v0.7.1.zip",
             "name": "DungBeetle26 Tier 2 Standard"
           }
         ]
@@ -831,11 +831,11 @@
       <!-- Smart OS Detection Card -->
       <div class="smart-card" id="smart-card">
         <div class="smart-info">
-          <h4>Detected Architecture & Operating System</h4>
+          <h4>Detected Architecture &amp; Operating System</h4>
           <div class="os-name" id="detected-os-name">Windows 11 / 10 (x86-64)</div>
-          <div class="os-meta" id="detected-os-meta">Recommended: Official InnoSetup Installer (Shell Extensions + Fluent GUI)</div>
+          <div class="os-meta" id="detected-os-meta">Recommended: Official InnoSetup Installer (Shell Extensions + Fluent GUI v0.3.5-beta1)</div>
         </div>
-        <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-setup-v0.4.0-beta.1.exe" class="btn btn-primary" id="detected-download-btn">Download Installer (.exe)</a>
+        <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.3.5-beta1/UruSetup-v0.3.5-beta1-win64.exe" class="btn btn-primary" id="detected-download-btn">Download Installer (.exe)</a>
       </div>
     </div>
   </section>
@@ -939,7 +939,7 @@
     <div class="container">
       <div class="section-head">
         <h2>Production Release Packages</h2>
-        <p>Verified, cryptographically signed v0.4.0-beta.1 distributions hosted directly on GitHub Releases.</p>
+        <p>Verified, cryptographically signed decoupled ecosystem packages hosted directly on GitHub Releases (Core: v0.4.2-beta1, Windows GUI: v0.3.5-beta1, macOS GUI: v0.1.3-alpha1, Linux GUI: v0.1.5-alpha1, ZUR Format: v0.8.3-beta.1, DungBeetle26: v0.7.1).</p>
       </div>
 
       <div class="dl-grid">
@@ -948,55 +948,55 @@
           <div class="dl-head">
             <div>
               <h4>Windows Installer</h4>
-              <small style="color:var(--accent);">Windows 11 / 10 (x86-64)</small>
+              <small style="color:var(--accent);">Windows 11 / 10 (x86-64) • GUI v0.3.5-beta1</small>
             </div>
             <div class="dl-icon">🪟</div>
           </div>
           <div class="dl-body">
             Full desktop setup with Fluent WPF app, dual COM shell context menu, and cloud files ghost mount.
-            <br><code>uru-setup-v0.4.0-beta.1.exe</code>
+            <br><code>UruSetup-v0.3.5-beta1-win64.exe</code>
           </div>
           <div class="dl-action">
-            <span class="dl-size">76.2 MB</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-setup-v0.4.0-beta.1.exe" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+            <span class="dl-size">64 MB</span>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.3.5-beta1/UruSetup-v0.3.5-beta1-win64.exe" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
           </div>
         </div>
 
-        <!-- Windows MSI -->
+        <!-- Windows GUI Portable -->
         <div class="dl-card">
           <div class="dl-head">
             <div>
-              <h4>Windows Enterprise MSI</h4>
-              <small style="color:var(--accent);">Active Directory / GPO</small>
-            </div>
-            <div class="dl-icon">🏢</div>
-          </div>
-          <div class="dl-body">
-            Enterprise Windows Installer package designed for unattended GPO and Intune fleet deployments.
-            <br><code>uru-v0.4.0-beta.1-x64.msi</code>
-          </div>
-          <div class="dl-action">
-            <span class="dl-size">14.1 MB</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-x64.msi" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
-          </div>
-        </div>
-
-        <!-- Windows Portable -->
-        <div class="dl-card">
-          <div class="dl-head">
-            <div>
-              <h4>Windows Portable ZIP</h4>
-              <small style="color:var(--accent);">Zero-Install (x86-64)</small>
+              <h4>Windows Portable GUI</h4>
+              <small style="color:var(--accent);">Zero-Install (x86-64) • GUI v0.3.5-beta1</small>
             </div>
             <div class="dl-icon">📦</div>
           </div>
           <div class="dl-body">
-            Self-contained CLI, GUI, DLL, and Authenticode-ready PE SFX stub (uru-sfx.exe).
-            <br><code>uru-v0.4.0-beta.1-windows-x64.zip</code>
+            Self-contained WPF GUI bundle, Windows 11 context menu extensions, and language packs.
+            <br><code>Uru-v0.3.5-beta1-windows-x86_64-GUI.zip</code>
           </div>
           <div class="dl-action">
-            <span class="dl-size">69.5 MB</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-windows-x64.zip" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+            <span class="dl-size">133 MB</span>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.3.5-beta1/Uru-v0.3.5-beta1-windows-x86_64-GUI.zip" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+          </div>
+        </div>
+
+        <!-- Windows CLI Portable -->
+        <div class="dl-card">
+          <div class="dl-head">
+            <div>
+              <h4>Windows CLI Cockpit</h4>
+              <small style="color:var(--accent);">CLI Engine v0.4.2-beta1</small>
+            </div>
+            <div class="dl-icon">⚡</div>
+          </div>
+          <div class="dl-body">
+            Lightweight CLI engine, uru.dll C-ABI, and Authenticode-ready PE SFX stub (uru-sfx.exe).
+            <br><code>uru-v0.4.2-beta1-windows-x86_64.zip</code>
+          </div>
+          <div class="dl-action">
+            <span class="dl-size">4.9 MB</span>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-x86_64.zip" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
           </div>
         </div>
 
@@ -1005,17 +1005,17 @@
           <div class="dl-head">
             <div>
               <h4>Debian / Ubuntu Package</h4>
-              <small style="color:var(--emerald);">x86-64 &amp; ARM64</small>
+              <small style="color:var(--emerald);">CLI Engine v0.4.2-beta1</small>
             </div>
             <div class="dl-icon">🐧</div>
           </div>
           <div class="dl-body">
             Native Debian package with systemd integrations, manual pages, and bash completion.
-            <br><code>uru_0.4.0~beta.1_amd64.deb</code>
+            <br><code>uru_0.4.2~beta1_amd64.deb</code>
           </div>
           <div class="dl-action">
-            <span class="dl-size">11.9 MB</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru_0.4.0~beta.1_amd64.deb" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+            <span class="dl-size">16 MB</span>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru_0.4.2~beta1_amd64.deb" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
           </div>
         </div>
 
@@ -1030,11 +1030,11 @@
           </div>
           <div class="dl-body">
             Enterprise RPM built with cargo-generate-rpm for CentOS, Fedora, RHEL, and AWS Graviton.
-            <br><code>uru-0.4.0~beta.1-1.x86_64.rpm</code>
+            <br><code>uru-0.4.2~beta1-1.x86_64.rpm</code>
           </div>
           <div class="dl-action">
-            <span class="dl-size">3.4 MB</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-0.4.0~beta.1-1.x86_64.rpm" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+            <span class="dl-size">4.1 MB</span>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-0.4.2~beta1-1.x86_64.rpm" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
           </div>
         </div>
 
@@ -1043,36 +1043,36 @@
           <div class="dl-head">
             <div>
               <h4>Universal AppImage</h4>
-              <small style="color:var(--emerald);">Zero-Dependency Linux</small>
+              <small style="color:var(--emerald);">Linux GUI v0.1.5-alpha1</small>
             </div>
             <div class="dl-icon">🚀</div>
           </div>
           <div class="dl-body">
             Universal standalone executable combining Slint graphical desktop and CLI cockpit on all distros.
-            <br><code>uru-gui-v0.4.0-beta.1-x86_64.AppImage</code>
+            <br><code>Uru-v0.1.5-alpha1-x86_64.AppImage</code>
           </div>
           <div class="dl-action">
-            <span class="dl-size">17.5 MB</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-gui-v0.4.0-beta.1-x86_64.AppImage" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+            <span class="dl-size">23 MB</span>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.1.5-alpha1/Uru-v0.1.5-alpha1-x86_64.AppImage" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
           </div>
         </div>
 
-        <!-- macOS Homebrew -->
+        <!-- macOS GUI Bundle -->
         <div class="dl-card">
           <div class="dl-head">
             <div>
-              <h4>macOS Homebrew Formula</h4>
-              <small style="color:var(--purple);">Apple Silicon M1-M4 &amp; Intel</small>
+              <h4>macOS Application Bundle</h4>
+              <small style="color:var(--purple);">Apple Silicon • GUI v0.1.3-alpha1</small>
             </div>
             <div class="dl-icon">🍏</div>
           </div>
           <div class="dl-body">
-            Install instantaneously via official Homebrew tap with automatic updates.
-            <br><code>brew install saleesh4u/tap/uru</code>
+            Native Slint/Cocoa desktop application bundle (Uru.app) with one-click installer.
+            <br><code>Uru-v0.1.3-alpha1-macos-arm64-GUI.tar.gz</code>
           </div>
           <div class="dl-action">
-            <span class="dl-size">CLI &amp; VFS</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/blob/main/Formula/uru.rb" target="_blank" rel="noopener" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">📋 View Formula</a>
+            <span class="dl-size">21 MB</span>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.1.3-alpha1/Uru-v0.1.3-alpha1-macos-arm64-GUI.tar.gz" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
           </div>
         </div>
 
@@ -1081,17 +1081,17 @@
           <div class="dl-head">
             <div>
               <h4>DungBeetle26: Tier 1 Basic</h4>
-              <small style="color:var(--gold);">Canonical Benchmark Dataset</small>
+              <small style="color:var(--gold);">Canonical Benchmark v0.7.1</small>
             </div>
             <div class="dl-icon">🪲</div>
           </div>
           <div class="dl-body">
             Published exclusively as standard ZIP archive. Non-synthetic real-world test corpus (982.9 MB uncompressed).
-            <br><code>dungbeetle26_tier1_basic_v1.0.zip</code>
+            <br><code>dungbeetle26_tier1_basic_v0.7.1.zip</code>
           </div>
           <div class="dl-action">
-            <span class="dl-size">502 MB (.zip)</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/dungbeetle26_tier1_basic_v1.0.zip" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download ZIP</a>
+            <span class="dl-size">157 MB (.zip)</span>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.7.1/dungbeetle26_tier1_basic_v0.7.1.zip" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download ZIP</a>
           </div>
         </div>
 
@@ -1100,17 +1100,17 @@
           <div class="dl-head">
             <div>
               <h4>DungBeetle26: Tier 2 Standard</h4>
-              <small style="color:var(--gold);">Enterprise Evaluation Dataset</small>
+              <small style="color:var(--gold);">Enterprise Evaluation v0.7.1</small>
             </div>
             <div class="dl-icon">🪲</div>
           </div>
           <div class="dl-body">
             Full enterprise corpus spanning 10 stress vectors (8.86 GB uncompressed). Published as ZIP.
-            <br><code>dungbeetle26_tier2_standard_v1.0.zip</code>
+            <br><code>dungbeetle26_tier2_standard_v0.7.1.zip</code>
           </div>
           <div class="dl-action">
             <span class="dl-size">2.2 GB (.zip)</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/dungbeetle26_tier2_standard_v1.0.zip" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download ZIP</a>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.7.1/dungbeetle26_tier2_standard_v0.7.1.zip" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download ZIP</a>
           </div>
         </div>
       </div>
@@ -1241,19 +1241,19 @@
 
       if (ua.includes('win')) {
         name.textContent = 'Windows 11 / 10 (x86-64)';
-        meta.textContent = 'Recommended: Official InnoSetup Installer (Shell Extensions + Fluent GUI)';
+        meta.textContent = 'Recommended: Official InnoSetup Installer (Shell Extensions + Fluent GUI v0.3.5-beta1)';
         btn.textContent = 'Download Installer (.exe)';
-        btn.href = 'https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-setup-v0.4.0-beta.1.exe';
+        btn.href = 'https://github.com/sumatrasys/ZUR-URU/releases/download/v0.3.5-beta1/UruSetup-v0.3.5-beta1-win64.exe';
       } else if (ua.includes('mac')) {
         name.textContent = 'macOS (Apple Silicon & Intel)';
-        meta.textContent = 'Recommended: Native Homebrew Tap or Universal Release Tarball';
+        meta.textContent = 'Recommended: Native Application Bundle (Uru.app v0.1.3-alpha1) or CLI Tarball';
         btn.textContent = 'Download for macOS';
-        btn.href = 'https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-v0.4.0-beta.1-macos-arm64.tar.gz';
+        btn.href = 'https://github.com/sumatrasys/ZUR-URU/releases/download/v0.1.3-alpha1/Uru-v0.1.3-alpha1-macos-arm64-GUI.tar.gz';
       } else {
         name.textContent = 'Linux (Universal Distros)';
-        meta.textContent = 'Recommended: Standalone Universal AppImage or Debian/Ubuntu .deb';
+        meta.textContent = 'Recommended: Standalone Universal AppImage (GUI v0.1.5-alpha1) or Debian/Ubuntu .deb';
         btn.textContent = 'Download AppImage';
-        btn.href = 'https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.0-beta.1/uru-gui-v0.4.0-beta.1-x86_64.AppImage';
+        btn.href = 'https://github.com/sumatrasys/ZUR-URU/releases/download/v0.1.5-alpha1/Uru-v0.1.5-alpha1-x86_64.AppImage';
       }
     })();
 

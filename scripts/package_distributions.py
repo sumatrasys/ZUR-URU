@@ -25,8 +25,17 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DIST_DIR = REPO_ROOT / "dist"
-VERSION = "0.4.0-beta.1"
-DEB_VERSION = "0.4.0~beta.1"
+VERSION = "0.4.2-beta1"
+URU_CLI_VERSION = "0.4.2-beta1"
+DEB_VERSION = "0.4.2~beta1"
+ARCH_VERSION = "0.4.2beta1"
+
+WIN_GUI_VERSION = "0.3.5-beta1"
+MAC_GUI_VERSION = "0.1.3-alpha1"
+LINUX_GUI_VERSION = "0.1.5-alpha1"
+
+ZUR_VERSION = "0.8.3-beta.1"
+DUNGBEETLE_VERSION = "0.7.1"
 DIST_GUI_DIR = REPO_ROOT / "dist_gui"
 DEB_ROOT = REPO_ROOT / "platforms/linux/debian"
 
@@ -63,8 +72,8 @@ def compile_inno_installer(iss_name: str, expected_output: Path):
 
 def build_windows_x86_64():
     print("[*] 1/7: Packaging Windows 11 x86-64 distribution...")
-    installer_src = REPO_ROOT / f"dist_installer/UruSetup-v{VERSION}-win64.exe"
-    installer_dest = DIST_DIR / f"UruSetup-v{VERSION}-win64.exe"
+    installer_src = REPO_ROOT / f"dist_installer/UruSetup-v{WIN_GUI_VERSION}-win64.exe"
+    installer_dest = DIST_DIR / f"UruSetup-v{WIN_GUI_VERSION}-win64.exe"
     
     # 1. Compile or update Installer
     compile_inno_installer("uru_setup.iss", installer_src)
@@ -72,7 +81,7 @@ def build_windows_x86_64():
     print(f"    [✓] Inno Setup installer staged: {installer_dest.name} ({installer_dest.stat().st_size // (1024*1024)} MB)")
 
     # 2. Portable Zip
-    zip_path = DIST_DIR / f"uru-v{VERSION}-windows-x86_64.zip"
+    zip_path = DIST_DIR / f"uru-v{URU_CLI_VERSION}-windows-x86_64.zip"
     win_dir = REPO_ROOT / "release_windows"
     
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -80,7 +89,7 @@ def build_windows_x86_64():
         for b in ["uru.exe", "uru.dll", "uru-sfx.exe", "UruShellExt.dll", "UruApp.exe", "UruApp.dll"]:
             p = win_dir / b
             if p.exists():
-                zf.write(p, arcname=f"uru-v{VERSION}-windows-x86_64/{b}")
+                zf.write(p, arcname=f"uru-v{URU_CLI_VERSION}-windows-x86_64/{b}")
         
         # Scripts
         for s in ["register_shell.bat", "unregister_shell.bat", "register_shell.reg",
@@ -88,32 +97,32 @@ def build_windows_x86_64():
                   "clean_uru_residues.bat", "fix_edge_and_uru.bat", "install.bat", "AppxManifest.xml"]:
             p = win_dir / s
             if p.exists():
-                zf.write(p, arcname=f"uru-v{VERSION}-windows-x86_64/{s}")
+                zf.write(p, arcname=f"uru-v{URU_CLI_VERSION}-windows-x86_64/{s}")
                 
         # Docs
         docs_dir = REPO_ROOT / "docs"
         if docs_dir.exists():
             for doc in docs_dir.glob("*.md"):
-                zf.write(doc, arcname=f"uru-v{VERSION}-windows-x86_64/docs/{doc.name}")
+                zf.write(doc, arcname=f"uru-v{URU_CLI_VERSION}-windows-x86_64/docs/{doc.name}")
                 
         # Licenses
         for lic in ["LICENSE-MIT", "LICENSE-APACHE", "README.md", "CHANGELOG.md"]:
             p = REPO_ROOT / lic
             if p.exists():
-                zf.write(p, arcname=f"uru-v{VERSION}-windows-x86_64/{lic}")
+                zf.write(p, arcname=f"uru-v{URU_CLI_VERSION}-windows-x86_64/{lic}")
                 
     print(f"    [✓] Portable zip built: {zip_path.name} ({zip_path.stat().st_size // (1024*1024)} MB)")
 
 def build_windows_arm64():
     print("[*] 2/7: Packaging Windows 11 ARM64 distribution (100% Native ARM64 GUI & Shell Extensions)...")
-    installer_src = REPO_ROOT / f"dist_installer/UruSetup-v{VERSION}-arm64.exe"
-    installer_dest = DIST_DIR / f"UruSetup-v{VERSION}-arm64.exe"
+    installer_src = REPO_ROOT / f"dist_installer/UruSetup-v{WIN_GUI_VERSION}-arm64.exe"
+    installer_dest = DIST_DIR / f"UruSetup-v{WIN_GUI_VERSION}-arm64.exe"
 
     compile_inno_installer("uru_setup_arm64.iss", installer_src)
     shutil.copy2(installer_src, installer_dest)
     print(f"    [✓] Inno Setup ARM64 installer staged: {installer_dest.name} ({installer_dest.stat().st_size // (1024*1024)} MB)")
 
-    zip_path = DIST_DIR / f"uru-v{VERSION}-windows-arm64.zip"
+    zip_path = DIST_DIR / f"uru-v{URU_CLI_VERSION}-windows-arm64.zip"
     arm_dir = REPO_ROOT / "release_windows_arm64"
     if not arm_dir.exists():
         arm_dir.mkdir(parents=True, exist_ok=True)
@@ -123,7 +132,7 @@ def build_windows_arm64():
         for b in ["uru.exe", "uru.dll", "uru-sfx.exe", "UruShellExt.dll", "UruApp.exe"]:
             p = arm_dir / b
             if p.exists():
-                zf.write(p, arcname=f"uru-v{VERSION}-windows-arm64/{b}")
+                zf.write(p, arcname=f"uru-v{URU_CLI_VERSION}-windows-arm64/{b}")
                 
         # 2. Windows Shell, Context Menu, and Sparse Package Scripts
         for s in ["register_shell.bat", "unregister_shell.bat", "register_shell.reg",
@@ -131,32 +140,32 @@ def build_windows_arm64():
                   "clean_uru_residues.bat", "fix_edge_and_uru.bat", "install.bat", "AppxManifest.xml"]:
             p = arm_dir / s
             if p.exists():
-                zf.write(p, arcname=f"uru-v{VERSION}-windows-arm64/{s}")
+                zf.write(p, arcname=f"uru-v{URU_CLI_VERSION}-windows-arm64/{s}")
                 
         # 3. Application Icons
         for ico in ["uru.ico", "zur.ico", "uru_sfx.ico"]:
             p = arm_dir / ico
             if p.exists():
-                zf.write(p, arcname=f"uru-v{VERSION}-windows-arm64/{ico}")
+                zf.write(p, arcname=f"uru-v{URU_CLI_VERSION}-windows-arm64/{ico}")
                 
         # 4. Windows 11 Assets (for Sparse Package & Context Menu Icons)
         assets_dir = arm_dir / "Assets"
         if assets_dir.exists():
             for asset in assets_dir.glob("*"):
                 if asset.is_file():
-                    zf.write(asset, arcname=f"uru-v{VERSION}-windows-arm64/Assets/{asset.name}")
+                    zf.write(asset, arcname=f"uru-v{URU_CLI_VERSION}-windows-arm64/Assets/{asset.name}")
                     
         # 5. Localization Language Packs
         lang_dir = arm_dir / "Languages"
         if lang_dir.exists():
             for lang_file in lang_dir.glob("*.json"):
-                zf.write(lang_file, arcname=f"uru-v{VERSION}-windows-arm64/Languages/{lang_file.name}")
+                zf.write(lang_file, arcname=f"uru-v{URU_CLI_VERSION}-windows-arm64/Languages/{lang_file.name}")
 
         # 6. Documentation
         docs_dir = REPO_ROOT / "docs"
         if docs_dir.exists():
             for doc in docs_dir.glob("*.md"):
-                zf.write(doc, arcname=f"uru-v{VERSION}-windows-arm64/docs/{doc.name}")
+                zf.write(doc, arcname=f"uru-v{URU_CLI_VERSION}-windows-arm64/docs/{doc.name}")
                 
         # 7. Licenses & Master Docs
         for lic in ["LICENSE-MIT", "LICENSE-APACHE", "README.md", "CHANGELOG.md"]:
@@ -241,7 +250,7 @@ echo "[✓] URU v{VERSION} successfully uninstalled."
 
 def build_macos(arch_name, target_triple, platform_num):
     print(f"[*] {platform_num}/7: Packaging macOS ({arch_name} Silicon - {target_triple})...")
-    tarball_path = DIST_DIR / f"uru-v{VERSION}-macos-{arch_name}.tar.gz"
+    tarball_path = DIST_DIR / f"uru-v{URU_CLI_VERSION}-macos-{arch_name}.tar.gz"
     staging = DIST_DIR / f"staging_macos_{arch_name}"
     shutil.rmtree(staging, ignore_errors=True)
     
@@ -312,7 +321,7 @@ def build_macos(arch_name, target_triple, platform_num):
     
     # Build tarball
     with tarfile.open(tarball_path, "w:gz") as tar:
-        tar.add(staging, arcname=f"uru-v{VERSION}-macos-{arch_name}")
+        tar.add(staging, arcname=f"uru-v{URU_CLI_VERSION}-macos-{arch_name}")
         
     shutil.rmtree(staging, ignore_errors=True)
     print(f"    [✓] Tarball built: {tarball_path.name} ({tarball_path.stat().st_size // (1024*1024)} MB)")
@@ -325,8 +334,8 @@ def build_linux_debian():
     print("    [✓] Fresh Debian and CLI packages compiled and staged.")
 
 def build_linux_appimage():
-    print(f"[*] 5b/7: Packaging Standalone Linux AppImage (Uru-v{VERSION}-x86_64.AppImage)...")
-    appimage_dest = DIST_DIR / f"Uru-v{VERSION}-x86_64.AppImage"
+    print(f"[*] 5b/7: Packaging Standalone Linux AppImage (Uru-v{LINUX_GUI_VERSION}-x86_64.AppImage)...")
+    appimage_dest = DIST_DIR / f"Uru-v{LINUX_GUI_VERSION}-x86_64.AppImage"
     appimage_script = REPO_ROOT / "platforms/linux/build_appimage.sh"
     if appimage_script.exists():
         subprocess.run(["bash", str(appimage_script)], check=True)
@@ -339,7 +348,7 @@ def build_linux_arch():
     import zstandard as zstd
     import io
     
-    pkg_name = f"uru-{VERSION}-1-x86_64.pkg.tar.zst"
+    pkg_name = f"uru-{ARCH_VERSION}-1-x86_64.pkg.tar.zst"
     pkg_path = DIST_DIR / pkg_name
     staging = DIST_DIR / "staging_arch"
     shutil.rmtree(staging, ignore_errors=True)
@@ -361,7 +370,7 @@ def build_linux_arch():
     # 2. Write .PKGINFO metadata
     pkginfo = f"""pkgname = uru
 pkgbase = uru
-pkgver = {VERSION}-1
+pkgver = {ARCH_VERSION}-1
 pkgdesc = Universal aRchiving Utility and Next-Gen ZUR Container Format
 url = https://github.com/sumatrasys/ZUR-URU
 builddate = {int(time.time())}
@@ -399,7 +408,7 @@ makepkgopt = strip
     # 4. Write PKGBUILD recipe for Arch Linux users & AUR maintainers
     pkgbuild_content = f"""# Maintainer: Saleesh <https://github.com/saleesh4u>
 pkgname=uru
-pkgver={VERSION}
+pkgver={ARCH_VERSION}
 pkgrel=1
 pkgdesc="Universal aRchiving Utility and Next-Gen ZUR Container Format"
 arch=('x86_64' 'aarch64')
@@ -407,17 +416,17 @@ url="https://github.com/sumatrasys/ZUR-URU"
 license=('MIT' 'Apache-2.0')
 depends=('glibc' 'bzip2' 'zstd' 'fontconfig' 'freetype2')
 optdepends=('fuse3: for transparent instant mounting of ZUR archives')
-source_x86_64=("https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/uru-v{VERSION}-linux-x86_64.tar.gz")
-source_aarch64=("https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/uru-v{VERSION}-linux-arm64.tar.gz")
+source_x86_64=("https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru-v{URU_CLI_VERSION}-linux-x86_64.tar.gz")
+source_aarch64=("https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru-v{URU_CLI_VERSION}-linux-arm64.tar.gz")
 sha256sums_x86_64=('SKIP')
 sha256sums_aarch64=('SKIP')
 
 package() {{
     cd "$srcdir"
     if [ "$CARCH" = "x86_64" ]; then
-        cd "uru-v{VERSION}-linux-x86_64"
+        cd "uru-v{URU_CLI_VERSION}-linux-x86_64"
     else
-        cd "uru-v{VERSION}-linux-arm64"
+        cd "uru-v{URU_CLI_VERSION}-linux-arm64"
     fi
 
     install -Dm755 bin/uru "$pkgdir/usr/bin/uru"
@@ -618,11 +627,11 @@ def build_linux_rpm():
 def sync_gui_packages():
     print("[*] Synchronizing GUI packages from dist_gui/ to dist/...")
     gui_files = [
-        f"uru-gui-v{VERSION}-linux-x86_64.tar.gz",
-        f"Uru-v{VERSION}-windows-x86_64-GUI.zip",
-        f"Uru-v{VERSION}-windows-arm64-GUI.zip",
-        f"Uru-v{VERSION}-macos-arm64-GUI.tar.gz",
-        f"Uru-v{VERSION}-macos-x86_64-GUI.tar.gz",
+        f"uru-gui-v{LINUX_GUI_VERSION}-linux-x86_64.tar.gz",
+        f"Uru-v{WIN_GUI_VERSION}-windows-x86_64-GUI.zip",
+        f"Uru-v{WIN_GUI_VERSION}-windows-arm64-GUI.zip",
+        f"Uru-v{MAC_GUI_VERSION}-macos-arm64-GUI.tar.gz",
+        f"Uru-v{MAC_GUI_VERSION}-macos-x86_64-GUI.tar.gz",
     ]
     for gf in gui_files:
         src = DIST_GUI_DIR / gf
@@ -635,7 +644,7 @@ def sync_gui_packages():
             print(f"    [-] Warning: {src} not found in dist_gui/")
 
     # Also synchronize newly built standalone AppImage and Inno Setup installers to dist_gui
-    for built_file in [f"UruSetup-v{VERSION}-win64.exe", f"UruSetup-v{VERSION}-arm64.exe", f"Uru-v{VERSION}-x86_64.AppImage"]:
+    for built_file in [f"UruSetup-v{WIN_GUI_VERSION}-win64.exe", f"UruSetup-v{WIN_GUI_VERSION}-arm64.exe", f"Uru-v{LINUX_GUI_VERSION}-x86_64.AppImage"]:
         built_path = DIST_DIR / built_file
         if built_path.exists():
             shutil.copy2(built_path, DIST_GUI_DIR / built_file)
@@ -672,13 +681,21 @@ def generate_checksums_and_manifest():
         print(f"    [-] Notice: Formula updater skipped: {e}")
     
     # Create Markdown Manifest & README.md
-    manifest_md = f"""# URU Archiving Suite — Official v{VERSION} Release Distributions
+    manifest_md = f"""# URU Archiving Suite — Official Ecosystem Release Distributions
 
-Universal multi-engine archiving suite with the next-generation **ZUR container format**,
+Universal multi-engine archiving suite with the next-generation **ZUR container format (v{ZUR_VERSION})**,
 hardware-saturating I/O, FastCDC content-defined chunk deduplication, post-quantum ML-KEM/Argon2id encryption,
 and FUSE transparent virtual mounting.
 
-All 7 production target distributions are staged in this single folder (`dist/`).
+### Decoupled Ecosystem Versions:
+- **ZUR Container Format:** `v{ZUR_VERSION}`
+- **URU Software Engine (CLI):** `v{URU_CLI_VERSION}`
+- **URU Windows GUI:** `v{WIN_GUI_VERSION}`
+- **URU macOS GUI:** `v{MAC_GUI_VERSION}`
+- **URU Linux GUI:** `v{LINUX_GUI_VERSION}`
+- **DungBeetle26 Benchmark Corpus:** `v{DUNGBEETLE_VERSION}`
+
+All production target distributions are staged in this single folder (`dist/`).
 
 ---
 
@@ -686,28 +703,28 @@ All 7 production target distributions are staged in this single folder (`dist/`)
 
 | # | Platform | Target Architecture | Distribution Artifact | Type | Size | SHA-256 Checksum |
 |---|---|---|---|---|---|---|
-| 1 | **Windows 11** | x86-64 | [`UruSetup-v{VERSION}-win64.exe`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/UruSetup-v{VERSION}-win64.exe) | Inno Setup Modern Installer | ~77 MB | See SHA256SUMS.txt |
-| 1 | **Windows 11** | x86-64 | [`Uru-v{VERSION}-windows-x86_64-GUI.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/Uru-v{VERSION}-windows-x86_64-GUI.zip) | Portable WPF GUI Bundle | ~160 MB | See SHA256SUMS.txt |
-| 1 | **Windows 11** | x86-64 | [`uru-v{VERSION}-windows-x86_64.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/uru-v{VERSION}-windows-x86_64.zip) | Portable CLI + Shell Ext | ~5 MB | See SHA256SUMS.txt |
-| 2 | **Windows 11** | ARM (ARM64) | [`UruSetup-v{VERSION}-arm64.exe`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/UruSetup-v{VERSION}-arm64.exe) | Inno Setup Modern Installer | ~67 MB | See SHA256SUMS.txt |
-| 2 | **Windows 11** | ARM (ARM64) | [`Uru-v{VERSION}-windows-arm64-GUI.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/Uru-v{VERSION}-windows-arm64-GUI.zip) | Portable WPF GUI Bundle | ~137 MB | See SHA256SUMS.txt |
-| 2 | **Windows 11** | ARM (ARM64) | [`uru-v{VERSION}-windows-arm64.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/uru-v{VERSION}-windows-arm64.zip) | Portable CLI + Shell Ext | ~4 MB | See SHA256SUMS.txt |
-| 3 | **macOS** | Apple Silicon (M1..M4) | [`Uru-v{VERSION}-macos-arm64-GUI.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/Uru-v{VERSION}-macos-arm64-GUI.tar.gz) | Complete Uru.app GUI Bundle | ~18 MB | See SHA256SUMS.txt |
-| 3 | **macOS** | Apple Silicon (M1..M4) | [`uru-v{VERSION}-macos-arm64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/uru-v{VERSION}-macos-arm64.tar.gz) | Portable CLI Tarball | ~4 MB | See SHA256SUMS.txt |
-| 4 | **macOS** | Intel Silicon (x86_64) | [`Uru-v{VERSION}-macos-x86_64-GUI.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/Uru-v{VERSION}-macos-x86_64-GUI.tar.gz) | Complete Uru.app GUI Bundle | ~18 MB | See SHA256SUMS.txt |
-| 4 | **macOS** | Intel Silicon (x86_64) | [`uru-v{VERSION}-macos-x86_64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/uru-v{VERSION}-macos-x86_64.tar.gz) | Portable CLI Tarball | ~4 MB | See SHA256SUMS.txt |
-| 5 | **Linux** | Universal (All Distros x86_64) | [`Uru-v{VERSION}-x86_64.AppImage`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/Uru-v{VERSION}-x86_64.AppImage) | Standalone AppImage (GUI + CLI) | ~22 MB | See SHA256SUMS.txt |
-| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru_{DEB_VERSION}_amd64.deb`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/uru_{DEB_VERSION}_amd64.deb) | Debian Package (.deb) | ~16 MB | See SHA256SUMS.txt |
-| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru-gui-v{VERSION}-linux-x86_64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/uru-gui-v{VERSION}-linux-x86_64.tar.gz) | Desktop GUI Native Bundle | ~43 MB | See SHA256SUMS.txt |
-| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru-v{VERSION}-linux-x86_64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/uru-v{VERSION}-linux-x86_64.tar.gz) | Portable Release Tarball | ~10 MB | See SHA256SUMS.txt |
-| 6 | **Linux** | Red Hat / Fedora / SUSE (x86_64) | [`uru-{DEB_VERSION}-1.x86_64.rpm`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/uru-{DEB_VERSION}-1.x86_64.rpm) | RPM Package (.rpm) | ~4 MB | See SHA256SUMS.txt |
-| 6 | **Linux** | Red Hat / Fedora / SUSE (aarch64) | [`uru-{DEB_VERSION}-1.aarch64.rpm`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/uru-{DEB_VERSION}-1.aarch64.rpm) | RPM Package (.rpm) | ~4 MB | See SHA256SUMS.txt |
-| 7 | **Linux** | Arch Linux / Manjaro (x86_64) | [`uru-{VERSION}-1-x86_64.pkg.tar.zst`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/uru-{VERSION}-1-x86_64.pkg.tar.zst) | Pacman Native Package | ~17 MB | See SHA256SUMS.txt |
-| 7 | **Linux** | Arch Linux (AUR Recipe) | [`PKGBUILD`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/PKGBUILD) | Arch Build Recipe | ~2 KB | Source Recipe |
-| 8 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru_{DEB_VERSION}_arm64.deb`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/uru_{DEB_VERSION}_arm64.deb) | Debian Package (.deb) | ~6 MB | See SHA256SUMS.txt |
-| 8 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru-v{VERSION}-linux-arm64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/uru-v{VERSION}-linux-arm64.tar.gz) | Portable Release Tarball | ~9 MB | See SHA256SUMS.txt |
-| 9 | **Benchmark** | DungBeetle26 Tier 1 Basic | [`dungbeetle26_tier1_basic_v1.0.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/dungbeetle26_tier1_basic_v1.0.zip) | Standard Benchmark Corpus | ~500 MB | See SHA256SUMS.txt |
-| 9 | **Benchmark** | DungBeetle26 Tier 2 Standard | [`dungbeetle26_tier2_standard_v1.0.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{VERSION}/dungbeetle26_tier2_standard_v1.0.zip) | Standard Benchmark Corpus | ~2.2 GB | See SHA256SUMS.txt |
+| 1 | **Windows 11** | x86-64 | [`UruSetup-v{WIN_GUI_VERSION}-win64.exe`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{WIN_GUI_VERSION}/UruSetup-v{WIN_GUI_VERSION}-win64.exe) | Inno Setup Modern Installer | ~77 MB | See SHA256SUMS.txt |
+| 1 | **Windows 11** | x86-64 | [`Uru-v{WIN_GUI_VERSION}-windows-x86_64-GUI.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{WIN_GUI_VERSION}/Uru-v{WIN_GUI_VERSION}-windows-x86_64-GUI.zip) | Portable WPF GUI Bundle | ~160 MB | See SHA256SUMS.txt |
+| 1 | **Windows 11** | x86-64 | [`uru-v{URU_CLI_VERSION}-windows-x86_64.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru-v{URU_CLI_VERSION}-windows-x86_64.zip) | Portable CLI + Shell Ext | ~5 MB | See SHA256SUMS.txt |
+| 2 | **Windows 11** | ARM (ARM64) | [`UruSetup-v{WIN_GUI_VERSION}-arm64.exe`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{WIN_GUI_VERSION}/UruSetup-v{WIN_GUI_VERSION}-arm64.exe) | Inno Setup Modern Installer | ~67 MB | See SHA256SUMS.txt |
+| 2 | **Windows 11** | ARM (ARM64) | [`Uru-v{WIN_GUI_VERSION}-windows-arm64-GUI.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{WIN_GUI_VERSION}/Uru-v{WIN_GUI_VERSION}-windows-arm64-GUI.zip) | Portable WPF GUI Bundle | ~137 MB | See SHA256SUMS.txt |
+| 2 | **Windows 11** | ARM (ARM64) | [`uru-v{URU_CLI_VERSION}-windows-arm64.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru-v{URU_CLI_VERSION}-windows-arm64.zip) | Portable CLI + Shell Ext | ~4 MB | See SHA256SUMS.txt |
+| 3 | **macOS** | Apple Silicon (M1..M4) | [`Uru-v{MAC_GUI_VERSION}-macos-arm64-GUI.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{MAC_GUI_VERSION}/Uru-v{MAC_GUI_VERSION}-macos-arm64-GUI.tar.gz) | Complete Uru.app GUI Bundle | ~18 MB | See SHA256SUMS.txt |
+| 3 | **macOS** | Apple Silicon (M1..M4) | [`uru-v{URU_CLI_VERSION}-macos-arm64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru-v{URU_CLI_VERSION}-macos-arm64.tar.gz) | Portable CLI Tarball | ~4 MB | See SHA256SUMS.txt |
+| 4 | **macOS** | Intel Silicon (x86_64) | [`Uru-v{MAC_GUI_VERSION}-macos-x86_64-GUI.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{MAC_GUI_VERSION}/Uru-v{MAC_GUI_VERSION}-macos-x86_64-GUI.tar.gz) | Complete Uru.app GUI Bundle | ~18 MB | See SHA256SUMS.txt |
+| 4 | **macOS** | Intel Silicon (x86_64) | [`uru-v{URU_CLI_VERSION}-macos-x86_64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru-v{URU_CLI_VERSION}-macos-x86_64.tar.gz) | Portable CLI Tarball | ~4 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Universal (All Distros x86_64) | [`Uru-v{LINUX_GUI_VERSION}-x86_64.AppImage`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{LINUX_GUI_VERSION}/Uru-v{LINUX_GUI_VERSION}-x86_64.AppImage) | Standalone AppImage (GUI + CLI) | ~22 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru_{DEB_VERSION}_amd64.deb`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru_{DEB_VERSION}_amd64.deb) | Debian Package (.deb) | ~16 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru-gui-v{LINUX_GUI_VERSION}-linux-x86_64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{LINUX_GUI_VERSION}/uru-gui-v{LINUX_GUI_VERSION}-linux-x86_64.tar.gz) | Desktop GUI Native Bundle | ~43 MB | See SHA256SUMS.txt |
+| 5 | **Linux** | Debian / Ubuntu / Mint (amd64) | [`uru-v{URU_CLI_VERSION}-linux-x86_64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru-v{URU_CLI_VERSION}-linux-x86_64.tar.gz) | Portable Release Tarball | ~10 MB | See SHA256SUMS.txt |
+| 6 | **Linux** | Red Hat / Fedora / SUSE (x86_64) | [`uru-{DEB_VERSION}-1.x86_64.rpm`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru-{DEB_VERSION}-1.x86_64.rpm) | RPM Package (.rpm) | ~4 MB | See SHA256SUMS.txt |
+| 6 | **Linux** | Red Hat / Fedora / SUSE (aarch64) | [`uru-{DEB_VERSION}-1.aarch64.rpm`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru-{DEB_VERSION}-1.aarch64.rpm) | RPM Package (.rpm) | ~4 MB | See SHA256SUMS.txt |
+| 7 | **Linux** | Arch Linux / Manjaro (x86_64) | [`uru-{ARCH_VERSION}-1-x86_64.pkg.tar.zst`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru-{ARCH_VERSION}-1-x86_64.pkg.tar.zst) | Pacman Native Package | ~17 MB | See SHA256SUMS.txt |
+| 7 | **Linux** | Arch Linux (AUR Recipe) | [`PKGBUILD`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/PKGBUILD) | Arch Build Recipe | ~2 KB | Source Recipe |
+| 8 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru_{DEB_VERSION}_arm64.deb`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru_{DEB_VERSION}_arm64.deb) | Debian Package (.deb) | ~6 MB | See SHA256SUMS.txt |
+| 8 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru-v{URU_CLI_VERSION}-linux-arm64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru-v{URU_CLI_VERSION}-linux-arm64.tar.gz) | Portable Release Tarball | ~9 MB | See SHA256SUMS.txt |
+| 9 | **Benchmark** | DungBeetle26 Tier 1 Basic | [`dungbeetle26_tier1_basic_v{DUNGBEETLE_VERSION}.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{DUNGBEETLE_VERSION}/dungbeetle26_tier1_basic_v{DUNGBEETLE_VERSION}.zip) | Standard Benchmark Corpus | ~500 MB | See SHA256SUMS.txt |
+| 9 | **Benchmark** | DungBeetle26 Tier 2 Standard | [`dungbeetle26_tier2_standard_v{DUNGBEETLE_VERSION}.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{DUNGBEETLE_VERSION}/dungbeetle26_tier2_standard_v{DUNGBEETLE_VERSION}.zip) | Standard Benchmark Corpus | ~2.2 GB | See SHA256SUMS.txt |
 
 ---
 
@@ -724,25 +741,24 @@ All 7 production target distributions are staged in this single folder (`dist/`)
 ## Quickstart & Installation Instructions
 
 ### 1. Windows 11 (x86-64)
-- **Installer**: Run `UruSetup-v{VERSION}-win64.exe`. Follow the modern wizard to install the GUI, Windows 11 Explorer Context Menu extension, CLI, and SFX runtime.
-- **Portable**: Extract `uru-v{VERSION}-windows-x86_64.zip`. Run `install.bat` or run `uru.exe` directly.
+- **Installer**: Run `UruSetup-v{WIN_GUI_VERSION}-win64.exe`. Follow the modern wizard to install the GUI, Windows 11 Explorer Context Menu extension, CLI, and SFX runtime.
+- **Portable**: Extract `uru-v{URU_CLI_VERSION}-windows-x86_64.zip`. Run `install.bat` or run `uru.exe` directly.
 
 ### 2. Windows 11 (ARM64)
-- **Installer**: Run `UruSetup-v{VERSION}-arm64.exe`. Follow the wizard to install the native ARM64 WPF GUI, Windows 11 Explorer Context Menu extension (`UruShellExt.dll`), Windows 11 Sparse Package, CLI, and SFX runtime.
-- **Portable**: Extract `uru-v{VERSION}-windows-arm64.zip`. Run `install.bat` or run `UruApp.exe` directly.
+- **Installer**: Run `UruSetup-v{WIN_GUI_VERSION}-arm64.exe`. Follow the wizard to install the native ARM64 WPF GUI, Windows 11 Explorer Context Menu extension (`UruShellExt.dll`), Windows 11 Sparse Package, CLI, and SFX runtime.
+- **Portable**: Extract `uru-v{URU_CLI_VERSION}-windows-arm64.zip`. Run `install.bat` or run `UruApp.exe` directly.
 - Verify in PowerShell or Terminal: `uru --version`
 
 ### 3. macOS (Apple Silicon M1/M2/M3/M4 & Intel Silicon)
-- **Apple Silicon**:
+- **Apple Silicon GUI**:
   ```bash
-  tar -xzf uru-v{VERSION}-macos-arm64.tar.gz
-  cd uru-v{VERSION}-macos-arm64
-  sudo ./install.sh
+  tar -xzf Uru-v{MAC_GUI_VERSION}-macos-arm64-GUI.tar.gz
+  sudo ./Uru-v{MAC_GUI_VERSION}-macos-arm64-GUI/install.sh
   ```
-- **Intel Silicon**:
+- **CLI Engine**:
   ```bash
-  tar -xzf uru-v{VERSION}-macos-x86_64.tar.gz
-  cd uru-v{VERSION}-macos-x86_64
+  tar -xzf uru-v{URU_CLI_VERSION}-macos-arm64.tar.gz
+  cd uru-v{URU_CLI_VERSION}-macos-arm64
   sudo ./install.sh
   ```
 
@@ -750,17 +766,22 @@ All 7 production target distributions are staged in this single folder (`dist/`)
 - **Debian Package Installation**:
   ```bash
   # x86-64
-  sudo dpkg -i uru_{VERSION}_amd64.deb
+  sudo dpkg -i uru_{DEB_VERSION}_amd64.deb
   sudo apt-get install -f # Fix any missing dependencies
 
   # ARM64 (Raspberry Pi, AWS Graviton, Ampere)
-  sudo dpkg -i uru_{VERSION}_arm64.deb
+  sudo dpkg -i uru_{DEB_VERSION}_arm64.deb
+  ```
+- **Universal Standalone AppImage**:
+  ```bash
+  chmod +x Uru-v{LINUX_GUI_VERSION}-x86_64.AppImage
+  ./Uru-v{LINUX_GUI_VERSION}-x86_64.AppImage
   ```
 
 ### 5. Linux — Arch Linux / Manjaro / EndeavourOS
 - **Direct Pacman Installation**:
   ```bash
-  sudo pacman -U uru-{VERSION}-1-x86_64.pkg.tar.zst
+  sudo pacman -U uru-{ARCH_VERSION}-1-x86_64.pkg.tar.zst
   ```
 - **AUR / Makepkg Build**:
   ```bash

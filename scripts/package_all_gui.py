@@ -21,7 +21,12 @@ import hashlib
 import subprocess
 from pathlib import Path
 
-VERSION = "0.4.0-beta.1"
+VERSION = "0.4.2-beta1"
+WIN_VERSION = "0.3.5-beta1"
+MAC_VERSION = "0.1.3-alpha1"
+LINUX_VERSION = "0.1.5-alpha1"
+CLI_VERSION = "0.4.2-beta1"
+ZUR_VERSION = "0.8.3-beta.1"
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DIST_GUI_DIR = ROOT_DIR / "dist_gui"
 RELEASE_WIN = ROOT_DIR / "release_windows"
@@ -86,7 +91,7 @@ def assemble_gui_distributions():
         shutil.copytree(deb_share, share_dir, dirs_exist_ok=True)
 
     # AppImage
-    appimage_src = DIST_DIR / f"Uru-v{VERSION}-x86_64.AppImage"
+    appimage_src = DIST_DIR / f"Uru-v{LINUX_VERSION}-x86_64.AppImage"
     if not appimage_src.exists():
         appimage_script = ROOT_DIR / "platforms/linux/build_appimage.sh"
         if appimage_script.exists():
@@ -95,10 +100,10 @@ def assemble_gui_distributions():
     if not appimage_src.exists():
         raise RuntimeError(f"[-] AppImage not found at {appimage_src}!")
     
-    shutil.copy2(appimage_src, linux_tree / f"Uru-v{VERSION}-x86_64.AppImage")
-    shutil.copy2(appimage_src, DIST_GUI_DIR / f"Uru-v{VERSION}-x86_64.AppImage")
-    os.chmod(linux_tree / f"Uru-v{VERSION}-x86_64.AppImage", 0o755)
-    os.chmod(DIST_GUI_DIR / f"Uru-v{VERSION}-x86_64.AppImage", 0o755)
+    shutil.copy2(appimage_src, linux_tree / f"Uru-v{LINUX_VERSION}-x86_64.AppImage")
+    shutil.copy2(appimage_src, DIST_GUI_DIR / f"Uru-v{LINUX_VERSION}-x86_64.AppImage")
+    os.chmod(linux_tree / f"Uru-v{LINUX_VERSION}-x86_64.AppImage", 0o755)
+    os.chmod(DIST_GUI_DIR / f"Uru-v{LINUX_VERSION}-x86_64.AppImage", 0o755)
 
     # Linux GUI Launcher & Installer
     launcher = linux_tree / "launch_gui.sh"
@@ -114,7 +119,7 @@ exec "${HERE}/bin/uru-gui" "$@"
     installer.write_text(f"""#!/usr/bin/env bash
 set -euo pipefail
 PREFIX="${{PREFIX:-/usr/local}}"
-echo "=== Installing URU GUI v{VERSION} to ${{PREFIX}} ==="
+echo "=== Installing URU GUI v{LINUX_VERSION} to ${{PREFIX}} ==="
 mkdir -p "${{PREFIX}}/bin" "${{PREFIX}}/lib" "${{PREFIX}}/share"
 cp -f bin/uru-gui "${{PREFIX}}/bin/uru-gui"
 cp -f bin/uru "${{PREFIX}}/bin/uru"
@@ -124,15 +129,15 @@ cp -rf lib/* "${{PREFIX}}/lib/" 2>/dev/null || true
 cp -rf share/* "${{PREFIX}}/share/" 2>/dev/null || true
 which update-desktop-database >/dev/null 2>&1 && update-desktop-database "${{PREFIX}}/share/applications" 2>/dev/null || true
 which gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t "${{PREFIX}}/share/icons/hicolor" 2>/dev/null || true
-echo "=== URU GUI v{VERSION} successfully installed! ==="
+echo "=== URU GUI v{LINUX_VERSION} successfully installed! ==="
 """)
     os.chmod(installer, 0o755)
 
     # Package Linux GUI Tarball
-    linux_tar = DIST_GUI_DIR / f"uru-gui-v{VERSION}-linux-x86_64.tar.gz"
+    linux_tar = DIST_GUI_DIR / f"uru-gui-v{LINUX_VERSION}-linux-x86_64.tar.gz"
     print(f"  * Packaging {linux_tar.name}...")
     with tarfile.open(linux_tar, "w:gz") as tar:
-        tar.add(linux_tree, arcname=f"uru-gui-v{VERSION}-linux-x86_64")
+        tar.add(linux_tree, arcname=f"uru-gui-v{LINUX_VERSION}-linux-x86_64")
     print(f"    -> {linux_tar.name} ({linux_tar.stat().st_size:,} bytes)")
 
     # -------------------------------------------------------------------------
@@ -153,22 +158,22 @@ echo "=== URU GUI v{VERSION} successfully installed! ==="
                 shutil.copytree(item, target)
 
     # Copy Inno Setup Installer
-    setup_win64 = DIST_INSTALLER / f"UruSetup-v{VERSION}-win64.exe"
+    setup_win64 = DIST_INSTALLER / f"UruSetup-v{WIN_VERSION}-win64.exe"
     if not setup_win64.exists():
         raise RuntimeError(f"[-] Required Windows installer missing: {setup_win64}")
     shutil.copy2(setup_win64, win_tree / "UruSetup.exe")
-    shutil.copy2(setup_win64, DIST_GUI_DIR / f"UruSetup-v{VERSION}-win64.exe")
+    shutil.copy2(setup_win64, DIST_GUI_DIR / f"UruSetup-v{WIN_VERSION}-win64.exe")
     print(f"  + Integrated Windows x86_64 Production Installer ({setup_win64.stat().st_size:,} bytes)")
 
     # Package Windows x86_64 GUI zip
-    win_zip = DIST_GUI_DIR / f"Uru-v{VERSION}-windows-x86_64-GUI.zip"
+    win_zip = DIST_GUI_DIR / f"Uru-v{WIN_VERSION}-windows-x86_64-GUI.zip"
     print(f"  * Packaging {win_zip.name}...")
     with zipfile.ZipFile(win_zip, "w", compression=zipfile.ZIP_DEFLATED) as z:
         for root, dirs, files in os.walk(win_tree):
             for f in files:
                 fp = Path(root) / f
                 rel = fp.relative_to(win_tree)
-                z.write(fp, arcname=f"uru-gui-v{VERSION}-windows-x86_64/{rel}")
+                z.write(fp, arcname=f"uru-gui-v{WIN_VERSION}-windows-x86_64/{rel}")
     print(f"    -> {win_zip.name} ({win_zip.stat().st_size:,} bytes)")
 
     # -------------------------------------------------------------------------
@@ -188,21 +193,21 @@ echo "=== URU GUI v{VERSION} successfully installed! ==="
             elif item.is_dir():
                 shutil.copytree(item, target)
 
-    setup_arm64 = DIST_INSTALLER / f"UruSetup-v{VERSION}-arm64.exe"
+    setup_arm64 = DIST_INSTALLER / f"UruSetup-v{WIN_VERSION}-arm64.exe"
     if not setup_arm64.exists():
         raise RuntimeError(f"[-] Required Windows ARM64 installer missing: {setup_arm64}")
     shutil.copy2(setup_arm64, win_arm64_tree / "UruSetup-arm64.exe")
-    shutil.copy2(setup_arm64, DIST_GUI_DIR / f"UruSetup-v{VERSION}-arm64.exe")
+    shutil.copy2(setup_arm64, DIST_GUI_DIR / f"UruSetup-v{WIN_VERSION}-arm64.exe")
     print(f"  + Integrated Windows ARM64 Production Installer ({setup_arm64.stat().st_size:,} bytes)")
 
-    win_arm64_zip = DIST_GUI_DIR / f"Uru-v{VERSION}-windows-arm64-GUI.zip"
+    win_arm64_zip = DIST_GUI_DIR / f"Uru-v{WIN_VERSION}-windows-arm64-GUI.zip"
     print(f"  * Packaging {win_arm64_zip.name}...")
     with zipfile.ZipFile(win_arm64_zip, "w", compression=zipfile.ZIP_DEFLATED) as z:
         for root, dirs, files in os.walk(win_arm64_tree):
             for f in files:
                 fp = Path(root) / f
                 rel = fp.relative_to(win_arm64_tree)
-                z.write(fp, arcname=f"uru-gui-v{VERSION}-windows-arm64/{rel}")
+                z.write(fp, arcname=f"uru-gui-v{WIN_VERSION}-windows-arm64/{rel}")
     print(f"    -> {win_arm64_zip.name} ({win_arm64_zip.stat().st_size:,} bytes)")
 
     # -------------------------------------------------------------------------
@@ -239,7 +244,7 @@ echo "=== URU GUI v{VERSION} successfully installed! ==="
     # macOS Installer scripts
     (macos_arm64_tree / "install.sh").write_text(f"""#!/usr/bin/env bash
 set -euo pipefail
-echo "=== Installing URU GUI v{VERSION} for macOS Apple Silicon ==="
+echo "=== Installing URU GUI v{MAC_VERSION} for macOS Apple Silicon ==="
 INSTALL_DEST="/Applications/Uru.app"
 rm -rf "${{INSTALL_DEST}}"
 cp -R "$(dirname "${{BASH_SOURCE[0]}}")/Uru.app" /Applications/
@@ -262,10 +267,10 @@ echo "=== URU GUI successfully uninstalled from /Applications. ==="
     os.chmod(macos_arm64_tree / "uninstall.sh", 0o755)
 
     # Package macOS Apple Silicon Tarball
-    macos_arm64_tar = DIST_GUI_DIR / f"Uru-v{VERSION}-macos-arm64-GUI.tar.gz"
+    macos_arm64_tar = DIST_GUI_DIR / f"Uru-v{MAC_VERSION}-macos-arm64-GUI.tar.gz"
     print(f"  * Packaging {macos_arm64_tar.name}...")
     with tarfile.open(macos_arm64_tar, "w:gz") as tar:
-        tar.add(macos_arm64_tree, arcname=f"Uru-v{VERSION}-macos-arm64-GUI")
+        tar.add(macos_arm64_tree, arcname=f"Uru-v{MAC_VERSION}-macos-arm64-GUI")
     print(f"    -> {macos_arm64_tar.name} ({macos_arm64_tar.stat().st_size:,} bytes)")
 
     # -------------------------------------------------------------------------
@@ -301,10 +306,10 @@ echo "=== URU GUI successfully uninstalled from /Applications. ==="
     os.chmod(macos_x64_tree / "install.sh", 0o755)
     os.chmod(macos_x64_tree / "uninstall.sh", 0o755)
 
-    macos_x64_tar = DIST_GUI_DIR / f"Uru-v{VERSION}-macos-x86_64-GUI.tar.gz"
+    macos_x64_tar = DIST_GUI_DIR / f"Uru-v{MAC_VERSION}-macos-x86_64-GUI.tar.gz"
     print(f"  * Packaging {macos_x64_tar.name}...")
     with tarfile.open(macos_x64_tar, "w:gz") as tar:
-        tar.add(macos_x64_tree, arcname=f"Uru-v{VERSION}-macos-x86_64-GUI")
+        tar.add(macos_x64_tree, arcname=f"Uru-v{MAC_VERSION}-macos-x86_64-GUI")
     print(f"    -> {macos_x64_tar.name} ({macos_x64_tar.stat().st_size:,} bytes)")
 
     # -------------------------------------------------------------------------
@@ -326,9 +331,14 @@ def generate_gui_manifest_and_checksums():
 
     (DIST_GUI_DIR / "SHA256SUMS.txt").write_text("\n".join(checksum_lines) + "\n")
 
-    manifest_md = f"""# URU GUI v{VERSION} Official Distribution Manifest
+    manifest_md = f"""# URU GUI Ecosystem Official Distribution Manifest
 
-This directory (`dist_gui/`) contains the official GUI distribution packages and standalone applications for URU version **`v{VERSION}`**.
+This directory (`dist_gui/`) contains the official GUI distribution packages and standalone applications for URU GUI Ecosystem:
+- Windows GUI: **`v{WIN_VERSION}`**
+- macOS GUI: **`v{MAC_VERSION}`**
+- Linux GUI: **`v{LINUX_VERSION}`**
+- Core Engine: **`v{CLI_VERSION}`**
+- ZUR Format: **`v{ZUR_VERSION}`**
 
 ## Official GUI Release Packages
 
@@ -338,11 +348,11 @@ This directory (`dist_gui/`) contains the official GUI distribution packages and
 
 ## Standalone Ready-to-Run GUI Directory Trees
 In addition to the self-contained archives above, this directory provides ready-to-run, uncompressed directory trees per platform:
-- `dist_gui/linux-x86_64/`: Native Slint Linux GUI (`uru-gui`), companion CLI (`uru`), shared libraries, freedesktop desktop integration, and `Uru-v{VERSION}-x86_64.AppImage`.
-- `dist_gui/windows-x86_64/`: Self-contained 64-bit WPF GUI (`UruApp.exe`), Inno Setup 7 installer (`UruSetup.exe`), Windows Explorer Shell Extension (`UruShellExt.dll`), 7 language packs, and cleanup scripts.
-- `dist_gui/windows-arm64/`: Windows ARM64 GUI bundle (`UruApp.exe`), ARM64 Shell Extension, and Inno Setup installer (`UruSetup-arm64.exe`).
-- `dist_gui/macos-arm64/`: Complete Apple Silicon macOS Application Bundle (`Uru.app`) with native `install.sh` for `/Applications`.
-- `dist_gui/macos-x86_64/`: Complete Intel macOS Application Bundle (`Uru.app`).
+- `dist_gui/linux-x86_64/`: Native Slint Linux GUI (`uru-gui` v{LINUX_VERSION}), companion CLI (`uru` v{CLI_VERSION}), shared libraries, freedesktop desktop integration, and `Uru-v{LINUX_VERSION}-x86_64.AppImage`.
+- `dist_gui/windows-x86_64/`: Self-contained 64-bit WPF GUI (`UruApp.exe` v{WIN_VERSION}), Inno Setup 7 installer (`UruSetup.exe`), Windows Explorer Shell Extension (`UruShellExt.dll`), 7 language packs, and cleanup scripts.
+- `dist_gui/windows-arm64/`: Windows ARM64 GUI bundle (`UruApp.exe` v{WIN_VERSION}), ARM64 Shell Extension, and Inno Setup installer (`UruSetup-arm64.exe`).
+- `dist_gui/macos-arm64/`: Complete Apple Silicon macOS Application Bundle (`Uru.app` v{MAC_VERSION}) with native `install.sh` for `/Applications`.
+- `dist_gui/macos-x86_64/`: Complete Intel macOS Application Bundle (`Uru.app` v{MAC_VERSION}).
 
 ## Verification
 Verify the cryptographic integrity of all GUI packages using SHA-256:
@@ -353,23 +363,22 @@ sha256sum -c SHA256SUMS.txt
 """
     (DIST_GUI_DIR / "GUI_DISTRIBUTION_MANIFEST.md").write_text(manifest_md)
 
-    readme_content = f"""# URU GUI v{VERSION} - Full-Fledged Desktop GUI Distributions
+    readme_content = f"""# URU GUI Ecosystem - Full-Fledged Desktop GUI Distributions
 
 This folder contains the complete desktop GUI releases for URU across all major desktop operating systems.
 
 ## Available GUI Releases
-1. **Linux x86_64**:
-   - `Uru-v{VERSION}-x86_64.AppImage`: Zero-install, portable universal Linux AppImage.
-   - `uru-gui-v{VERSION}-linux-x86_64.tar.gz`: Complete Linux native bundle with desktop menu integration.
-2. **Windows x86_64**:
-   - `UruSetup-v{VERSION}-win64.exe`: Production Inno Setup 7 Windows Installer.
-   - `Uru-v{VERSION}-windows-x86_64-GUI.zip`: Portable standalone package containing `UruApp.exe` (Fluent UI, Shannon Entropy heatmap, stream carving).
-3. **Windows ARM64**:
-   - `UruSetup-v{VERSION}-arm64.exe`: Production ARM64 installer.
-   - `Uru-v{VERSION}-windows-arm64-GUI.zip`: Portable ARM64 bundle.
-4. **macOS Apple Silicon & Intel**:
-   - `Uru-v{VERSION}-macos-arm64-GUI.tar.gz`: Apple Silicon (M1/M2/M3/M4) `Uru.app` bundle.
-   - `Uru-v{VERSION}-macos-x86_64-GUI.tar.gz`: Intel 64-bit `Uru.app` bundle.
+1. **Linux x86_64 (v{LINUX_VERSION})**:
+   - `Uru-v{LINUX_VERSION}-x86_64.AppImage`: Zero-install, portable universal Linux AppImage.
+   - `uru-gui-v{LINUX_VERSION}-linux-x86_64.tar.gz`: Complete Linux native bundle with desktop menu integration.
+2. **Windows x86_64 & ARM64 (v{WIN_VERSION})**:
+   - `UruSetup-v{WIN_VERSION}-win64.exe`: Production Inno Setup 7 Windows Installer.
+   - `Uru-v{WIN_VERSION}-windows-x86_64-GUI.zip`: Portable standalone package containing `UruApp.exe` (Fluent UI, Shannon Entropy heatmap, stream carving).
+   - `UruSetup-v{WIN_VERSION}-arm64.exe`: Production ARM64 installer.
+   - `Uru-v{WIN_VERSION}-windows-arm64-GUI.zip`: Portable ARM64 bundle.
+3. **macOS Apple Silicon & Intel (v{MAC_VERSION})**:
+   - `Uru-v{MAC_VERSION}-macos-arm64-GUI.tar.gz`: Apple Silicon (M1/M2/M3/M4) `Uru.app` bundle.
+   - `Uru-v{MAC_VERSION}-macos-x86_64-GUI.tar.gz`: Intel 64-bit `Uru.app` bundle.
 """
     (DIST_GUI_DIR / "README.md").write_text(readme_content)
     print(f"  + Generated dist_gui/SHA256SUMS.txt ({len(checksum_lines)} archives)")
