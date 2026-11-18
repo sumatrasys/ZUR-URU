@@ -69,7 +69,7 @@ def generate_dcc_latex():
 \author{
 \IEEEauthorblockN{Saleesh}
 \IEEEauthorblockA{Sumatra Singularity\\
-Bengaluru, India\\
+Keralam, India\\
 ORCID: 0009-0009-5026-0306\\
 Repository: \url{https://github.com/sumatrasys/ZUR-URU}}
 }
@@ -234,7 +234,7 @@ def generate_fast_latex():
 
 \author{
 {\rm Saleesh}\\
-Sumatra Singularity, Bengaluru, India \quad ORCID: 0009-0009-5026-0306\\
+Sumatra Singularity, Keralam, India \quad ORCID: 0009-0009-5026-0306\\
 Repository: \url{https://github.com/sumatrasys/ZUR-URU}
 }
 
@@ -552,7 +552,7 @@ def generate_joss_latex():
 \title{\textbf{URU and ZUR: A Content-Addressed, Self-Healing Archival System and Benchmarking Suite for Scientific Workloads}\\[0.5ex]\large\textnormal{[Working Paper Draft --- In Preparation for Publication]}}
 
 \author[1]{Saleesh}
-\affil[1]{Sumatra Singularity, Bengaluru, India \quad ORCID: 0009-0009-5026-0306 \quad Software Archive DOI: \href{https://doi.org/10.5281/zenodo.14197368}{10.5281/zenodo.14197368}}
+\affil[1]{Sumatra Singularity, Keralam, India \quad ORCID: 0009-0009-5026-0306 \quad Software Archive DOI: \href{https://doi.org/10.5281/zenodo.14197368}{10.5281/zenodo.14197368}}
 
 \date{November 2026}
 
@@ -933,7 +933,7 @@ def generate_pdf_proofs():
     story_dcc = []
     story_dcc.append(Paragraph("IEEE DATA COMPRESSION CONFERENCE (DCC) | WORKING PAPER DRAFT", venue_style))
     story_dcc.append(Paragraph("Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression", title_style))
-    story_dcc.append(Paragraph("<b>Saleesh</b> (Sumatra Singularity, Bengaluru, India) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306 &nbsp;|&nbsp; https://github.com/sumatrasys/ZUR-URU", authors_style))
+    story_dcc.append(Paragraph("<b>Saleesh</b> (Sumatra Singularity, Keralam, India) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306 &nbsp;|&nbsp; https://github.com/sumatrasys/ZUR-URU", authors_style))
     story_dcc.append(HRFlowable(width="100%", thickness=0.8, color=colors.HexColor('#0F172A'), spaceBefore=2, spaceAfter=8))
 
     story_dcc.append(Paragraph("<b>Abstract</b>", abstract_title))
@@ -1066,7 +1066,7 @@ def generate_pdf_proofs():
     story_fast = []
     story_fast.append(Paragraph("USENIX FAST / ACM SYSTOR | WORKING PAPER DRAFT", venue_style))
     story_fast.append(Paragraph("Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces", title_style))
-    story_fast.append(Paragraph("<b>Saleesh</b> (Sumatra Singularity, Bengaluru, India) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306 &nbsp;|&nbsp; https://github.com/sumatrasys/ZUR-URU", authors_style))
+    story_fast.append(Paragraph("<b>Saleesh</b> (Sumatra Singularity, Keralam, India) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306 &nbsp;|&nbsp; https://github.com/sumatrasys/ZUR-URU", authors_style))
     story_fast.append(HRFlowable(width="100%", thickness=0.8, color=colors.HexColor('#0F172A'), spaceBefore=2, spaceAfter=8))
 
     story_fast.append(Paragraph("<b>Abstract</b>", abstract_title))
@@ -1402,7 +1402,7 @@ def generate_pdf_proofs():
     story_joss = []
     story_joss.append(Paragraph("JOURNAL OF OPEN SOURCE SOFTWARE (JOSS) | WORKING PAPER DRAFT", venue_style))
     story_joss.append(Paragraph("URU and ZUR: A Content-Addressed, Self-Healing Archival System and Benchmarking Suite for Scientific Workloads", title_style))
-    story_joss.append(Paragraph("<b>Saleesh</b> (Sumatra Singularity, Bengaluru, India) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306 &nbsp;|&nbsp; Archive DOI: 10.5281/zenodo.14197368", authors_style))
+    story_joss.append(Paragraph("<b>Saleesh</b> (Sumatra Singularity, Keralam, India) &nbsp;|&nbsp; ORCID: 0009-0009-5026-0306 &nbsp;|&nbsp; Archive DOI: 10.5281/zenodo.14197368", authors_style))
     story_joss.append(HRFlowable(width="100%", thickness=0.8, color=colors.HexColor('#0F172A'), spaceBefore=2, spaceAfter=8))
 
     story_joss.append(Paragraph("<b>Summary & Statement of Need</b>", heading1_style))
