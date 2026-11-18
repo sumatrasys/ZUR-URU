@@ -1545,7 +1545,7 @@ def generate_pdf_proofs():
 
     story_joss.append(Paragraph("<b>Research Impact & Software Availability</b>", heading1_style))
     story_joss.append(Paragraph(
-        "URU provides a reproducible benchmark corpus and reference implementation trading 12.3% to 29.0% larger container size relative to 7-Zip solid (Balanced: 21.7% larger) for O(1) random access and bounded RAM (7.0x lower for Balanced, 12.5x for Fast). Software release v0.4.0-beta.1 is maintained at <b>https://github.com/sumatrasys/ZUR-URU</b> and is permanently archived on Zenodo under DOI <b>10.5281/zenodo.14197368</b> (concept DOI: 10.5281/zenodo.14197367).",
+        "URU provides a reproducible benchmark corpus and reference implementation trading 12.3% to 29.0% larger container size relative to 7-Zip solid (Balanced: 21.7% larger) for O(1) random access and bounded RAM (7.0x lower for Balanced, 12.5x for Fast). Software release v0.4.0-beta.1 is maintained at <b>https://github.com/sumatrasys/ZUR-URU</b> and is permanently archived on Zenodo under DOI <b>10.5281/zenodo.14197368</b> (concept DOI: 10.5281/zenodo.14197367). Canonical corpus manifests are audited at benchmarks/manifest_dungbeetle26_tier1.sha256 (within the research bundle, corresponding to Academic Research/Benchmarks_And_Data/manifest_dungbeetle26_tier1.sha256 in the repository and Zenodo archive).",
         body_style
     ))
 
