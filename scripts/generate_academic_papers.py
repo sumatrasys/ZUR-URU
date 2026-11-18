@@ -1067,7 +1067,7 @@ def build_paper_joss():
         "Reproducibility Note & Artifact Provenance: All empirical results in this paper can be independently reproduced using the tagged software release and benchmark suite: "
         "(1) Evaluated Software Version: URU v0.4.0-beta.1 (Git commit f1f679a), implemented in Rust 1.82+ and C99 (libzur-minimal); "
         "(2) Benchmark Suite & Table Generation: scripts/benchmark_db26.py (executing 3 measured trials per format on an in-memory tmpfs mount to eliminate backing storage variance) and scripts/generate_joss_tables.py; "
-        "(3) Canonical Frozen Benchmark Corpus: DungBeetle26 Tier 1 Basic (516,266,718 uncompressed bytes across 7,151 files in 12 categories combining authentic upstream assets with deterministic synthetic stress workloads), with checksum manifest archived at Academic Research/Benchmarks_And_Data/manifest_dungbeetle26_tier1.sha256 (within the deposited Zenodo artifact and open-source repository); "
+        "(3) Canonical Frozen Benchmark Corpus: DungBeetle26 Tier 1 Basic (516,266,718 uncompressed bytes across 7,151 files in 12 categories combining authentic upstream assets with deterministic synthetic stress workloads), with checksum manifest archived at benchmarks/manifest_dungbeetle26_tier1.sha256 (within the research bundle, corresponding to Academic Research/Benchmarks_And_Data/manifest_dungbeetle26_tier1.sha256 in the repository and Zenodo archive); "
         "(4) Public Archive: Raw benchmark data (db26_tier1_basic_results.json, db26_tier1_basic_results.csv), execution logs, and full hardware telemetry (ENVIRONMENT.json) are permanently archived on Zenodo under DOI 10.5281/zenodo.14197368."
     )
 
@@ -1170,7 +1170,7 @@ def build_paper_fast():
             f"workstation demonstrates that Semantic Storage Triage scans individual components in {scan_range} (and the full combined workspace in {comb_scan_ms:.1f} ms), "
             f"reclaims {reclaim_range} of ephemeral disk bloat into compact content-addressed containers ({comb_cr:.2f}x overall compression ratio; {comb_reclaimed_mib:.2f} MiB reclaimed), and "
             f"rehydrates complete project trees in {rehydrate_range} (combined workspace in {comb_rehydrate_s:.2f} s) with 100% bit-exact SHA-256 fidelity, nanosecond mtime preservation, "
-            "and zero recompilations on subsequent compiler invocations."
+            "and zero recompilations on subsequent compiler invocations (the expected baseline for any mtime-preserving archiver, confirming zero rebuild skew)."
         ),
         keywords="Storage Systems, Tiering, Deduplication, Build Artifacts, Workspaces, Crash Consistency, Flash Endurance, Nanosecond Timestamps"
     )
