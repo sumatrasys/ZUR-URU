@@ -39,6 +39,25 @@ namespace UruApp.Views
 
                 try
                 {
+                    var workArea = SystemParameters.WorkArea;
+                    double maxAllowedHeight = workArea.Height - 30;
+                    if (Height > maxAllowedHeight)
+                    {
+                        Height = maxAllowedHeight;
+                    }
+                    if (Top < workArea.Top)
+                    {
+                        Top = workArea.Top + 10;
+                    }
+                    if (Top + Height > workArea.Bottom)
+                    {
+                        Top = Math.Max(workArea.Top + 10, workArea.Bottom - Height - 10);
+                    }
+                }
+                catch { }
+
+                try
+                {
                     ApplyLocalization();
                     LanguageManager.Current.LanguageChanged += (senderLang, eLang) => ApplyLocalization();
                     LoadSettingsToUi();
@@ -323,6 +342,14 @@ namespace UruApp.Views
             if (ChkAssocTarZst != null) ChkAssocTarZst.IsChecked = false;
             if (ChkAssocTarGz != null) ChkAssocTarGz.IsChecked = false;
             if (ChkAssocTar != null) ChkAssocTar.IsChecked = false;
+        }
+
+        private void TxtCustomStartupFolder_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (RadioStartupCustom != null && !string.IsNullOrWhiteSpace(TxtCustomStartupFolder?.Text))
+            {
+                RadioStartupCustom.IsChecked = true;
+            }
         }
 
         private void BtnBrowseCustomStartupFolder_Click(object sender, RoutedEventArgs e)

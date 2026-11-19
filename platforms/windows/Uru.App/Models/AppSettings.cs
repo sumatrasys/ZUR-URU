@@ -185,50 +185,88 @@ namespace UruApp.Models
 
         private static string GetConfigPath()
         {
+            string appDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "URU");
+            string appDataPath = Path.Combine(appDataDir, "settings.json");
+
+            // 1. If user configuration exists in AppData, always prioritize it
+            if (File.Exists(appDataPath))
+            {
+                return appDataPath;
+            }
+
+            // 2. Test if running in portable mode (application folder is writable)
             try
             {
                 string appDir = AppDomain.CurrentDomain.BaseDirectory;
-                string localPath = Path.Combine(appDir, "settings.json");
-                if (File.Exists(localPath)) return localPath;
-
-                // Test write permissions
-                string probe = Path.Combine(appDir, ".probe_settings");
+                string probe = Path.Combine(appDir, ".probe_settings_write");
                 File.WriteAllText(probe, "1");
                 File.Delete(probe);
-                return localPath;
+
+                // Truly writable appDir (portable zip mode)
+                return Path.Combine(appDir, "settings.json");
             }
             catch
             {
-                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "URU");
-                Directory.CreateDirectory(dir);
-                return Path.Combine(dir, "settings.json");
+                // Installed under Program Files or read-only directory -> ALWAYS use %APPDATA%\URU\settings.json
+                try { Directory.CreateDirectory(appDataDir); } catch { }
+                return appDataPath;
             }
         }
 
         public static AppSettings Load()
         {
+            // 1. Check %APPDATA%\URU\settings.json (User settings take top precedence)
             try
             {
-                string path = GetConfigPath();
-                if (File.Exists(path))
+                string appDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "URU", "settings.json");
+                if (File.Exists(appDataPath))
                 {
-                    string json = File.ReadAllText(path);
+                    string json = File.ReadAllText(appDataPath);
                     var s = JsonSerializer.Deserialize<AppSettings>(json);
                     if (s != null) return s;
                 }
             }
             catch { }
+
+            // 2. Check local settings.json (for portable mode)
+            try
+            {
+                string localPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.json");
+                if (File.Exists(localPath))
+                {
+                    string json = File.ReadAllText(localPath);
+                    var s = JsonSerializer.Deserialize<AppSettings>(json);
+                    if (s != null) return s;
+                }
+            }
+            catch { }
+
             return new AppSettings();
         }
 
         public void Save()
         {
+            string path = GetConfigPath();
             try
             {
+                string? parent = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
                 string json = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(GetConfigPath(), json);
+                File.WriteAllText(path, json);
             }
-            catch { }
+            catch
+            {
+                // Fallback to %APPDATA%\URU\settings.json if writing to local failed
+                try
+                {
+                    string appDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "URU");
+                    Directory.CreateDirectory(appDataDir);
+                    string fallbackPath = Path.Combine(appDataDir, "settings.json");
+                    string json = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
+                    File.WriteAllText(fallbackPath, json);
+                }
+                catch { }
+            }
 
             ApplyWindowsRegistry();
             SyncEasterEggsToCli(EnableEasterEggs);

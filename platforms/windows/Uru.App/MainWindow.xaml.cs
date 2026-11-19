@@ -2575,9 +2575,25 @@ namespace UruApp
         {
             try
             {
+                int oldStartupMode = AppSettings.Current.StartupFolderMode;
+                string oldCustomStartup = AppSettings.Current.CustomStartupFolder;
+
                 var win = new SettingsWindow { Owner = this };
-                win.ShowDialog();
-                ApplyVisualSettings();
+                if (win.ShowDialog() == true)
+                {
+                    ApplyVisualSettings();
+
+                    // If default startup folder was changed, navigate there immediately
+                    if (AppSettings.Current.StartupFolderMode != oldStartupMode ||
+                        !string.Equals(AppSettings.Current.CustomStartupFolder, oldCustomStartup, StringComparison.OrdinalIgnoreCase))
+                    {
+                        string target = GetInitialDirectory();
+                        if (!string.IsNullOrEmpty(target) && Directory.Exists(target) && !m_isInsideArchive)
+                        {
+                            NavigateTo(target);
+                        }
+                    }
+                }
             }
             catch (Exception ex)
             {

@@ -20,8 +20,8 @@
         <!-- Scrollable About Information Body -->
         <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,10,0">
             <StackPanel HorizontalAlignment="Center" MaxWidth="470">
-                <!-- Brand Logo (4x Enlarged URU Logo; Top Sumatra Logo Removed) -->
-                <Image Source="/logo.png" Width="208" Height="208" Margin="0,4,0,12" HorizontalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                <!-- Brand Logo (Slightly Reduced Elegant URU Logo; Top Sumatra Logo Removed) -->
+                <Image Source="/logo.png" Width="140" Height="140" Margin="0,4,0,10" HorizontalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock Text="URU" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" HorizontalAlignment="Center" />
                 <TextBlock Text="Universal aRchiving Utility" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" Margin="0,2,0,4" />
 
@@ -40,16 +40,16 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Version Badge Matrix -->
-                <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,6" Margin="0,0,0,12" HorizontalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <TextBlock Text="GUI Version: " FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" FontSize="11" />
-                        <TextBlock Text="v0.3.5-beta1 (Windows Native 64-bit)" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" Margin="0,0,10,0" />
-                        <TextBlock Text="•  Core Engine: " FontWeight="Bold" Foreground="{DynamicResource SkyBrush}" FontSize="11" />
-                        <TextBlock Text="v0.4.2-beta1" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" Margin="0,0,10,0" />
-                        <TextBlock Text="•  Format: " FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" FontSize="11" />
-                        <TextBlock Text=".ZUR v0.8.3-beta.1" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" />
-                    </StackPanel>
+                <!-- Version Badge Matrix (Responsive, Cleanly Centered, Zero Clipping) -->
+                <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="14,7" Margin="0,0,0,12" HorizontalAlignment="Stretch">
+                    <TextBlock HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" FontSize="11" LineHeight="18">
+                        <Run Text="GUI Version: " FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" />
+                        <Run Text="v0.3.5-beta1" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <Run Text="   •   Core Engine: " FontWeight="Bold" Foreground="{DynamicResource SkyBrush}" />
+                        <Run Text="v0.4.2-beta1" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <Run Text="   •   Format: " FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" />
+                        <Run Text=".ZUR v0.8.3-beta.1" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </TextBlock>
                 </Border>
 
                 <!-- Product Overview -->
