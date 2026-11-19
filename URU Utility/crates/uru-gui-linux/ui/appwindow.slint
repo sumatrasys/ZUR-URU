@@ -2631,7 +2631,7 @@ export component AppWindow inherits Window {
                         spacing: 2px;
                         Text { text: "Universal aRchiving Utility (URU)"; color: txt-prim; font-size: 15px; font-weight: 800; }
                         Text { text: "A Product of Sumatra Singularity • https://github.com/sumatrasys/ZUR-URU"; color: accent-col; font-size: 10.5px; font-weight: 700; }
-                        Text { text: "Version 0.1.5-alpha1 • Linux Native"; color: #38bdf8; font-size: 10px; font-weight: 600; }
+                        Text { text: "Linux GUI Version: v0.1.5-alpha1 • Core Engine: v0.4.2-beta1 • Format: .ZUR v0.8.3-beta.1"; color: #38bdf8; font-size: 10px; font-weight: 700; }
                     }
                 }
 
@@ -2644,9 +2644,11 @@ export component AppWindow inherits Window {
                     padding: 8px;
                     VerticalLayout {
                         spacing: 4px;
-                        Text { text: "ENGINE SPECIFICATIONS & CAPABILITIES"; color: accent-col; font-size: 10.5px; font-weight: 800; }
+                        Text { text: "APPLICATION & ENGINE SPECIFICATIONS"; color: accent-col; font-size: 10.5px; font-weight: 800; }
+                        Text { text: "• Linux GUI Frontend: v0.1.5-alpha1 (Native Slint / Wayland & X11)"; color: #38bdf8; font-size: 10px; font-weight: 700; }
+                        Text { text: "• Core Engine Architecture: uru-core v0.4.2-beta1 (Native Rust Engine / C-ABI)"; color: txt-prim; font-size: 10px; }
                         Text { text: "• Container Architecture: .ZUR v0.8.3-beta.1 zero-redundancy container"; color: txt-prim; font-size: 10px; }
-                        Text { text: "• Core Architecture: uru-core v0.4.2-beta1 & zur-core v0.8.3-beta.1 (Native C-ABI)"; color: txt-prim; font-size: 10px; }
+                        Text { text: "• ZUR Format Core: zur-core v0.8.3-beta.1 (Native C-ABI)"; color: txt-prim; font-size: 10px; }
                         Text { text: "• Hardware Acceleration: AVX-512, AVX2, NEON SIMD & AES-NI"; color: txt-prim; font-size: 10px; }
                         Text { text: "• Chunk Deduplication: Fast Content-Defined Chunking (FastCDC 3.1)"; color: txt-prim; font-size: 10px; }
                         Text { text: "• Bitrot Self-Healing: Reed-Solomon GF(2^16) Cauchy RS-FEC (up to 30%)"; color: txt-prim; font-size: 10px; }

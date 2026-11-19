@@ -203,11 +203,27 @@ external 'GetTickCount@kernel32.dll stdcall';
 function DwmSetWindowAttribute(hWnd: HWND; dwAttribute: DWORD; var pvAttribute: Integer; cbAttribute: DWORD): Integer;
 external 'DwmSetWindowAttribute@dwmapi.dll stdcall';
 
+function MoveFileEx(lpExistingFileName, lpNewFileName: String; dwFlags: DWORD): Boolean;
+external 'MoveFileExW@kernel32.dll stdcall';
+
+function MoveFileExNull(lpExistingFileName: String; lpNewFileName: LongInt; dwFlags: DWORD): Boolean;
+external 'MoveFileExW@kernel32.dll stdcall';
+
+procedure Sleep(Milliseconds: LongInt);
+external 'Sleep@kernel32.dll stdcall';
+
+var
+  // Global reboot prevention and user consent enforcement variables
+  g_SetupRequiresRestart: Boolean;
+  g_UninstallRequiresRestart: Boolean;
+
 const
   WM_SETTINGCHANGE = $001A;
   SMTO_ABORTIFHUNG = $0002;
   SHCNE_ASSOCCHANGED = $08000000;
   SHCNF_IDLIST = $0000;
+  MOVEFILE_REPLACE_EXISTING = $00000001;
+  MOVEFILE_DELAY_UNTIL_REBOOT = $00000004;
   DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
   DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 = 19;
 
@@ -1672,6 +1688,18 @@ begin
       LblNoIconsCheck.Visible := True;
       LblNoIconsCheck.BringToFront;
     end;
+  end
+  else if CurPageID = wpFinished then
+  begin
+    // USER PROTECTION PROTOCOL:
+    // If Inno Setup flagged a restart as necessary, Inno Setup defaults to selecting YesRadio
+    // ("Yes, restart the computer now"). This causes unexpected reboots when users click Finish!
+    // We override this so NoRadio ("No, I will restart the computer later") is pre-selected.
+    if (WizardForm.NoRadio <> nil) and WizardForm.NoRadio.Visible then
+    begin
+      WizardForm.NoRadio.Checked := True;
+      WizardForm.YesRadio.Checked := False;
+    end;
   end;
 end;
 
@@ -1725,6 +1753,32 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
+
+  if CurPageID = wpFinished then
+  begin
+    // If the user explicitly checked "Yes, restart the computer now" and clicked Finish:
+    // Ask for explicit confirmation with an option to restart manually later!
+    if (WizardForm.YesRadio <> nil) and WizardForm.YesRadio.Visible and WizardForm.YesRadio.Checked then
+    begin
+      if SuppressibleMsgBox(
+           'Setup is ready to restart your computer to finalize updating locked files.' + #13#10 + #13#10 +
+           'Are you sure you want to restart right now?' + #13#10 +
+           'Please ensure all your work and documents in other applications are saved before proceeding.' + #13#10 + #13#10 +
+           '• Click "Yes" to restart your computer immediately.' + #13#10 +
+           '• Click "No" to cancel and restart manually later at your convenience.',
+           mbConfirmation, MB_YESNO, IDNO) <> IDYES then
+      begin
+        // User chose No (or dialog was suppressed): switch to NoRadio so the system DOES NOT restart!
+        WizardForm.NoRadio.Checked := True;
+        WizardForm.YesRadio.Checked := False;
+        MsgBox('System restart deferred.' + #13#10 + #13#10 +
+               'You can continue using your computer normally. Please restart your system manually whenever convenient to complete the update.',
+               mbInformation, MB_OK);
+        Result := True; // Complete setup safely without rebooting
+        Exit;
+      end;
+    end;
+  end;
 
   if (ExistingInstallPage <> nil) and (CurPageID = ExistingInstallPage.ID) then
   begin
@@ -1834,7 +1888,136 @@ begin
   RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\SystemFileAssociations\' + Ext + '\shell\URU');
 end;
 
-procedure RestartWindowsExplorer; forward;
+// ==============================================================================
+// PROCESS & DLL UNLOCKING ENGINE (REBOOT PREVENTION)
+// ==============================================================================
+procedure RestartWindowsExplorer;
+var
+  ResultCode: Integer;
+begin
+  try
+    // 1. Notify Windows Shell of file association & extension changes
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
+
+    // 2. Restart Explorer ONLY if it is not currently running (avoids opening duplicate File Explorer windows)
+    Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+         '-NoProfile -ExecutionPolicy Bypass -Command "if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process (Join-Path $env:windir ''explorer.exe'') }"',
+         '', SW_HIDE, ewNoWait, ResultCode);
+  except
+  end;
+end;
+
+procedure TerminateUruProcesses;
+var
+  ResultCode: Integer;
+begin
+  try
+    Exec('taskkill.exe', '/f /im UruApp.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('taskkill.exe', '/f /im uru.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('taskkill.exe', '/f /im uru-sfx.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Sleep(250); // Allow kernel to release process handles
+  except
+  end;
+end;
+
+function ReleaseAndVacateDll(const DllPath: string): Boolean;
+var
+  ResultCode: Integer;
+  OldTempPath: string;
+  ParentDir: string;
+  FindRec: TFindRec;
+begin
+  Result := True;
+  if (DllPath = '') or (not FileExists(DllPath)) then Exit;
+
+  // 1. Unregister COM in-process server so Explorer doesn't invoke it
+  Exec('regsvr32.exe', '/u /s "' + DllPath + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
+  ParentDir := ExtractFilePath(DllPath);
+  if ParentDir <> '' then
+  begin
+    // 2. Clean up any leftover .old files from previous updates/uninstalls
+    if FindFirst(ParentDir + 'UruShellExt*.old*', FindRec) then
+    begin
+      try
+        repeat
+          DeleteFile(ParentDir + FindRec.Name);
+        until not FindNext(FindRec);
+      finally
+        FindClose(FindRec);
+      end;
+    end;
+  end;
+
+  // 3. Attempt direct deletion (succeeds immediately if no host process holds an open handle)
+  if DeleteFile(DllPath) then
+  begin
+    Result := True;
+    Exit;
+  end;
+
+  // 4. File is locked: rename DllPath to a unique temporary filename.
+  // In Windows NT filesystem (NTFS/ReFS), open DLLs can be safely renamed within the same volume.
+  OldTempPath := DllPath + '.old_' + IntToStr(GetTickCount);
+  DeleteFile(OldTempPath);
+
+  if RenameFile(DllPath, OldTempPath) or MoveFileEx(DllPath, OldTempPath, MOVEFILE_REPLACE_EXISTING) then
+  begin
+    // Rename succeeded! The path DllPath is now completely free and vacant for immediate writing!
+    // Register OldTempPath for silent kernel cleanup on future reboot (does not force or request reboot now):
+    MoveFileExNull(OldTempPath, 0, MOVEFILE_DELAY_UNTIL_REBOOT);
+    Result := True;
+    Exit;
+  end;
+
+  // 5. If rename failed, gracefully terminate explorer to release the in-memory handle, then retry
+  Exec('taskkill.exe', '/f /im explorer.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(400); // Allow OS to release open file handles
+
+  if DeleteFile(DllPath) or RenameFile(DllPath, OldTempPath) or MoveFileEx(DllPath, OldTempPath, MOVEFILE_REPLACE_EXISTING) then
+  begin
+    Result := True;
+    if FileExists(OldTempPath) then
+      MoveFileExNull(OldTempPath, 0, MOVEFILE_DELAY_UNTIL_REBOOT);
+  end
+  else
+  begin
+    // Could not unlock even after terminating explorer
+    Result := False;
+    g_SetupRequiresRestart := True;
+    g_UninstallRequiresRestart := True;
+  end;
+
+  // 6. Immediately bring Explorer back
+  RestartWindowsExplorer;
+end;
+
+// ==============================================================================
+// PREPARE TO INSTALL: EARLY FILE UNLOCKING & SYSTEM REBOOT PREVENTATIVE VACATION
+// ==============================================================================
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  TargetAppDir: string;
+begin
+  Result := '';
+  NeedsRestart := False;
+
+  // 1. Terminate running URU processes so they don't hold file locks
+  TerminateUruProcesses;
+
+  // 2. Identify target installation directory
+  TargetAppDir := WizardDirValue;
+  if TargetAppDir = '' then
+    TargetAppDir := ExpandConstant('{app}');
+
+  // 3. Unlock and vacate any in-use DLLs in target app directory
+  if (TargetAppDir <> '') and DirExists(TargetAppDir) then
+    ReleaseAndVacateDll(TargetAppDir + '\UruShellExt.dll');
+
+  // 4. Unlock and vacate existing installation if located elsewhere
+  if (ExistingInstallPath <> '') and (ExistingInstallPath <> TargetAppDir) and DirExists(ExistingInstallPath) then
+    ReleaseAndVacateDll(ExistingInstallPath + '\UruShellExt.dll');
+end;
 
 // ==============================================================================
 // INSTALLATION EXECUTION & POST-INSTALLATION HOOKS
@@ -1860,20 +2043,16 @@ begin
     CurrentSlideIndex := 0;
     UpdateBillboardSlide(0);
 
-    // Terminate any running URU instances to prevent file locking
-    Exec('taskkill.exe', '/f /im UruApp.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Exec('taskkill.exe', '/f /im uru.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    // Double-ensure all processes are terminated and in-use DLLs vacated
+    TerminateUruProcesses;
 
-    // Unregister COM shell extension and rename locked DLL to allow seamless in-place binary overwrite
     if FileExists(ExpandConstant('{app}\UruShellExt.dll')) then
     begin
-      Exec('regsvr32.exe', '/u /s "' + ExpandConstant('{app}\UruShellExt.dll') + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-      RenameFile(ExpandConstant('{app}\UruShellExt.dll'), ExpandConstant('{app}\UruShellExt.dll.old'));
+      ReleaseAndVacateDll(ExpandConstant('{app}\UruShellExt.dll'));
     end;
     if (ExistingInstallPath <> '') and FileExists(ExistingInstallPath + '\UruShellExt.dll') then
     begin
-      Exec('regsvr32.exe', '/u /s "' + ExistingInstallPath + '\UruShellExt.dll"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-      RenameFile(ExistingInstallPath + '\UruShellExt.dll', ExistingInstallPath + '\UruShellExt.dll.old');
+      ReleaseAndVacateDll(ExistingInstallPath + '\UruShellExt.dll');
     end;
 
     // CLEAN INSTALLATION HANDLING: Remove previous installation before extracting new files
@@ -1881,16 +2060,16 @@ begin
     begin
       WizardForm.StatusLabel.Caption := 'Removing previous installation...';
 
-      // 1. Run previous uninstaller silently if available
+      // 1. Run previous uninstaller silently with explicit NORESTART
       if (ExistingUninstallExe <> '') and FileExists(ExistingUninstallExe) then
       begin
         Exec(ExistingUninstallExe, '/SILENT /NORESTART /SUPPRESSMSGBOXES', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
       end;
 
-      // 2. Unregister previous COM shell server if still registered
+      // 2. Unregister and vacate previous COM shell server if still present
       if FileExists(ExistingInstallPath + '\UruShellExt.dll') then
       begin
-        Exec('regsvr32.exe', '/u /s "' + ExistingInstallPath + '\UruShellExt.dll"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+        ReleaseAndVacateDll(ExistingInstallPath + '\UruShellExt.dll');
       end;
 
       // 3. Remove old configuration files if clean install was requested
@@ -2041,28 +2220,45 @@ begin
   end;
 end;
 
-procedure RestartWindowsExplorer;
-var
-  ResultCode: Integer;
-begin
-  try
-    // 1. Notify Windows Shell of file association & extension changes
-    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
-
-    // 2. Launch Explorer using ShellExec with SW_SHOWNORMAL (never SW_HIDE!)
-    ShellExec('open', ExpandConstant('{win}\explorer.exe'), '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
-
-    // 3. Robust PowerShell check: if explorer process is absent, launch it immediately
-    Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-         '-NoProfile -ExecutionPolicy Bypass -Command "if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process (Join-Path $env:windir ''explorer.exe'') }"',
-         '', SW_HIDE, ewNoWait, ResultCode);
-  except
-  end;
-end;
-
 function NeedRestart(): Boolean;
 begin
-  Result := False; // Never reboot the computer!
+  // SAFETY: Never reboot the computer in silent mode!
+  if WizardSilent then
+  begin
+    Result := False;
+    Exit;
+  end;
+
+  Result := g_SetupRequiresRestart;
+end;
+
+function UninstallNeedRestart(): Boolean;
+begin
+  Result := False; // Default: No restart required
+
+  // SAFETY: Never reboot the computer in silent mode!
+  if UninstallSilent then
+    Exit;
+
+  if g_UninstallRequiresRestart then
+  begin
+    if SuppressibleMsgBox(
+         'URU has been uninstalled, but some locked files could not be removed immediately.' + #13#10 + #13#10 +
+         'Would you like to restart your computer right now to complete the cleanup?' + #13#10 + #13#10 +
+         '• Click "Yes" to restart your computer immediately.' + #13#10 + #13#10 +
+         '• Click "No" to complete uninstallation and restart manually later at your convenience.',
+         mbConfirmation, MB_YESNO, IDNO) = IDYES then
+    begin
+      Result := True;
+    end
+    else
+    begin
+      MsgBox('System restart deferred.' + #13#10 + #13#10 +
+             'Remaining temporary files will be automatically removed the next time you restart your computer manually.',
+             mbInformation, MB_OK);
+      Result := False;
+    end;
+  end;
 end;
 
 // ==============================================================================
@@ -2139,14 +2335,10 @@ begin
     ShellExtDll := ExpandConstant('{app}\UruShellExt.dll');
 
     // 1. Terminate any running instances of URU
-    Exec('taskkill.exe', '/f /im UruApp.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Exec('taskkill.exe', '/f /im uru.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    TerminateUruProcesses;
 
-    // 2. Unregister COM In-Process Server (calls DllUnregisterServer)
-    if FileExists(ShellExtDll) then
-    begin
-      Exec('regsvr32.exe', '/u /s "' + ShellExtDll + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    end;
+    // 2. Unregister COM In-Process Server and safely vacate/delete locked DLL without machine reboot
+    ReleaseAndVacateDll(ShellExtDll);
 
     // Unregister Windows 11 Sparse Package
     Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -Command "Get-AppxPackage -Name ''URU.Archiving.Suite'' -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);

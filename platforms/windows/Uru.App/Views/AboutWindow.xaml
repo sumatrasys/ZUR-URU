@@ -35,7 +35,17 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="Version 0.3.5-beta1 (Windows Native 64-bit)" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,0,0,14" />
+            <!-- Version Badge Matrix -->
+            <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,6" Margin="0,0,0,12" HorizontalAlignment="Center">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <TextBlock Text="GUI Version: " FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" FontSize="11" />
+                    <TextBlock Text="v0.3.5-beta1 (Windows Native 64-bit)" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" Margin="0,0,10,0" />
+                    <TextBlock Text="•  Core Engine: " FontWeight="Bold" Foreground="{DynamicResource SkyBrush}" FontSize="11" />
+                    <TextBlock Text="v0.4.2-beta1" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" Margin="0,0,10,0" />
+                    <TextBlock Text="•  Format: " FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" FontSize="11" />
+                    <TextBlock Text=".ZUR v0.8.3-beta.1" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" />
+                </StackPanel>
+            </Border>
 
             <!-- Product Overview -->
             <TextBlock Text="A modern, high-performance systems archiving utility engineered in Rust with hardware SIMD vectorization and universal format support. Powered by the native .ZUR container format for content-defined deduplication (FastCDC), BLAKE3 Merkle tree integrity, and Reed-Solomon bitrot resilience."
@@ -44,7 +54,23 @@
             <!-- Technical Specifications Card -->
             <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,10">
                 <StackPanel>
-                    <TextBlock Text="ENGINE SPECIFICATIONS" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" Margin="0,0,0,8" />
+                    <TextBlock Text="APPLICATION &amp; ENGINE SPECIFICATIONS" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" Margin="0,0,0,8" />
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Windows GUI Version:" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" Text="v0.3.5-beta1 (Self-Contained .NET 10 WPF Fluent UI)" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Core Archiving Engine:" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" Text="uru-core v0.4.2-beta1 (Native Rust Engine / C-ABI)" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SkyBrush}" />
+                    </Grid>
                     <Grid Margin="0,0,0,4">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="150" />
@@ -58,8 +84,8 @@
                             <ColumnDefinition Width="150" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="Core Architecture:" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                        <TextBlock Grid.Column="1" Text="uru-core v0.4.2-beta1 &amp; zur-core v0.8.3-beta.1 (Native C-ABI)" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Grid.Column="0" Text="ZUR Format Core:" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" Text="zur-core v0.8.3-beta.1 (Native C-ABI)" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" />
                     </Grid>
                     <Grid Margin="0,0,0,4">
                         <Grid.ColumnDefinitions>
