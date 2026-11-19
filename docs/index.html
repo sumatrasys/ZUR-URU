@@ -673,6 +673,163 @@
       border-top: 1px solid var(--border);
       padding-top: 14px;
     }
+
+    /* 3-STAGE INTERACTIVE DOWNLOAD SELECTOR */
+    .download-picker-card {
+      max-width: 880px;
+      margin: 0 auto 40px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-accent);
+      border-radius: 16px;
+      padding: 28px 32px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+      text-align: left;
+    }
+    .picker-header {
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .picker-header h3 {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--accent);
+      margin: 0;
+    }
+    .picker-header .picker-badge {
+      font-size: 11.5px;
+      background: rgba(0, 229, 255, 0.12);
+      color: #00E5FF;
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+    .picker-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .picker-field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .picker-field select {
+      width: 100%;
+      background: #0d121c;
+      color: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 13px;
+      font-family: var(--font-sans);
+      outline: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .picker-field select:focus, .picker-field select:hover {
+      border-color: var(--accent);
+      box-shadow: 0 0 12px rgba(255, 179, 0, 0.2);
+    }
+    .picker-result {
+      background: #090d15;
+      border: 1px solid var(--border-accent);
+      border-radius: 12px;
+      padding: 22px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .result-info {
+      flex: 1;
+      min-width: 280px;
+    }
+    .result-filename {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 4px;
+      word-break: break-all;
+    }
+    .result-desc {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+    .result-meta-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .result-size-badge {
+      background: #1e293b;
+      color: #38bdf8;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+    }
+    .result-hash-box {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #94a3b8;
+      background: #141b27;
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 6px;
+      word-break: break-all;
+    }
+    .result-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: stretch;
+      min-width: 200px;
+    }
+    .btn-copy-hash {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 11px;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+    .btn-copy-hash:hover {
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .result-cmd {
+      margin-top: 12px;
+      background: #0f1522;
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #38bdf8;
+      display: none;
+    }
     .dl-size {
       font-size: 12px;
       color: var(--text-muted);
@@ -940,6 +1097,56 @@
       <div class="section-head">
         <h2>Production Release Packages</h2>
         <p>Verified, cryptographically signed decoupled ecosystem packages hosted directly on GitHub Releases (Core: v0.4.2-beta1, Windows GUI: v0.3.5-beta1, macOS GUI: v0.1.3-alpha1, Linux GUI: v0.1.5-alpha1, ZUR Format: v0.8.3-beta.1, DungBeetle26: v0.7.1).</p>
+      </div>
+
+      <!-- 3-STAGE INTERACTIVE DOWNLOAD SELECTOR -->
+      <div class="download-picker-card" id="download-picker">
+        <div class="picker-header">
+          <h3>🎯 3-Stage Interactive Download Selector</h3>
+          <span class="picker-badge">Dynamic Release Matrix (v0.4.2-beta1)</span>
+        </div>
+
+        <div class="picker-controls">
+          <!-- Stage 1 -->
+          <div class="picker-field">
+            <label for="picker-os">1. Choose Operating System:</label>
+            <select id="picker-os" onchange="onOsChanged()">
+              <option value="windows">🪟 Windows (11 / 10)</option>
+              <option value="linux">🐧 Linux (All Distros)</option>
+              <option value="macos">🍎 macOS (Apple / Intel)</option>
+              <option value="others">🔬 Benchmarks &amp; Research</option>
+            </select>
+          </div>
+
+          <!-- Stage 2 -->
+          <div class="picker-field">
+            <label for="picker-arch">2. Choose Architecture / Edition:</label>
+            <select id="picker-arch" onchange="onArchChanged()"></select>
+          </div>
+
+          <!-- Stage 3 -->
+          <div class="picker-field">
+            <label for="picker-pkg">3. Choose Package Type:</label>
+            <select id="picker-pkg" onchange="onPkgChanged()"></select>
+          </div>
+        </div>
+
+        <!-- Result Box -->
+        <div class="picker-result">
+          <div class="result-info">
+            <div class="result-filename" id="res-file">uru-v0.4.2-beta1-windows-x64-setup.exe</div>
+            <div class="result-desc" id="res-desc">Full Inno Setup installer: WPF Fluent GUI, Win 11 Explorer Menu, and CLI engine.</div>
+            <div class="result-meta-tags">
+              <span class="result-size-badge" id="res-size">~64 MB</span>
+              <span class="result-hash-box">SHA-256: <span id="res-hash">6cc2b517801f1040cdefb677d30cd6c1d165bd4624f91429c91a7db0fbc24c93</span></span>
+            </div>
+            <div class="result-cmd" id="res-cmd"></div>
+          </div>
+          <div class="result-actions">
+            <a id="res-btn" href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-x64-setup.exe" class="btn btn-primary" style="padding:10px 20px; font-size:13px; text-align:center;">⬇️ Download Package</a>
+            <button class="btn-copy-hash" onclick="copyResultHash()">📋 Copy SHA-256 Checksum</button>
+          </div>
+        </div>
       </div>
 
       <div class="dl-grid">
@@ -1232,28 +1439,373 @@
       }
     }
 
+    // 3-STAGE INTERACTIVE DOWNLOAD SELECTOR LOGIC
+    const DOWNLOAD_CATALOG = {
+      windows: {
+        name: "Windows",
+        archs: {
+          "x86-64": {
+            name: "🖥️ x86-64 (Standard Intel / AMD 64-bit PC)",
+            pkgs: {
+              setup: {
+                name: "💾 GUI Installer (Recommended) [.exe]",
+                file: "uru-v0.4.2-beta1-windows-x64-setup.exe",
+                size: "64 MB",
+                desc: "Full Inno Setup installer: WPF Fluent GUI, Win 11 Explorer Context Menu, and CLI engine.",
+                hash: "6cc2b517801f1040cdefb677d30cd6c1d165bd4624f91429c91a7db0fbc24c93",
+                cmd: "Double-click uru-v0.4.2-beta1-windows-x64-setup.exe to install"
+              },
+              portable_gui: {
+                name: "📁 GUI Portable (Zero-Install) [.zip]",
+                file: "uru-v0.4.2-beta1-windows-x64-gui.zip",
+                size: "160 MB",
+                desc: "Self-contained portable folder. Run UruApp.exe directly without installation or admin rights.",
+                hash: "41a4c5291d15744bfb82c728b2b1bc2c70126c9158b12a2473e76ce41d0b6902",
+                cmd: "Extract zip and run UruApp.exe"
+              },
+              cli: {
+                name: "⚡ CLI Only (Headless Terminal Engine) [.zip]",
+                file: "uru-cli-v0.4.2-beta1-windows-x64.zip",
+                size: "5 MB",
+                desc: "Lightweight headless engine (uru.exe) + install.bat for PowerShell / Command Prompt.",
+                hash: "017b79d9ea67b4a1aa6a07477c46422d836497f3da9eadc62e9d848933046cf6",
+                cmd: "Extract zip and run install.bat"
+              }
+            }
+          },
+          "arm64": {
+            name: "📱 ARM64 (Qualcomm Snapdragon X Elite / Surface Pro X)",
+            pkgs: {
+              setup: {
+                name: "💾 GUI Installer ARM64 (Recommended) [.exe]",
+                file: "uru-v0.4.2-beta1-windows-arm64-setup.exe",
+                size: "61 MB",
+                desc: "Native ARM64 installer: WPF GUI, Windows 11 ARM64 shell extension, and CLI engine.",
+                hash: "852855bb00f5ab3e2a1387ab55efffb5c727282f7daf16625d1783df49b525bf",
+                cmd: "Double-click uru-v0.4.2-beta1-windows-arm64-setup.exe to install"
+              },
+              portable_gui: {
+                name: "📁 GUI Portable ARM64 [.zip]",
+                file: "uru-v0.4.2-beta1-windows-arm64-gui.zip",
+                size: "137 MB",
+                desc: "Native ARM64 standalone folder. Run UruApp.exe directly on Snapdragon X laptops.",
+                hash: "d188c9dbb115378a4750db58a24dedaeba6e8b9301bf5ddcdc5494ff819d5875",
+                cmd: "Extract zip and run UruApp.exe"
+              },
+              cli: {
+                name: "⚡ CLI Only ARM64 [.zip]",
+                file: "uru-cli-v0.4.2-beta1-windows-arm64.zip",
+                size: "4 MB",
+                desc: "Native ARM64 terminal engine (uru.exe) + install.bat.",
+                hash: "804008ad1f4e93025e117f30fc954567fe4c7804a5d73a149fd173591c8eacde",
+                cmd: "Extract zip and run install.bat"
+              }
+            }
+          }
+        }
+      },
+      linux: {
+        name: "Linux",
+        archs: {
+          "universal": {
+            name: "🚀 Universal (All Linux Distros: Ubuntu, Fedora, Arch, SUSE)",
+            pkgs: {
+              appimage: {
+                name: "🚀 Standalone AppImage (GUI + CLI) [.AppImage]",
+                file: "uru-v0.4.2-beta1-linux-x86_64.AppImage",
+                size: "23 MB",
+                desc: "One-click universal desktop application with Slint native GUI + embedded CLI.",
+                hash: "ac7c6d1b7f6098f7836f2e706881fac09b7df57783114d4c3d890dd0110f4d57",
+                cmd: "chmod +x uru-*.AppImage && ./uru-*.AppImage"
+              },
+              gui_tar: {
+                name: "📁 Desktop GUI Bundle [.tar.gz]",
+                file: "uru-v0.4.2-beta1-linux-x86_64-gui.tar.gz",
+                size: "43 MB",
+                desc: "Native desktop tree with launcher, .desktop file, icons, and install.sh.",
+                hash: "57a2c30cb900f4ae85354ff6ef3384622ba3c15ef4f4803b03708655bf28eb40",
+                cmd: "tar -xzf uru-*.tar.gz && sudo ./uru-gui-*/install.sh"
+              },
+              cli_x64: {
+                name: "⚡ CLI Only Tarball (x86_64) [.tar.gz]",
+                file: "uru-cli-v0.4.2-beta1-linux-x86_64.tar.gz",
+                size: "10 MB",
+                desc: "Headless engine bin/uru, liburu.so, shell completions, and install.sh.",
+                hash: "ecfcee4ee893a39e47763215cd1b4ff484879fcee8377e4a3c72dfd34e4256f9",
+                cmd: "tar -xzf uru-cli-*.tar.gz && sudo ./uru-cli-*/install.sh"
+              },
+              cli_arm64: {
+                name: "⚡ CLI Only Tarball (ARM64 / aarch64) [.tar.gz]",
+                file: "uru-cli-v0.4.2-beta1-linux-arm64.tar.gz",
+                size: "9 MB",
+                desc: "Native ARM64 headless engine bin/uru and install.sh.",
+                hash: "8f97124801353c558f15e624ca7709d6a1dca19fa16bc21d1eddae2497b6dcaa",
+                cmd: "tar -xzf uru-cli-*.tar.gz && sudo ./uru-cli-*/install.sh"
+              }
+            }
+          },
+          "debian": {
+            name: "📦 Debian / Ubuntu / Linux Mint / Pop!_OS (.deb)",
+            pkgs: {
+              deb_amd64: {
+                name: "📦 Native .deb Package (x86_64 / amd64)",
+                file: "uru-cli_0.4.2~beta1_amd64.deb",
+                size: "16 MB",
+                desc: "Installs /usr/bin/uru, man pages, and shell completions.",
+                hash: "4d053e732ca74f5edbaf14615666bed2a21f529e2bde299bdfd77af58480799e",
+                cmd: "sudo dpkg -i uru-cli_0.4.2~beta1_amd64.deb"
+              },
+              deb_arm64: {
+                name: "📦 Native .deb Package (ARM64 / Raspberry Pi)",
+                file: "uru-cli_0.4.2~beta1_arm64.deb",
+                size: "6 MB",
+                desc: "Native ARM64 Debian package for Raspberry Pi and cloud instances.",
+                hash: "080cd06d9177c660d165c30929b6549238b48cd09ce0c61424f89cd021d7669b",
+                cmd: "sudo dpkg -i uru-cli_0.4.2~beta1_arm64.deb"
+              }
+            }
+          },
+          "fedora": {
+            name: "🎩 Fedora / RHEL / CentOS / Rocky Linux (.rpm)",
+            pkgs: {
+              rpm_x64: {
+                name: "📦 Native RPM Package (x86_64)",
+                file: "uru-cli-0.4.2~beta1-1.x86_64.rpm",
+                size: "4 MB",
+                desc: "Native RPM package installing /usr/bin/uru.",
+                hash: "33cd0ada074fd33ea682829c9d3b3bafeb31ceb18328f0b89d638ff9761f17e9",
+                cmd: "sudo rpm -i uru-cli-0.4.2~beta1-1.x86_64.rpm"
+              },
+              rpm_arm64: {
+                name: "📦 Native RPM Package (aarch64)",
+                file: "uru-cli-0.4.2~beta1-1.aarch64.rpm",
+                size: "4 MB",
+                desc: "Native ARM64 RPM package.",
+                hash: "ab4b0bb09ffaed593959e8ed919c370537a4b6d2bddc219c4e4e6c60ec1d1a6a",
+                cmd: "sudo rpm -i uru-cli-0.4.2~beta1-1.aarch64.rpm"
+              }
+            }
+          },
+          "arch": {
+            name: "🏹 Arch Linux / Manjaro / EndeavourOS",
+            pkgs: {
+              pkg_tar: {
+                name: "📦 Native Pacman Package (.pkg.tar.zst)",
+                file: "uru-cli-0.4.2beta1-1-x86_64.pkg.tar.zst",
+                size: "17 MB",
+                desc: "Native Arch Pacman package.",
+                hash: "24ac44e8cecc8667e58dde13793ccf55f211446049f77ee27aed02be21531759",
+                cmd: "sudo pacman -U uru-cli-0.4.2beta1-1-x86_64.pkg.tar.zst"
+              },
+              pkgbuild: {
+                name: "📜 PKGBUILD Source Recipe",
+                file: "PKGBUILD",
+                size: "2 KB",
+                desc: "Official Arch Linux source build recipe.",
+                hash: "3014b6957d21f94cac8317209b24e681db74d8ffcb57712820bf9d6e102e0bbc",
+                cmd: "makepkg -si"
+              }
+            }
+          }
+        }
+      },
+      macos: {
+        name: "macOS",
+        archs: {
+          "arm64": {
+            name: "🍏 Apple Silicon (M1 / M2 / M3 / M4 Macs)",
+            pkgs: {
+              gui: {
+                name: "🖥️ Complete Uru.app GUI Bundle [.tar.gz]",
+                file: "uru-v0.4.2-beta1-macos-arm64-gui.tar.gz",
+                size: "18 MB",
+                desc: "Native macOS application bundle (Uru.app). Drag into /Applications.",
+                hash: "bed7e16886b3abeb924bb17a9d9fea911f098f51920d703d594180b66cebd035",
+                cmd: "tar -xzf uru-*.tar.gz && mv Uru.app /Applications/"
+              },
+              cli: {
+                name: "⚡ Terminal CLI Only [.tar.gz]",
+                file: "uru-cli-v0.4.2-beta1-macos-arm64.tar.gz",
+                size: "5 MB",
+                desc: "Standalone Apple Silicon Mach-O bin/uru + install.sh for /usr/local/bin.",
+                hash: "35c9ab80e0203c3b3f463ba3f507532ded7e7f599949267915e6350bbeaa5c10",
+                cmd: "tar -xzf uru-cli-*.tar.gz && sudo ./uru-cli-*/install.sh"
+              }
+            }
+          },
+          "x86_64": {
+            name: "💻 Intel Silicon (x86_64 Intel Macs)",
+            pkgs: {
+              gui: {
+                name: "🖥️ Complete Uru.app GUI Bundle [.tar.gz]",
+                file: "uru-v0.4.2-beta1-macos-x86_64-gui.tar.gz",
+                size: "18 MB",
+                desc: "Native Intel Mac application bundle (Uru.app).",
+                hash: "d72ef517d948196f56b2faa7cff6a4589460488e9527674456502cd9dc5a0b9d",
+                cmd: "tar -xzf uru-*.tar.gz && mv Uru.app /Applications/"
+              },
+              cli: {
+                name: "⚡ Terminal CLI Only [.tar.gz]",
+                file: "uru-cli-v0.4.2-beta1-macos-x86_64.tar.gz",
+                size: "5 MB",
+                desc: "Native Intel Mac headless CLI.",
+                hash: "9a20b33d52b3e2f7426e57bbbfdae1c7e9884252365c1de5ac2e96482cb11661",
+                cmd: "tar -xzf uru-cli-*.tar.gz && sudo ./uru-cli-*/install.sh"
+              }
+            }
+          }
+        }
+      },
+      others: {
+        name: "Others & Benchmarks",
+        archs: {
+          "corpora": {
+            name: "🔬 Corpora & Research Assets",
+            pkgs: {
+              tier1: {
+                name: "📊 DungBeetle26 Tier 1 Basic Benchmark [.zip]",
+                file: "dungbeetle26_tier1_basic_v0.7.1.zip",
+                size: "157 MB",
+                desc: "Standard reproducible benchmark corpus across text, binary, media, and logs.",
+                hash: "46aa7e930e04942816a45769fea107dfd21a0e3b4c6a3c103dd1f90ade20ff02",
+                cmd: "unzip dungbeetle26_tier1_basic_v0.7.1.zip"
+              },
+              tier2: {
+                name: "📊 DungBeetle26 Tier 2 Standard Benchmark [.zip]",
+                file: "dungbeetle26_tier2_standard_v0.7.1.zip",
+                size: "2.2 GB",
+                desc: "Comprehensive enterprise benchmark corpus for stress-testing deduplication.",
+                hash: "b7ba68aea3e4e99621a3466e3e01064a81957dbe29c50f3e50e73e794c90b2fa",
+                cmd: "unzip dungbeetle26_tier2_standard_v0.7.1.zip"
+              },
+              research: {
+                name: "📄 Academic Research Preprints & Papers [.zip]",
+                file: "uru_research_papers_and_benchmarks_v1.2.zip",
+                size: "50 MB",
+                desc: "Academic paper preprints, methodology documentation, telemetry, and graphs.",
+                hash: "8968c73a8620bd982113e683b2e73e57a217b977d8eaec67ee2987af46b614cb",
+                cmd: "unzip uru_research_papers_and_benchmarks_v1.2.zip"
+              }
+            }
+          }
+        }
+      }
+    };
+
+    function onOsChanged(targetArch, targetPkg) {
+      const osSelect = document.getElementById('picker-os');
+      const archSelect = document.getElementById('picker-arch');
+      const osKey = osSelect.value;
+      const osData = DOWNLOAD_CATALOG[osKey];
+
+      archSelect.innerHTML = '';
+      const archKeys = Object.keys(osData.archs);
+      archKeys.forEach(k => {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = osData.archs[k].name;
+        archSelect.appendChild(opt);
+      });
+
+      if (targetArch && osData.archs[targetArch]) {
+        archSelect.value = targetArch;
+      } else {
+        archSelect.selectedIndex = 0;
+      }
+      onArchChanged(targetPkg);
+    }
+
+    function onArchChanged(targetPkg) {
+      const osKey = document.getElementById('picker-os').value;
+      const archKey = document.getElementById('picker-arch').value;
+      const pkgSelect = document.getElementById('picker-pkg');
+      const archData = DOWNLOAD_CATALOG[osKey].archs[archKey];
+
+      pkgSelect.innerHTML = '';
+      const pkgKeys = Object.keys(archData.pkgs);
+      pkgKeys.forEach(k => {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = archData.pkgs[k].name;
+        pkgSelect.appendChild(opt);
+      });
+
+      if (targetPkg && archData.pkgs[targetPkg]) {
+        pkgSelect.value = targetPkg;
+      } else {
+        pkgSelect.selectedIndex = 0;
+      }
+      onPkgChanged();
+    }
+
+    function onPkgChanged() {
+      const osKey = document.getElementById('picker-os').value;
+      const archKey = document.getElementById('picker-arch').value;
+      const pkgKey = document.getElementById('picker-pkg').value;
+      const pkg = DOWNLOAD_CATALOG[osKey].archs[archKey].pkgs[pkgKey];
+
+      document.getElementById('res-file').textContent = pkg.file;
+      document.getElementById('res-desc').textContent = pkg.desc;
+      document.getElementById('res-size').textContent = pkg.size;
+      document.getElementById('res-hash').textContent = pkg.hash;
+
+      const btn = document.getElementById('res-btn');
+      btn.href = 'https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/' + pkg.file;
+      btn.textContent = '⬇️ Download ' + pkg.file;
+
+      const cmdBox = document.getElementById('res-cmd');
+      if (pkg.cmd) {
+        cmdBox.style.display = 'block';
+        cmdBox.textContent = '$ ' + pkg.cmd;
+      } else {
+        cmdBox.style.display = 'none';
+      }
+    }
+
+    function copyResultHash() {
+      const hashText = document.getElementById('res-hash').textContent;
+      navigator.clipboard.writeText(hashText).then(() => {
+        alert('SHA-256 Checksum copied to clipboard!\n\n' + hashText);
+      }).catch(err => {
+        prompt('Copy SHA-256 hash below:', hashText);
+      });
+    }
+
     // Dynamic OS Detector
     (function detectOS() {
       const ua = window.navigator.userAgent.toLowerCase();
       const name = document.getElementById('detected-os-name');
       const meta = document.getElementById('detected-os-meta');
       const btn = document.getElementById('detected-download-btn');
+      const pickerOs = document.getElementById('picker-os');
 
       if (ua.includes('win')) {
         name.textContent = 'Windows 11 / 10 (x86-64)';
-        meta.textContent = 'Recommended: Official InnoSetup Installer (Shell Extensions + Fluent GUI v0.3.5-beta1)';
+        meta.textContent = 'Recommended: Official InnoSetup Installer (Shell Extensions + Fluent GUI v0.4.2-beta1)';
         btn.textContent = 'Download Installer (.exe)';
-        btn.href = 'https://github.com/sumatrasys/ZUR-URU/releases/download/v0.3.5-beta1/UruSetup-v0.3.5-beta1-win64.exe';
+        btn.href = 'https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-x64-setup.exe';
+        if (pickerOs) {
+          pickerOs.value = 'windows';
+          onOsChanged('x86-64', 'setup');
+        }
       } else if (ua.includes('mac')) {
         name.textContent = 'macOS (Apple Silicon & Intel)';
-        meta.textContent = 'Recommended: Native Application Bundle (Uru.app v0.1.3-alpha1) or CLI Tarball';
+        meta.textContent = 'Recommended: Native Application Bundle (Uru.app v0.4.2-beta1) or CLI Tarball';
         btn.textContent = 'Download for macOS';
-        btn.href = 'https://github.com/sumatrasys/ZUR-URU/releases/download/v0.1.3-alpha1/Uru-v0.1.3-alpha1-macos-arm64-GUI.tar.gz';
+        btn.href = 'https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-macos-arm64-gui.tar.gz';
+        if (pickerOs) {
+          pickerOs.value = 'macos';
+          onOsChanged('arm64', 'gui');
+        }
       } else {
         name.textContent = 'Linux (Universal Distros)';
-        meta.textContent = 'Recommended: Standalone Universal AppImage (GUI v0.1.5-alpha1) or Debian/Ubuntu .deb';
+        meta.textContent = 'Recommended: Standalone Universal AppImage (v0.4.2-beta1) or Debian/Ubuntu .deb';
         btn.textContent = 'Download AppImage';
-        btn.href = 'https://github.com/sumatrasys/ZUR-URU/releases/download/v0.1.5-alpha1/Uru-v0.1.5-alpha1-x86_64.AppImage';
+        btn.href = 'https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-linux-x86_64.AppImage';
+        if (pickerOs) {
+          pickerOs.value = 'linux';
+          onOsChanged('universal', 'appimage');
+        }
       }
     })();
 
