@@ -397,6 +397,10 @@ Comprehensive engineering manuals and architectural specifications are maintaine
 | **Windows Shell Integration** | Windows 11 `IExplorerCommand` context menu & Inno Setup scripts | [📖 Read Guide](docs/WINDOWS_INTEGRATION_AND_INSTALLER.md) |
 | **Distributed Computing Spec** | Peer-to-peer cluster backup, chunk swarms & Raft consensus | [📖 Read Guide](docs/DISTRIBUTED_COMPUTING_SPEC.md) |
 | **Licensing & IP Strategy** | Dual-licensing model, commercial terms, patents & trademarks | [📖 Read Guide](docs/LICENSING_AND_IP_STRATEGY.md) |
+| **R&D Focus & 7 Research Frontiers** | Active research tracks: near-duplicate CDC, reversible recompression, AI tensors, and verifiable custody | [📖 Read Guide](docs/RESEARCH_AND_DEVELOPMENT.md) |
+| **Third-Party GUI & Ecosystem Guide** | Building independent GUIs, C-ABI integration, bundling rights, and attribution | [📖 Read Guide](docs/ECOSYSTEM_AND_INTEGRATION.md) |
+| **Community Governance Standard** | Decentralized democracy, zero certification liability, and automated CI test standards | [📖 Read Guide](docs/COMMUNITY_GOVERNANCE.md) |
+| **Project Sponsorship & R&D Funding** | Sponsoring independent open-source research and algorithmic development | [📖 Read Guide](SPONSORS.md) |
 | **Patent & Research Spec** | Deep technical patent claim specifications & academic publication designs | [📖 Read Guide](docs/PATENT_AND_RESEARCH_SPECIFICATION.md) |
 | **Project Status & Roadmap** | Production milestone tracker, readiness checklist & v1.0.0 roadmap | [📖 Read Guide](docs/PROJECT_STATUS_AND_ROADMAP.md) |
 | **Archival Dossiers & Manuals** | Executive slide decks, reviewer feedback, and historical reference works | [📖 Read Guide](docs/archive) |

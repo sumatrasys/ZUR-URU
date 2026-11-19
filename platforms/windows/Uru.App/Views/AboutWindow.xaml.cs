@@ -46,7 +46,15 @@ namespace UruApp.Views
 
         private void BtnDonate_Click(object sender, RoutedEventArgs e)
         {
-            OpenUrl("https://github.com/sponsors/saleesh4u");
+            try
+            {
+                var win = new ResearchSupportWindow { Owner = this };
+                win.ShowDialog();
+            }
+            catch
+            {
+                OpenUrl("https://github.com/sponsors/saleesh4u");
+            }
         }
 
         private void BtnRepo_Click(object sender, RoutedEventArgs e)

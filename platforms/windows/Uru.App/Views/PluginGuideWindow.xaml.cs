@@ -95,17 +95,25 @@ namespace UruApp.Views
         {
             try
             {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "https://github.com/sponsors/saleesh4u",
-                    UseShellExecute = true
-                });
+                var win = new ResearchSupportWindow { Owner = this };
+                win.ShowDialog();
             }
-            catch (Exception ex)
+            catch
             {
-                MessageBox.Show(this,
-                    $"Support the open-source developments of URU:\nhttps://github.com/sponsors/saleesh4u\n\nCould not open browser: {ex.Message}",
-                    "Support URU", MessageBoxButton.OK, MessageBoxImage.Information);
+                try
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "https://github.com/sponsors/saleesh4u",
+                        UseShellExecute = true
+                    });
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this,
+                        $"Support the open-source developments of URU:\nhttps://github.com/sponsors/saleesh4u\n\nCould not open browser: {ex.Message}",
+                        "Support URU", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
             }
         }
     }
