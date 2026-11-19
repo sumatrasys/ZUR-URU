@@ -117,12 +117,35 @@
             <TabItem Header="Folders" Style="{DynamicResource FluentTabItemStyle}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
                     <StackPanel>
-                        <TextBlock Text="WORKING FOLDER CONFIGURATION" FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" Margin="0,0,0,8" />
+                        <!-- 1. DEFAULT STARTUP FOLDER -->
+                        <TextBlock Text="DEFAULT STARTUP FOLDER (FILE MANAGER)" FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" Margin="0,0,0,6" />
+                        <TextBlock Text="Choose which folder opens automatically in the file manager when URU is launched from the Start Menu, desktop shortcut, or taskbar:" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" LineHeight="16" />
+                        <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,16">
+                            <StackPanel>
+                                <RadioButton x:Name="RadioStartupLastUsed" GroupName="StartupFolder" Content="Last used folder (continue where you left off from your previous session)" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                                <RadioButton x:Name="RadioStartupDownloads" GroupName="StartupFolder" Content="Downloads folder (user's personal Downloads directory)" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                                <RadioButton x:Name="RadioStartupDesktop" GroupName="StartupFolder" Content="Desktop folder" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                                <RadioButton x:Name="RadioStartupDocuments" GroupName="StartupFolder" Content="Documents folder" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                                <RadioButton x:Name="RadioStartupUserProfile" GroupName="StartupFolder" Content="User Profile / Home folder (C:\Users\...)" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                                <RadioButton x:Name="RadioStartupCustom" GroupName="StartupFolder" Content="Custom specified folder:" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
+                                <Grid Margin="22,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="TxtCustomStartupFolder" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderBrush}" Padding="6,4" />
+                                    <Button Grid.Column="1" Content="Browse..." Margin="8,0,0,0" Style="{DynamicResource SecondaryOutlineButtonStyle}" Click="BtnBrowseCustomStartupFolder_Click" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 2. WORKING FOLDER CONFIGURATION -->
+                        <TextBlock Text="TEMPORARY WORKING FOLDER CONFIGURATION" FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" Margin="0,0,0,6" />
                         <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,14">
                             <StackPanel>
-                                <RadioButton x:Name="RadioSystemTemp" Content="System temp folder" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
-                                <RadioButton x:Name="RadioCurrentFolder" Content="Current working folder" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
-                                <RadioButton x:Name="RadioSpecifiedFolder" Content="Specified folder:" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
+                                <RadioButton x:Name="RadioSystemTemp" GroupName="WorkFolder" Content="System temp folder" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                                <RadioButton x:Name="RadioCurrentFolder" GroupName="WorkFolder" Content="Current working folder" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                                <RadioButton x:Name="RadioSpecifiedFolder" GroupName="WorkFolder" Content="Specified folder:" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
                                 <Grid Margin="20,0,0,4">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -217,9 +240,18 @@
 
                         <!-- BEHAVIOR & EASTER EGGS -->
                         <TextBlock Text="BEHAVIOR &amp; EASTER EGGS" FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" Margin="0,0,0,6" />
-                        <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,8">
+                        <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,8">
                             <StackPanel>
-                                <CheckBox x:Name="ChkEnableEasterEggs" Content="Enable Playful Easter Eggs &amp; Novelty Animations" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
+                                <DockPanel LastChildFill="False" Margin="0,0,0,6">
+                                    <TextBlock Text="🎭 Master's Edition Easter Eggs &amp; Novelty Subsystems:" FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="TxtEasterEggStatusSettings" Text="[Active / Enabled]" FontSize="11" FontWeight="Bold" Foreground="#22C55E" VerticalAlignment="Center" DockPanel.Dock="Right" />
+                                </DockPanel>
+                                <TextBlock Text="Master's Edition unlocks developer shortcuts and secret visual demonstrations. You can enable or disable all Easter eggs and novelty animations at any time for a quiet professional experience or playful exploration." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" LineHeight="16" />
+                                <WrapPanel Margin="0,0,0,10">
+                                    <Button x:Name="BtnToggleEasterEggsInSettings" Content="🚫 Disable All Easter Eggs" Style="{DynamicResource DialogActionButtonStyle}" Margin="0,0,10,0" Padding="14,6" Click="BtnToggleEasterEggs_Click" ToolTip="Toggle all ceremonial dialogues, sound effects, and novelty animations across GUI and CLI" />
+                                    <Button x:Name="BtnDemoEasterEggsInSettings" Content="🎭 Demo Easter Eggs..." Style="{DynamicResource DialogActionButtonStyle}" Padding="14,6" Click="BtnDemoEasterEggs_Click" ToolTip="Test and preview Master's Edition Easter egg animations" />
+                                </WrapPanel>
+                                <CheckBox x:Name="ChkEnableEasterEggs" Content="Enable Playful Easter Eggs &amp; Novelty Animations" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4" />
                                 <TextBlock Text="When unchecked, enables strict quiet professional mode with zero novelty animations, ASCII art popups, or terminal trivia." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="22,0,0,0" LineHeight="16" />
                             </StackPanel>
                         </Border>

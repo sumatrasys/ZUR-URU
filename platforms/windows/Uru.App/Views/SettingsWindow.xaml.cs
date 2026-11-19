@@ -97,6 +97,14 @@ namespace UruApp.Views
                 if (ChkMenuAdd7z != null) ChkMenuAdd7z.IsChecked = s.MenuAddTo7z;
 
                 // 3. Folders
+                if (RadioStartupLastUsed != null) RadioStartupLastUsed.IsChecked = (s.StartupFolderMode == 0);
+                if (RadioStartupDownloads != null) RadioStartupDownloads.IsChecked = (s.StartupFolderMode == 1);
+                if (RadioStartupDesktop != null) RadioStartupDesktop.IsChecked = (s.StartupFolderMode == 2);
+                if (RadioStartupDocuments != null) RadioStartupDocuments.IsChecked = (s.StartupFolderMode == 3);
+                if (RadioStartupUserProfile != null) RadioStartupUserProfile.IsChecked = (s.StartupFolderMode == 4);
+                if (RadioStartupCustom != null) RadioStartupCustom.IsChecked = (s.StartupFolderMode == 5);
+                if (TxtCustomStartupFolder != null) TxtCustomStartupFolder.Text = s.CustomStartupFolder ?? "";
+
                 if (RadioSystemTemp != null) RadioSystemTemp.IsChecked = (s.WorkFolderMode == 0);
                 if (RadioCurrentFolder != null) RadioCurrentFolder.IsChecked = (s.WorkFolderMode == 1);
                 if (RadioSpecifiedFolder != null) RadioSpecifiedFolder.IsChecked = (s.WorkFolderMode == 2);
@@ -232,6 +240,16 @@ namespace UruApp.Views
                 s.MenuAddTo7z = ChkMenuAdd7z?.IsChecked == true;
 
                 // 3. Folders
+                if (RadioStartupLastUsed?.IsChecked == true) s.StartupFolderMode = 0;
+                else if (RadioStartupDownloads?.IsChecked == true) s.StartupFolderMode = 1;
+                else if (RadioStartupDesktop?.IsChecked == true) s.StartupFolderMode = 2;
+                else if (RadioStartupDocuments?.IsChecked == true) s.StartupFolderMode = 3;
+                else if (RadioStartupUserProfile?.IsChecked == true) s.StartupFolderMode = 4;
+                else if (RadioStartupCustom?.IsChecked == true) s.StartupFolderMode = 5;
+                else s.StartupFolderMode = 0;
+
+                s.CustomStartupFolder = TxtCustomStartupFolder?.Text.Trim() ?? "";
+
                 if (RadioCurrentFolder?.IsChecked == true) s.WorkFolderMode = 1;
                 else if (RadioSpecifiedFolder?.IsChecked == true) s.WorkFolderMode = 2;
                 else s.WorkFolderMode = 0;
@@ -305,6 +323,20 @@ namespace UruApp.Views
             if (ChkAssocTarZst != null) ChkAssocTarZst.IsChecked = false;
             if (ChkAssocTarGz != null) ChkAssocTarGz.IsChecked = false;
             if (ChkAssocTar != null) ChkAssocTar.IsChecked = false;
+        }
+
+        private void BtnBrowseCustomStartupFolder_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFolderDialog
+            {
+                Title = "Select Default Startup Folder for URU File Manager",
+                InitialDirectory = Directory.Exists(TxtCustomStartupFolder?.Text) ? TxtCustomStartupFolder.Text : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+            };
+            if (dlg.ShowDialog(this) == true)
+            {
+                if (TxtCustomStartupFolder != null) TxtCustomStartupFolder.Text = dlg.FolderName;
+                if (RadioStartupCustom != null) RadioStartupCustom.IsChecked = true;
+            }
         }
 
         private void BtnBrowseWorkFolder_Click(object sender, RoutedEventArgs e)
@@ -628,6 +660,39 @@ namespace UruApp.Views
             catch { }
         }
 
+        private void BtnToggleEasterEggs_Click(object sender, RoutedEventArgs e)
+        {
+            var s = AppSettings.Current;
+            bool newState = !s.EnableEasterEggs;
+            s.EnableEasterEggs = newState;
+            s.Save();
+            SyncEasterEggsToCliState(newState);
+            if (ChkEnableEasterEggs != null) ChkEnableEasterEggs.IsChecked = newState;
+            UpdateEasterEggStatusLabel();
+            MessageBox.Show(this,
+                newState ? "Easter eggs and developer animations have been enabled." : "All Easter eggs and novelty animations have been disabled across URU GUI and CLI.",
+                newState ? "Easter Eggs Enabled" : "Easter Eggs Disabled",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void BtnDemoEasterEggs_Click(object sender, RoutedEventArgs e)
+        {
+            if (!AppSettings.Current.EnableEasterEggs)
+            {
+                MessageBox.Show(this, "Easter eggs are currently disabled. Please enable them first.", "Easter Eggs Disabled", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            MessageBox.Show(this,
+                "★ URU Master's Edition — Easter Egg Demo Console ★\n\n" +
+                "1. Sound Effects: 8-bit retro arcade chime on archive completion.\n" +
+                "2. Matrix Mode: Press Ctrl+Shift+M for the green phosphor theme.\n" +
+                "3. ASCII Ship: View About dialog for ASCII container art.\n" +
+                "4. Secret Command: In CLI, run 'uru easter-egg' for full diagnostics.\n\n" +
+                "Novelty subsystems are verified and active!",
+                "Master's Edition Easter Egg Demo",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
         private void BtnDisableEasterEggs_Click(object sender, RoutedEventArgs e)
         {
             var s = AppSettings.Current;
@@ -656,11 +721,30 @@ namespace UruApp.Views
 
         private void UpdateEasterEggStatusLabel()
         {
+            bool enabled = AppSettings.Current.EnableEasterEggs;
+            bool isMaster = AppSettings.Current.IsMasterEdition;
+
             if (TxtEasterEggStatus != null)
             {
-                bool enabled = AppSettings.Current.EnableEasterEggs;
                 TxtEasterEggStatus.Text = enabled ? "[Active / Enabled]" : "[Disabled / Quiet]";
                 TxtEasterEggStatus.Foreground = enabled ? (System.Windows.Media.Brush)FindResource("GoldBrush") : (System.Windows.Media.Brush)FindResource("TextSecondaryBrush");
+            }
+
+            if (TxtEasterEggStatusSettings != null)
+            {
+                TxtEasterEggStatusSettings.Text = isMaster ? (enabled ? "[Active / Enabled]" : "[Disabled / Quiet]") : "[Master's Edition Required]";
+                TxtEasterEggStatusSettings.Foreground = (isMaster && enabled) ? (System.Windows.Media.Brush)FindResource("GoldBrush") : (System.Windows.Media.Brush)FindResource("TextSecondaryBrush");
+            }
+
+            if (BtnToggleEasterEggsInSettings != null)
+            {
+                BtnToggleEasterEggsInSettings.Content = enabled ? "🚫 Disable All Easter Eggs" : "✅ Enable Easter Eggs";
+                BtnToggleEasterEggsInSettings.IsEnabled = isMaster;
+            }
+
+            if (BtnDemoEasterEggsInSettings != null)
+            {
+                BtnDemoEasterEggsInSettings.IsEnabled = isMaster;
             }
         }
     }

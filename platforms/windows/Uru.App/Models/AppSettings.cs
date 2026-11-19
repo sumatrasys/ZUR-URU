@@ -122,6 +122,9 @@ namespace UruApp.Models
         public bool MenuAddTo7z { get; set; } = true;
 
         // 3. Folders
+        public int StartupFolderMode { get; set; } = 0; // 0=LastUsed, 1=Downloads, 2=Desktop, 3=Documents, 4=UserProfile, 5=Custom
+        public string CustomStartupFolder { get; set; } = "";
+        public string LastUsedFolder { get; set; } = "";
         public int WorkFolderMode { get; set; } = 0; // 0=SystemTemp, 1=CurrentFolder, 2=Specified
         public string SpecifiedWorkFolder { get; set; } = "";
         public bool UseForRemovableOnly { get; set; } = false;

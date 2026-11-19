@@ -511,21 +511,59 @@ namespace UruApp
 
         private static string GetInitialDirectory()
         {
+            var s = AppSettings.Current;
             try
             {
-                string lastFile = GetLastDirFilePath();
-                if (File.Exists(lastFile))
+                switch (s.StartupFolderMode)
                 {
-                    string saved = File.ReadAllText(lastFile).Trim();
-                    if (Directory.Exists(saved) && !saved.Equals(@"C:\URU", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return saved;
-                    }
+                    case 0: // Last Used Folder
+                        if (!string.IsNullOrWhiteSpace(s.LastUsedFolder) && Directory.Exists(s.LastUsedFolder) && !s.LastUsedFolder.Equals(@"C:\URU", StringComparison.OrdinalIgnoreCase))
+                        {
+                            return s.LastUsedFolder;
+                        }
+                        string lastFile = GetLastDirFilePath();
+                        if (File.Exists(lastFile))
+                        {
+                            string saved = File.ReadAllText(lastFile).Trim();
+                            if (Directory.Exists(saved) && !saved.Equals(@"C:\URU", StringComparison.OrdinalIgnoreCase))
+                            {
+                                return saved;
+                            }
+                        }
+                        break;
+
+                    case 1: // Downloads Folder
+                        string downloads = GetDownloadsFolder();
+                        if (Directory.Exists(downloads)) return downloads;
+                        break;
+
+                    case 2: // Desktop Folder
+                        string desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+                        if (Directory.Exists(desktop)) return desktop;
+                        break;
+
+                    case 3: // Documents Folder
+                        string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                        if (Directory.Exists(docs)) return docs;
+                        break;
+
+                    case 4: // User Profile Home Folder
+                        string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                        if (Directory.Exists(userProfile)) return userProfile;
+                        break;
+
+                    case 5: // Custom Specified Folder
+                        if (!string.IsNullOrWhiteSpace(s.CustomStartupFolder) && Directory.Exists(s.CustomStartupFolder))
+                        {
+                            return s.CustomStartupFolder;
+                        }
+                        break;
                 }
             }
             catch { }
 
-            string userDownloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            // Default fallback cascade
+            string userDownloads = GetDownloadsFolder();
             if (Directory.Exists(userDownloads)) return userDownloads;
 
             string userDocs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
@@ -539,6 +577,10 @@ namespace UruApp
             try
             {
                 if (string.IsNullOrEmpty(path) || path.Equals(@"C:\URU", StringComparison.OrdinalIgnoreCase)) return;
+
+                AppSettings.Current.LastUsedFolder = path;
+                AppSettings.Current.Save();
+
                 string lastFile = GetLastDirFilePath();
                 File.WriteAllText(lastFile, path);
             }
@@ -1700,15 +1742,6 @@ namespace UruApp
                         MenuUpgradeMaster.Header = "⭐ Master's Edition [Active]";
                         MenuUpgradeMaster.IsEnabled = false;
                     }
-                    if (MenuDemoEasterEggs != null)
-                    {
-                        MenuDemoEasterEggs.Visibility = s.EnableEasterEggs ? Visibility.Visible : Visibility.Collapsed;
-                    }
-                    if (MenuDisableEasterEggs != null)
-                    {
-                        MenuDisableEasterEggs.Visibility = Visibility.Visible;
-                        MenuDisableEasterEggs.Header = s.EnableEasterEggs ? "🚫 _Disable All Easter Eggs" : "✅ _Enable Easter Eggs";
-                    }
                 }
                 else
                 {
@@ -1728,8 +1761,6 @@ namespace UruApp
                         MenuUpgradeMaster.Header = "⭐ _Upgrade to Master's Edition...";
                         MenuUpgradeMaster.IsEnabled = true;
                     }
-                    if (MenuDemoEasterEggs != null) MenuDemoEasterEggs.Visibility = Visibility.Collapsed;
-                    if (MenuDisableEasterEggs != null) MenuDisableEasterEggs.Visibility = Visibility.Collapsed;
                 }
             }
             catch { }

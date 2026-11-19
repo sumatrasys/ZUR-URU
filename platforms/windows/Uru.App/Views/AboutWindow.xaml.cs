@@ -3,6 +3,8 @@
  * Contact: https://github.com/saleesh4u
  */
 
+using System;
+using System.Diagnostics;
 using System.Windows;
 
 namespace UruApp.Views
@@ -12,6 +14,29 @@ namespace UruApp.Views
         public AboutWindow()
         {
             InitializeComponent();
+
+            Loaded += (s, e) =>
+            {
+                try
+                {
+                    // Ensure the window is fully screen-aligned and clamped inside the work area
+                    var workArea = SystemParameters.WorkArea;
+                    double maxAllowedHeight = workArea.Height - 40;
+                    if (Height > maxAllowedHeight)
+                    {
+                        Height = maxAllowedHeight;
+                    }
+                    if (Top < workArea.Top)
+                    {
+                        Top = workArea.Top + 10;
+                    }
+                    if (Top + Height > workArea.Bottom)
+                    {
+                        Top = Math.Max(workArea.Top + 10, workArea.Bottom - Height - 10);
+                    }
+                }
+                catch { }
+            };
         }
 
         private void BtnClose_Click(object sender, RoutedEventArgs e)
@@ -43,13 +68,13 @@ namespace UruApp.Views
         {
             try
             {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                Process.Start(new ProcessStartInfo
                 {
                     FileName = url,
                     UseShellExecute = true
                 });
             }
-            catch (System.Exception ex)
+            catch (Exception ex)
             {
                 MessageBox.Show(this,
                     $"Could not open browser to:\n{url}\n\nError: {ex.Message}",
