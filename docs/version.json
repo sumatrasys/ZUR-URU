@@ -9,5 +9,11 @@
     "windows_arm64_setup": "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-arm64-setup.exe",
     "linux_appimage": "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-linux-x86_64.AppImage",
     "macos_arm64": "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-macos-arm64-gui.tar.gz"
+  },
+  "checksums": {
+    "windows_x64_setup": "0cab2129104a82186d3df8f1e2b8fc28e6df5918d706da0f634820a57095ec26",
+    "windows_arm64_setup": "7ab805a130b1898ee6089e8342b77d22b752f00e6b70fee9385e8cd590c45779",
+    "linux_appimage": "ac7c6d1b7f6098f7836f2e706881fac09b7df57783114d4c3d890dd0110f4d57",
+    "macos_arm64": "bed7e16886b3abeb924bb17a9d9fea911f098f51920d703d594180b66cebd035"
   }
 }
