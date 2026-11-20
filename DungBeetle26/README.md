@@ -96,8 +96,8 @@ Unlike legacy benchmarks that treat every file as an undifferentiated bag of byt
 ### Canonical Distribution Archive (.zur)
 To ensure optimal compression density, Merkle tree verification, and native evaluation with URU, official frozen release datasets are published in native Next-Gen Merkle Container (.zur) format:
 
-* **Tier 1 (Basic / Compact - Canonical Frozen Benchmark):** [`dungbeetle26_tier1_basic_v0.7.1.zur`](packages/dungbeetle26_tier1_basic_v0.7.1.zur) (200.3 MiB compressed / 1,007,595,653 bytes uncompressed, 4,165 files across 12 categories)  
-  `SHA-256: 5d5ae84b35a50394ee2e6139c1831320a8e416e53acde91924728efdeb525d96`
+* **Tier 1 (Basic / Compact - Canonical Frozen Benchmark):** [`dungbeetle26_tier1_basic_v0.7.1.zur`](packages/dungbeetle26_tier1_basic_v0.7.1.zur) (56.82 MiB compressed / 516,266,710 bytes uncompressed, 7,150 files across 12 categories)  
+  `SHA-256: 823e81346816f149356cbbcf80757dd4ed8a5b8a01c7da4fb770e534f9b3d5aa`
 * **Tier 2 (Standard Enterprise - Comprehensive Workload):** [`dungbeetle26_tier2_standard_v0.7.1.zur`](packages/dungbeetle26_tier2_standard_v0.7.1.zur) (920.96 MiB compressed / 8.9 GB uncompressed across 12 categories).
   `SHA-256: c670401634c88c9ff53fbb833d84b13cda69d62e86e7568f22b5f017d305e191`
 

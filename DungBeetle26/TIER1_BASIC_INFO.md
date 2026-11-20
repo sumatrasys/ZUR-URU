@@ -3,10 +3,10 @@
 **Corpus Version:** `0.7.1` (Public Release)
 
 ## 1. Overview and Specifications
-- **Total Uncompressed Size:** 982.92 MB (1,030,668,527 bytes)
-- **Total File Count:** 7,162 files
-- **Category Modalities:** 15 distinct data classes
-- **Cryptographic Provenance:** Content-addressed SHA-256 and BLAKE3 manifests
+- **Total Uncompressed Size:** 516.27 MB (516,266,710 bytes)
+- **Total Compressed Size (ZUR Balanced):** 56.82 MB (59,582,961 bytes)
+- **Total File Count:** 7,150 files across 12 categories
+- **Cryptographic Provenance:** Content-addressed SHA-256 and BLAKE3 manifests (`manifest_dungbeetle26_tier1.sha256`)
 - **Target Use Cases:** Single-core CPU benchmarking, memory-constrained CI/CD runners, mobile/embedded validation, algorithm development.
 
 ---
