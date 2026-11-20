@@ -109,6 +109,7 @@ docs/*Patent*.md
 docs/*brainstorm*.md
 scripts/generate_recent_updates_doc.py
 scripts/update_uru_bible.py
+scripts/update_executive_showcase.py
 
 # Cryptographic Private Keys & Signatures
 *.key
