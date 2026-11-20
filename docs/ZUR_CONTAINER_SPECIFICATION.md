@@ -1,6 +1,6 @@
 # ZUR Container Format Specification (Draft 4 / Wire v0.3)
 
-> **Document Version:** `0.3.0-beta.1`  
+> **Document Version:** `0.4.2-beta1`  
 > **Specification Draft:** `Draft 4 (Wire Format v0.3)`  
 > **Status:** Open Format Specification — Draft Track / Active Evaluation  
 > **Notice:** Container specifications prior to v1.0.0 are in active draft status. Backward compatibility between pre-1.0 draft formats is not guaranteed.  

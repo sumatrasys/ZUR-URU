@@ -19,6 +19,8 @@ docs/
 ├── CRYPTOGRAPHIC_SPECIFICATION.md         # BLAKE3, ML-KEM-1024, ChaCha20-Poly1305, Argon2id
 ├── DISTRIBUTED_COMPUTING_SPEC.md          # P2P mesh distribution, DHT & gossip protocol
 ├── DEVELOPER_HANDBOOK.md                  # Comprehensive developer & contributor manual
+├── COMMUNITY_GOVERNANCE.md                # Open community governance & peer verification standard
+├── RESEARCH_AND_DEVELOPMENT.md            # R&D endeavors, scientific pillars & sponsorship program
 ├── PLUGIN_DEVELOPMENT_GUIDE.md            # PDK v2 C-ABI and acceleration guide
 ├── INDUSTRY_PLUGIN_GUIDE.md               # Domain-specific vertical plugins (FinTech, DICOM, AI)
 ├── WINDOWS_INTEGRATION_AND_INSTALLER.md   # ShellExt, Sparse Package & Inno Setup
@@ -59,6 +61,7 @@ docs/
     ├── logo.png                           # Main URU high-resolution vector branding
     ├── sumatra_logo.png                   # Sumatra Singularity emblem
     ├── sumatra_banner.jpg                 # Documentation hero banner
+    ├── version.json                       # Zero-rate-limit CDN version manifest for update checks
     └── GITHUB_PAGES_SETUP.md              # Deployment guide for GitHub Pages
 ```
 
@@ -101,4 +104,4 @@ For peer-reviewed scientific manuscripts, empirical benchmark datasets, Pareto f
 - **USENIX FAST '27 Storage Triage Paper:** `Academic Research/Papers/FAST_Storage_Triage_Paper.md` (and DOCX/PDF)
 - **IEEE DCC '27 AI Tensor Paper:** `Academic Research/Papers/DCC_AI_Tensor_Bitshuffle_Paper.md` (and DOCX/PDF)
 - **Empirical Datasets & Telemetry:** `Academic Research/Benchmarks_And_Data/`
-- **One-Click Research Bundle:** `Academic Research/uru_research_papers_and_benchmarks_v1.0.zip`
+- **One-Click Research Bundle:** `Academic Research/uru_research_papers_and_benchmarks_v1.2.zip`

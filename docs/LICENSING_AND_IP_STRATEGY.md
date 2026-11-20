@@ -174,7 +174,7 @@ PHASE 0: PRE-PUBLICATION RIGOR (CURRENT)
 PHASE 1: ACADEMIC PRIORITY (WEEKS 3–6)
 ├── Publish preprint to arXiv (Computer Science: Data Structures / Operating Systems).
 ├── Register artifact DOI on Zenodo.
-├── Publish fresh GitHub repository with unified v0.4.5beta license history.
+├── Publish fresh GitHub repository with unified v0.4.2-beta1 license history.
 └── Submit to ACM/IEEE storage workshops (e.g., FAST Workshop or SYSTOR).
 ```
 
@@ -187,7 +187,7 @@ Before the repository is published or submitted to academic venues, the followin
 - [x] Adopt Decoupled 3-Tier Licensing architecture in canonical documentation.
 - [x] Add full `LICENSE-GPL` (GPLv3) and `LICENSE-APACHE` (Apache-2.0) to repository root.
 - [x] Update root `LICENSE` file explaining component breakdown and commercial exception.
-- [x] Update `CITATION.cff` with accurate version (`0.4.5-beta`) and dual-license descriptor.
+- [x] Update `CITATION.cff` with accurate version (`0.4.2-beta1`) and dual-license descriptor.
 - [ ] Re-run multi-trial benchmarks ($N \ge 5$) on dedicated physical hardware to replace single-trial telemetry.
 - [ ] Remove local filesystem paths (`/home/saleeshwsl2/...`) from public documentation and benchmark logs.
 - [ ] Confirm no private cryptographic keys, personal access tokens, or sensitive credentials exist in git history.

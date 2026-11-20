@@ -32,7 +32,8 @@ The repository uses the standard GitHub Pages `/docs` directory layout:
 
 | Path | Purpose |
 | :--- | :--- |
-| `docs/index.html` | High-fidelity, standalone, dark-mode interactive showcase with live in-browser terminal cockpit, benchmark comparison visualizers, interactive OS architecture detector, and direct download links. |
+| `docs/index.html` | High-fidelity, standalone, dark-mode interactive showcase with live in-browser terminal cockpit, benchmark comparison visualizers, interactive OS architecture detector, 3-stage cascading download picker, and direct download links. |
+| `docs/version.json` | High-availability CDN endpoint serving latest suite release version, changelog, and download URLs for the URU update checking engine without rate limits. |
 | `docs/logo.png` | OpenGraph, Twitter card, and favicon branding asset. |
 | `docs/robots.txt` | Search engine indexing rules permitting full crawling. |
 | `docs/sitemap.xml` | XML sitemap configured for Google and Bing search indexation. |

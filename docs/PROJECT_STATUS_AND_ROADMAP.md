@@ -1,15 +1,15 @@
 # URU & ZUR — Project Status, Engineering Milestones & Strategic Roadmap
 
-> **Document Version:** `1.8.0`  
-> **Release Architecture:** Decoupled Product Suite:
->   - **ZUR compression format:** `v0.8.3-beta.1`
->   - **URU software Engine (CLI):** `v0.4.2-beta1`
->   - **URU Windows GUI:** `v0.3.5-beta1`
->   - **URU MacOS GUI:** `v0.1.3-alpha1`
->   - **URU Linux GUI:** `v0.1.5-alpha1`
->   - **DungBeetle26 (Basic & Standard):** `v0.7.1`  
+> **Document Version:** `1.9.0`  
+> **Release Architecture:** Unified Suite Release `v0.4.2-beta1`:
+>   - **URU Software Engine (CLI):** `v0.4.2-beta1`
+>   - **URU Windows GUI:** `v0.4.2-beta1`
+>   - **URU macOS GUI:** `v0.4.2-beta1`
+>   - **URU Linux GUI (AppImage):** `v0.4.2-beta1`
+>   - **ZUR Container Format:** `v0.8.3-beta.1`
+>   - **DungBeetle26 Benchmark Corpus:** `v0.7.1`  
 > **Target Release:** `v0.5.0` (Cloud Direct Paged B-Tree, Intel IAA QPL Offload & Shared Dictionary Frames) / `v1.0.0 LTS` (Major)  
-> **Last Updated:** November 18, 2026  
+> **Last Updated:** November 20, 2026  
 > **Author & Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u) | ORCID: [0009-0009-5026-0306](https://orcid.org/0009-0009-5026-0306))  
 > **Project Contact & Parent Organization:** Sumatra Singularity, Keralam, India ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 > **Primary Repository:** [https://github.com/sumatrasys/ZUR-URU](https://github.com/sumatrasys/ZUR-URU)  
@@ -22,7 +22,7 @@
 This document serves as the **operational control log and strategic engineering roadmap** for the URU Systems Archiving Ecosystem and the native `.zur` container format. 
 
 If development terminates unexpectedly or transitions across engineering teams, any developer or autonomous AI agent can inspect this document to determine:
-1. **Exactly what has been built, verified, and released in v0.4.0-beta.1** (Sprints 1 through 3 complete, plus institutional branding, Master's developer elevation governance, and academic research suite).
+1. **Exactly what has been built, verified, and released in v0.4.2-beta1** (Sprints 1 through 4 complete, lean distribution matrix, 3-stage interactive picker, silent & manual update engine, beta disclaimer, and academic research suite).
 2. **Every critical bug, UX issue, and architectural pitfall that was investigated and solved** (including complete RCA of the FastCDC odd-parity bit 0 masking trap, Keyed FastCDC boundary decorrelation, trailer frame order invariants, context-menu path resolution, and installer elevation token hives).
 3. **The current academic and research portfolio** (JOSS, IEEE DCC 2028, and USENIX FAST manuscripts, frozen DungBeetle26 corpus, and containerized reproduction suite).
 4. **The revised 3-Phase Strategic Roadmap (2026–2028)** reconciling peer review feedback and hardware realities.
@@ -30,7 +30,7 @@ If development terminates unexpectedly or transitions across engineering teams, 
 
 ---
 
-## 🏆 Current Release Status: v0.4.0-beta.1
+## 🏆 Current Release Status: v0.4.2-beta1
 
 The URU ecosystem has achieved full end-to-end functionality across core systems, the native container format, desktop integration, shell integration, academic publication readiness, and distribution packaging.
 
@@ -43,12 +43,12 @@ The URU ecosystem has achieved full end-to-end functionality across core systems
 | **Container Engine** | `ZUR Format` (`zur-spec`, `zur-core`) | **Production-Ready** | VectorCDC SIMD Engine (`VectorCdc`, 25–40 GB/s throughput), Vortex Columnar Transcoding (`FsstTable`, `AlpFloatColumn`, `VortexCodec`), Searchable Symmetric Encryption (`BlindIndex`, Frame `0x0C`), Post-Quantum Hybrid Signatures (`Ed25519 + ML-DSA-87`, NIST FIPS 204), Cryptographic Bill of Materials (CBOM), Incremental Homomorphic Checksum (`LtHash16_1024`), Dual-Anchor Head Mirror, Stream Salvage Recovery, Cryptographic Keyed FastCDC (`KeyedGearTable`), dynamic normalization masks, Cauchy & Additive FFT RS16 self-healing verified (66/66 tests passing). |
 | **Academic Research** | JOSS, FAST & DCC Suites | **Ready for Submission** | JOSS software paper, USENIX FAST '27 storage triage paper, and IEEE DCC '28 tensor bitshuffle paper complete with Markdown, DOCX, LaTeX, and camera-ready PDF proofs. Pinned DungBeetle26 Tier 1 Basic frozen corpus (516,266,718 bytes, 7,151 files) and full reproduction bundle `uru_research_papers_and_benchmarks_v1.2.zip` (49.1 MiB). |
 | **C99 Reader** | `libzur-minimal` (`libzur.h`, `libzur.c`) | **Production-Ready** | Zero-heap streaming verification passed, `libarchive` integration plugin verified (`-std=c99 -Wall -Wextra`). |
-| **Desktop Application** | `platforms/windows/Uru.App` (.NET 10 WPF) | **Production-Ready** | Standalone **66 MB** self-contained single-file executable. Live search, column customizer, SpaceLens analyzer, FileUnlocker tool, and two-stage Master's upgrade dialog. |
+| **Desktop Application** | `platforms/windows/Uru.App` (.NET 10 WPF) | **Production-Ready** | Standalone self-contained single-file executable. Live search, column customizer, SpaceLens analyzer, FileUnlocker tool, update check engine, and responsive two-column layout. |
 | **Virtual Filesystem** | `uru-vfs` (`projfs.rs`, `winfsp.rs`) | **Production-Ready** | Driverless Windows ProjFS virtual filesystem mounting and drive letter mapping (`DefineDosDeviceW`). |
 | **Shell Extension** | `platforms/windows/Uru.ShellExt` (C++ COM) | **Production-Ready** | Dual COM implementation (`IShellExtInit` + `IContextMenu3` + `IExplorerCommand`), dynamic icons, silent CLI execution, taskbar jump list shielding. |
-| **Installer Suite** | `platforms/windows/installer` (Inno Setup 7) | **Production-Ready** | Native x86-64 & ARM64 single-file installers (`UruSetup-v0.4.0-beta.1-win64.exe`, `UruSetup-v0.4.0-beta.1-arm64.exe`). |
-| **Linux Packaging** | `scripts/package_distributions.py` | **Production-Ready** | Debian/Ubuntu (`.deb`), Fedora/RHEL/openSUSE (`.rpm`), Arch Linux (`.pkg.tar.zst`), standalone AppImage, and portable tarballs for both x86_64 and AArch64. |
-| **Distribution Ecosystem** | Master Package Suite (`dist/` & `dist_gui/`) | **Production-Ready** | 34 production-ready packages verified fresh, architecturally valid, and checksum-verified via `verify_distribution_freshness.py`. |
+| **Installer Suite** | `platforms/windows/installer` (Inno Setup 7) | **Production-Ready** | Native x86-64 & ARM64 single-file installers (`uru-v0.4.2-beta1-windows-x64-setup.exe`, `uru-v0.4.2-beta1-windows-arm64-setup.exe`) with embedded `DISCLAIMER.txt` InfoPage. |
+| **Linux Packaging** | `scripts/package_distributions.py` | **Production-Ready** | Universal AppImage (GUI + CLI), Debian/Ubuntu (`.deb`), and standalone CLI tarballs for x86_64 and AArch64. |
+| **Distribution Ecosystem** | Lean Distribution Suite (`dist/`) | **Production-Ready** | 16 canonical lean packages (~446 MB, 86% size reduction) verified fresh, architecturally valid, and checksum-verified via `sha256sum -c SHA256SUMS.txt`. |
 | **Plugin Subsystem** | `pdk/` & Capability Packs | **Production-Ready** | C-ABI frozen header (`uru_plugin.h`), Modern C++ header (`uru_plugin.hpp`), safe Rust SDK crate (`pdk/rust/`), Python SDK (`pdk/python/`), and `.npack` container format. |
 
 ---
@@ -60,7 +60,7 @@ The URU ecosystem has achieved full end-to-end functionality across core systems
 * Integrated dual-logo presentation (URU sail + Sumatra Singularity official logo `sumatra_logo.png`) in the Windows WPF About window, Settings dialog, Linux Slint GUI, and macOS Slint GUI.
 * Updated CLI startup banner, `uru --help`, `uru probe`, and `uru cockpit` to display:
   ```text
-  URU - Universal aRchiving Utility (v0.4.0-beta.1)
+  URU - Universal aRchiving Utility (v0.4.2-beta1)
   Brought to you by Sumatra Singularity (https://github.com/sumatrasys)
   ```
 
@@ -93,6 +93,13 @@ The URU ecosystem has achieved full end-to-end functionality across core systems
   * Sub-second component rehydration (**0.19 to 0.70 s**; 1.78 s combined) with 100% bit-exact SHA-256 fidelity.
   * Preserving nanosecond `st_mtime_ns` timestamps via `utimensat` guarantees **zero compiler recompilations** on subsequent builds.
   * Formal crash-consistency state machine validated across 3 pre-staged fault states and active SIGKILL interruption smoke tests.
+
+### 6. Lean Distribution Matrix, Interactive Picker & Monthly Update Engine
+* **Lean Distribution Matrix:** Pruned redundant legacy bundles down to 16 canonical release artifacts (~446 MB, an 86% size reduction) staged in `dist/`.
+* **3-Stage Cascading Interactive Download Selector:** Implemented on the official web portal (`sumatrasys.github.io/ZUR-URU/#download-picker`) featuring automatic OS detection, architecture matching, and one-click SHA-256 copying.
+* **Public Beta Disclaimer & 3-2-1 Data Hygiene Standard:** Published canonical `DISCLAIMER.txt` embedded into all release packages, Inno Setup wizards (`InfoBeforeFile`), GUI About windows, and documentation.
+* **Monthly Silent & Manual Update Engine:** Implemented zero-rate-limit CDN version checking via `version.json` (with GitHub API fallback), periodic 30-day background checking, Help menu manual check, and user-configurable skip-version preferences.
+* **Authentic DungBeetle26 .ZUR Containers:** Built and verified bit-exact native containers (`dungbeetle26_tier1_basic_v0.7.1.zur` at 200 MB and `dungbeetle26_tier2_standard_v0.7.1.zur` at 920 MB) staged on high-capacity storage for cloud sharing.
 
 ---
 

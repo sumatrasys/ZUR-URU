@@ -4,9 +4,9 @@
 > **Project Contact & Organization:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 > **Target Repository:** [https://github.com/sumatrasys/ZUR-URU](https://github.com/sumatrasys/ZUR-URU)  
 > **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`  
-> **Current Version:** `0.4.0-beta.1` (Decoupled 3-Tier Licensing: Format Apache-2.0 / Engine GPL-3.0 / Brand Proprietary)  
+> **Current Version:** `0.4.2-beta1` (Decoupled 3-Tier Licensing: Format Apache-2.0 / Engine GPL-3.0 / Brand Proprietary)  
 > **Status:** Production-Ready Core, 114 Unit & Integration Tests Passing (100% Pass Rate)  
-> **Authoritative Releases:** `dist/` (33 frozen multi-platform installers, AppImages, and packages)  
+> **Authoritative Releases:** `dist/` (16 canonical lean distribution packages, ~446 MB)  
 > **Last Updated:** November 2026  
 
 ---
@@ -44,7 +44,7 @@ bash platforms/windows/installer/build_all_release.sh
 ```
 
 > [!IMPORTANT]
-> **Zero-Tolerance Build Policy:** This script strictly validates every binary size and terminates immediately (`exit 1`) if any component is missing, uncompiled, or an AppHost stub (assertions: `UruApp.exe >= 50MB`, `uru.exe >= 4MB`, `uru.dll >= 2.5MB`, `UruSetup.exe >= 20MB`).
+> **Zero-Tolerance Build Policy:** This script strictly validates every binary size and terminates immediately (`exit 1`) if any component is missing, uncompiled, or an AppHost stub (assertions: `UruApp.exe >= 50MB`, `uru.exe >= 4MB`, `uru.dll >= 2.5MB`, `uru-v0.4.2-beta1-windows-x64-setup.exe >= 20MB`).
 
 ### 2. Manual Component Verification Commands
 
@@ -74,8 +74,8 @@ dotnet.exe publish "$(wslpath -w /home/saleeshwsl2/VirtualSSD/Projects/PC/URU/pl
 # 5. Build Debian Linux Distribution (.deb package & portable tarball)
 bash platforms/linux/build_deb.sh
 # Final Outputs:
-#   dist_linux/uru_0.3.0_amd64.deb (2.5 MB)
-#   dist_linux/uru-v0.3.0-linux-x86_64.tar.gz (5.4 MB)
+#   dist/uru_0.4.2-beta1_amd64.deb (~8.8 MB)
+#   dist/uru-cli-v0.4.2-beta1-linux-x64.tar.gz (~8.6 MB)
 ```
 
 > [!NOTE]
@@ -190,7 +190,7 @@ In accordance with architectural decisions, the following features are **strictl
 | **Master Build Script** | [`platforms/windows/installer/build_all_release.sh`](https://github.com/sumatrasys/ZUR-URU/blob/main/platforms/windows/installer/build_all_release.sh) | End-to-end zero-tolerance automated release pipeline |
 | **Installer Staging** | [`platforms/windows/installer/stage_release.sh`](https://github.com/sumatrasys/ZUR-URU/blob/main/platforms/windows/installer/stage_release.sh) | Validates sizes, checks for stubs, stages fresh release artifacts |
 | **Installer Script** | [`platforms/windows/installer/uru_setup.iss`](https://github.com/sumatrasys/ZUR-URU/blob/main/platforms/windows/installer/uru_setup.iss) | Inno Setup 7 Pascal script with ISPP compile-time assertions |
-| **Debian Packaging** | [`platforms/linux/build_deb.sh`](https://github.com/sumatrasys/ZUR-URU/blob/main/platforms/linux/build_deb.sh) | Builds `dist_linux/uru_0.3.0_amd64.deb` and `dist_linux/uru-v0.3.0-linux-x86_64.tar.gz` |
+| **Debian Packaging** | [`platforms/linux/build_deb.sh`](https://github.com/sumatrasys/ZUR-URU/blob/main/platforms/linux/build_deb.sh) | Builds `dist/uru_0.4.2-beta1_amd64.deb` and `dist/uru-cli-v0.4.2-beta1-linux-x64.tar.gz` |
 
 ---
 
@@ -204,7 +204,7 @@ In accordance with architectural decisions, the following features are **strictl
 | **Cargo-XWin** | `0.18+` | `cargo-xwin` | Cross-compiles MSVC targets from Linux without a Windows host |
 | **.NET SDK** | `10.0+` | `/mnt/c/Program Files/dotnet/dotnet.exe` | Compiles WPF GUI (`UruApp.exe`) |
 | **LLVM / Clang** | `19.0+` | `/home/saleeshwsl2/.local/bin/clang-cl`, `lld-link` | Compiles C/C++ shell extension (`UruShellExt.dll`) |
-| **Inno Setup** | `7.0+` | `/mnt/c/Program Files/Inno Setup 7/ISCC.exe` | Compiles the production Windows installer (`UruSetup.exe`) |
+| **Inno Setup** | `7.0+` | `/mnt/c/Program Files/Inno Setup 7/ISCC.exe` | Compiles the production Windows installer (`uru-v0.4.2-beta1-windows-x64-setup.exe`) |
 | **GCC / Make** | `12.0+` | `gcc`, `make` | Builds standalone C99 `libzur-minimal` and C PDK plugins |
 | **PowerShell** | `7.0+` | `powershell.exe` | Authenticode code-signing and Windows sparse package management |
 
@@ -271,7 +271,7 @@ bash platforms/windows/installer/stage_release.sh
 
 # 2. Compile and sign installer:
 bash platforms/windows/installer/build_installer.sh
-# Final Output: dist_installer/UruSetup-v0.3.0-win64.exe (~76 MB)
+# Final Output: dist/uru-v0.4.2-beta1-windows-x64-setup.exe (~64 MB)
 ```
 
 ---
@@ -357,17 +357,17 @@ A single master packager script builds, verifies, and packages all 7 target plat
 python3 scripts/package_distributions.py
 ```
 
-### Complete Target Platform Distribution Roster:
+### Canonical Lean Distribution Roster (v0.4.2-beta1):
 
 | # | Target Platform | Distribution Package | Size | Contents & Features |
 |---|---|---|---|---|
-| **1** | **Windows 11 x86-64** | `UruSetup-v0.3.0-win64.exe`<br>`uru-v0.3.0-windows-x86_64.zip` | 76.2 MB<br>69.5 MB | Single-file installer + Portable zip. Self-contained .NET 10 WPF GUI (`UruApp.exe`), C++ COM shell extension (`UruShellExt.dll`), native Rust CLI (`uru.exe`), FFI DLL (`uru.dll`), SFX engine (`uru-sfx.exe`), taskbar fix script. |
-| **2** | **Windows 11 ARM64** | `UruSetup-v0.3.0-arm64.exe`<br>`uru-v0.3.0-windows-arm64.zip` | 60.5 MB<br>63.0 MB | Native ARM64 installer + Portable zip. Native ARM64 WPF GUI, native ARM64 COM shell extension (`UruShellExt_arm64.dll`), native ARM64 Rust CLI, sparse package assets. |
-| **3** | **macOS Apple Silicon** | `uru-v0.3.0-macos-arm64.tar.gz` | 18.2 MB | Native macOS application bundle (`Uru.app`) for M1/M2/M3/M4. Native Slint GUI, native Apple Silicon CLI, `Info.plist` document type associations, icon sets. |
-| **4** | **macOS Intel Silicon** | `uru-v0.3.0-macos-x86_64.tar.gz` | 7.8 MB | Native macOS application bundle (`Uru.app`) for Intel Macs. Universal compatibility, Slint GUI, Intel CLI. |
-| **5** | **Linux Debian / Ubuntu (amd64)** | `uru_0.3.0_amd64.deb`<br>`uru-v0.3.0-linux-x86_64.tar.gz`<br>`Uru-v0.3.0-x86_64.AppImage` | 11.9 MB<br>17.3 MB<br>17.5 MB | Full Debian package, portable tarball, standalone AppImage. Slint GUI (`uru-gui`), Rust CLI (`uru`), desktop entry (`uru.desktop`), MIME XML (`uru-mimetypes.xml`), complete hicolor icon theme hierarchy (16x16 to 256x256). |
-| **6** | **Linux Arch / Manjaro** | `uru-0.3.0-1-x86_64.pkg.tar.zst`<br>`PKGBUILD` | 12.9 MB<br>1.7 KB | Arch Linux native Pacman package + AUR-ready `PKGBUILD` specification with SHA-256 integrity verification. |
-| **7** | **Linux ARM Silicon (arm64)** | `uru_0.3.0_arm64.deb`<br>`uru-v0.3.0-linux-arm64.tar.gz` | 11.9 MB<br>6.0 MB | Native 64-bit ARM Debian package and tarball for Raspberry Pi 4/5, AWS Graviton, and Ampere servers. |
+| **1** | **Windows 11 x86-64** | `uru-v0.4.2-beta1-windows-x64-setup.exe`<br>`uru-cli-v0.4.2-beta1-windows-x64.zip` | ~64 MB<br>~5 MB | Single-file Inno installer + Portable CLI zip. Self-contained .NET 10 WPF GUI (`UruApp.exe`), C++ COM shell extension (`UruShellExt.dll`), native Rust CLI (`uru.exe`), C-ABI DLL (`uru.dll`), SFX engine (`uru-sfx.exe`). |
+| **2** | **Windows 11 ARM64** | `uru-v0.4.2-beta1-windows-arm64-setup.exe`<br>`uru-cli-v0.4.2-beta1-windows-arm64.zip` | ~61 MB<br>~4 MB | Native ARM64 installer + Portable CLI zip. Native ARM64 WPF GUI, native ARM64 COM shell extension (`UruShellExt.dll`), native ARM64 Rust CLI. |
+| **3** | **macOS Apple Silicon** | `uru-v0.4.2-beta1-macos-arm64-gui.tar.gz`<br>`uru-cli-v0.4.2-beta1-macos-arm64.tar.gz` | ~21 MB<br>~5 MB | Native macOS application bundle (`Uru.app`) for M1/M2/M3/M4. Native Slint GUI, native Apple Silicon CLI. |
+| **4** | **macOS Intel Silicon** | `uru-v0.4.2-beta1-macos-x86_64-gui.tar.gz`<br>`uru-cli-v0.4.2-beta1-macos-x86_64.tar.gz` | ~21 MB<br>~5 MB | Native Intel Mac application bundle (`Uru.app`) + headless CLI. |
+| **5** | **Linux Universal (All Distros)** | `uru-v0.4.2-beta1-linux-x86_64.AppImage`<br>`uru-cli_0.4.2~beta1_amd64.deb`<br>`uru-cli-v0.4.2-beta1-linux-x86_64.tar.gz` | ~23 MB<br>~16 MB<br>~10 MB | Universal standalone AppImage (Slint GUI + embedded CLI), Debian/Ubuntu package, and standalone headless CLI tarball. |
+| **6** | **Linux ARM Silicon (arm64)** | `uru-cli-v0.4.2-beta1-linux-arm64.tar.gz` | ~9 MB | Native 64-bit ARM headless engine for Raspberry Pi, AWS Graviton, and Ampere servers. |
+| **7** | **Corpora & Research** | `dungbeetle26_tier1_basic_v0.7.1.zip`<br>`uru_research_papers_and_benchmarks_v1.2.zip` | ~157 MB<br>~50 MB | Canonical frozen DungBeetle26 benchmark corpus and academic research papers bundle. |
 
 ---
 
@@ -421,7 +421,7 @@ pytest tests/ -v
 ### 4. Verify Authenticode Digital Signature
 
 ```powershell
-Get-AuthenticodeSignature "dist_installer\UruSetup-v0.3.0-win64.exe"
+Get-AuthenticodeSignature "dist\uru-v0.4.2-beta1-windows-x64-setup.exe"
 ```
 *Expected Status:* Valid, Signed by `CN=URU - Universal aRchiving Utility (Saleesh)`.
 

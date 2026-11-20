@@ -1,7 +1,7 @@
 # Windows Subsystem Architecture, Shell Extension & Installer Guide
 
-> **Document Version:** `1.1.0`  
-> **Project Version:** `0.4.0-beta.1`  
+> **Document Version:** `1.2.0`  
+> **Project Version:** `0.4.2-beta1`  
 > **Target OS:** Windows 10 (1809+) & Windows 11 (21H2+) x64 / ARM64  
 > **Author & Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
 > **Project Contact:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
@@ -269,7 +269,7 @@ The installer and `DllRegisterServer` establish the following registry layout:
 
 ### 1. Script Architecture & Features (`platforms/windows/installer/uru_setup.iss`)
 
-The installer is engineered using Inno Setup 7, delivering a single-file executable (`UruSetup-v0.3.0-win64.exe`):
+The installer is engineered using Inno Setup 7, delivering a single-file executable (`uru-v0.4.2-beta1-windows-x64-setup.exe`):
 
 1. **Modern Wizard Style:** `WizardStyle=modern`, `WizardResizable=no`, custom 32-bpp sidebar graphics and wizard icons.
 2. **DPI Scaling Resiliency:** Dynamic coordinate scaling using `ScaleX()` and `ScaleY()`.
@@ -417,7 +417,7 @@ URU features 100% native execution on Windows 11 ARM64 devices (such as Snapdrag
    ```
 2. **Native ARM64 Shell Extension (`UruShellExt_arm64.dll`):**
    Cross-compiled with `clang-cl` targeting `aarch64-pc-windows-msvc` and linked against MSVC ARM64 CRT/SDK libraries.
-3. **ARM64 Inno Setup Installer (`UruSetup-v0.4.0-beta.1-arm64.exe`):**
+3. **ARM64 Inno Setup Installer (`uru-v0.4.2-beta1-windows-arm64-setup.exe`):**
    Compiled via `platforms/windows/installer/uru_setup_arm64.iss` with `ArchitecturesAllowed=arm64` and `ArchitecturesInstallIn64BitMode=arm64`, providing true native 64-bit registry and filesystem staging.
 
 ---
@@ -441,5 +441,5 @@ Implemented in `platforms/windows/Uru.App/Native/UruCloudFilterMount.cs`, URU ut
 ## 🪟 Windows PE Self-Extracting Archive Resource Stamping (`uru-sfx.exe`)
 
 The URU SFX generator (`uru sfx <archive.zur>`) embeds a standalone native PE executable stub (`uru-sfx.exe`):
-1. **Embedded PE Header & Version Resource:** Contains compiled Win32 PE resources (`RT_ICON` and `RT_VERSION` via `sfx.rc`) providing high-resolution application branding (multi-layer `uru_sfx.ico` from 16x16 to 256x256), product version metadata (`0.4.0-beta.1`), and company attribution.
+1. **Embedded PE Header & Version Resource:** Contains compiled Win32 PE resources (`RT_ICON` and `RT_VERSION` via `sfx.rc`) providing high-resolution application branding (multi-layer `uru_sfx.ico` from 16x16 to 256x256), product version metadata (`0.4.2-beta1`), and company attribution.
 2. **Payload Concatenation & PE Overlay Offset:** The SFX stub automatically locates the appended archive stream via the PE image end offset or the ZUR magic marker (`ZUR\x01`), decompressing and extracting without requiring external runtimes, Python, or .NET dependencies.
