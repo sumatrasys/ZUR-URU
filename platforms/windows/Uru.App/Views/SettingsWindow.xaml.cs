@@ -438,8 +438,14 @@ namespace UruApp.Views
                         TxtUpdateStatus.Foreground = (System.Windows.Media.Brush)FindResource("GoldBrush");
 
                         var choice = MessageBox.Show(this,
-                            $"A new version of URU is available!\n\nCurrent Version: v{result.CurrentVersion}\nLatest Version: v{result.LatestVersion}\n\nWould you like to open the download page?",
-                            "Update Available", MessageBoxButton.YesNo, MessageBoxImage.Information);
+                            $"A newer version of URU is available!\n\n" +
+                            $"• Installed Version: v{result.CurrentVersion}\n" +
+                            $"• Available Version: v{result.LatestVersion}\n\n" +
+                            $"What would you like to do?\n" +
+                            $"  • Click [Yes] to open the download page and upgrade\n" +
+                            $"  • Click [No] to skip this update (do not notify again for v{result.LatestVersion})\n" +
+                            $"  • Click [Cancel] to keep current settings",
+                            "Update Available", MessageBoxButton.YesNoCancel, MessageBoxImage.Information);
 
                         if (choice == MessageBoxResult.Yes)
                         {
@@ -452,6 +458,11 @@ namespace UruApp.Views
                                 });
                             }
                             catch { }
+                        }
+                        else if (choice == MessageBoxResult.No)
+                        {
+                            AppSettings.Current.SkippedVersion = result.LatestVersion;
+                            AppSettings.Current.Save();
                         }
                     }
                     else

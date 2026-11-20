@@ -266,34 +266,108 @@ namespace UruApp
                     if (!shouldCheck) return;
 
                     var result = await UpdateChecker.CheckForUpdatesAsync();
-                    if (result.Success && result.HasUpdate)
+                    Dispatcher.Invoke(() =>
                     {
-                        Dispatcher.Invoke(() =>
-                        {
-                            var choice = MessageBox.Show(this,
-                                $"A newer version of URU - Universal aRchiving Utility is available!\n\n" +
-                                $"Current Version: v{result.CurrentVersion}\n" +
-                                $"Latest Version: v{result.LatestVersion}\n\n" +
-                                $"Would you like to open the GitHub releases page to update your installation?",
-                                "URU Update Available", MessageBoxButton.YesNo, MessageBoxImage.Information);
-
-                            if (choice == MessageBoxResult.Yes)
-                            {
-                                try
-                                {
-                                    Process.Start(new ProcessStartInfo
-                                    {
-                                        FileName = result.ReleaseUrl,
-                                        UseShellExecute = true
-                                    });
-                                }
-                                catch { }
-                            }
-                        });
-                    }
+                        PromptUpdateDialog(result, isManual: false);
+                    });
                 }
                 catch { }
             });
+        }
+
+        private async void MenuCheckUpdates_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Cursor = Cursors.Wait;
+                var result = await UpdateChecker.CheckForUpdatesAsync();
+                PromptUpdateDialog(result, isManual: true);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Error checking for updates: {ex.Message}", "Update Check", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                Cursor = Cursors.Arrow;
+            }
+        }
+
+        private void PromptUpdateDialog(UpdateResult result, bool isManual)
+        {
+            if (result == null) return;
+
+            if (!result.Success)
+            {
+                if (isManual)
+                {
+                    MessageBox.Show(this,
+                        $"Could not check for updates.\n\n{result.Message}\n\nPlease check your internet connection or visit https://github.com/sumatrasys/ZUR-URU/releases",
+                        "Update Check", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+                return;
+            }
+
+            if (!result.HasUpdate)
+            {
+                if (isManual)
+                {
+                    MessageBox.Show(this,
+                        $"URU is up to date!\n\nYou are running the latest version (v{result.CurrentVersion}).",
+                        "URU - Up to Date", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                return;
+            }
+
+            // We have an update!
+            var s = AppSettings.Current;
+            if (!isManual && !string.IsNullOrEmpty(s.SkippedVersion) &&
+                s.SkippedVersion.Equals(result.LatestVersion, StringComparison.OrdinalIgnoreCase))
+            {
+                // Silently ignore skipped versions during periodic background checks
+                return;
+            }
+
+            string notesBlock = string.IsNullOrWhiteSpace(result.ReleaseNotes)
+                ? ""
+                : $"\nRelease Highlights:\n{result.ReleaseNotes.Trim()}\n";
+
+            string promptText =
+                $"A newer version of URU - Universal aRchiving Utility is available!\n\n" +
+                $"• Installed Version: v{result.CurrentVersion}\n" +
+                $"• Available Version: v{result.LatestVersion}\n" +
+                notesBlock + "\n" +
+                $"What would you like to do?\n" +
+                $"  • Click [Yes] to open the download page and upgrade\n" +
+                $"  • Click [No] to skip this update (do not notify again for v{result.LatestVersion})\n" +
+                $"  • Click [Cancel] to remind me later";
+
+            var choice = MessageBox.Show(this, promptText, $"URU Update Available (v{result.LatestVersion})",
+                MessageBoxButton.YesNoCancel, MessageBoxImage.Information);
+
+            if (choice == MessageBoxResult.Yes)
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = result.ReleaseUrl,
+                        UseShellExecute = true
+                    });
+                }
+                catch { }
+            }
+            else if (choice == MessageBoxResult.No)
+            {
+                s.SkippedVersion = result.LatestVersion;
+                s.Save();
+                if (isManual)
+                {
+                    MessageBox.Show(this,
+                        $"Version v{result.LatestVersion} will be skipped. You will only be notified when future versions are released.",
+                        "Update Skipped", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
         }
 
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)

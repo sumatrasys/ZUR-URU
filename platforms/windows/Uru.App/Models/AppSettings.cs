@@ -150,6 +150,7 @@ namespace UruApp.Models
         // 6. Update Notification Settings
         public bool CheckForUpdatesMonthly { get; set; } = true;
         public DateTime? LastUpdateCheckUtc { get; set; } = null;
+        public string SkippedVersion { get; set; } = "";
 
         // 7. Explorer Customizable Columns Visibility
         public bool ShowColFormat { get; set; } = true;

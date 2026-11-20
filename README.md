@@ -194,6 +194,10 @@ URU features a hardware-monitoring terminal dashboard designed for system engine
 
 Official release packages are hosted on [GitHub Releases](https://github.com/sumatrasys/ZUR-URU/releases/tag/v0.4.2-beta1) with unified suite versioning (`v0.4.2-beta1`) and cryptographically verified via SHA-256.
 
+> [!WARNING]
+> **Public Beta Advisory (`v0.4.2-beta1`) & Data Hygiene**:  
+> URU and the next-generation `.ZUR` container format are in public beta undergoing academic and community evaluation. As with all pre-1.0 archiving and file storage software, please maintain independent secondary backups of critical data (standard 3-2-1 backup rule) and verify archives with `uru t <archive>` before deleting original source files. See [`DISCLAIMER.txt`](DISCLAIMER.txt) for full details.
+
 > [!TIP]
 > **Prefer an Interactive Web Selector?**  
 > Use the 3-stage dropdown picker on [**sumatrasys.github.io/ZUR-URU/#download-picker**](https://sumatrasys.github.io/ZUR-URU/#download-picker) for automatic OS detection, instant package matching, and one-click SHA-256 copy.

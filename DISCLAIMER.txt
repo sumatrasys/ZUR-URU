@@ -1,0 +1,38 @@
+================================================================================
+                     URU ARCHIVING SUITE — PUBLIC BETA NOTICE
+================================================================================
+Target Release: v0.4.2-beta1 (Public Beta Evaluation)
+Architecture:   ZUR Container Format v0.8.3-beta.1 / URU Engine v0.4.2-beta1
+Publisher:      Sumatra Singularity (https://github.com/sumatrasys)
+Project Lead:   Saleesh (https://github.com/saleesh4u)
+================================================================================
+
+NOTICE & BEST-PRACTICE ADVISORY:
+URU and the next-generation .ZUR container format are currently in Public Beta.
+While the engine has been extensively verified against multi-gigabyte stress
+workloads (including the canonical DungBeetle26 benchmark corpus), all pre-1.0
+storage and archiving software should be treated with appropriate data care.
+
+RECOMMENDED DATA HYGIENE:
+1. Always maintain independent, verified secondary backups of all critical or
+   irreplaceable data (adhering to the standard 3-2-1 backup methodology).
+2. Do NOT delete original source files after creating an archive until you have
+   performed bit-level verification using:
+       uru t <archive_file>
+   or via the GUI "Test Archive Integrity" function.
+3. While evaluating driverless virtual mounting (Cloud Filter API / FUSE),
+   ensure critical source containers are kept in read-only or duplicated storage.
+
+DISCLAIMER OF WARRANTY (APACHE 2.0 / MIT):
+THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS
+OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING, WITHOUT LIMITATION, ANY
+WARRANTIES OR CONDITIONS OF TITLE, NON-INFRINGEMENT, MERCHANTABILITY, OR
+FITNESS FOR A PARTICULAR PURPOSE. YOU ARE SOLELY RESPONSIBLE FOR DETERMINING
+THE APPROPRIATENESS OF USING THIS SOFTWARE AND ASSUME ANY RISKS ASSOCIATED
+WITH ITS EXERCISE.
+
+REPORTING ANOMALIES:
+Please report any edge cases, platform-specific anomalies, or checksum mismatches
+to our community issue tracker at:
+    https://github.com/sumatrasys/ZUR-URU/issues
+================================================================================

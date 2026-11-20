@@ -77,6 +77,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 WizardStyle=modern
 WizardImageFile=wizard_large.bmp,wizard_large_150.bmp,wizard_large_200.bmp,wizard_large_250.bmp,wizard_large_300.bmp
 WizardSmallImageFile=wizard_small.bmp,wizard_small_150.bmp,wizard_small_200.bmp,wizard_small_250.bmp,wizard_small_300.bmp
+InfoBeforeFile=..\..\..\DISCLAIMER.txt
 DisableWelcomePage=no
 CloseApplications=no
 RestartApplications=no
@@ -118,6 +119,7 @@ Name: "monthlyupdates"; Description: "Check online for updates once a month [Rec
 [Files]
 ; Core Windows Desktop Executable & Dependencies
 Source: "{#SourceDir}\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\..\DISCLAIMER.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\{#CliExeName}"; DestDir: "{app}"; Flags: ignoreversion; Components: cli
 Source: "{#SourceDir}\uru.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\uru-sfx.exe"; DestDir: "{app}"; Flags: ignoreversion

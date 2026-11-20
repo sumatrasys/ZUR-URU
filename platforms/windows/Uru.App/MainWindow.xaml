@@ -144,6 +144,8 @@
                             <MenuItem x:Name="MenuMatrixTheme" Header="🕶️ _The Matrix Green Theme" Click="MenuMatrixTheme_Click" Visibility="Collapsed" />
                             <Separator />
                             <MenuItem x:Name="MenuDonate" Header="❤️ _Support &amp; Donate to URU..." Click="BtnDonate_Click" />
+                            <MenuItem x:Name="MenuCheckUpdates" Header="🔄 _Check for Updates..." Click="MenuCheckUpdates_Click" />
+                            <Separator />
                             <MenuItem x:Name="MenuAbout" Header="_About URU..." Click="MenuAbout_Click" />
                         </MenuItem>
                     </Menu>

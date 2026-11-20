@@ -41,15 +41,24 @@
                 </Border>
 
                 <!-- Version Badge Matrix (Responsive, Cleanly Centered, Zero Clipping) -->
-                <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="14,7" Margin="0,0,0,12" HorizontalAlignment="Stretch">
+                <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="14,7" Margin="0,0,0,10" HorizontalAlignment="Stretch">
                     <TextBlock HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" FontSize="11" LineHeight="18">
                         <Run Text="GUI Version: " FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" />
-                        <Run Text="v0.3.5-beta1" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <Run Text="v0.4.2-beta1" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                         <Run Text="   •   Core Engine: " FontWeight="Bold" Foreground="{DynamicResource SkyBrush}" />
                         <Run Text="v0.4.2-beta1" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                         <Run Text="   •   Format: " FontWeight="Bold" Foreground="{DynamicResource GoldBrush}" />
                         <Run Text=".ZUR v0.8.3-beta.1" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                     </TextBlock>
+                </Border>
+
+                <!-- Public Beta Disclaimer Banner -->
+                <Border Background="#2B1A24" BorderBrush="#E11D48" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" HorizontalAlignment="Stretch">
+                    <StackPanel>
+                        <TextBlock Text="⚠️ PUBLIC BETA EVALUATION NOTICE" FontSize="11" FontWeight="Bold" Foreground="#FDA4AF" HorizontalAlignment="Center" Margin="0,0,0,4" />
+                        <TextBlock Text="URU is in public beta (v0.4.2-beta1) undergoing academic and community evaluation. Please observe standard data hygiene and maintain verified backups of critical data while exploring pre-1.0 container features."
+                                   FontSize="10.5" Foreground="#FECDD3" TextWrapping="Wrap" LineHeight="15" TextAlignment="Center" />
+                    </StackPanel>
                 </Border>
 
                 <!-- Product Overview -->
@@ -66,7 +75,7 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="Windows GUI Version:" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                            <TextBlock Grid.Column="1" Text="v0.3.5-beta1 (Self-Contained .NET 10 WPF Fluent UI)" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" />
+                            <TextBlock Grid.Column="1" Text="v0.4.2-beta1 (Self-Contained .NET 10 WPF Fluent UI)" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" />
                         </Grid>
                         <Grid Margin="0,0,0,4">
                             <Grid.ColumnDefinitions>

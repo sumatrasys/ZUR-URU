@@ -1,0 +1,13 @@
+{
+  "latest_version": "0.4.2-beta1",
+  "release_date": "2026-11-20",
+  "release_url": "https://github.com/sumatrasys/ZUR-URU/releases/tag/v0.4.2-beta1",
+  "summary": "URU v0.4.2-beta1 Public Beta: Lean distribution matrix, FastCDC deduplication, and DungBeetle26 canonical benchmarks.",
+  "min_supported_version": "0.1.0",
+  "packages": {
+    "windows_x64_setup": "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-x64-setup.exe",
+    "windows_arm64_setup": "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-arm64-setup.exe",
+    "linux_appimage": "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-linux-x86_64.AppImage",
+    "macos_arm64": "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-macos-arm64-gui.tar.gz"
+  }
+}
