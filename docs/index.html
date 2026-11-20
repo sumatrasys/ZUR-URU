@@ -984,9 +984,9 @@
         <div class="smart-info">
           <h4>Detected Architecture &amp; Operating System</h4>
           <div class="os-name" id="detected-os-name">Windows 11 / 10 (x86-64)</div>
-          <div class="os-meta" id="detected-os-meta">Recommended: Official InnoSetup Installer (Shell Extensions + Fluent GUI v0.3.5-beta1)</div>
+          <div class="os-meta" id="detected-os-meta">Recommended: Official InnoSetup Installer (Shell Extensions + Fluent GUI v0.4.2-beta1)</div>
         </div>
-        <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.3.5-beta1/UruSetup-v0.3.5-beta1-win64.exe" class="btn btn-primary" id="detected-download-btn">Download Installer (.exe)</a>
+        <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-x64-setup.exe" class="btn btn-primary" id="detected-download-btn">Download Installer (.exe)</a>
       </div>
     </div>
   </section>
@@ -1144,98 +1144,60 @@
       </div>
 
       <div class="dl-grid">
-        <!-- Windows InnoSetup -->
+        <!-- Windows x64 InnoSetup -->
         <div class="dl-card">
           <div class="dl-head">
             <div>
-              <h4>Windows Installer</h4>
-              <small style="color:var(--accent);">Windows 11 / 10 (x86-64) • GUI v0.3.5-beta1</small>
+              <h4>Windows Installer (x86-64)</h4>
+              <small style="color:var(--accent);">Windows 11 / 10 • Recommended</small>
             </div>
             <div class="dl-icon">🪟</div>
           </div>
           <div class="dl-body">
-            Full desktop setup with Fluent WPF app, dual COM shell context menu, and cloud files ghost mount.
-            <br><code>UruSetup-v0.3.5-beta1-win64.exe</code>
+            Full desktop setup with Fluent WPF app, dual COM shell context menu, and CLI engine.
+            <br><code>uru-v0.4.2-beta1-windows-x64-setup.exe</code>
           </div>
           <div class="dl-action">
             <span class="dl-size">64 MB</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.3.5-beta1/UruSetup-v0.3.5-beta1-win64.exe" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-x64-setup.exe" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
           </div>
         </div>
 
-        <!-- Windows GUI Portable -->
+        <!-- Windows ARM64 InnoSetup -->
         <div class="dl-card">
           <div class="dl-head">
             <div>
-              <h4>Windows Portable GUI</h4>
-              <small style="color:var(--accent);">Zero-Install (x86-64) • GUI v0.3.5-beta1</small>
+              <h4>Windows ARM64 Installer</h4>
+              <small style="color:var(--accent);">Qualcomm Snapdragon X / Surface Pro</small>
             </div>
-            <div class="dl-icon">📦</div>
+            <div class="dl-icon">📱</div>
           </div>
           <div class="dl-body">
-            Self-contained WPF GUI bundle, Windows 11 context menu extensions, and language packs.
-            <br><code>Uru-v0.3.5-beta1-windows-x86_64-GUI.zip</code>
+            Native ARM64 installer: Fluent WPF GUI, ARM64 shell extension, and native CLI.
+            <br><code>uru-v0.4.2-beta1-windows-arm64-setup.exe</code>
           </div>
           <div class="dl-action">
-            <span class="dl-size">133 MB</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.3.5-beta1/Uru-v0.3.5-beta1-windows-x86_64-GUI.zip" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+            <span class="dl-size">61 MB</span>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-arm64-setup.exe" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
           </div>
         </div>
 
-        <!-- Windows CLI Portable -->
+        <!-- Windows CLI x64 -->
         <div class="dl-card">
           <div class="dl-head">
             <div>
-              <h4>Windows CLI Cockpit</h4>
-              <small style="color:var(--accent);">CLI Engine v0.4.2-beta1</small>
+              <h4>Windows CLI (x86-64)</h4>
+              <small style="color:var(--accent);">Headless Engine • Zero-Install</small>
             </div>
             <div class="dl-icon">⚡</div>
           </div>
           <div class="dl-body">
-            Lightweight CLI engine, uru.dll C-ABI, and Authenticode-ready PE SFX stub (uru-sfx.exe).
-            <br><code>uru-v0.4.2-beta1-windows-x86_64.zip</code>
+            Lightweight CLI engine (uru.exe), uru.dll C-ABI, and install.bat for PowerShell / CMD.
+            <br><code>uru-cli-v0.4.2-beta1-windows-x64.zip</code>
           </div>
           <div class="dl-action">
-            <span class="dl-size">4.9 MB</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-x86_64.zip" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
-          </div>
-        </div>
-
-        <!-- Linux DEB -->
-        <div class="dl-card">
-          <div class="dl-head">
-            <div>
-              <h4>Debian / Ubuntu Package</h4>
-              <small style="color:var(--emerald);">CLI Engine v0.4.2-beta1</small>
-            </div>
-            <div class="dl-icon">🐧</div>
-          </div>
-          <div class="dl-body">
-            Native Debian package with systemd integrations, manual pages, and bash completion.
-            <br><code>uru_0.4.2~beta1_amd64.deb</code>
-          </div>
-          <div class="dl-action">
-            <span class="dl-size">16 MB</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru_0.4.2~beta1_amd64.deb" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
-          </div>
-        </div>
-
-        <!-- Linux RPM -->
-        <div class="dl-card">
-          <div class="dl-head">
-            <div>
-              <h4>Red Hat / Fedora RPM</h4>
-              <small style="color:var(--emerald);">RHEL / openSUSE</small>
-            </div>
-            <div class="dl-icon">🎩</div>
-          </div>
-          <div class="dl-body">
-            Enterprise RPM built with cargo-generate-rpm for CentOS, Fedora, RHEL, and AWS Graviton.
-            <br><code>uru-0.4.2~beta1-1.x86_64.rpm</code>
-          </div>
-          <div class="dl-action">
-            <span class="dl-size">4.1 MB</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-0.4.2~beta1-1.x86_64.rpm" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+            <span class="dl-size">5.1 MB</span>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-cli-v0.4.2-beta1-windows-x64.zip" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
           </div>
         </div>
 
@@ -1244,17 +1206,55 @@
           <div class="dl-head">
             <div>
               <h4>Universal AppImage</h4>
-              <small style="color:var(--emerald);">Linux GUI v0.1.5-alpha1</small>
+              <small style="color:var(--emerald);">All Linux Distros (Ubuntu, Fedora, Arch)</small>
             </div>
             <div class="dl-icon">🚀</div>
           </div>
           <div class="dl-body">
             Universal standalone executable combining Slint graphical desktop and CLI cockpit on all distros.
-            <br><code>Uru-v0.1.5-alpha1-x86_64.AppImage</code>
+            <br><code>uru-v0.4.2-beta1-linux-x86_64.AppImage</code>
           </div>
           <div class="dl-action">
             <span class="dl-size">23 MB</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.1.5-alpha1/Uru-v0.1.5-alpha1-x86_64.AppImage" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-linux-x86_64.AppImage" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+          </div>
+        </div>
+
+        <!-- Linux DEB -->
+        <div class="dl-card">
+          <div class="dl-head">
+            <div>
+              <h4>Debian / Ubuntu Package</h4>
+              <small style="color:var(--emerald);">Ubuntu, Debian, Mint, Pop!_OS</small>
+            </div>
+            <div class="dl-icon">🐧</div>
+          </div>
+          <div class="dl-body">
+            Native Debian package with systemd integrations, manual pages, and bash completion.
+            <br><code>uru-cli_0.4.2~beta1_amd64.deb</code>
+          </div>
+          <div class="dl-action">
+            <span class="dl-size">16 MB</span>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-cli_0.4.2~beta1_amd64.deb" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+          </div>
+        </div>
+
+        <!-- Linux CLI Tarball -->
+        <div class="dl-card">
+          <div class="dl-head">
+            <div>
+              <h4>Linux CLI Tarball (x86-64)</h4>
+              <small style="color:var(--emerald);">Headless Engine • Standalone</small>
+            </div>
+            <div class="dl-icon">📦</div>
+          </div>
+          <div class="dl-body">
+            Headless engine bin/uru, liburu.so, shell completions, and automated install.sh.
+            <br><code>uru-cli-v0.4.2-beta1-linux-x86_64.tar.gz</code>
+          </div>
+          <div class="dl-action">
+            <span class="dl-size">10 MB</span>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-cli-v0.4.2-beta1-linux-x86_64.tar.gz" class="btn btn-secondary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
           </div>
         </div>
 
@@ -1263,17 +1263,17 @@
           <div class="dl-head">
             <div>
               <h4>macOS Application Bundle</h4>
-              <small style="color:var(--purple);">Apple Silicon • GUI v0.1.3-alpha1</small>
+              <small style="color:var(--purple);">Apple Silicon (M1/M2/M3/M4) &amp; Intel</small>
             </div>
             <div class="dl-icon">🍏</div>
           </div>
           <div class="dl-body">
             Native Slint/Cocoa desktop application bundle (Uru.app) with one-click installer.
-            <br><code>Uru-v0.1.3-alpha1-macos-arm64-GUI.tar.gz</code>
+            <br><code>uru-v0.4.2-beta1-macos-arm64-gui.tar.gz</code>
           </div>
           <div class="dl-action">
             <span class="dl-size">21 MB</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.1.3-alpha1/Uru-v0.1.3-alpha1-macos-arm64-GUI.tar.gz" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-macos-arm64-gui.tar.gz" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download</a>
           </div>
         </div>
 
@@ -1282,7 +1282,7 @@
           <div class="dl-head">
             <div>
               <h4>DungBeetle26: Tier 1 Basic</h4>
-              <small style="color:var(--gold);">Canonical Benchmark v0.7.1</small>
+              <small style="color:var(--gold);">Canonical Benchmark Corpus v0.7.1</small>
             </div>
             <div class="dl-icon">🪲</div>
           </div>
@@ -1291,13 +1291,10 @@
             <br><code>dungbeetle26_tier1_basic_v0.7.1.zip</code>
           </div>
           <div class="dl-action">
-            <span class="dl-size">157 MB (.zip)</span>
-            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.7.1/dungbeetle26_tier1_basic_v0.7.1.zip" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download ZIP</a>
+            <span class="dl-size">157 MB</span>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/dungbeetle26_tier1_basic_v0.7.1.zip" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download ZIP</a>
           </div>
         </div>
-
-        <!-- DungBeetle26 Tier 2 -->
-
       </div>
     </div>
   </section>
@@ -1417,7 +1414,7 @@
       }
     }
 
-    // 3-STAGE INTERACTIVE DOWNLOAD SELECTOR LOGIC
+    // 3-STAGE INTERACTIVE DOWNLOAD SELECTOR LOGIC (LEAN DISTRIBUTION SET)
     const DOWNLOAD_CATALOG = {
       windows: {
         name: "Windows",
@@ -1432,14 +1429,6 @@
                 desc: "Full Inno Setup installer: WPF Fluent GUI, Win 11 Explorer Context Menu, and CLI engine.",
                 hash: "6cc2b517801f1040cdefb677d30cd6c1d165bd4624f91429c91a7db0fbc24c93",
                 cmd: "Double-click uru-v0.4.2-beta1-windows-x64-setup.exe to install"
-              },
-              portable_gui: {
-                name: "📁 GUI Portable (Zero-Install) [.zip]",
-                file: "uru-v0.4.2-beta1-windows-x64-gui.zip",
-                size: "160 MB",
-                desc: "Self-contained portable folder. Run UruApp.exe directly without installation or admin rights.",
-                hash: "41a4c5291d15744bfb82c728b2b1bc2c70126c9158b12a2473e76ce41d0b6902",
-                cmd: "Extract zip and run UruApp.exe"
               },
               cli: {
                 name: "⚡ CLI Only (Headless Terminal Engine) [.zip]",
@@ -1461,14 +1450,6 @@
                 desc: "Native ARM64 installer: WPF GUI, Windows 11 ARM64 shell extension, and CLI engine.",
                 hash: "852855bb00f5ab3e2a1387ab55efffb5c727282f7daf16625d1783df49b525bf",
                 cmd: "Double-click uru-v0.4.2-beta1-windows-arm64-setup.exe to install"
-              },
-              portable_gui: {
-                name: "📁 GUI Portable ARM64 [.zip]",
-                file: "uru-v0.4.2-beta1-windows-arm64-gui.zip",
-                size: "137 MB",
-                desc: "Native ARM64 standalone folder. Run UruApp.exe directly on Snapdragon X laptops.",
-                hash: "d188c9dbb115378a4750db58a24dedaeba6e8b9301bf5ddcdc5494ff819d5875",
-                cmd: "Extract zip and run UruApp.exe"
               },
               cli: {
                 name: "⚡ CLI Only ARM64 [.zip]",
@@ -1495,14 +1476,6 @@
                 desc: "One-click universal desktop application with Slint native GUI + embedded CLI.",
                 hash: "ac7c6d1b7f6098f7836f2e706881fac09b7df57783114d4c3d890dd0110f4d57",
                 cmd: "chmod +x uru-*.AppImage && ./uru-*.AppImage"
-              },
-              gui_tar: {
-                name: "📁 Desktop GUI Bundle [.tar.gz]",
-                file: "uru-v0.4.2-beta1-linux-x86_64-gui.tar.gz",
-                size: "43 MB",
-                desc: "Native desktop tree with launcher, .desktop file, icons, and install.sh.",
-                hash: "57a2c30cb900f4ae85354ff6ef3384622ba3c15ef4f4803b03708655bf28eb40",
-                cmd: "tar -xzf uru-*.tar.gz && sudo ./uru-gui-*/install.sh"
               },
               cli_x64: {
                 name: "⚡ CLI Only Tarball (x86_64) [.tar.gz]",
@@ -1532,56 +1505,6 @@
                 desc: "Installs /usr/bin/uru, man pages, and shell completions.",
                 hash: "4d053e732ca74f5edbaf14615666bed2a21f529e2bde299bdfd77af58480799e",
                 cmd: "sudo dpkg -i uru-cli_0.4.2~beta1_amd64.deb"
-              },
-              deb_arm64: {
-                name: "📦 Native .deb Package (ARM64 / Raspberry Pi)",
-                file: "uru-cli_0.4.2~beta1_arm64.deb",
-                size: "6 MB",
-                desc: "Native ARM64 Debian package for Raspberry Pi and cloud instances.",
-                hash: "080cd06d9177c660d165c30929b6549238b48cd09ce0c61424f89cd021d7669b",
-                cmd: "sudo dpkg -i uru-cli_0.4.2~beta1_arm64.deb"
-              }
-            }
-          },
-          "fedora": {
-            name: "🎩 Fedora / RHEL / CentOS / Rocky Linux (.rpm)",
-            pkgs: {
-              rpm_x64: {
-                name: "📦 Native RPM Package (x86_64)",
-                file: "uru-cli-0.4.2~beta1-1.x86_64.rpm",
-                size: "4 MB",
-                desc: "Native RPM package installing /usr/bin/uru.",
-                hash: "33cd0ada074fd33ea682829c9d3b3bafeb31ceb18328f0b89d638ff9761f17e9",
-                cmd: "sudo rpm -i uru-cli-0.4.2~beta1-1.x86_64.rpm"
-              },
-              rpm_arm64: {
-                name: "📦 Native RPM Package (aarch64)",
-                file: "uru-cli-0.4.2~beta1-1.aarch64.rpm",
-                size: "4 MB",
-                desc: "Native ARM64 RPM package.",
-                hash: "ab4b0bb09ffaed593959e8ed919c370537a4b6d2bddc219c4e4e6c60ec1d1a6a",
-                cmd: "sudo rpm -i uru-cli-0.4.2~beta1-1.aarch64.rpm"
-              }
-            }
-          },
-          "arch": {
-            name: "🏹 Arch Linux / Manjaro / EndeavourOS",
-            pkgs: {
-              pkg_tar: {
-                name: "📦 Native Pacman Package (.pkg.tar.zst)",
-                file: "uru-cli-0.4.2beta1-1-x86_64.pkg.tar.zst",
-                size: "17 MB",
-                desc: "Native Arch Pacman package.",
-                hash: "24ac44e8cecc8667e58dde13793ccf55f211446049f77ee27aed02be21531759",
-                cmd: "sudo pacman -U uru-cli-0.4.2beta1-1-x86_64.pkg.tar.zst"
-              },
-              pkgbuild: {
-                name: "📜 PKGBUILD Source Recipe",
-                file: "PKGBUILD",
-                size: "2 KB",
-                desc: "Official Arch Linux source build recipe.",
-                hash: "3014b6957d21f94cac8317209b24e681db74d8ffcb57712820bf9d6e102e0bbc",
-                cmd: "makepkg -si"
               }
             }
           }
@@ -1596,7 +1519,7 @@
               gui: {
                 name: "🖥️ Complete Uru.app GUI Bundle [.tar.gz]",
                 file: "uru-v0.4.2-beta1-macos-arm64-gui.tar.gz",
-                size: "18 MB",
+                size: "21 MB",
                 desc: "Native macOS application bundle (Uru.app). Drag into /Applications.",
                 hash: "bed7e16886b3abeb924bb17a9d9fea911f098f51920d703d594180b66cebd035",
                 cmd: "tar -xzf uru-*.tar.gz && mv Uru.app /Applications/"
@@ -1617,7 +1540,7 @@
               gui: {
                 name: "🖥️ Complete Uru.app GUI Bundle [.tar.gz]",
                 file: "uru-v0.4.2-beta1-macos-x86_64-gui.tar.gz",
-                size: "18 MB",
+                size: "21 MB",
                 desc: "Native Intel Mac application bundle (Uru.app).",
                 hash: "d72ef517d948196f56b2faa7cff6a4589460488e9527674456502cd9dc5a0b9d",
                 cmd: "tar -xzf uru-*.tar.gz && mv Uru.app /Applications/"

@@ -198,7 +198,7 @@ Official release packages are hosted on [GitHub Releases](https://github.com/sum
 > **Prefer an Interactive Web Selector?**  
 > Use the 3-stage dropdown picker on [**sumatrasys.github.io/ZUR-URU/#download-picker**](https://sumatrasys.github.io/ZUR-URU/#download-picker) for automatic OS detection, instant package matching, and one-click SHA-256 copy.
 
-### 🎯 3-Stage Cascading Download Selector
+### 🎯 Lean Distribution Selector
 
 <details open>
 <summary><b>🪟 Windows Distributions (x86-64 / ARM64)</b></summary>
@@ -211,7 +211,6 @@ Official release packages are hosted on [GitHub Releases](https://github.com/sum
 | Package Type | Artifact Filename | Size | Description & Quick Install |
 |---|---|---|---|
 | **💾 GUI Installer (Recommended)** | [`uru-v0.4.2-beta1-windows-x64-setup.exe`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-x64-setup.exe) | ~64 MB | WPF Fluent GUI + Windows 11 Shell Context Menu + CLI engine. Double-click to install. |
-| **📁 GUI Portable (No Install)** | [`uru-v0.4.2-beta1-windows-x64-gui.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-x64-gui.zip) | ~160 MB | Standalone portable bundle. Extract & run `UruApp.exe` directly from USB without admin rights. |
 | **⚡ CLI Only (Headless Engine)** | [`uru-cli-v0.4.2-beta1-windows-x64.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-cli-v0.4.2-beta1-windows-x64.zip) | ~5 MB | Lightweight terminal-only engine (`uru.exe`) + `install.bat` for PowerShell / Command Prompt. |
 
 </details>
@@ -223,7 +222,6 @@ Official release packages are hosted on [GitHub Releases](https://github.com/sum
 | Package Type | Artifact Filename | Size | Description & Quick Install |
 |---|---|---|---|
 | **💾 GUI Installer (Recommended)** | [`uru-v0.4.2-beta1-windows-arm64-setup.exe`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-arm64-setup.exe) | ~61 MB | Native ARM64 installer: WPF GUI, Windows 11 ARM64 shell extension, and CLI. |
-| **📁 GUI Portable (No Install)** | [`uru-v0.4.2-beta1-windows-arm64-gui.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-windows-arm64-gui.zip) | ~137 MB | Native ARM64 standalone folder. Extract and run `UruApp.exe`. |
 | **⚡ CLI Only (Headless Engine)** | [`uru-cli-v0.4.2-beta1-windows-arm64.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-cli-v0.4.2-beta1-windows-arm64.zip) | ~4 MB | Native ARM64 terminal engine (`uru.exe`) + `install.bat`. |
 
 </details>
@@ -231,34 +229,28 @@ Official release packages are hosted on [GitHub Releases](https://github.com/sum
 </details>
 
 <details open>
-<summary><b>🐧 Linux Distributions (Universal / Debian / Ubuntu / Fedora / Arch)</b></summary>
+<summary><b>🐧 Linux Distributions (Universal AppImage / Debian / Tarball)</b></summary>
 <br>
 
 <details open>
-<summary><b>&nbsp;&nbsp;&nbsp;&nbsp;🚀 Universal (All Linux Distros)</b></summary>
+<summary><b>&nbsp;&nbsp;&nbsp;&nbsp;🚀 Universal (All Linux Distros: Ubuntu, Fedora, Arch, SUSE, Debian)</b></summary>
 <br>
 
 | Package Type | Artifact Filename | Size | Description & Quick Install |
 |---|---|---|---|
 | **🚀 Standalone AppImage (GUI + CLI)** | [`uru-v0.4.2-beta1-linux-x86_64.AppImage`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-linux-x86_64.AppImage) | ~23 MB | Universal desktop application: Slint native GUI + embedded CLI. `chmod +x` and run. |
-| **📁 Desktop GUI Bundle** | [`uru-v0.4.2-beta1-linux-x86_64-gui.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-linux-x86_64-gui.tar.gz) | ~43 MB | Native desktop tree with launcher, desktop shortcut, icons, and `install.sh`. |
 | **⚡ CLI Only (x86_64 Tarball)** | [`uru-cli-v0.4.2-beta1-linux-x86_64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-cli-v0.4.2-beta1-linux-x86_64.tar.gz) | ~10 MB | Headless engine `bin/uru`, `liburu.so`, and `install.sh`. |
-| **⚡ CLI Only (ARM64 Tarball)** | [`uru-cli-v0.4.2-beta1-linux-arm64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-cli-v0.4.2-beta1-linux-arm64.tar.gz) | ~9 MB | Native ARM64 (aarch64) headless terminal engine for Raspberry Pi / Cloud ARM. |
+| **⚡ CLI Only (ARM64 Tarball)** | [`uru-cli-v0.4.2-beta1-linux-arm64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-cli-v0.4.2-beta1-linux-arm64.tar.gz) | ~9 MB | Native ARM64 (aarch64) headless terminal engine for Raspberry Pi & Cloud ARM. |
 
 </details>
 
 <details>
-<summary><b>&nbsp;&nbsp;&nbsp;&nbsp;📦 Native Distro Packages (Debian / RPM / Arch)</b></summary>
+<summary><b>&nbsp;&nbsp;&nbsp;&nbsp;📦 Debian / Ubuntu / Linux Mint / Pop!_OS (.deb)</b></summary>
 <br>
 
 | Package Type | Artifact Filename | Size | Install Command |
 |---|---|---|---|
 | **Debian amd64 Package** | [`uru-cli_0.4.2~beta1_amd64.deb`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-cli_0.4.2~beta1_amd64.deb) | ~16 MB | `sudo dpkg -i uru-cli_*.deb` |
-| **Debian arm64 Package** | [`uru-cli_0.4.2~beta1_arm64.deb`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-cli_0.4.2~beta1_arm64.deb) | ~6 MB | `sudo dpkg -i uru-cli_*.deb` |
-| **RPM x86_64 Package** | [`uru-cli-0.4.2~beta1-1.x86_64.rpm`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-cli-0.4.2~beta1-1.x86_64.rpm) | ~4 MB | `sudo rpm -i uru-cli-*.x86_64.rpm` |
-| **RPM aarch64 Package** | [`uru-cli-0.4.2~beta1-1.aarch64.rpm`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-cli-0.4.2~beta1-1.aarch64.rpm) | ~4 MB | `sudo rpm -i uru-cli-*.aarch64.rpm` |
-| **Pacman Package** | [`uru-cli-0.4.2beta1-1-x86_64.pkg.tar.zst`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-cli-0.4.2beta1-1-x86_64.pkg.tar.zst) | ~17 MB | `sudo pacman -U uru-cli-*.pkg.tar.zst` |
-| **Arch Build Recipe** | [`PKGBUILD`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/PKGBUILD) | ~2 KB | `makepkg -si` |
 
 </details>
 
@@ -274,7 +266,7 @@ Official release packages are hosted on [GitHub Releases](https://github.com/sum
 
 | Package Type | Artifact Filename | Size | Description & Quick Install |
 |---|---|---|---|
-| **🖥️ Complete Uru.app GUI Bundle** | [`uru-v0.4.2-beta1-macos-arm64-gui.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-macos-arm64-gui.tar.gz) | ~18 MB | Native macOS application bundle (`Uru.app`). Drag to `/Applications`. |
+| **🖥️ Complete Uru.app GUI Bundle** | [`uru-v0.4.2-beta1-macos-arm64-gui.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-macos-arm64-gui.tar.gz) | ~21 MB | Native macOS application bundle (`Uru.app`). Drag to `/Applications`. |
 | **⚡ Terminal CLI Only** | [`uru-cli-v0.4.2-beta1-macos-arm64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-cli-v0.4.2-beta1-macos-arm64.tar.gz) | ~5 MB | Standalone Mach-O `bin/uru` + `install.sh` for `/usr/local/bin`. |
 
 </details>
@@ -285,7 +277,7 @@ Official release packages are hosted on [GitHub Releases](https://github.com/sum
 
 | Package Type | Artifact Filename | Size | Description & Quick Install |
 |---|---|---|---|
-| **🖥️ Complete Uru.app GUI Bundle** | [`uru-v0.4.2-beta1-macos-x86_64-gui.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-macos-x86_64-gui.tar.gz) | ~18 MB | Native Intel macOS application bundle (`Uru.app`). Drag to `/Applications`. |
+| **🖥️ Complete Uru.app GUI Bundle** | [`uru-v0.4.2-beta1-macos-x86_64-gui.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-macos-x86_64-gui.tar.gz) | ~21 MB | Native Intel macOS application bundle (`Uru.app`). Drag to `/Applications`. |
 | **⚡ Terminal CLI Only** | [`uru-cli-v0.4.2-beta1-macos-x86_64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-cli-v0.4.2-beta1-macos-x86_64.tar.gz) | ~5 MB | Intel Mac headless CLI `bin/uru` + `install.sh`. |
 
 </details>
@@ -313,24 +305,17 @@ curl -sLO https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/S
 ```
 
 <details>
-<summary><strong>📋 Official SHA-256 Fingerprints (v0.4.2-beta1)</strong></summary>
+<summary><strong>📋 Official SHA-256 Fingerprints (v0.4.2-beta1 Lean Distribution)</strong></summary>
 
 ```
 6cc2b517801f1040cdefb677d30cd6c1d165bd4624f91429c91a7db0fbc24c93  uru-v0.4.2-beta1-windows-x64-setup.exe
-41a4c5291d15744bfb82c728b2b1bc2c70126c9158b12a2473e76ce41d0b6902  uru-v0.4.2-beta1-windows-x64-gui.zip
 017b79d9ea67b4a1aa6a07477c46422d836497f3da9eadc62e9d848933046cf6  uru-cli-v0.4.2-beta1-windows-x64.zip
 852855bb00f5ab3e2a1387ab55efffb5c727282f7daf16625d1783df49b525bf  uru-v0.4.2-beta1-windows-arm64-setup.exe
-d188c9dbb115378a4750db58a24dedaeba6e8b9301bf5ddcdc5494ff819d5875  uru-v0.4.2-beta1-windows-arm64-gui.zip
 804008ad1f4e93025e117f30fc954567fe4c7804a5d73a149fd173591c8eacde  uru-cli-v0.4.2-beta1-windows-arm64.zip
 ac7c6d1b7f6098f7836f2e706881fac09b7df57783114d4c3d890dd0110f4d57  uru-v0.4.2-beta1-linux-x86_64.AppImage
-57a2c30cb900f4ae85354ff6ef3384622ba3c15ef4f4803b03708655bf28eb40  uru-v0.4.2-beta1-linux-x86_64-gui.tar.gz
+4d053e732ca74f5edbaf14615666bed2a21f529e2bde299bdfd77af58480799e  uru-cli_0.4.2~beta1_amd64.deb
 ecfcee4ee893a39e47763215cd1b4ff484879fcee8377e4a3c72dfd34e4256f9  uru-cli-v0.4.2-beta1-linux-x86_64.tar.gz
 8f97124801353c558f15e624ca7709d6a1dca19fa16bc21d1eddae2497b6dcaa  uru-cli-v0.4.2-beta1-linux-arm64.tar.gz
-4d053e732ca74f5edbaf14615666bed2a21f529e2bde299bdfd77af58480799e  uru-cli_0.4.2~beta1_amd64.deb
-080cd06d9177c660d165c30929b6549238b48cd09ce0c61424f89cd021d7669b  uru-cli_0.4.2~beta1_arm64.deb
-33cd0ada074fd33ea682829c9d3b3bafeb31ceb18328f0b89d638ff9761f17e9  uru-cli-0.4.2~beta1-1.x86_64.rpm
-ab4b0bb09ffaed593959e8ed919c370537a4b6d2bddc219c4e4e6c60ec1d1a6a  uru-cli-0.4.2~beta1-1.aarch64.rpm
-24ac44e8cecc8667e58dde13793ccf55f211446049f77ee27aed02be21531759  uru-cli-0.4.2beta1-1-x86_64.pkg.tar.zst
 bed7e16886b3abeb924bb17a9d9fea911f098f51920d703d594180b66cebd035  uru-v0.4.2-beta1-macos-arm64-gui.tar.gz
 35c9ab80e0203c3b3f463ba3f507532ded7e7f599949267915e6350bbeaa5c10  uru-cli-v0.4.2-beta1-macos-arm64.tar.gz
 d72ef517d948196f56b2faa7cff6a4589460488e9527674456502cd9dc5a0b9d  uru-v0.4.2-beta1-macos-x86_64-gui.tar.gz

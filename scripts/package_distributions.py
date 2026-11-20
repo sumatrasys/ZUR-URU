@@ -723,8 +723,7 @@ All production target distributions are staged in this single folder (`dist/`).
 | 7 | **Linux** | Arch Linux (AUR Recipe) | [`PKGBUILD`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/PKGBUILD) | Arch Build Recipe | ~2 KB | Source Recipe |
 | 8 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru_{DEB_VERSION}_arm64.deb`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru_{DEB_VERSION}_arm64.deb) | Debian Package (.deb) | ~6 MB | See SHA256SUMS.txt |
 | 8 | **Linux** | ARM Silicon (arm64 / aarch64) | [`uru-v{URU_CLI_VERSION}-linux-arm64.tar.gz`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru-v{URU_CLI_VERSION}-linux-arm64.tar.gz) | Portable Release Tarball | ~9 MB | See SHA256SUMS.txt |
-| 9 | **Benchmark** | DungBeetle26 Tier 1 Basic | [`dungbeetle26_tier1_basic_v{DUNGBEETLE_VERSION}.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{DUNGBEETLE_VERSION}/dungbeetle26_tier1_basic_v{DUNGBEETLE_VERSION}.zip) | Standard Benchmark Corpus | ~500 MB | See SHA256SUMS.txt |
-| 9 | **Benchmark** | DungBeetle26 Tier 2 Standard | [`dungbeetle26_tier2_standard_v{DUNGBEETLE_VERSION}.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{DUNGBEETLE_VERSION}/dungbeetle26_tier2_standard_v{DUNGBEETLE_VERSION}.zip) | Standard Benchmark Corpus | ~2.2 GB | See SHA256SUMS.txt |
+| 9 | **Benchmark** | DungBeetle26 Tier 1 Basic | [`dungbeetle26_tier1_basic_v{DUNGBEETLE_VERSION}.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v{DUNGBEETLE_VERSION}/dungbeetle26_tier1_basic_v{DUNGBEETLE_VERSION}.zip) | Standard Benchmark Corpus | ~157 MB | See SHA256SUMS.txt |
 
 ---
 
