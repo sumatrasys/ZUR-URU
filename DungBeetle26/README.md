@@ -93,12 +93,13 @@ Unlike legacy benchmarks that treat every file as an undifferentiated bag of byt
 
 `DungBeetle26` Tier 1 Basic is a **frozen mixed-provenance corpus** combining authentic upstream open-access assets (cURL, NYC Taxi Parquet, NCBI FASTA/FASTQ, Alpine Linux rootfs, Enwik8) with calibrated deterministic synthetic stress workloads (weight drift tensors, microservice JSON traces, adversarial entropy boundaries). All components originate from verified public domain, CC0, US Government Open Data, or permissive open-source licenses (Apache 2.0 / MIT).
 
-### Canonical Distribution Archive (.zip)
-To ensure universal cross-platform compatibility across operating systems and benchmarking scripts, official frozen release datasets are published as standard ZIP archives (.zip):
+### Canonical Distribution Archive (.zur)
+To ensure optimal compression density, Merkle tree verification, and native evaluation with URU, official frozen release datasets are published in native Next-Gen Merkle Container (.zur) format:
 
-* **Tier 1 (Basic / Compact - Canonical Frozen Benchmark):** [`dungbeetle26_tier1_basic_v0.7.1.zip`](packages/dungbeetle26_tier1_basic_v0.7.1.zip) (156.54 MiB compressed / 516,266,718 bytes uncompressed, 7,151 files across 12 categories)  
-  `SHA-256: 46aa7e930e04942816a45769fea107dfd21a0e3b4c6a3c103dd1f90ade20ff02`
-* **Tier 2 (Standard Enterprise - Exploratory Workload):** [`dungbeetle26_tier2_standard_v0.7.1.zip`](packages/dungbeetle26_tier2_standard_v0.7.1.zip) (~2.2 GiB target across 12 categories). Under active curation for cluster-scale evaluations.
+* **Tier 1 (Basic / Compact - Canonical Frozen Benchmark):** [`dungbeetle26_tier1_basic_v0.7.1.zur`](packages/dungbeetle26_tier1_basic_v0.7.1.zur) (200.3 MiB compressed / 1,007,595,653 bytes uncompressed, 4,165 files across 12 categories)  
+  `SHA-256: 5d5ae84b35a50394ee2e6139c1831320a8e416e53acde91924728efdeb525d96`
+* **Tier 2 (Standard Enterprise - Comprehensive Workload):** [`dungbeetle26_tier2_standard_v0.7.1.zur`](packages/dungbeetle26_tier2_standard_v0.7.1.zur) (920.96 MiB compressed / 8.9 GB uncompressed across 12 categories).
+  `SHA-256: c670401634c88c9ff53fbb833d84b13cda69d62e86e7568f22b5f017d305e191`
 
 ---
 

@@ -294,7 +294,7 @@ Official release packages are hosted on [GitHub Releases](https://github.com/sum
 
 | Asset Name | Artifact Filename | Size | Scope & Description |
 |---|---|---|---|
-| **DungBeetle26 Tier 1 Basic** | [`dungbeetle26_tier1_basic_v0.7.1.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.7.1/dungbeetle26_tier1_basic_v0.7.1.zip) | ~157 MB | Canonical frozen benchmark suite (982.9 MB uncompressed, 7,151 files). |
+| **DungBeetle26 Tier 1 Basic** | [`dungbeetle26_tier1_basic_v0.7.1.zur`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/dungbeetle26_tier1_basic_v0.7.1.zur) | ~200 MB | Canonical frozen benchmark suite (982.9 MB uncompressed, 7,151 files) in high-density ZUR format. |
 | **DungBeetle26 Tier 2 Standard** | [`dungbeetle26_tier2_standard_v0.7.1.zur`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/dungbeetle26_tier2_standard_v0.7.1.zur) | ~921 MB | Full 9.07 GB multi-modal evaluation corpus (4,170 files) in high-density ZUR format. |
 | **Research Preprints & Papers** | [`uru_research_papers_and_benchmarks_v1.2.zur`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru_research_papers_and_benchmarks_v1.2.zur) | ~48 MB | Academic preprints, Executive Showcase (.pptx), raw telemetry, methodology docs in ZUR container. |
 
@@ -313,19 +313,19 @@ curl -sLO https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/S
 <summary><strong>📋 Official SHA-256 Fingerprints (v0.4.2-beta1 Lean Distribution)</strong></summary>
 
 ```
-6cc2b517801f1040cdefb677d30cd6c1d165bd4624f91429c91a7db0fbc24c93  uru-v0.4.2-beta1-windows-x64-setup.exe
-017b79d9ea67b4a1aa6a07477c46422d836497f3da9eadc62e9d848933046cf6  uru-cli-v0.4.2-beta1-windows-x64.zip
-852855bb00f5ab3e2a1387ab55efffb5c727282f7daf16625d1783df49b525bf  uru-v0.4.2-beta1-windows-arm64-setup.exe
-804008ad1f4e93025e117f30fc954567fe4c7804a5d73a149fd173591c8eacde  uru-cli-v0.4.2-beta1-windows-arm64.zip
+0cab2129104a82186d3df8f1e2b8fc28e6df5918d706da0f634820a57095ec26  uru-v0.4.2-beta1-windows-x64-setup.exe
+7ab805a130b1898ee6089e8342b77d22b752f00e6b70fee9385e8cd590c45779  uru-v0.4.2-beta1-windows-arm64-setup.exe
+59246cc77f968d58454b0dc7c43be3f84151366f77505b2cd4512bd6e694f341  uru-cli-v0.4.2-beta1-windows-x64.zip
+3b092fff46627449fd2efc5c0435a285cef35dc18f78ff74411205a45a7ad1ee  uru-cli-v0.4.2-beta1-windows-arm64.zip
 ac7c6d1b7f6098f7836f2e706881fac09b7df57783114d4c3d890dd0110f4d57  uru-v0.4.2-beta1-linux-x86_64.AppImage
-4d053e732ca74f5edbaf14615666bed2a21f529e2bde299bdfd77af58480799e  uru-cli_0.4.2~beta1_amd64.deb
-ecfcee4ee893a39e47763215cd1b4ff484879fcee8377e4a3c72dfd34e4256f9  uru-cli-v0.4.2-beta1-linux-x86_64.tar.gz
-8f97124801353c558f15e624ca7709d6a1dca19fa16bc21d1eddae2497b6dcaa  uru-cli-v0.4.2-beta1-linux-arm64.tar.gz
+5e17edd1a2bb0b7daa3a1fcef93c3c7523fae90704d1ed5766b21f41e473b5ed  uru-cli_0.4.2~beta1_amd64.deb
+7e83def8b1479b8a746616fe68ad379b22d5c170728161568070d53b49dafe40  uru-cli-v0.4.2-beta1-linux-x86_64.tar.gz
+991305eae3e7c619acb22347d614c5fc70a099c14fe76e795cf296ee11b515ec  uru-cli-v0.4.2-beta1-linux-arm64.tar.gz
 bed7e16886b3abeb924bb17a9d9fea911f098f51920d703d594180b66cebd035  uru-v0.4.2-beta1-macos-arm64-gui.tar.gz
-35c9ab80e0203c3b3f463ba3f507532ded7e7f599949267915e6350bbeaa5c10  uru-cli-v0.4.2-beta1-macos-arm64.tar.gz
+47234bb7970cad235858116b34026aedb859d24a44f9a5807695dc9c8776fe9e  uru-cli-v0.4.2-beta1-macos-arm64.tar.gz
 d72ef517d948196f56b2faa7cff6a4589460488e9527674456502cd9dc5a0b9d  uru-v0.4.2-beta1-macos-x86_64-gui.tar.gz
-9a20b33d52b3e2f7426e57bbbfdae1c7e9884252365c1de5ac2e96482cb11661  uru-cli-v0.4.2-beta1-macos-x86_64.tar.gz
-46aa7e930e04942816a45769fea107dfd21a0e3b4c6a3c103dd1f90ade20ff02  dungbeetle26_tier1_basic_v0.7.1.zip
+a284775ebe8d93dbeb07e0d512c3e1aabdd9ffd76b3388b04c717d507fc661af  uru-cli-v0.4.2-beta1-macos-x86_64.tar.gz
+5d5ae84b35a50394ee2e6139c1831320a8e416e53acde91924728efdeb525d96  dungbeetle26_tier1_basic_v0.7.1.zur
 c670401634c88c9ff53fbb833d84b13cda69d62e86e7568f22b5f017d305e191  dungbeetle26_tier2_standard_v0.7.1.zur
 3a1b6a51956d249606d7ed6adabded9a8e57255b19286bc3438841c412f00e52  uru_research_papers_and_benchmarks_v1.2.zur
 ```
