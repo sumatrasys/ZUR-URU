@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Options &amp; Preferences - URU"
-        Height="670" Width="780"
-        MinHeight="560" MinWidth="720"
+        Height="670" Width="840"
+        MinHeight="560" MinWidth="760"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResizeWithGrip"
         Background="{DynamicResource BgWindowBrush}"
@@ -402,24 +402,29 @@
             </TabItem>
         </TabControl>
 
-        <!-- Bottom Controls (Single Clean Row with Generous Margins - Zero Button Clipping) -->
-        <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,14,0,4" Margin="0,10,0,0">
-            <DockPanel LastChildFill="False">
-                <!-- Left Utilities (Export / Import / Donate) -->
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                    <Button x:Name="BtnExportConfig" Content="📁 Export Config..." Style="{DynamicResource DialogActionButtonStyle}" Click="BtnExportConfig_Click" Margin="0,0,8,0" Padding="10,5" Height="30" ToolTip="Export all URU preferences, file associations, and custom settings to a portable JSON file" />
-                    <Button x:Name="BtnImportConfig" Content="📥 Import Config..." Style="{DynamicResource DialogActionButtonStyle}" Click="BtnImportConfig_Click" Margin="0,0,8,0" Padding="10,5" Height="30" ToolTip="Import an existing URU configuration file to restore your settings" />
-                    <Button x:Name="BtnDonate" Content="❤️ Support / Donate" Style="{DynamicResource DialogActionButtonStyle}" Click="BtnDonate_Click" Margin="0,0,8,0" Padding="10,5" Height="30" ToolTip="Support the open-source developments of the makers of URU (https://github.com/sponsors/saleesh4u)" />
-                </StackPanel>
+        <!-- Bottom Controls (Two-Column Responsive Grid - Zero Button Clipping) -->
+        <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,14,0,10" Margin="0,10,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-                <!-- Right Action Buttons (OK / Cancel / Apply / Help) -->
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-                    <Button x:Name="BtnOk" Content="OK" Style="{DynamicResource PrimaryGoldButtonStyle}" Click="BtnOk_Click" Width="85" Height="32" IsDefault="True" />
-                    <Button x:Name="BtnCancel" Content="Cancel" Style="{DynamicResource SecondaryOutlineButtonStyle}" Click="BtnCancel_Click" Width="85" Height="32" Margin="8,0,0,0" IsCancel="True" />
-                    <Button x:Name="BtnApply" Content="Apply" Style="{DynamicResource SecondaryOutlineButtonStyle}" Click="BtnApply_Click" Width="85" Height="32" Margin="8,0,0,0" />
-                    <Button x:Name="BtnHelp" Content="Help" Style="{DynamicResource SecondaryOutlineButtonStyle}" Click="BtnHelp_Click" Width="75" Height="32" Margin="8,0,0,0" />
+                <!-- Left Utilities (Export / Import / Donate) - In WrapPanel so they wrap gracefully on low resolution or narrow width -->
+                <WrapPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <Button x:Name="BtnExportConfig" Content="📁 Export Config..." Style="{DynamicResource DialogActionButtonStyle}" Click="BtnExportConfig_Click" Margin="0,2,6,2" Padding="9,4" Height="30" ToolTip="Export all URU preferences, file associations, and custom settings to a portable JSON file" />
+                    <Button x:Name="BtnImportConfig" Content="📥 Import Config..." Style="{DynamicResource DialogActionButtonStyle}" Click="BtnImportConfig_Click" Margin="0,2,6,2" Padding="9,4" Height="30" ToolTip="Import an existing URU configuration file to restore your settings" />
+                    <Button x:Name="BtnDonate" Content="❤️ Support / Donate" Style="{DynamicResource DialogActionButtonStyle}" Click="BtnDonate_Click" Margin="0,2,0,2" Padding="9,4" Height="30" ToolTip="Support our R&amp;D endeavors and open-source development" />
+                </WrapPanel>
+
+                <!-- Right Action Buttons (OK / Cancel / Apply / Help) - High priority column, guaranteed 100% visible -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                    <Button x:Name="BtnOk" Content="OK" Style="{DynamicResource PrimaryGoldButtonStyle}" Click="BtnOk_Click" Width="76" Height="32" IsDefault="True" />
+                    <Button x:Name="BtnCancel" Content="Cancel" Style="{DynamicResource SecondaryOutlineButtonStyle}" Click="BtnCancel_Click" Width="76" Height="32" Margin="6,0,0,0" IsCancel="True" />
+                    <Button x:Name="BtnApply" Content="Apply" Style="{DynamicResource SecondaryOutlineButtonStyle}" Click="BtnApply_Click" Width="76" Height="32" Margin="6,0,0,0" />
+                    <Button x:Name="BtnHelp" Content="Help" Style="{DynamicResource SecondaryOutlineButtonStyle}" Click="BtnHelp_Click" Width="70" Height="32" Margin="6,0,0,0" />
                 </StackPanel>
-            </DockPanel>
+            </Grid>
         </Border>
     </Grid>
 </Window>

@@ -1,18 +1,18 @@
-# URU / ZUR: Democratic Community Governance & Compatibility Standard
+# URU / ZUR: Community Governance & Open Ecosystem Standard
 **Sumatra Singularity • Keralam, India**  
 *Project Architect: Saleesh (https://github.com/saleesh4u)*  
 *Repository: https://github.com/sumatrasys/ZUR-URU*  
 
 ---
 
-## 1. Principles of Democratic Governance
+## 1. Principles of Community Governance
 
-The URU archiving ecosystem operates on a model of **decentralized community democracy**:
+The URU archiving ecosystem operates on a model of **open community development and peer verification**:
 
 1. **Focus on Open Innovation**: Sumatra Singularity concentrates 100% of its resources on algorithmic research, core engine performance, and container specification resilience.
 2. **Freedom of Presentation**: Anyone is free to develop, brand, and distribute alternative frontends, GUIs, mobile applications, or cloud connectors for the URU engine without bureaucratic approval.
 3. **No Centralized Certification Bureaucracy**: Sumatra Singularity does not act as a commercial certifying authority. Issuing formal certifications creates unnecessary legal liabilities, warranty entanglements, and administrative drag.
-4. **Transparent Peer Verification**: Software quality, compliance, and user safety are validated democratically through automated test harnesses, open GitHub Actions CI/CD workflows, and community peer review.
+4. **Transparent Peer Verification**: Software quality, compliance, and user safety are validated collaboratively by the community through open automated test harnesses, public GitHub Actions CI/CD workflows, and community peer review.
 
 ---
 

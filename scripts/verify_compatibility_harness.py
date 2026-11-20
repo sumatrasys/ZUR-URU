@@ -70,7 +70,7 @@ def main():
     args = parser.parse_args()
 
     print("======================================================================")
-    print("      URU / ZUR Open Democratic Compatibility Test Harness")
+    print("      URU / ZUR Open Community Compatibility Test Harness")
     print("           Sumatra Singularity • Keralam, India")
     print("======================================================================")
 
@@ -90,7 +90,7 @@ def main():
         file_map = {}
         # Test file 1: Plain text source
         f1 = src_dir / "code.txt"
-        f1.write_text("Hello URU / ZUR Community Democratic Ecosystem!\n" * 500)
+        f1.write_text("Hello URU / ZUR Open Community Ecosystem!\n" * 500)
         file_map["code.txt"] = compute_sha256(f1)
 
         # Test file 2: Binary stream with repeating patterns (dedup friendly)

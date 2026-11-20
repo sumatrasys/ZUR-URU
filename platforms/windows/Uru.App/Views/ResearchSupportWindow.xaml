@@ -266,8 +266,8 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- TAB 4: DEMOCRATIC ECOSYSTEM & BUILDING GUIS -->
-            <TabItem Header="Build With Us (Democratic Ecosystem)" Style="{DynamicResource FluentTabItemStyle}">
+            <!-- TAB 4: COMMUNITY ECOSYSTEM & BUILDING GUIS -->
+            <TabItem Header="Build With Us (Community Ecosystem)" Style="{DynamicResource FluentTabItemStyle}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0" Padding="0,0,8,0">
                     <StackPanel>
                         <TextBlock Text="DECOUPLED ARCHITECTURE &amp; OPEN COMMUNITY GUIS" FontWeight="SemiBold" Foreground="{DynamicResource GoldBrush}" Margin="0,0,0,6" />
@@ -285,8 +285,8 @@
 
                         <Border Background="#121824" BorderBrush="{DynamicResource EmeraldBrush}" BorderThickness="1" CornerRadius="8" Padding="14">
                             <StackPanel>
-                                <TextBlock Text="DEMOCRACY OVER CERTIFICATION BUREAUCRACY:" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource EmeraldBrush}" Margin="0,0,0,6" />
-                                <TextBlock Text="Sumatra Singularity does not issue paid or bureaucratic certifications—avoiding legal liabilities and red tape. Instead, we provide an open automated test harness. Tech enthusiasts and developers can run the test suite in their own GitHub Actions CI to independently prove compatibility and showcase their GUIs to the world." FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" LineHeight="17" />
+                                <TextBlock Text="COMMUNITY PEER REVIEW OVER BUREAUCRACY:" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource EmeraldBrush}" Margin="0,0,0,6" />
+                                <TextBlock Text="Sumatra Singularity does not issue paid or bureaucratic certifications—avoiding legal liabilities and red tape. Instead, we provide an open automated test harness. Tech enthusiasts and community developers can run the test suite in their own GitHub Actions CI to independently prove compatibility and showcase their GUIs to the world." FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" LineHeight="17" />
                             </StackPanel>
                         </Border>
                     </StackPanel>

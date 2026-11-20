@@ -299,7 +299,6 @@ Official release packages are hosted on [GitHub Releases](https://github.com/sum
 | Asset Name | Artifact Filename | Size | Scope & Description |
 |---|---|---|---|
 | **DungBeetle26 Tier 1 Basic** | [`dungbeetle26_tier1_basic_v0.7.1.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.7.1/dungbeetle26_tier1_basic_v0.7.1.zip) | ~157 MB | Canonical frozen benchmark suite (982.9 MB uncompressed, 7,151 files). |
-| **DungBeetle26 Tier 2 Standard** | [`dungbeetle26_tier2_standard_v0.7.1.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.7.1/dungbeetle26_tier2_standard_v0.7.1.zip) | ~2.2 GB | Comprehensive enterprise test workload (8.86 GB uncompressed, 4,170 files). |
 | **Research Preprints & Papers** | [`uru_research_papers_and_benchmarks_v1.2.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru_research_papers_and_benchmarks_v1.2.zip) | ~50 MB | Academic paper drafts, raw telemetry, methodology docs. |
 
 </details>
@@ -337,7 +336,6 @@ bed7e16886b3abeb924bb17a9d9fea911f098f51920d703d594180b66cebd035  uru-v0.4.2-bet
 d72ef517d948196f56b2faa7cff6a4589460488e9527674456502cd9dc5a0b9d  uru-v0.4.2-beta1-macos-x86_64-gui.tar.gz
 9a20b33d52b3e2f7426e57bbbfdae1c7e9884252365c1de5ac2e96482cb11661  uru-cli-v0.4.2-beta1-macos-x86_64.tar.gz
 46aa7e930e04942816a45769fea107dfd21a0e3b4c6a3c103dd1f90ade20ff02  dungbeetle26_tier1_basic_v0.7.1.zip
-b7ba68aea3e4e99621a3466e3e01064a81957dbe29c50f3e50e73e794c90b2fa  dungbeetle26_tier2_standard_v0.7.1.zip
 8968c73a8620bd982113e683b2e73e57a217b977d8eaec67ee2987af46b614cb  uru_research_papers_and_benchmarks_v1.2.zip
 ```
 
@@ -464,7 +462,7 @@ Comprehensive engineering manuals and architectural specifications are maintaine
 | **Licensing & IP Strategy** | Dual-licensing model, commercial terms, patents & trademarks | [📖 Read Guide](docs/LICENSING_AND_IP_STRATEGY.md) |
 | **R&D Focus & 7 Research Frontiers** | Active research tracks: near-duplicate CDC, reversible recompression, AI tensors, and verifiable custody | [📖 Read Guide](docs/RESEARCH_AND_DEVELOPMENT.md) |
 | **Third-Party GUI & Ecosystem Guide** | Building independent GUIs, C-ABI integration, bundling rights, and attribution | [📖 Read Guide](docs/ECOSYSTEM_AND_INTEGRATION.md) |
-| **Community Governance Standard** | Decentralized democracy, zero certification liability, and automated CI test standards | [📖 Read Guide](docs/COMMUNITY_GOVERNANCE.md) |
+| **Community Governance Standard** | Decentralized community governance, zero certification liability, and automated CI test standards | [📖 Read Guide](docs/COMMUNITY_GOVERNANCE.md) |
 | **Project Sponsorship & R&D Funding** | Sponsoring independent open-source research and algorithmic development | [📖 Read Guide](SPONSORS.md) |
 | **Patent & Research Spec** | Deep technical patent claim specifications & academic publication designs | [📖 Read Guide](docs/PATENT_AND_RESEARCH_SPECIFICATION.md) |
 | **Project Status & Roadmap** | Production milestone tracker, readiness checklist & v1.0.0 roadmap | [📖 Read Guide](docs/PROJECT_STATUS_AND_ROADMAP.md) |

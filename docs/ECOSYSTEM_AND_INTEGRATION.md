@@ -112,15 +112,15 @@ The engine handles disk I/O, SIMD vectorization, deduplication, and RS-FEC encod
 
 ---
 
-## 5. Democratic Community Governance (No Legal Certification Liabilities)
+## 5. Community Governance & Peer Verification (No Legal Certification Liabilities)
 
 To maintain operational agility and avoid legal liability:
 - **Sumatra Singularity DOES NOT provide paid, commercial, or official certifications.** We do not act as an audit agency, insurance provider, or legal warrantor for third-party software.
 - All code and libraries are provided strictly on an **"AS IS"** basis, without warranties of any kind, as defined in our open-source licenses.
-- **Ecosystem Democracy**: Compatibility is verified democratically. Sumatra Singularity provides an open, automated test harness:
+- **Community-Driven Verification**: Compatibility is verified openly by the community. Sumatra Singularity provides an open, automated test harness:
   - Third-party GUI authors run `scripts/verify_compatibility_harness.py` in their own continuous integration (GitHub Actions) pipelines.
   - Passing 100% of the test suite is transparent, public proof of compatibility.
-  - The community independently curates and showcases approved frontends in the public community registry.
+  - The community independently curates and showcases verified frontends in the public community registry.
 
 ---
 

@@ -213,7 +213,7 @@ Sumatra Singularity is an independent research laboratory. We welcome technical 
    Universities and institutions: collaborate with us on evaluating deduplication models, tensor compaction, and co-authoring reproducible research preprints.
 3. **Compute & Hardware Testing**:  
    We welcome access to diverse CI runners (AVX-512, ARM SVE, RISC-V) and real-world scientific datasets to benchmark compression pipelines under realistic constraints.
-4. **Democratic Community Frontends**:  
+4. **Community Development & Frontends**:  
    Developers: build specialized GUIs, plugins, and bundled solutions using the stable C-ABI (`uru_api.h`). Read our [Ecosystem & Integration Guide](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/docs/ECOSYSTEM_AND_INTEGRATION.md).
 
 ---
