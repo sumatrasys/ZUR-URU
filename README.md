@@ -295,7 +295,8 @@ Official release packages are hosted on [GitHub Releases](https://github.com/sum
 | Asset Name | Artifact Filename | Size | Scope & Description |
 |---|---|---|---|
 | **DungBeetle26 Tier 1 Basic** | [`dungbeetle26_tier1_basic_v0.7.1.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.7.1/dungbeetle26_tier1_basic_v0.7.1.zip) | ~157 MB | Canonical frozen benchmark suite (982.9 MB uncompressed, 7,151 files). |
-| **Research Preprints & Papers** | [`uru_research_papers_and_benchmarks_v1.2.zip`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru_research_papers_and_benchmarks_v1.2.zip) | ~50 MB | Academic paper drafts, raw telemetry, methodology docs. |
+| **DungBeetle26 Tier 2 Standard** | [`dungbeetle26_tier2_standard_v0.7.1.zur`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/dungbeetle26_tier2_standard_v0.7.1.zur) | ~921 MB | Full 9.07 GB multi-modal evaluation corpus (4,170 files) in high-density ZUR format. |
+| **Research Preprints & Papers** | [`uru_research_papers_and_benchmarks_v1.2.zur`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru_research_papers_and_benchmarks_v1.2.zur) | ~48 MB | Academic preprints, Executive Showcase (.pptx), raw telemetry, methodology docs in ZUR container. |
 
 </details>
 
@@ -325,7 +326,8 @@ bed7e16886b3abeb924bb17a9d9fea911f098f51920d703d594180b66cebd035  uru-v0.4.2-bet
 d72ef517d948196f56b2faa7cff6a4589460488e9527674456502cd9dc5a0b9d  uru-v0.4.2-beta1-macos-x86_64-gui.tar.gz
 9a20b33d52b3e2f7426e57bbbfdae1c7e9884252365c1de5ac2e96482cb11661  uru-cli-v0.4.2-beta1-macos-x86_64.tar.gz
 46aa7e930e04942816a45769fea107dfd21a0e3b4c6a3c103dd1f90ade20ff02  dungbeetle26_tier1_basic_v0.7.1.zip
-8968c73a8620bd982113e683b2e73e57a217b977d8eaec67ee2987af46b614cb  uru_research_papers_and_benchmarks_v1.2.zip
+c670401634c88c9ff53fbb833d84b13cda69d62e86e7568f22b5f017d305e191  dungbeetle26_tier2_standard_v0.7.1.zur
+3a1b6a51956d249606d7ed6adabded9a8e57255b19286bc3438841c412f00e52  uru_research_papers_and_benchmarks_v1.2.zur
 ```
 
 </details>

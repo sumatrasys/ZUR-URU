@@ -4,8 +4,8 @@ scripts/package_research_bundle.py
 ==================================
 Packages all preprints and research specifications, PDF manuscripts,
 formal Word (.docx) manuscripts, conference LaTeX sources, empirical benchmark CSVs,
-Pareto frontier plots, environment telemetry, and reproduction harnesses into a
-clean, self-contained distribution ZIP bundle.
+Pareto frontier plots, environment telemetry, reproduction harnesses, and the
+URU Executive Showcase presentation into a clean, high-density distribution .ZUR bundle.
 
 Author: Saleesh (https://github.com/saleesh4u, ORCID: 0009-0009-5026-0306)
 Project: URU Archiving Suite & ZUR Container Specification
@@ -13,8 +13,9 @@ Project: URU Archiving Suite & ZUR Container Specification
 
 import os
 import sys
-import zipfile
+import shutil
 import hashlib
+import subprocess
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -22,10 +23,11 @@ ACADEMIC_DIR = REPO_ROOT / "Academic Research"
 PAPERS_DIR = ACADEMIC_DIR / "Papers"
 DATA_DIR = ACADEMIC_DIR / "Benchmarks_And_Data"
 METHODOLOGY_DIR = ACADEMIC_DIR / "Methodology"
+PRESENTATIONS_DIR = REPO_ROOT / "docs" / "archive" / "presentations"
 DIST_DIR = REPO_ROOT / "dist"
 DIST_DIR.mkdir(parents=True, exist_ok=True)
 
-BUNDLE_NAME = "uru_research_papers_and_benchmarks_v1.2.zip"
+BUNDLE_NAME = "uru_research_papers_and_benchmarks_v1.2.zur"
 BUNDLE_PATH_ACADEMIC = ACADEMIC_DIR / BUNDLE_NAME
 BUNDLE_PATH_DIST = DIST_DIR / BUNDLE_NAME
 
@@ -35,6 +37,7 @@ BUNDLE_README_CONTENT = """# URU Systems Archiving Suite & ZUR Container Specifi
 **Project Architect & Author:** Saleesh ([GitHub: saleesh4u](https://github.com/saleesh4u) | ORCID: [0009-0009-5026-0306](https://orcid.org/0009-0009-5026-0306))  
 **Repository:** [https://github.com/sumatrasys/ZUR-URU](https://github.com/sumatrasys/ZUR-URU)  
 **Release Date:** November 2026  
+**Format:** Next-Generation ZUR Container (`.zur`)
 
 ---
 
@@ -93,6 +96,9 @@ This standalone archive provides the complete research artifacts, empirical meas
 - `manifest_external_corpora.sha256`: Manifest and download commands for external benchmark corpora.
 - `manifest_dungbeetle26_tier1.sha256`: Manifest for staged DungBeetle26 Tier 1 corpus when staged locally.
 
+### 5. Executive & Systems Presentation (`presentations/`)
+- `URU_Executive_Showcase.pptx`: Comprehensive 13-slide executive presentation covering the next-generation enterprise archiving paradigm, empirical benchmarks, 7 core R&D frontiers, and community roadmap.
+
 ---
 
 ## 🔬 Citation
@@ -135,9 +141,21 @@ def compute_sha256(file_path: Path) -> str:
     return h.hexdigest()
 
 
+def find_uru_binary() -> Path:
+    candidates = [
+        REPO_ROOT / "URU Utility" / "target" / "release" / "uru",
+        REPO_ROOT / "dist" / "bin" / "uru",
+        Path("/usr/bin/uru"),
+    ]
+    for c in candidates:
+        if c.exists() and os.access(c, os.X_OK):
+            return c
+    return Path("uru")
+
+
 def build_research_bundle():
     print("=" * 74)
-    print("      URU Research Papers & Benchmarks Bundle Packaging Suite     ")
+    print("      URU Research Papers & Benchmarks Bundle Packaging Suite (.ZUR)     ")
     print("=" * 74)
 
     # 1. Compile file manifest
@@ -178,7 +196,16 @@ def build_research_bundle():
     # Methodology & Roadmap
     files_to_pack.append((METHODOLOGY_DIR / "RESEARCH_METHODOLOGY.docx", "methodology/RESEARCH_METHODOLOGY.docx"))
     files_to_pack.append((METHODOLOGY_DIR / "PATENT_AND_RESEARCH_SPECIFICATION.md", "methodology/PATENT_AND_RESEARCH_SPECIFICATION.md"))
-    files_to_pack.append((ACADEMIC_DIR / "URU_REVISED_RESEARCH_AND_DEVELOPMENT_ROADMAP.md", "URU_REVISED_RESEARCH_AND_DEVELOPMENT_ROADMAP.md"))
+
+    # Presentations
+    pptx_candidates = [
+        PRESENTATIONS_DIR / "URU_Executive_Showcase.pptx",
+        REPO_ROOT / "docs" / "URU_Executive_Showcase.pptx",
+    ]
+    for pptx in pptx_candidates:
+        if pptx.exists():
+            files_to_pack.append((pptx, "presentations/URU_Executive_Showcase.pptx"))
+            break
 
     # Benchmarks & Data
     data_files = [
@@ -198,10 +225,8 @@ def build_research_bundle():
         "CORPUS_CHANGELOG.md",
         "ENVIRONMENT.json",
         "db26_tier1_basic_pareto.svg",
-        "db26_tier1_basic_table.tex",
-        "db26_tier1_basic_advanced_table.tex",
-        "Dockerfile.reproduce",
         "REPRODUCIBILITY.md",
+        "Dockerfile.reproduce",
         "benchmark_db26.py",
         "benchmark_triage_rigorous.py",
         "benchmark_dcc_rigorous.py",
@@ -242,10 +267,11 @@ def build_research_bundle():
             if p.is_file():
                 files_to_pack.append((p, f"benchmarks/tensors/{p.name}"))
 
-    # Purge legacy bundles from Academic Research and dist to retain ONLY latest v1.2
+    # Purge legacy ZIP bundles from Academic Research and dist
     legacy_patterns = [
-        "uru_research_papers_and_benchmarks_v1.0.zip*",
-        "uru_research_papers_and_benchmarks_v1.1.zip*",
+        "uru_research_papers_and_benchmarks_v*.zip*",
+        "uru_research_papers_and_benchmarks_v1.0.zur*",
+        "uru_research_papers_and_benchmarks_v1.1.zur*",
     ]
     for target_dir in [ACADEMIC_DIR, DIST_DIR]:
         for pattern in legacy_patterns:
@@ -256,33 +282,57 @@ def build_research_bundle():
                 except Exception as e:
                     print(f" [!] Could not remove {stale_file}: {e}")
 
-    # Write Canonical Bundle ZIP (v1.2 only)
-    all_out_zips = [
-        BUNDLE_PATH_ACADEMIC,
-        BUNDLE_PATH_DIST,
-    ]
-    for out_zip in all_out_zips:
-        with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-            zf.writestr("README.md", BUNDLE_README_CONTENT.strip() + "\n")
-            for src_path, arcname in files_to_pack:
-                if src_path.exists():
-                    zf.write(src_path, arcname=arcname)
-                    print(f" [+] Added: {arcname} ({src_path.stat().st_size:,} bytes)")
-                else:
-                    print(f" [!] Missing (skipped): {src_path}")
+    # Stage files into clean staging directory
+    stage_dir = Path("/tmp/uru_research_bundle_stage")
+    if stage_dir.exists():
+        shutil.rmtree(stage_dir)
+    stage_dir.mkdir(parents=True, exist_ok=True)
 
-        sha = compute_sha256(out_zip)
-        size_mb = out_zip.stat().st_size / (1024 * 1024)
-        print(f"[✓] Package generated: {out_zip.name}")
-        print(f"    Path:    {out_zip}")
-        print(f"    Size:    {size_mb:.2f} MiB")
-        print(f"    SHA-256: {sha}")
+    # Write README.md
+    (stage_dir / "README.md").write_text(BUNDLE_README_CONTENT.strip() + "\n", encoding="utf-8")
 
-        # Write checksum file
-        chk_path = out_zip.with_suffix(".zip.sha256")
-        chk_path.write_text(f"{sha}  {out_zip.name}\n", encoding="utf-8")
+    # Copy files preserving relative structure
+    for src_path, arcname in files_to_pack:
+        if src_path.exists():
+            dest = stage_dir / arcname
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src_path, dest)
+            print(f" [+] Staged: {arcname} ({src_path.stat().st_size:,} bytes)")
+        else:
+            print(f" [!] Missing (skipped): {src_path}")
 
-    print("\n[✔] Research Bundle successfully generated in Academic Research and dist/ directories!")
+    # Build Canonical .ZUR Archive via URU Engine
+    uru_bin = find_uru_binary()
+    print(f"\n[*] Compressing research bundle into ZUR container using {uru_bin}...")
+    temp_zur = Path("/tmp") / BUNDLE_NAME
+    if temp_zur.exists():
+        temp_zur.unlink()
+
+    # Pack top-level items from staging dir
+    top_items = ["README.md", "papers", "methodology", "benchmarks", "presentations"]
+    cmd = [str(uru_bin), "a", str(temp_zur)] + top_items
+    res = subprocess.run(cmd, cwd=str(stage_dir))
+    if res.returncode != 0:
+        raise RuntimeError(f"Failed to create ZUR archive: exit code {res.returncode}")
+
+    sha = compute_sha256(temp_zur)
+    size_mb = temp_zur.stat().st_size / (1024 * 1024)
+    print(f"\n[✓] Canonical ZUR Package generated: {temp_zur.name}")
+    print(f"    Size:    {size_mb:.2f} MiB")
+    print(f"    SHA-256: {sha}")
+
+    # Distribute to Academic Research and dist/
+    for out_zur in [BUNDLE_PATH_ACADEMIC, BUNDLE_PATH_DIST]:
+        shutil.copy2(temp_zur, out_zur)
+        chk_path = out_zur.with_suffix(".zur.sha256")
+        chk_path.write_text(f"{sha}  {out_zur.name}\n", encoding="utf-8")
+        print(f" [✓] Installed to {out_zur} and {chk_path.name}")
+
+    # Clean up staging
+    shutil.rmtree(stage_dir, ignore_errors=True)
+    temp_zur.unlink(missing_ok=True)
+
+    print("\n[✔] Research Bundle successfully generated in .ZUR format in Academic Research/ and dist/!")
 
 
 if __name__ == "__main__":

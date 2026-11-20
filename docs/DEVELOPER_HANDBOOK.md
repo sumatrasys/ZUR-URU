@@ -367,7 +367,7 @@ python3 scripts/package_distributions.py
 | **4** | **macOS Intel Silicon** | `uru-v0.4.2-beta1-macos-x86_64-gui.tar.gz`<br>`uru-cli-v0.4.2-beta1-macos-x86_64.tar.gz` | ~21 MB<br>~5 MB | Native Intel Mac application bundle (`Uru.app`) + headless CLI. |
 | **5** | **Linux Universal (All Distros)** | `uru-v0.4.2-beta1-linux-x86_64.AppImage`<br>`uru-cli_0.4.2~beta1_amd64.deb`<br>`uru-cli-v0.4.2-beta1-linux-x86_64.tar.gz` | ~23 MB<br>~16 MB<br>~10 MB | Universal standalone AppImage (Slint GUI + embedded CLI), Debian/Ubuntu package, and standalone headless CLI tarball. |
 | **6** | **Linux ARM Silicon (arm64)** | `uru-cli-v0.4.2-beta1-linux-arm64.tar.gz` | ~9 MB | Native 64-bit ARM headless engine for Raspberry Pi, AWS Graviton, and Ampere servers. |
-| **7** | **Corpora & Research** | `dungbeetle26_tier1_basic_v0.7.1.zip`<br>`uru_research_papers_and_benchmarks_v1.2.zip` | ~157 MB<br>~50 MB | Canonical frozen DungBeetle26 benchmark corpus and academic research papers bundle. |
+| **7** | **Corpora & Research** | `dungbeetle26_tier1_basic_v0.7.1.zip`<br>`dungbeetle26_tier2_standard_v0.7.1.zur`<br>`uru_research_papers_and_benchmarks_v1.2.zur` | ~157 MB<br>~921 MB<br>~48 MB | Canonical frozen DungBeetle26 benchmark corpuses (Tier 1 & Tier 2) and academic research papers bundle in .ZUR container. |
 
 ---
 

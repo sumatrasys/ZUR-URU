@@ -104,4 +104,4 @@ For peer-reviewed scientific manuscripts, empirical benchmark datasets, Pareto f
 - **USENIX FAST '27 Storage Triage Paper:** `Academic Research/Papers/FAST_Storage_Triage_Paper.md` (and DOCX/PDF)
 - **IEEE DCC '27 AI Tensor Paper:** `Academic Research/Papers/DCC_AI_Tensor_Bitshuffle_Paper.md` (and DOCX/PDF)
 - **Empirical Datasets & Telemetry:** `Academic Research/Benchmarks_And_Data/`
-- **One-Click Research Bundle:** `Academic Research/uru_research_papers_and_benchmarks_v1.2.zip`
+- **One-Click Research Bundle:** `Academic Research/uru_research_papers_and_benchmarks_v1.2.zur`

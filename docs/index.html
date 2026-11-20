@@ -1303,6 +1303,25 @@
             <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/dungbeetle26_tier1_basic_v0.7.1.zip" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download ZIP</a>
           </div>
         </div>
+
+        <!-- DungBeetle26 Tier 2 -->
+        <div class="dl-card">
+          <div class="dl-head">
+            <div>
+              <h4>DungBeetle26: Tier 2 Standard</h4>
+              <small style="color:var(--cyan);">Full Evaluation Corpus v0.7.1 [.zur]</small>
+            </div>
+            <div class="dl-icon">🔬</div>
+          </div>
+          <div class="dl-body">
+            Full 9.07 GB multi-modal evaluation dataset (4,170 files across 12 modalities) compressed in high-density ZUR format.
+            <br><code>dungbeetle26_tier2_standard_v0.7.1.zur</code>
+          </div>
+          <div class="dl-action">
+            <span class="dl-size">921 MB</span>
+            <a href="https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/dungbeetle26_tier2_standard_v0.7.1.zur" class="btn btn-primary" style="padding:6px 14px; font-size:12px;">⬇️ Download ZUR</a>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -1579,13 +1598,21 @@
                 hash: "46aa7e930e04942816a45769fea107dfd21a0e3b4c6a3c103dd1f90ade20ff02",
                 cmd: "unzip dungbeetle26_tier1_basic_v0.7.1.zip"
               },
+              tier2: {
+                name: "🔬 DungBeetle26 Tier 2 Standard Corpus [.zur]",
+                file: "dungbeetle26_tier2_standard_v0.7.1.zur",
+                size: "921 MB",
+                desc: "Full 9.07 GB multi-modal evaluation corpus (4,170 files across 12 modalities) compressed in ZUR format.",
+                hash: "c670401634c88c9ff53fbb833d84b13cda69d62e86e7568f22b5f017d305e191",
+                cmd: "uru x dungbeetle26_tier2_standard_v0.7.1.zur"
+              },
               research: {
-                name: "📄 Academic Research Preprints & Papers [.zip]",
-                file: "uru_research_papers_and_benchmarks_v1.2.zip",
-                size: "50 MB",
-                desc: "Academic paper preprints, methodology documentation, telemetry, and graphs.",
-                hash: "8968c73a8620bd982113e683b2e73e57a217b977d8eaec67ee2987af46b614cb",
-                cmd: "unzip uru_research_papers_and_benchmarks_v1.2.zip"
+                name: "📄 Academic Research Preprints & Papers [.zur]",
+                file: "uru_research_papers_and_benchmarks_v1.2.zur",
+                size: "48 MB",
+                desc: "Academic preprints, Executive Showcase (.pptx), methodology documentation, telemetry, and graphs in ZUR container.",
+                hash: "3a1b6a51956d249606d7ed6adabded9a8e57255b19286bc3438841c412f00e52",
+                cmd: "uru x uru_research_papers_and_benchmarks_v1.2.zur"
               }
             }
           }
