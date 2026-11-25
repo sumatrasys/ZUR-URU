@@ -1,5 +1,5 @@
 # URU / ZUR: Third-Party Ecosystem & GUI Integration Guide
-**Sumatra Singularity • Keralam, India**  
+**Sumatra Singularity**  
 *Project Architect: Saleesh (https://github.com/saleesh4u)*  
 *Repository: https://github.com/sumatrasys/ZUR-URU*  
 
@@ -124,4 +124,4 @@ To maintain operational agility and avoid legal liability:
 
 ---
 
-*Copyright © 2026 Saleesh & Sumatra Singularity, Keralam, India. All rights reserved.*
+*Copyright © 2026 Saleesh & Sumatra Singularity. All rights reserved.*

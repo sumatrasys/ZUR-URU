@@ -1,5 +1,5 @@
 # Research & Development Focus — URU / ZUR
-**Sumatra Singularity • Keralam, India**  
+**Sumatra Singularity**  
 *Project Architect & Lead Researcher: Saleesh (https://github.com/saleesh4u)*  
 *Repository: https://github.com/sumatrasys/ZUR-URU*  
 
@@ -218,4 +218,4 @@ Sumatra Singularity is an independent research laboratory. We welcome technical 
 
 ---
 
-*Copyright © 2026 Saleesh & Sumatra Singularity, Keralam, India. Released under open-access terms.*
+*Copyright © 2026 Saleesh & Sumatra Singularity. Released under open-access terms.*

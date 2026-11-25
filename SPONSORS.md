@@ -1,5 +1,5 @@
 # Sponsoring URU & ZUR Open-Source R&D
-**Sumatra Singularity • Keralam, India**  
+**Sumatra Singularity**  
 *Project Architect: Saleesh (https://github.com/saleesh4u)*  
 *Repository: https://github.com/sumatrasys/ZUR-URU*  
 

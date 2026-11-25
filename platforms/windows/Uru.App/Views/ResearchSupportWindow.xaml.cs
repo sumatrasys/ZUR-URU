@@ -1,6 +1,6 @@
 /*
  * Project Architect: Saleesh (https://github.com/saleesh4u)
- * Organization: Sumatra Singularity, Keralam, India (https://github.com/sumatrasys)
+ * Organization: Sumatra Singularity (https://github.com/sumatrasys)
  */
 
 using System;

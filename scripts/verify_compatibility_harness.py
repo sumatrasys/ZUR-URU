@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 URU / ZUR Ecosystem Compatibility Test Harness
-Sumatra Singularity • Keralam, India
+Sumatra Singularity
 Project Architect: Saleesh (https://github.com/saleesh4u)
 
 This automated test suite allows third-party GUI authors, packaging engineers,
@@ -71,7 +71,7 @@ def main():
 
     print("======================================================================")
     print("      URU / ZUR Open Community Compatibility Test Harness")
-    print("           Sumatra Singularity • Keralam, India")
+    print("                     Sumatra Singularity")
     print("======================================================================")
 
     try:

@@ -11,7 +11,7 @@
 > **Target Release:** `v0.5.0` (Cloud Direct Paged B-Tree, Intel IAA QPL Offload & Shared Dictionary Frames) / `v1.0.0 LTS` (Major)  
 > **Last Updated:** November 20, 2026  
 > **Author & Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u) | ORCID: [0009-0009-5026-0306](https://orcid.org/0009-0009-5026-0306))  
-> **Project Contact & Parent Organization:** Sumatra Singularity, Keralam, India ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
+> **Project Contact & Parent Organization:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 > **Primary Repository:** [https://github.com/sumatrasys/ZUR-URU](https://github.com/sumatrasys/ZUR-URU)  
 > **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`
 

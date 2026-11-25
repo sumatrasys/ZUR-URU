@@ -822,7 +822,7 @@ def build_paper_joss():
         title="URU and ZUR: A Content-Addressed, Self-Healing Archival System and Benchmarking Suite for Scientific Workloads",
         venue="Journal of Open Source Software (JOSS) | Working Paper Draft",
         authors="Saleesh",
-        affiliations="Sumatra Singularity, Keralam, India (github.com/sumatrasys/ZUR-URU)\n[Working Paper Draft — In Preparation for Formal Peer-Reviewed Publication]",
+        affiliations="Sumatra Singularity (github.com/sumatrasys/ZUR-URU)\n[Working Paper Draft — In Preparation for Formal Peer-Reviewed Publication]",
         date="November 2026 (Draft v1.2)",
         orcid="0009-0009-5026-0306"
     )
@@ -1148,7 +1148,7 @@ def build_paper_fast():
         title="Semantic Storage Triage: Content-Class-Aware Reversible Archival of Developer Workspaces",
         venue="USENIX FAST / ACM SYSTOR | Working Paper Draft",
         authors="Saleesh",
-        affiliations="Sumatra Singularity, Keralam, India (github.com/sumatrasys/ZUR-URU)\n[Working Paper Draft — In Preparation for Formal Peer-Reviewed Publication]",
+        affiliations="Sumatra Singularity (github.com/sumatrasys/ZUR-URU)\n[Working Paper Draft — In Preparation for Formal Peer-Reviewed Publication]",
         date="November 2026 (Draft v1.2)",
         orcid="0009-0009-5026-0306"
     )
@@ -1518,7 +1518,7 @@ def build_paper_dcc():
         title="Bit-Plane Transposition vs. Byte-Grouping: Evaluating SIMD Bitshuffle for Lossless Neural Weight Compression",
         venue="IEEE Data Compression Conference (DCC) | Working Paper Draft",
         authors="Saleesh",
-        affiliations="Sumatra Singularity, Keralam, India (github.com/sumatrasys/ZUR-URU)\n[Working Paper Draft — In Preparation for Formal Peer-Reviewed Publication]",
+        affiliations="Sumatra Singularity (github.com/sumatrasys/ZUR-URU)\n[Working Paper Draft — In Preparation for Formal Peer-Reviewed Publication]",
         date="November 2026 (Draft v1.2)",
         orcid="0009-0009-5026-0306"
     )

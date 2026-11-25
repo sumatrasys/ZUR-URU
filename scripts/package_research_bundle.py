@@ -142,7 +142,9 @@ def compute_sha256(file_path: Path) -> str:
 
 
 def find_uru_binary() -> Path:
+    cargo_target = Path(os.environ.get("CARGO_TARGET_DIR", "/home/saleeshwsl2/.cache/cargo_target"))
     candidates = [
+        cargo_target / "release" / "uru",
         REPO_ROOT / "URU Utility" / "target" / "release" / "uru",
         REPO_ROOT / "dist" / "bin" / "uru",
         Path("/usr/bin/uru"),
