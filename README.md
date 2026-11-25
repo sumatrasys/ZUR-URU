@@ -297,6 +297,7 @@ Official release packages are hosted on [GitHub Releases](https://github.com/sum
 | **DungBeetle26 Tier 1 Basic** | [`dungbeetle26_tier1_basic_v0.7.1.zur`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/dungbeetle26_tier1_basic_v0.7.1.zur) | ~57 MB | Canonical frozen benchmark suite (516.3 MB uncompressed, 7,151 files) in high-density ZUR format. |
 | **DungBeetle26 Tier 2 Standard** | [`dungbeetle26_tier2_standard_v0.7.1.zur`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/dungbeetle26_tier2_standard_v0.7.1.zur) | ~921 MB | Full 9.07 GB multi-modal evaluation corpus (4,170 files) in high-density ZUR format. |
 | **Research Preprints & Papers** | [`uru_research_papers_and_benchmarks_v1.2.zur`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru_research_papers_and_benchmarks_v1.2.zur) | ~48 MB | Academic preprints, Executive Showcase (.pptx), raw telemetry, methodology docs in ZUR container. |
+| **URU 3D Printable Ship Model** | [`URU_STL_files_v0.72.zur`](https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/URU_STL_files_v0.72.zur) | ~89 MB | 28 watertight, bed-oriented STL files (31 pieces), Assembly & Rigging Manual + CAD Compendium PDFs in ZUR. |
 
 </details>
 
@@ -328,6 +329,7 @@ a284775ebe8d93dbeb07e0d512c3e1aabdd9ffd76b3388b04c717d507fc661af  uru-cli-v0.4.2
 823e81346816f149356cbbcf80757dd4ed8a5b8a01c7da4fb770e534f9b3d5aa  dungbeetle26_tier1_basic_v0.7.1.zur
 c670401634c88c9ff53fbb833d84b13cda69d62e86e7568f22b5f017d305e191  dungbeetle26_tier2_standard_v0.7.1.zur
 3a1b6a51956d249606d7ed6adabded9a8e57255b19286bc3438841c412f00e52  uru_research_papers_and_benchmarks_v1.2.zur
+5c93d21fc2cbf2754774253fa93c50c26eac3c3f24fce2f0b1fcf0302ffcca93  URU_STL_files_v0.72.zur
 ```
 
 </details>
