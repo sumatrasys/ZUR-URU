@@ -32,72 +32,68 @@ This document serves as an authoritative architectural roadmap and LLM navigatio
 
 ## 🛠️ Directory Breakdown & Ownership
 
-### 1. `URU Utility/` (Core Rust Engine & Workspaces)
-The multi-crate Rust workspace comprising the core functionality:
-- `uru-core/`: Core compression, extraction, deduplication, solid archive grouping, and streaming pipeline.
-- `uru-cli/`: The unified command-line tool `uru` (commands: `a`, `x`, `t`, `l`, `d`, `b`, `ablate`, `calibrate`).
-- `uru-gui/`: Native cross-platform GUI implementation powered by Slint.
+### 1. `URU Utility/` (Core Rust Engine & Workspace)
+The 15-crate Rust workspace comprising the core archiving engine, formats, and frontends (`version = "0.4.2-beta1"`):
+- `uru-core/`: Core compression, extraction, FastCDC deduplication, solid archive grouping, and streaming pipeline.
+- `uru-cli/`: Unified command-line tool `uru` and shell entrypoints.
+- `uru-gui-linux/` & `uru-gui-macos/`: Native cross-platform GUIs powered by Slint and shared `uru-app-state/`.
 - `uru-vfs/`: Virtual File System abstraction allowing transparent archive navigation and mount points.
-- `uru-crypto/`: AES-256-GCM, Argon2id key derivation, and content-hash verification.
-- `uru-policy/`: Dynamic licensing, telemetry governor, and policy enforcement (Free vs Master's edition).
-- `uru-pronom/`: PRONOM file format identification database integration (signature matching).
-- `uru-sparse/`: Sparse-file handling, block-level holes, and filesystem hole-punching.
+- `uru-crypto/`: BLAKE3, ML-KEM-1024, ChaCha20-Poly1305 AEAD, and Argon2id key derivation.
+- `uru-policy/`: Dynamic licensing, telemetry governor, and policy enforcement.
+- `uru-codec/`, `uru-hardware/`, `uru-manifest/`, `uru-pronom/`, `uru-plugin-abi/`, `uru-ffi/`, `uru-sfx/`: Hardware codecs, PRONOM format detection, C-ABI plugin interface, C FFI library (`liburu`), and self-extracting stub (`uru-sfx`).
 - `Cargo.toml`: Root workspace configuration connecting all 15 crates.
 
 > **LLM Note**: Always compile using `CARGO_TARGET_DIR=/home/saleeshwsl2/.cache/cargo_target` to keep the workspace free of compilation intermediates.
 
 ### 2. `ZUR Format/` (Zero-Overhead Container Standard)
 The reference specifications and implementations for the `.zur` format:
-- `zur-core/`: Pure Rust library for zero-copy parsing, block addressing, and random-access reading of ZUR files.
+- `crates/`: Rust crates (`zur-core`, etc.) for zero-copy parsing, block addressing, and random-access reading of ZUR files.
 - `libzur-minimal/`: Zero-dependency C99 reference reader library with C header `zur.h`.
-- `spec/`: Formal byte-level specification of headers, trailer indexes, and stream envelopes.
+- `README.md`: Overview of wire-format layout, headers, and trailer indexes (see `docs/ZUR_CONTAINER_SPECIFICATION.md` for full byte-level spec).
 
 ### 3. `platforms/` (Native OS Shells & Packaging)
 Platform-native shell integrations and installer packages:
 - `windows/`:
-  - `Uru.App/`: Native Windows WPF application (.NET 9 / Fluent Design UI).
-  - `installer/uru_setup.iss`: Inno Setup 7 compilation script generating `Uru-Setup-v0.4.0.exe`.
+  - `Uru.App/`: Native Windows WPF application (.NET 10 / Fluent Design UI).
+  - `Uru.ShellExt/`: Windows Explorer `IExplorerCommand` shell extension.
+  - `installer/`: Inno Setup scripts (`uru_setup.iss`, `uru_setup_arm64.iss`) and staging scripts generating `uru-v0.4.2-beta1-windows-*-setup.exe`.
 - `linux/`:
-  - `debian/`: Debian package definitions (`control`, changelog, rules).
-  - `desktop/`: `.desktop` entries and MIME type associations.
+  - `debian/`, `flatpak/`, `snap/`: Linux distribution packaging metadata, desktop entries, and AppImage/Deb builders.
 - `macos/`:
-  - `Uru.app/`: Scaffolding for macOS application bundles.
+  - `Uru.app/`, `Uru.iconset/`, `package_macos.sh`: Scaffolding and packager for macOS application bundles.
 
 ### 4. `pdk/` (Plugin Development Kit)
 SDK and plugins for extending URU with external algorithms and archive formats:
 - `include/`: C/C++ ABI headers (`uru_plugin.h`).
-- `crates/`: Rust plugin development support library.
-- `python/`: Python binding wrappers.
-- `plugins/`: Official plugins (e.g., `uru_vfs_macos`, custom format parsers).
+- `rust/`: Rust plugin development support crate (`uru-pdk`).
+- `python/`: Python binding wrappers (`uru_pdk`).
+- `examples/` & `templates/`: Starter skeletons and domain-specific plugin templates.
+- `plugins/` & `packages/`: Official plugins (e.g., `uru_vfs_macos`, `uru_fin_tick`, `uru_lidar_spatial`, `uru_tensor_shuffler`).
 
-### 5. `Academic Research/` (Papers & Reproducibility)
-Scientific manuscripts, benchmark telemetry, and ablation suites:
+### 5. `Academic Research/` (Papers & Reproducibility, git-ignored)
+Scientific manuscripts, benchmark telemetry, and research bundles:
 - `Papers/`:
-  - `JOSS_URU_Software_Paper.md`: Journal of Open Source Software paper.
-  - `DCC_Paper_2026.tex`: IEEE Data Compression Conference LaTeX manuscript.
-  - `FAST_Paper_2026.tex`: USENIX File and Storage Technologies LaTeX manuscript.
-  - `Transactions_on_Storage_Paper_2026.tex`: ACM Transactions on Storage manuscript.
-- `Benchmarks_And_Data/`:
-  - `db26_tier1_basic_results.json`: Frozen empirical benchmark data across Tier 1 corpus.
-  - `ablate_density_gap.py`: Canonical 4-stage empirical ablation test script.
-  - `generate_joss_tables.py`: Synchronizer for markdown & LaTeX benchmark tables.
-- `Methodology/`: Formal experimental setup and validation criteria.
+  - `JOSS_URU_Software_Paper.md` (plus `.docx`, `pdf/`, `latex/`): Journal of Open Source Software manuscript.
+  - `DCC_AI_Tensor_Bitshuffle_Paper.md` (plus `.docx`, `pdf/`, `latex/`): IEEE Data Compression Conference manuscript.
+  - `FAST_Storage_Triage_Paper.md` (plus `.docx`, `pdf/`, `latex/`): USENIX FAST Storage Triage manuscript.
+- `Benchmarks_And_Data/`: Frozen empirical benchmark results (`db26_tier1_basic_results.json`, `dcc_tensor_results.json`, `triage_results.json`), tensors, ablation scripts, and verification manifests.
+- `Methodology/` & `uru_research_papers_and_benchmarks_v1.2.zur`: Experimental methodology and packed research archive.
 
 ### 6. `DungBeetle26/` (Benchmark Suite)
-Standardized benchmarking corpus management:
-- `benchmark_db26.py`: Comprehensive automated runner comparing URU against 7-Zip, Zstandard, and XZ.
-- `fetch_dungbeetle.py`: Script to download standardized public datasets.
-- `TIER1_BASIC_INFO.md`, `TIER2_STANDARD_INFO.md`: Corpus composition and byte counts.
+Standardized benchmarking corpus management and canonical `.zur` benchmark packages:
+- `benchmark_db26.py`, `benchmark_advanced_capabilities.py`: Automated runners comparing URU against 7-Zip, Zstandard, and XZ.
+- `fetch_dungbeetle.py`, `verify_dungbeetle.py`, `package_dungbeetle.py`: Corpus acquisition, verification, and `.zur` packaging scripts.
+- `packages/`: Frozen `dungbeetle26_tier1_basic_v0.7.1.zur` and `dungbeetle26_tier2_standard_v0.7.1.zur` packages with `SHA256SUMS.txt`.
+- `results/`, `TIER1_BASIC_INFO.md`, `TIER2_STANDARD_INFO.md`: Corpus composition, byte counts, and empirical results.
 
-### 7. `dist/` (Release Distribution Archives)
-Authoritative output directory containing all frozen production binaries, installer executables, and `SHA256SUMS.txt`.
-> **LLM Note**: Do not delete or recreate arbitrary `dist_*` directories. All release artifacts live here.
+### 7. `dist/` (Release Distribution Archives, git-ignored)
+Authoritative output directory containing all 16 frozen production packages (CLI tarballs/zips, `.deb`, `.AppImage`, macOS GUI bundles, Windows setup installers, DungBeetle26 Tier 1 & Tier 2 `.zur` corpora, `uru_research_papers_and_benchmarks_v1.2.zur`, and `URU_STL_files_v0.72.zur`), alongside `DISTRIBUTION_MANIFEST.md`, `README.md`, `DISCLAIMER.txt`, and `SHA256SUMS.txt`.
+> **LLM Note**: Do not leave uncompressed distribution folders (`dist_cli_binaries`, `dist_gui`, `dist_installer`) on disk. All frozen release artifacts live in `dist/`.
 
-### 8. `scripts/` (DevOps & Release Pipeline)
-- `package_distributions.py`: Full multi-platform packaging pipeline.
-- `generate_joss_tables.py`: Table generation and manuscript synchronization.
-- `io_calibrate.py`: I/O calibrator measuring sequential NVMe throughput for academic benchmarks.
-- `sync_versions.py`: Synchronizes semantic version strings across all crates, scripts, and docs.
+### 8. `scripts/` (DevOps, Verification & Release Pipeline)
+- `package_distributions.py`, `package_all_cli.py`, `package_all_gui.py`, `package_research_bundle.py`: Multi-platform and research packaging scripts.
+- `verify_public_cleanliness.py`, `verify_compatibility_harness.py`, `verify_distribution_freshness.py`: Automated IP quarantine, container compatibility, and release verification suites.
+- `generate_joss_tables.py`, `io_calibrate.py`, `sync_versions.py`, `update_release_checksums.py`: Benchmark table synchronization, NVMe I/O calibration, version syncing, and checksum tools.
 
 ### 9. `docs/` (Canonical Documentation & Knowledge Center)
 The **sole authoritative documentation hub** for the entire project:
@@ -112,11 +108,13 @@ The **sole authoritative documentation hub** for the entire project:
   - `PLUGIN_DEVELOPMENT_GUIDE.md` & `INDUSTRY_PLUGIN_GUIDE.md`: C-ABI PDK reference and domain applications.
   - `PROJECT_STATUS_AND_ROADMAP.md`: Release roadmap, sprint milestones, and component statuses.
   - `LICENSING_AND_IP_STRATEGY.md`: Dual-licensing model, commercial terms, and trademark governance.
-  - `PROJECT_CONTINUITY_AND_IP_DOSSIER.md`: Master architectural and intellectual property continuity ledger.
-  - `PATENT_AND_RESEARCH_SPECIFICATION.md`: Formal patent claims, algorithms, and technical novelties.
+  - `ECOSYSTEM_AND_INTEGRATION.md`: Ecosystem integrations and interoperability specifications.
+  - `PROJECT_CONTINUITY_AND_IP_DOSSIER.md` & `PATENT_AND_RESEARCH_SPECIFICATION.md`: Continuity ledger and patent claims (git-ignored).
 - **Packaging Templates (`docs/packaging/`):**
   - `liburu.pc`, `libzur.pc`: Standard pkg-config definitions for Linux/UNIX distribution.
-- **Archival Dossiers (`docs/archive/`):**
+- **Reproducibility Harness (`docs/research_papers_and_benchmarks/`):**
+  - `REPRODUCIBILITY.md`, `benchmarks/`: Peer-review benchmark scripts, CSV/JSON telemetry, and `Dockerfile.reproduce`.
+- **Archival Dossiers (`docs/archive/`, git-ignored):**
   - `feedback/`: Technical feedback PDFs, review notes, and storage brainstorms.
   - `presentations/`: `URU_Executive_Showcase.pptx`.
   - `manuals/`: `THE_URU_BIBLE.docx`, `RECENT_UPDATES.docx`.
@@ -136,7 +134,7 @@ Temporary build-staging directories ignored by git (`.gitignore`).
 1. **Strictly No GitHub Push**: Never run `git push` under any circumstances without explicit user instruction. All commits must remain local on branch `main`.
 2. **Target Repository**: The official target repository is `https://github.com/sumatrasys/ZUR-URU` under organization **Sumatra Singularity**.
 3. **Project Architect & Contact**: Project Architect is **Saleesh** (`github.com/saleesh4u`); Project Contact is **Sumatra Singularity** (`github.com/sumatrasys`).
-4. **No Intermediate Clutter**: Do not leave uncompressed distribution folders (`dist_cli_binaries`, `dist_gui`, `dist_installer`) or extracted corpus trees (`Academic Research/DungBeetle26`) on disk. All frozen release packages live in `dist/`.
+4. **No Intermediate Clutter**: Do not leave uncompressed distribution staging trees (`dist_cli_binaries`, `dist_gui`, `dist_installer`, `platforms/linux/Uru.AppDir`, `platforms/linux/debian/usr`, `platforms/windows/Uru.App/{bin,obj}`) or extracted corpus/bundle trees (`Academic Research/Benchmarks_And_Data/DungBeetle26`, `Academic Research/uru_research_papers_and_benchmarks_v1.2`) on disk. All frozen release packages live in `dist/`.
 5. **Rust Target Directory**: Always specify `CARGO_TARGET_DIR=/home/saleeshwsl2/.cache/cargo_target` during builds to avoid polluting crate directories with intermediate files.
 
 ---

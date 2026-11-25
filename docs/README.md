@@ -19,6 +19,7 @@ docs/
 ├── CRYPTOGRAPHIC_SPECIFICATION.md         # BLAKE3, ML-KEM-1024, ChaCha20-Poly1305, Argon2id
 ├── DISTRIBUTED_COMPUTING_SPEC.md          # P2P mesh distribution, DHT & gossip protocol
 ├── DEVELOPER_HANDBOOK.md                  # Comprehensive developer & contributor manual
+├── ECOSYSTEM_AND_INTEGRATION.md           # Ecosystem integrations & tooling interoperability
 ├── COMMUNITY_GOVERNANCE.md                # Open community governance & peer verification standard
 ├── RESEARCH_AND_DEVELOPMENT.md            # R&D endeavors, scientific pillars & sponsorship program
 ├── PLUGIN_DEVELOPMENT_GUIDE.md            # PDK v2 C-ABI and acceleration guide
@@ -26,12 +27,16 @@ docs/
 ├── WINDOWS_INTEGRATION_AND_INSTALLER.md   # ShellExt, Sparse Package & Inno Setup
 ├── PROJECT_STATUS_AND_ROADMAP.md          # Development milestones & release timeline
 ├── LICENSING_AND_IP_STRATEGY.md           # Dual-licensing model (GPLv3 / Apache 2.0 / Commercial)
-├── PROJECT_CONTINUITY_AND_IP_DOSSIER.md   # Architectural continuity & IP ledger
-├── PATENT_AND_RESEARCH_SPECIFICATION.md   # Mathematical formulations & patent claims
+├── PROJECT_CONTINUITY_AND_IP_DOSSIER.md   # Architectural continuity & IP ledger (git-ignored)
+├── PATENT_AND_RESEARCH_SPECIFICATION.md   # Mathematical formulations & patent claims (git-ignored)
 │
 ├── packaging/                             # UNIX / Linux distribution packaging templates
 │   ├── liburu.pc                          # pkg-config definition for liburu C FFI engine
 │   └── libzur.pc                          # pkg-config definition for standalone libzur reader
+│
+├── research_papers_and_benchmarks/        # Public reproducibility & container harness scripts
+│   ├── REPRODUCIBILITY.md                 # Peer-review reproduction instructions
+│   └── benchmarks/                        # Benchmark scripts, CSV/JSON results & Dockerfile.reproduce
 │
 ├── archive/                               # Preserved historical research, manuals & reviews
 │   ├── feedback/                          # Technical feedback, reviews & brainstorm notes
