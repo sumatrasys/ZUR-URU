@@ -450,20 +450,20 @@ To eliminate regressions and vulnerabilities:
 
 ---
 
-## 13. Strategic Licensing & Commercial Asset Monetization Plan
+## 13. Open Platform Licensing, Attribution & Brand Architecture
 
-URU implements a **Dual-Track IP Architecture** designed to thrive as open source today while maintaining complete legal agility for a future commercial acquisition or asset sale (detailed in [`docs/LICENSING_AND_IP_STRATEGY.md`](https://github.com/sumatrasys/ZUR-URU/blob/main/docs/LICENSING_AND_IP_STRATEGY.md)):
+URU implements a clean **2-Layer Open Platform + Trademark Shield** architecture (detailed in [`docs/LICENSING_AND_IP_STRATEGY.md`](https://github.com/sumatrasys/ZUR-URU/blob/main/docs/LICENSING_AND_IP_STRATEGY.md) and [`TRADEMARKS.md`](https://github.com/sumatrasys/ZUR-URU/blob/main/TRADEMARKS.md)):
 
-### 13.1 Unified Copyright Ownership & Mandatory CLA
-* **The M&A Safe Harbor:** In standard open-source projects, copyright fragments across dozens of external contributors, permanently blocking commercial acquisitions or proprietary relicensing.
-* **Mandatory Contributor License Agreement (URU-CLA):** All community pull requests require an automated CLA signature granting the project entity irrevocable, worldwide, transferable rights to relicense, commercialize, or assign the codebase as part of an M&A transaction.
+### 13.1 Zero-Friction Open Adoption (`Apache-2.0` + `NOTICE`)
+* **Permissive Platform Foundation:** Core crates (`zur-spec`, `zur-core`, `libzur-minimal`, `uru-core`, `uru-codec`, `uru-crypto`, `uru-hardware`, `uru-vfs`, `uru-ffi`, `uru-cli`, `uru-app-state`), Python bindings, and `pdk/` are uniformly licensed under **Apache-2.0**, enabling frictionless enterprise, OS, and third-party integration with express contributor patent protection (§3).
+* **Mandatory Attribution (`NOTICE` §4(d)):** All redistributions—open-source or commercial—must retain copyright and `NOTICE` credits to **Saleesh** and **Sumatra Singularity**, and modified files must carry change notices (§4(b)).
+* **Zero CLA Friction:** Contributions follow GitHub's **Inbound = Outbound** model without separate CLA barriers.
 
-### 13.2 Anti-Contamination & Zero-Copyleft Invariants
-* **Strict Permissive Licensing:** Core crates (`uru-core`, `uru-codec`, `uru-crypto`, `uru-cli`) are dual-licensed under **Apache-2.0 / MIT**.
-* **Zero Copyleft Enforcement:** The dependency graph strictly forbids `GPL`, `LGPL`, `AGPL`, and `SSPL` components via automated CI gating (`cargo-deny`).
-* **The RAR Boundary:** The core binary contains zero lines of RAR extraction code. RAR extraction is isolated into an optional, dynamically loaded plugin (`pack-rar`) loaded across a C-ABI boundary, completely insulating the main product from UnRAR source restrictions.
+### 13.2 Copyleft Protection for Official GUIs & Clean Dependency Boundaries
+* **Flagship UI Protection (`GPL-3.0-or-later`):** Official desktop GUIs (`uru-gui-linux`, `uru-gui-macos`, `Uru.App`) and `UruShellExt` use **GPL-3.0-or-later** (aligned cleanly with Slint's `GPL-3.0-only` terms), preventing closed-source rebranded replicas of the flagship UI.
+* **Core Dependency Hygiene:** `cargo-deny` (`deny.toml`) forbids copyleft dependencies across all core `Apache-2.0` crates, keeping copyleft strictly isolated to the UI layer.
+* **The RAR Boundary:** URU prohibits creating proprietary `.rar` archives (`rars` crate is Apache-2.0); optional `UnRAR` behavior never infects core licensing.
 
-### 13.3 Commercial Asset Sale & Acquisition Options
-* **Full Project Acquisition:** A prospective acquirer acquires unencumbered title to the repositories, registered trademarks ("URU", ".zur"), domains, and patent covenants.
-* **Modular Component Carve-Outs:** Discrete sub-crates—such as the Ghost-Mount engine (`uru-vfs`), the tensor weight compressor (`FLOAT_SPLIT`), or enterprise hardware acceleration packs (`pack-accel-cuda`, `pack-accel-qat`)—can be surgically carved out and sold or licensed exclusively to enterprise storage and cloud providers.
+### 13.3 Trademark & Anti-Replica Governance
+* **Reserved Marks (`TRADEMARKS.md`):** While code is open-source, the names **"URU"**, **"ZUR"** (as brand marks), **"Sumatra Singularity"**, and official logos/icons remain reserved trademarks so modified or unverified forks must rename their products and remove official branding.
 

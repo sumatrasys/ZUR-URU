@@ -17,7 +17,7 @@ BEGIN
             VALUE "FileDescription", "URU - Universal aRchiving Utility CLI"
             VALUE "FileVersion", "0.4.0.0"
             VALUE "InternalName", "uru"
-            VALUE "LegalCopyright", "Copyright (C) 2026 Saleesh. Licensed under MIT / Apache-2.0."
+            VALUE "LegalCopyright", "Copyright (C) 2026 Saleesh — Sumatra Singularity. Licensed under Apache-2.0."
             VALUE "OriginalFilename", "uru.exe"
             VALUE "ProductName", "URU Archiving & Deduplication Suite"
             VALUE "ProductVersion", "0.4.0-beta.1"

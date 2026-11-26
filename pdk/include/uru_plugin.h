@@ -5,7 +5,8 @@
  * URU Plugin Development Kit (PDK)
  * Universal C-ABI Specification for Industrial, High-Performance & Hardware Plugins
  *
- * Licensed under the Apache License, Version 2.0 or the MIT License.
+ * SPDX-License-Identifier: Apache-2.0
+ * Licensed under the Apache License, Version 2.0 (see LICENSE-APACHE & NOTICE).
  */
 
 #ifndef URU_PLUGIN_H

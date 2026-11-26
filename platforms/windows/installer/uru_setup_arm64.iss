@@ -87,7 +87,7 @@ VersionInfoVersion=0.3.5.0
 VersionInfoTextVersion=0.3.5-beta1
 VersionInfoCompany={#AppPublisher}
 VersionInfoDescription={#AppName} Setup
-VersionInfoCopyright=Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and Sumatra Singularity (https://github.com/sumatrasys)
+VersionInfoCopyright=Copyright (c) 2026 Saleesh — Sumatra Singularity. Core/CLI: Apache-2.0; GUI: GPL-3.0.
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

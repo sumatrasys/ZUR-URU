@@ -3,7 +3,7 @@ name = "uru-pronom"
 version.workspace = true
 edition = "2021"
 authors = ["Saleesh <https://github.com/saleesh4u>"]
-license = "MIT OR Apache-2.0"
+license.workspace = true
 description = "High-performance PRONOM file format identification, preservation auditing, anti-cloaking defense, and forensic file carving engine for URU"
 
 [dependencies]

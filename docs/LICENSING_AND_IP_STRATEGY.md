@@ -1,198 +1,75 @@
-# URU & .ZUR: Strategic Licensing & Intellectual Property Plan
-## The Decoupled 3-Tier Open-Source, Academic Priority & Commercial Asset Strategy
+# URU & .ZUR: Licensing, Attribution & Trademark Architecture
 
 **Document Standard:** Production Release Specification  
-**Version:** 2.0.0 (Unified Decoupled Architecture)  
+**Version:** 3.0.0 (Open Platform + Trademark Shield)  
 **Effective Date:** November 2026  
-**Scope:** URU Archiving Utility (`URU Utility/`), ZUR Container Specification (`ZUR Format/`), and Associated Intellectual Property  
+**Scope:** URU Archiving Utility (`URU Utility/`), ZUR Container Specification (`ZUR Format/`), Plugin SDK (`pdk/`), Desktop GUIs (`platforms/`), and Benchmarks (`DungBeetle26/`)  
 **Project Architect & Author:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
 **Project Contact & Organization:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
-**Copyright:** (C) 2026 Saleesh. All rights reserved.
+**Copyright:** © 2026 Saleesh — Sumatra Singularity.
 
 ---
 
-## 1. Executive Strategy: The Tripartite Balance
+## 1. Strategic Design: Simple, Adoptable, Credited & Protected
 
-The central objective of the URU/ZUR project is to introduce revolutionary algorithms in data compression, deduplication, flash memory preservation, and self-healing storage, while securing:
-1. **Universal Ecosystem Adoption:** Establishing `.zur` as a globally recognized, zero-friction container standard in host kernels, operating systems, and archive utilities.
-2. **Ironclad Protection Against Corporate Exploitation:** Preventing cloud hyperscalers or commercial vendors from weaponizing the core deduplication and compression engine inside closed-source proprietary systems without contribution or compensation.
-3. **Academic Priority & Sustainable Funding:** Establishing undeniable chronological priority for peer-reviewed papers and the upcoming technical book, while enabling grant funding (NLnet NGI Zero, FLOSS/fund) and corporate dual-licensing exceptions.
+The URU/ZUR ecosystem is structured to satisfy three core goals with minimal legal overhead and zero contributor friction:
 
-To resolve the inherent tension between universal adoption (which demands permissiveness) and IP protection (which demands copyleft), the project enforces a **Decoupled 3-Tier Licensing Architecture**:
+1. **Maximum Global Adoption (`Apache-2.0`):** Every foundational component—`.zur` container specification, `zur-core`, `libzur-minimal` (C99 reader), core Rust engine crates, `uru-cli`, `uru-ffi` C-ABI, Python bindings, and `pdk/`—is licensed under **`Apache-2.0`**. Enterprises, OS vendors, `crates.io` consumers, and commercial or open-source GUI builders can integrate them without copyleft barriers or commercial negotiations.
+2. **Guaranteed Attribution (`Apache-2.0` + `NOTICE`):** Unlike MIT, `Apache-2.0` cannot be stripped of attribution: Section 4(d) legally obligates every distributor (including closed-source commercial vendors) to preserve [`NOTICE`](../NOTICE) crediting **Saleesh** and **Sumatra Singularity**, while Section 4(b) requires modified files to carry prominent notices of change, and Section 3 provides an express patent grant with retaliation protection.
+3. **Anti-Clone & Reputation Shield (`GPL-3.0-or-later` GUIs + `TRADEMARKS.md`):**
+   - **Official GUIs (`GPL-3.0-or-later`):** Official desktop frontends (`uru-gui-linux`, `uru-gui-macos`, `platforms/windows/Uru.App`) and `platforms/windows/Uru.ShellExt` are licensed under **GPL-3.0-or-later** (effectively `GPL-3.0-only` when compiled with Slint), preventing proprietary rebranded UI clones while linking cleanly over `Apache-2.0` core crates.
+   - **Reserved Brand Identity ([`TRADEMARKS.md`](../TRADEMARKS.md)):** Modified or unverified forks must rename their product and binaries and remove official **URU / Sumatra Singularity** logos so substandard replicas never tarnish our reputation.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│                      TIER 1: THE FORMAT & READER                       │
-│             .ZUR Container Specification & libzur-minimal              │
-│                License: Apache License 2.0 / MIT Dual                  │
+│            LAYER 1: OPEN PLATFORM, FORMAT, CORE, CLI & PDK             │
+│   ZUR Format (spec/zur-core/libzur-minimal) • uru-core • uru-cli •     │
+│        uru-ffi • uru-app-state • pdk/ • Python bindings • scripts/     │
+│                  License: Apache-2.0 (+ NOTICE §4(d))                  │
 │                                                                        │
-│ • Unrestricted integration for libarchive, tar, Linux/BSD kernels.     │
-│ • Zero adoption barrier: any tool may freely read and inspect .zur.    │
-│ • Express patent grant (Apache-2.0 §3) prevents patent land grabs.     │
+│ • Zero-friction OS, crates.io, commercial & open-source adoption.      │
+│ • Mandatory NOTICE attribution retained in all binary & source dists.  │
+│ • Express contributor patent grant & retaliation shield (§3).          │
 └───────────────────────────────────┬────────────────────────────────────┘
                                     │
-                                    │ Reads .zur Archives
+                  Compiles / Links Cleanly Into (1-Way Compatible)
                                     ▼
 ┌────────────────────────────────────────────────────────────────────────┐
-│                   TIER 2: THE HIGH-PERFORMANCE ENGINE                  │
-│       URU Utility (VectorCDC, Cauchy RS Scrubbing, Codecs, GUI)        │
-│             License: GNU General Public License v3.0 or later          │
-│                    With Commercial Exception Retained                  │
+│         LAYER 2: OFFICIAL DESKTOP GUIs & WINDOWS SHELL EXTENSION       │
+│        uru-gui-linux • uru-gui-macos • Uru.App • UruShellExt           │
+│       License: GPL-3.0-or-later (Slint binaries: GPL-3.0-only)         │
 │                                                                        │
-│ • Strong copyleft: proprietary tools embedding uru must open-source    │
-│   their own codebase under GPL-3.0.                                    │
-│ • Revenue Trigger: Commercial entities pay licensing fees to buy out   │
-│   of copyleft restrictions (Dual-Licensing model like MySQL & Qt).     │
-│ • 100% compliant with NLnet NGI Zero Commons Fund & FLOSS/fund grants. │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │
-                                    │ Authored by Project Creator
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                  TIER 3: BRAND, BOOK & KNOWLEDGE ASSETS                │
-│             Trademarks ("URU", "ZUR") + Definitive Textbook            │
-│                 License: Proprietary / All Rights Reserved             │
-│                                                                        │
-│ • Conformance and trademark policy prevents deceptive or diluted forks.│
-│ • Monetization via academic textbooks, video masterclasses, and        │
-│   specialized corporate R&D consulting ($150–$300+/hr).                │
+│ • Aligns natively with Slint 1.18 GPL-3.0-only open-source terms.      │
+│ • Blocks proprietary logo-swapped clones of the flagship desktop UI.   │
 └────────────────────────────────────────────────────────────────────────┘
+         ▲                                                   ▲
+         │                                                   │
+┌────────┴───────────────────────────┐   ┌───────────────────┴───────────┐
+│   BENCHMARK CORPUS (DungBeetle26)  │   │  TRADEMARK & QUALITY SHIELD   │
+│         License: CC-BY-4.0         │   │     Policy: TRADEMARKS.md     │
+│ • Mandatory academic citation and  │   │ • "URU", "ZUR" (brand), &     │
+│   verified open-data provenance.   │   │   logos reserved cleanly.     │
+└────────────────────────────────────┘   └───────────────────────────────┘
 ```
 
 ---
 
-## 2. Why Single-License Models Fail
+## 2. Component-by-Component License Matrix
 
-### 2.1 The Permissive Failure Mode (Pure MIT / Apache-2.0 Everywhere)
-Releasing the entire suite under a permissive license (MIT or Apache-2.0) is fatal for an independent inventor:
-- **Corporate Enclosure:** Hyperscalers (e.g., AWS, Azure, Google Cloud) and proprietary backup vendors can ingest the SIMD VectorCDC deduplication and Reed-Solomon Cauchy scrubbing algorithms directly into closed-source enterprise appliances.
-- **Zero Reciprocity:** They have no legal obligation to publish algorithmic improvements, bug fixes, or performance optimizations.
-- **Economic Disintermediation:** The corporation monetizes the technology via high-margin SaaS subscriptions while the creator receives zero revenue, zero sponsorship, and negligible public attribution.
-
-### 2.2 The Copyleft Failure Mode (Pure GPL-3.0 Everywhere)
-Conversely, releasing the container specification and minimal reader under GPL-3.0 destroys adoption:
-- **The Archive Paradox:** An archive format succeeds only if third-party software can unpack it without legal hazard. Operating system package managers, embedded firmware builders, and enterprise tools (e.g., Docker, `libarchive`, `7-Zip`, `WinRAR`) strictly forbid linking against GPL components in their core reading pipelines.
-- **Extinction of the Format:** If extracting a `.zur` file contaminates an application with viral copyleft, developers will simply ignore `.zur` and remain on `.tar.zst` or `.7z`.
-
-### 2.3 The Solution: Decoupled Licensing
-By applying **Apache-2.0** to the reader and format specification, and **GPL-3.0** to the compression and deduplication engine, URU achieves the proven equilibrium popularized by **Zstandard** (BSD reader + GPL tools) and **Git** (permissive format + GPL engine).
+| Component / Path | License | Strategic & Technical Role |
+| :--- | :--- | :--- |
+| **`ZUR Format/`** (`zur-spec`, `zur-core`, `libzur-minimal`, `docs/ZUR_CONTAINER_SPECIFICATION.md`) | **Apache-2.0** + `NOTICE` | Open format specification, C99 streaming reader, and Rust serializer with §3 patent grant. |
+| **`URU Utility/` Core, CLI & Libraries** (`uru-core`, `uru-codec`, `uru-crypto`, `uru-hardware`, `uru-policy`, `uru-pronom`, `uru-manifest`, `uru-vfs`, `uru-plugin-abi`, `uru-ffi`, `uru-sfx`, `uru-cli`, `uru-app-state`) | **Apache-2.0** + `NOTICE` | High-throughput engine, C-ABI shared libraries (`uru.dll` / `liburu.so`), CLI binary, and bindings ready for unrestricted adoption. |
+| **`pdk/` & Bindings** (`include/uru_plugin.h`, `uru-pdk`, plugins, templates, `bindings/python/`) | **Apache-2.0** + `NOTICE` | Permits both open-source and proprietary hardware-accelerator / vertical-codec plugins. |
+| **Desktop GUIs & Shell Extension** (`uru-gui-linux`, `uru-gui-macos`, `platforms/windows/Uru.App`, `platforms/windows/Uru.ShellExt`) | **GPL-3.0-or-later** | Native Slint (`GPL-3.0-only` compatible) & Windows WPF flagship frontends; blocks closed-source UI rebranding. |
+| **`DungBeetle26/` Benchmark Corpus** | **CC-BY-4.0** (data) / **Apache-2.0** (scripts) | Standardized compression & telemetry corpus ensuring academic citation and open reproducibility. |
+| **Brand Marks & Names** (`"URU"`, `"ZUR"`, `"Sumatra Singularity"`, official icons/logos) | **Reserved Trademarks** ([`TRADEMARKS.md`](../TRADEMARKS.md)) | Prevents misleading or substandard modified builds from posing as official URU software. |
 
 ---
 
-## 3. Component-by-Component Legal Matrix
+## 3. Dependency & Contribution Hygiene
 
-| Tier | Component / Subsystem | Repository Path | Target License | Legal & Strategic Function |
-| :--- | :--- | :--- | :--- | :--- |
-| **Tier 1** | **`.zur` Binary Container Specification** | `ZUR Format/crates/zur-spec`, `docs/ZUR_CONTAINER_SPECIFICATION.md` | **Apache-2.0 / MIT** | Public standard. Apache §3 patent grant prevents third-party patent ambushes. |
-| **Tier 1** | **`libzur-minimal` (C99 Reader)** | `ZUR Format/libzur-minimal/` | **Apache-2.0 / MIT** | Zero-allocation standalone reader for `libarchive`, host OS kernels, and embedded platforms. |
-| **Tier 2** | **`uru-cli` & Core Archiver** | `URU Utility/crates/uru-cli`, `crates/uru-core` | **GPL-3.0-or-later** | Full copyleft protection over multi-threaded archive generation and chunk indexing. |
-| **Tier 2** | **`uru-codec` (VectorCDC & Compression)** | `URU Utility/crates/uru-codec` | **GPL-3.0-or-later** | Proprietary chunking and SIMD-accelerated deduplication algorithms. |
-| **Tier 2** | **`uru-crypto` (PQ & AES-GCM)** | `URU Utility/crates/uru-crypto` | **GPL-3.0-or-later** | Post-quantum hybrid envelope encryption and key management. |
-| **Tier 2** | **`uru-hardware` & Power Management** | `URU Utility/crates/uru-hardware` | **GPL-3.0-or-later** | Dynamic battery/AC CPU profiling and Flash-preservation DAG dispatch. |
-| **Tier 2** | **`uru-vfs` (Ghost-Mount VFS)** | `URU Utility/crates/uru-vfs` | **GPL-3.0-or-later** | Virtual filesystem FUSE engine with selective demand-paging. |
-| **Tier 2** | **Native Desktop GUIs (Linux/Win/Mac)** | `crates/uru-gui-linux`, `platforms/windows/Uru.App`, `crates/uru-gui-macos` | **GPL-3.0-or-later** | Advanced diagnostic visualization (Shannon entropy, forensic carving, scrubbing HUD). |
-| **Tier 3** | **Brand Marks ("URU"™, "ZUR"™)** | Entire Project | **Proprietary** | Conformance and certification lever. Forbids deceptive modified distributions. |
-| **Tier 3** | **Definitive Textbook & Monographs** | External Publications | **All Rights Reserved** | Academic and commercial textbook publishing (Leanpub / Amazon KDP / Academic Press). |
-
----
-
-## 4. Legal Realities: AI Assistance, Provenance & Copyright Office Compliance
-
-Recent guidance from the **United States Copyright Office (USCO)** and global IP jurisdictions directly impacts AI-assisted software engineering:
-
-### 4.1 What Is and Is Not Copyrightable
-1. **Raw AI Output:** Prompts provided to large language models do not constitute sufficient human control to vest copyright in raw generated output. An author cannot claim exclusive copyright over raw text or code produced solely by an AI model.
-2. **Human Author Contributions:** Copyright law strictly protects:
-   - The **architectural design and system specifications** authored by the human engineer.
-   - The **creative selection, arrangement, coordination, and synthesis** of modules.
-   - Hand-authored algorithms, custom test suites, mathematical formulations, and novel heuristic logic.
-   - Comprehensive benchmark methodologies and empirical datasets.
-
-### 4.2 The "Clean-Room" Fallacy
-Prior drafts of the licensing dossier claimed "100% unencumbered, clean-room" status. Under legal scrutiny, this claim is indefensible without:
-- An automated Software Bill of Materials (SBOM) and software provenance audit.
-- Full verification of all third-party transitive dependencies (crates.io licenses).
-- Retention of prompt interaction logs and commit histories demonstrating human architectural guidance.
-
-### 4.3 Actionable IP Protection Protocol
-1. **Retain Commit & Prompt Logs:** All git histories and architectural conversation transcripts must be archived to document human direction and system design decisions.
-2. **Explicit Copyright Notice:** Every source file must contain:
-   ```rust
-   // Copyright (C) 2026 Saleesh. All rights reserved.
-   // Licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later).
-   ```
-3. **Strict Contributor License Agreement (CLA):** If outside contributions are ever accepted, a binding CLA must assign full commercial licensing rights to the project author to preserve the commercial dual-licensing exception.
-
----
-
-## 5. Non-Dilutive Funding & Monetization Pathways
-
-The Decoupled 3-Tier model unlocks four distinct financial levers without surrendering project autonomy:
-
-### 5.1 Non-Dilutive Grants (Zero Equity, 100% Open Source)
-1. **NLnet NGI Zero Commons Fund:**
-   - Provides initial grants up to **€50,000** for independent technologists developing open-source commons infrastructure.
-   - Requires recognized OSI open-source licenses (GPL-3.0 and Apache-2.0 satisfy all eligibility criteria).
-   - Application cycles run periodically throughout 2026.
-2. **FLOSS/fund (Zerodha):**
-   - Grants ranging from **$10,000 to $100,000** for impactful open-source foundational software.
-   - Requires publishing a standard `funding.json` manifest in the repository root once public.
-
-### 5.2 The Commercial Dual-Licensing Exception
-Because the project author owns 100% of the copyright (with no unassigned outside contributors), the author holds the legal prerogative to license the engine under two parallel tracks:
-- **Public Track (GPL-3.0):** Free for open-source projects, researchers, and individual developers.
-- **Enterprise Track (Commercial License):** Corporations wishing to bundle `uru` inside closed-source backup appliances, proprietary cloud microservices, or commercial operating system tools purchase an **Enterprise Commercial License Exception**, granting them the legal right to bypass GPL-3.0 reciprocal copyleft obligations.
-
-### 5.3 High-Yield Sponsorship Tiers
-Generic donation buttons ("Buy Me a Coffee") yield negligible returns. When going public, GitHub Sponsors should be configured with concrete value-add tiers:
-- **Individual / Student Tier ($10/month):** Academic backer badge, access to private development discussions.
-- **Corporate Prioritization Tier ($250–$500/month):** Expedited bug resolution, direct quarterly technical advisory check-in.
-- **Foundational Backer ($1,000+/month):** Prominent corporate logo placement on the README, official documentation portal, and website.
-
-### 5.4 Content & Knowledge Monetization
-- **The Definitive URU/ZUR Textbook:** Deep-dive theoretical and implementation manual covering modern content-defined chunking, $GF(2^8)$ Galois field erasure coding, and flash memory life extension. Distributed commercially via Leanpub and Amazon KDP ($40–$80).
-- **Specialized Consulting:** Advisory services for enterprise storage engineering, data deduplication tuning, and custom container format integrations ($150–$300+/hr).
-
----
-
-## 6. Academic Staging & Publication Roadmap
-
-### 6.1 The JOSS Reality Check
-Earlier roadmaps targeted the *Journal of Open Source Software (JOSS)*. Recent JOSS editorial governance updates specify:
-- Projects developed in private are **not eligible** until they have accumulated at least **six months of public history**, including active releases, issues, and pull requests.
-- Repositories made public immediately prior to submission are disqualified.
-- Formal AI usage disclosures are mandatory.
-
-### 6.2 Recommended Two-Phase Academic Strategy
-```
-PHASE 0: PRE-PUBLICATION RIGOR (CURRENT)
-├── Freeze feature development; eliminate technical contradictions.
-├── Consolidate empirical benchmarks (N >= 5 trials, real hardware counters).
-├── Run dependency license and secrets audit.
-└── Deposit reproducible benchmark corpus scripts on Zenodo.
-
-PHASE 1: ACADEMIC PRIORITY (WEEKS 3–6)
-├── Publish preprint to arXiv (Computer Science: Data Structures / Operating Systems).
-├── Register artifact DOI on Zenodo.
-├── Publish fresh GitHub repository with unified v0.4.2-beta1 license history.
-└── Submit to ACM/IEEE storage workshops (e.g., FAST Workshop or SYSTOR).
-```
-
----
-
-## 7. Pre-Public Checklist
-
-Before the repository is published or submitted to academic venues, the following steps must be completed:
-
-- [x] Adopt Decoupled 3-Tier Licensing architecture in canonical documentation.
-- [x] Add full `LICENSE-GPL` (GPLv3) and `LICENSE-APACHE` (Apache-2.0) to repository root.
-- [x] Update root `LICENSE` file explaining component breakdown and commercial exception.
-- [x] Update `CITATION.cff` with accurate version (`0.4.2-beta1`) and dual-license descriptor.
-- [ ] Re-run multi-trial benchmarks ($N \ge 5$) on dedicated physical hardware to replace single-trial telemetry.
-- [ ] Remove local filesystem paths (`/home/saleeshwsl2/...`) from public documentation and benchmark logs.
-- [ ] Confirm no private cryptographic keys, personal access tokens, or sensitive credentials exist in git history.
-- [ ] Register `funding.json` pointing to GitHub Sponsors and grant profiles.
-
----
-
-*This document constitutes the official intellectual property, licensing, and commercial strategy for the URU Archiving Utility and ZUR Container Suite.*
+1. **Zero-Friction Contributions (Inbound = Outbound):** External pull requests require no Contributor License Agreement (CLA)—contributions naturally enter under each component's target license (`Apache-2.0` for format/core/CLI/PDK, `GPL-3.0-or-later` for GUIs, `CC-BY-4.0` for benchmarks).
+2. **Dependency Hygiene (`deny.toml`):** `URU Utility/Cargo.lock` core dependencies remain strictly permissive (`MIT`, `Apache-2.0`, `BSD-2/3-Clause`, `Zlib`, `Unicode-3.0`, `CC0-1.0`). Copyleft GUI dependencies are isolated strictly to `uru-gui-linux` and `uru-gui-macos` (`slint 1.18`).
+3. **Human Architectural Provenance & AI Transparency:** System architecture, specifications, empirical evaluation harnesses, and curated datasets are human-directed and audited by Saleesh (`Sumatra Singularity`), with explicit Generative AI disclosures included in academic manuscripts.
+4. **Funding Eligibility:** `Apache-2.0`, `GPL-3.0-or-later`, and `CC-BY-4.0` are 100% OSI / FSF / CC approved and satisfy open-source grant frameworks (NLnet NGI Zero, FLOSS/fund, JOSS).

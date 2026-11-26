@@ -1,19 +1,21 @@
 # Project Architect: Saleesh (https://github.com/saleesh4u)
-# Contact: https://github.com/saleesh4u
+# Organization: Sumatra Singularity (https://github.com/sumatrasys)
 
 # cargo-deny configuration for URU Utility
-# Enforces zero-copyleft policy for clean M&A and commercial acquisition hygiene
+# Enforces permissive dependency hygiene across Apache-2.0 core crates
 
 [licenses]
 unlicensed = "deny"
 allow = [
     "MIT",
     "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
     "BSD-2-Clause",
     "BSD-3-Clause",
     "CC0-1.0",
     "Zlib",
     "Unicode-DFS-2016",
+    "Unicode-3.0",
     "ISC",
 ]
 deny = [

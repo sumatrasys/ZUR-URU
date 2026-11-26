@@ -106,7 +106,7 @@ def build_windows_x86_64():
                 zf.write(doc, arcname=f"uru-v{URU_CLI_VERSION}-windows-x86_64/docs/{doc.name}")
                 
         # Licenses
-        for lic in ["LICENSE-MIT", "LICENSE-APACHE", "README.md", "CHANGELOG.md"]:
+        for lic in ["LICENSE", "LICENSE-APACHE", "NOTICE", "TRADEMARKS.md", "README.md", "CHANGELOG.md"]:
             p = REPO_ROOT / lic
             if p.exists():
                 zf.write(p, arcname=f"uru-v{URU_CLI_VERSION}-windows-x86_64/{lic}")
@@ -168,7 +168,7 @@ def build_windows_arm64():
                 zf.write(doc, arcname=f"uru-v{URU_CLI_VERSION}-windows-arm64/docs/{doc.name}")
                 
         # 7. Licenses & Master Docs
-        for lic in ["LICENSE-MIT", "LICENSE-APACHE", "README.md", "CHANGELOG.md"]:
+        for lic in ["LICENSE", "LICENSE-APACHE", "NOTICE", "TRADEMARKS.md", "README.md", "CHANGELOG.md"]:
             p = REPO_ROOT / lic
             if p.exists():
                 zf.write(p, arcname=f"uru-v{VERSION}-windows-arm64/{lic}")
@@ -305,7 +305,7 @@ def build_macos(arch_name, target_triple, platform_num):
     # Docs & Licenses
     for doc in (REPO_ROOT / "docs").glob("*.md"):
         shutil.copy2(doc, doc_dir / doc.name)
-    for lic in ["LICENSE-MIT", "LICENSE-APACHE", "README.md", "CHANGELOG.md"]:
+    for lic in ["LICENSE", "LICENSE-APACHE", "NOTICE", "TRADEMARKS.md", "README.md", "CHANGELOG.md"]:
         if (REPO_ROOT / lic).exists():
             shutil.copy2(REPO_ROOT / lic, staging / lic)
             
@@ -361,8 +361,10 @@ def build_linux_arch():
     # Ensure licenses in standard Arch directory: usr/share/licenses/uru
     lic_dir = staging / "usr/share/licenses/uru"
     lic_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(REPO_ROOT / "LICENSE-MIT", lic_dir / "LICENSE-MIT")
     shutil.copy2(REPO_ROOT / "LICENSE-APACHE", lic_dir / "LICENSE-APACHE")
+    shutil.copy2(REPO_ROOT / "NOTICE", lic_dir / "NOTICE")
+    shutil.copy2(REPO_ROOT / "TRADEMARKS.md", lic_dir / "TRADEMARKS.md")
+    shutil.copy2(REPO_ROOT / "LICENSE-GPL", lic_dir / "LICENSE-GPL")
     
     # Calculate installed size in bytes
     installed_size = sum(f.stat().st_size for f in staging.glob("**/*") if f.is_file())
@@ -377,8 +379,8 @@ builddate = {int(time.time())}
 packager = Saleesh <https://github.com/saleesh4u>
 size = {installed_size}
 arch = x86_64
-license = MIT
 license = Apache-2.0
+license = GPL-3.0-or-later
 depend = glibc
 depend = bzip2
 depend = zstd
@@ -413,7 +415,7 @@ pkgrel=1
 pkgdesc="Universal aRchiving Utility and Next-Gen ZUR Container Format"
 arch=('x86_64' 'aarch64')
 url="https://github.com/sumatrasys/ZUR-URU"
-license=('MIT' 'Apache-2.0')
+license=('Apache-2.0' 'GPL-3.0-or-later')
 depends=('glibc' 'bzip2' 'zstd' 'fontconfig' 'freetype2')
 optdepends=('fuse3: for transparent instant mounting of ZUR archives')
 source_x86_64=("https://github.com/sumatrasys/ZUR-URU/releases/download/v{URU_CLI_VERSION}/uru-v{URU_CLI_VERSION}-linux-x86_64.tar.gz")
@@ -560,7 +562,7 @@ def build_linux_arm():
     
     # Docs & Licenses
     shutil.copy2(DEB_ROOT / "usr/share/doc/uru/copyright", t_doc / "copyright")
-    for lic in ["LICENSE-MIT", "LICENSE-APACHE", "README.md", "CHANGELOG.md"]:
+    for lic in ["LICENSE", "LICENSE-APACHE", "NOTICE", "TRADEMARKS.md", "README.md", "CHANGELOG.md"]:
         if (REPO_ROOT / lic).exists():
             shutil.copy2(REPO_ROOT / lic, tar_staging / lic)
             

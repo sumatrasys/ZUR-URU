@@ -1,0 +1,16 @@
+URU — Universal aRchiving Utility & ZUR Container Format
+Copyright 2026 Saleesh (https://github.com/saleesh4u)
+Project Organization: Sumatra Singularity (https://github.com/sumatrasys)
+Canonical Repository: https://github.com/sumatrasys/ZUR-URU
+
+This product includes software and container specifications created by Saleesh
+for the URU & ZUR project under Sumatra Singularity.
+
+Apache License 2.0 Section 4(d) Attribution Requirement:
+Any redistribution of this software, its libraries, C-ABI binaries, CLI engine,
+PDK components, or ZUR container specifications—in source or binary form,
+whether open-source or commercial—must retain a readable copy of this NOTICE
+file in accordance with Apache License, Version 2.0, Section 4(d).
+
+Recommended Attribution String for Documentation & About Screens:
+"Powered by URU & .ZUR — Created by Saleesh (Sumatra Singularity) • https://github.com/sumatrasys/ZUR-URU"

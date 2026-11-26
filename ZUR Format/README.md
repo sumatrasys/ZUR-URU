@@ -3,7 +3,7 @@
 [![Specification](https://img.shields.io/badge/Spec-ZUR%20v0.3-blue.svg)](../docs/ZUR_CONTAINER_SPECIFICATION.md)
 [![Rust](https://img.shields.io/badge/Rust-1.80%2B-orange.svg)]()
 [![C99](https://img.shields.io/badge/C-C99%20Standard-brightgreen.svg)]()
-[![License: MIT or Apache-2.0](https://img.shields.io/badge/License-MIT%20or%20Apache--2.0-blue.svg)](../URU%20Utility/LICENSE-MIT)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE-APACHE)
 
 > **Next-Generation Systems Container Format**  
 > Fine-grained content-defined chunking (FastCDC), stream deduplication, cryptographic Merkle tree integrity (BLAKE3), and resilient Reed-Solomon (RS16) bitrot self-healing.

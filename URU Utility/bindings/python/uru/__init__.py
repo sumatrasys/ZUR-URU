@@ -5,7 +5,7 @@
 """
 URU Compression & Archive Universal Python Bindings
 High-throughput, memory-governed archive operations and silicon telemetry prober.
-Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and Sumatra Singularity (https://github.com/sumatrasys). Dual-licensed MIT/Apache-2.0.
+Copyright (c) 2026 Saleesh (https://github.com/saleesh4u) — Sumatra Singularity (https://github.com/sumatrasys). Licensed under Apache-2.0 (see LICENSE-APACHE & NOTICE).
 """
 
 import ctypes

@@ -7,7 +7,7 @@
 > **Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
 > **Project Contact:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 > **Reference Implementations:** Rust (`ZUR Format/crates/zur-core`), C99 (`ZUR Format/libzur-minimal`)  
-> **License:** Apache-2.0 OR MIT (with §3 Patent Grants)  
+> **License:** Apache-2.0 (with §3 Patent Grant & NOTICE Attribution; see `LICENSE-APACHE` & `TRADEMARKS.md`)  
 > **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`
 
 ---

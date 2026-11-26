@@ -26,7 +26,7 @@ docs/
 ├── INDUSTRY_PLUGIN_GUIDE.md               # Domain-specific vertical plugins (FinTech, DICOM, AI)
 ├── WINDOWS_INTEGRATION_AND_INSTALLER.md   # ShellExt, Sparse Package & Inno Setup
 ├── PROJECT_STATUS_AND_ROADMAP.md          # Development milestones & release timeline
-├── LICENSING_AND_IP_STRATEGY.md           # Dual-licensing model (GPLv3 / Apache 2.0 / Commercial)
+├── LICENSING_AND_IP_STRATEGY.md           # Open platform (Apache-2.0 + NOTICE), GPL-3.0 GUIs & trademarks
 ├── PROJECT_CONTINUITY_AND_IP_DOSSIER.md   # Architectural continuity & IP ledger (git-ignored)
 ├── PATENT_AND_RESEARCH_SPECIFICATION.md   # Mathematical formulations & patent claims (git-ignored)
 │
@@ -85,7 +85,7 @@ docs/
 | [**INDUSTRY_PLUGIN_GUIDE.md**](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/docs/INDUSTRY_PLUGIN_GUIDE.md) | Vertical industry application guide: quantitative finance tick compression, medical DICOM stream isolation, and AI checkpoint packing. | Enterprise Architects |
 | [**WINDOWS_INTEGRATION_AND_INSTALLER.md**](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/docs/WINDOWS_INTEGRATION_AND_INSTALLER.md) | Windows Shell Extension (`IExplorerCommand`), MSIX/Appx sparse packages, Inno Setup modern installer, and .NET 10 WPF GUI integration. | Windows Engineers, Packagers |
 | [**PROJECT_STATUS_AND_ROADMAP.md**](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/docs/PROJECT_STATUS_AND_ROADMAP.md) | Project status matrix, release milestones, beta test records, and future roadmap items. | All Stakeholders |
-| [**LICENSING_AND_IP_STRATEGY.md**](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/docs/LICENSING_AND_IP_STRATEGY.md) | Commercial and open-source dual-licensing structure (GPLv3 application, Apache 2.0/MIT PDK, proprietary OEM licensing). | Legal Counsel, Enterprise Users |
+| [**LICENSING_AND_IP_STRATEGY.md**](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/docs/LICENSING_AND_IP_STRATEGY.md) | 2-layer licensing framework (`Apache-2.0` + `NOTICE` for Format/Core/CLI/PDK, `GPL-3.0-or-later` for Official GUIs, `CC-BY-4.0` benchmarks, `TRADEMARKS.md`). | Legal Counsel, Enterprise & OSS Users |
 | [**PROJECT_CONTINUITY_AND_IP_DOSSIER.md**](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/docs/PROJECT_CONTINUITY_AND_IP_DOSSIER.md) | Master continuity dossier guaranteeing 100% intellectual continuity across AI contexts, developer transitions, and project milestones. | Leadership, Core Architects |
 | [**PATENT_AND_RESEARCH_SPECIFICATION.md**](file:///home/saleeshwsl2/VirtualSSD/Projects/PC/URU/docs/PATENT_AND_RESEARCH_SPECIFICATION.md) | Comprehensive patent claims, mathematical formulations, algorithmic innovation ledger, and prior-art differentiation. | Patent Attorneys, Researchers |
 

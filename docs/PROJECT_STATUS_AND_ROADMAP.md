@@ -233,4 +233,4 @@ python3 scripts/verify_public_cleanliness.py
 * **Project Contact & Organization:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))
 * **Primary Repository:** [https://github.com/sumatrasys/ZUR-URU](https://github.com/sumatrasys/ZUR-URU)
 * **Bug Tracker & Feature Requests:** [https://github.com/sumatrasys/ZUR-URU/issues](https://github.com/sumatrasys/ZUR-URU/issues)
-* **Licensing Enquiries:** Dual MIT / Apache-2.0 for `.zur` container specification and `libzur-minimal`; GNU GPLv3 for `uru-cli` and GUI suite.
+* **Licensing Summary:** `Apache-2.0` (+ mandatory `NOTICE`) for `.zur` container spec, core crates, `uru-cli`, `uru-ffi`, and PDK; `GPL-3.0-or-later` for Official Desktop GUIs & `UruShellExt`; `CC-BY-4.0` for `DungBeetle26/`; Reserved Trademarks under `TRADEMARKS.md`.

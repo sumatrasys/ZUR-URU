@@ -5,7 +5,7 @@
  * URU DevSecOps Secret Scrub & Sanitizer Plugin
  * In-place redaction of API keys, AWS credentials, and private keys
  *
- * Licensed under the Apache License, Version 2.0 or the MIT License.
+ * SPDX-License-Identifier: Apache-2.0 — Licensed under the Apache License, Version 2.0.
  */
 
 #include "uru_plugin.h"

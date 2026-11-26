@@ -7,7 +7,7 @@
 /**
  * @file uru.h
  * @brief High-Throughput URU Compression & Archive Universal C-ABI Header
- * @copyright (c) 2026 Saleesh (https://github.com/saleesh4u) and Sumatra Singularity (https://github.com/sumatrasys). Dual-licensed MIT/Apache-2.0.
+ * @copyright (c) 2026 Saleesh (https://github.com/saleesh4u) — Sumatra Singularity (https://github.com/sumatrasys). Licensed under Apache-2.0 (see LICENSE-APACHE & NOTICE).
  */
 
 #ifndef URU_H

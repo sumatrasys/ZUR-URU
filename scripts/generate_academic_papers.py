@@ -867,8 +867,9 @@ def build_paper_joss():
         "(DwarFS, SquashFS), where DwarFS pioneers FastCDC similarity-ordered images for read-only mounts, while URU extends this into general-purpose read/write workflows "
         "with in-band self-healing, supporting user-space mounts (FUSE3 in-memory on Linux, ProjFS on-disk hydration on Windows); and (3) Deduplicating Backup Engines "
         "(Borg, Restic, Kopia), where multi-file repository directories are consolidated into a single self-contained, portable .zur container. The .zur container "
-        "specification and reference C99 reader (libzur-minimal) are dual-licensed under Apache-2.0 / MIT for frictionless systems integration, while the reference "
-        "high-performance archiver and CLI suite are licensed under GNU GPLv3 (with commercial dual-licensing exceptions available from the author)."
+        "The .zur container specification, zur-core, reference C99 reader (libzur-minimal), core URU crates, and CLI suite "
+        "are licensed under Apache-2.0 (with mandatory NOTICE attribution) for frictionless systems integration, while the official "
+        "desktop GUI applications are licensed under GNU GPL-3.0-or-later (and product brand marks are protected under TRADEMARKS.md)."
     )
 
     add_heading_numbered(doc, "3", "Target Audiences & Use Cases", level=1)

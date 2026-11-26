@@ -8,10 +8,10 @@
       "orcid": "0009-0009-5026-0306"
     }
   ],
-  "license": "GPL-3.0-or-later",
+  "license": "Apache-2.0",
   "upload_type": "software",
-  "publication_date": "2026-11-06",
-  "version": "0.4.0-beta.1",
+  "publication_date": "2026-11-26",
+  "version": "0.4.2-beta1",
   "access_right": "open",
   "keywords": [
     "data compression",

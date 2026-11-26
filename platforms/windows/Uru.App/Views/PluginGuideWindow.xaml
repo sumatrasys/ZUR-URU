@@ -147,7 +147,7 @@ URU_PLUGIN_EXPORT const UruPluginInterface* uru_plugin_entry(void);
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="author &amp; license" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                    <TextBlock Grid.Column="1" Text="Author name/contact and standard SPDX license identifier (e.g. 'MIT OR Apache-2.0')." TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <TextBlock Grid.Column="1" Text="Author name/contact and standard SPDX license identifier (e.g. 'Apache-2.0')." TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -160,7 +160,7 @@ URU_PLUGIN_EXPORT const UruPluginInterface* uru_plugin_entry(void);
 &#160;&#160;"name": "uru-tensor-shuffler",<LineBreak/>
 &#160;&#160;"version": "1.0.0",<LineBreak/>
 &#160;&#160;"author": "Saleesh &lt;https://github.com/saleesh4u&gt;",<LineBreak/>
-&#160;&#160;"license": "MIT OR Apache-2.0",<LineBreak/>
+&#160;&#160;"license": "Apache-2.0",<LineBreak/>
 &#160;&#160;"homepage": "https://github.com/sumatrasys/ZUR-URU",<LineBreak/>
 &#160;&#160;"target_os": "any",<LineBreak/>
 &#160;&#160;"target_arch": "any",<LineBreak/>

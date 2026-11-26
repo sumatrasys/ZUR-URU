@@ -2,7 +2,7 @@
   "name": "uru-c-starter",
   "version": "1.0.0",
   "author": "Your Name <you@example.com>",
-  "license": "MIT OR Apache-2.0",
+  "license": "Apache-2.0",
   "homepage": "https://github.com/your-username/my-uru-plugin",
   "target_os": "any",
   "target_arch": "any",

@@ -1,39 +1,46 @@
 # URU & ZUR Licensing Terms
 
-URU and the ZUR Container Format use a **Decoupled 3-Tier Licensing Architecture** designed to maximize open standard adoption for archive interoperability while protecting algorithmic innovations and author intellectual property.
+URU and the ZUR Container Format use a clean **2-Layer Open Platform + Trademark Shield** licensing architecture designed to maximize global open-source and commercial adoption while guaranteeing creator attribution and protecting against substandard replicas.
 
 ---
 
-### Tier 1: The Open Container Standard & Minimal Reader
+### 1. Open Platform, Format, Core Engine, CLI & PDK — **Apache-2.0**
 - **Components:**
-  - ZUR Container Binary Specification (`docs/ZUR_CONTAINER_SPECIFICATION.md`)
-  - Standalone Zero-Allocation C99 Reader (`ZUR Format/libzur-minimal/`)
-- **License:** **Apache License, Version 2.0** ([`LICENSE-APACHE`](LICENSE-APACHE)) OR **MIT License** ([`LICENSE-MIT`](LICENSE-MIT))
-- **Intent:** Unrestricted, patent-protected integration for host operating system kernels, `libarchive`, `tar`, BSD/Linux distributions, browsers, and embedded hardware. Anyone may read, decompress, and inspect `.zur` archives in open-source or proprietary software without licensing friction.
+  - **ZUR Container Standard & Readers:** `ZUR Format/` (`zur-spec`, `zur-core`, `libzur-minimal` C99 reader), `docs/ZUR_CONTAINER_SPECIFICATION.md`
+  - **Core Archiving Engine, Libraries & CLI:** `URU Utility/` (`uru-core`, `uru-codec`, `uru-crypto`, `uru-hardware`, `uru-manifest`, `uru-policy`, `uru-pronom`, `uru-vfs`, `uru-plugin-abi`, `uru-ffi`, `uru-sfx`, `uru-cli`, `uru-app-state`), Python bindings (`URU Utility/bindings/python/`)
+  - **Plugin Development Kit & Tooling:** `pdk/`, `scripts/`, and packaging templates
+- **License:** **Apache License, Version 2.0** ([`LICENSE-APACHE`](LICENSE-APACHE)) with mandatory attribution under [`NOTICE`](NOTICE).
+- **What This Enables:**
+  - **Unrestricted Adoption:** Operating systems, enterprises, cloud pipelines, `crates.io` consumers, and third-party commercial or open-source GUI authors can freely embed `uru-cli`, `liburu` / `uru.dll`, `zur-core`, and `libzur-minimal`.
+  - **Mandatory Credit (Section 4(d)):** Any source or binary redistribution containing URU or ZUR components must retain copyright notices and reproduce the [`NOTICE`](NOTICE) attribution crediting **Saleesh** and **Sumatra Singularity**, and mark modified files (Section 4(b)).
+  - **Patent Protection (Section 3):** Express contributor patent grant with automatic patent retaliation protection.
 
 ---
 
-### Tier 2: The High-Performance Core Engine & Archiver
+### 2. Official Desktop GUIs & OS Shell Extension — **GPL-3.0-or-later**
 - **Components:**
-  - URU Utility (`URU Utility/`, `crates/uru-core`, `crates/uru-cli`, `crates/uru-codec`, `crates/uru-crypto`, `crates/uru-hardware`, `crates/uru-policy`, `crates/uru-vfs`)
-  - Linux Desktop GUI (`crates/uru-gui-linux`)
-  - Windows Desktop GUI (`platforms/windows/Uru.App`)
-  - macOS Desktop GUI (`crates/uru-gui-macos`)
-- **License:** **GNU General Public License, Version 3.0 or later** ([`LICENSE-GPL`](LICENSE-GPL))
-- **Intent:** Strong copyleft protection for proprietary algorithmic breakthroughs (VectorCDC deduplication, Galois field Reed-Solomon storage scrubbing, flash memory preservation scheduling, and stream carving).
-- **Commercial Dual-Licensing Exception:**
-  As the sole copyright holder, the author retains the right to grant non-GPL commercial licensing exceptions to enterprises requiring proprietary closed-source integration without reciprocal copyleft obligations. Contact: `saleesh@uru.dev`.
+  - **Linux Desktop GUI:** `URU Utility/crates/uru-gui-linux/`
+  - **macOS Desktop GUI:** `URU Utility/crates/uru-gui-macos/`
+  - **Windows WPF Desktop GUI & Explorer Shell Extension:** `platforms/windows/Uru.App/`, `platforms/windows/Uru.ShellExt/`
+- **License:** **GNU General Public License, Version 3.0 or later** ([`LICENSE-GPL`](LICENSE-GPL)).
+  *(Note: Because the Linux and macOS GUIs link against Slint under its `GPL-3.0-only` open-source option, distributed compiled GUI binaries of `uru-gui-linux` and `uru-gui-macos` are governed effectively by `GPL-3.0-only`.)*
+- **What This Protects:**
+  - Prevents competitors from rebranding the official URU desktop UI into a closed-source clone; any distributed modification of the official GUI code must remain open-source under GPLv3, while third parties remain completely free to build proprietary or open-source GUIs around the `Apache-2.0` core libraries, CLI, and C-ABI.
 
 ---
 
-### Tier 3: Brand Identity, Educational IP & Trademarks
-- **Components:**
-  - Trademarks: "URU"™, "ZUR"™, and official brand marks
-  - Definitive Technical Manual, Academic Monographs, and Courseware
-- **Terms:** **All Rights Reserved** (Proprietary Author Copyright)
-- **Intent:** Protects against unauthorized, substandard, or confusingly similar forks masquerading as official releases. Governs conformance compliance and academic publication priority.
+### 3. Benchmark Datasets — **CC-BY-4.0**
+- **Components:** `DungBeetle26/` (`DungBeetle26/LICENSE`)
+- **License:** **Creative Commons Attribution 4.0 International (`CC-BY-4.0`)** for curated corpus packaging and empirical benchmark results, respecting upstream public-domain / CC0 / permissive component origins.
 
 ---
 
-*Copyright (C) 2026 Saleesh. All rights reserved.*
+### 4. Brand Identity, Names & Official Marks — **Reserved Trademarks**
+- **Policy:** [`TRADEMARKS.md`](TRADEMARKS.md)
+- **Terms:** The names **"URU"**, **"ZUR"** (as product/certification marks), **"Sumatra Singularity"**, and official logos/icons are reserved brand marks of the Project Architect.
+- Open-source licenses apply to code, not trademarks: anyone may modify or fork the code under the licenses above, **but modified or unverified forks must rename their product/binaries and remove official logos** so substandard replicas cannot harm the reputation of URU, ZUR, Saleesh, or Sumatra Singularity.
 
+---
+
+*See [`NOTICE`](NOTICE) for required attribution notices and [`TRADEMARKS.md`](TRADEMARKS.md) for brand usage rules.*  
+*Copyright © 2026 Saleesh (https://github.com/saleesh4u) — Sumatra Singularity (https://github.com/sumatrasys).*

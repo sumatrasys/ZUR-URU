@@ -12,6 +12,16 @@ We are committed to providing a welcoming, inclusive, and harassment-free enviro
 
 ---
 
+## ⚖️ Licensing & Contribution Policy (Inbound = Outbound)
+
+We require **no Contributor License Agreement (CLA)**. Contributions follow GitHub's **Inbound = Outbound** model:
+- Contributions to the `.zur` specification, `ZUR Format/`, core `URU Utility/` crates (`uru-core`, `uru-cli`, `uru-ffi`, etc.), `pdk/`, and scripts are submitted under **Apache License 2.0** (with [`NOTICE`](NOTICE) attribution).
+- Contributions to official Desktop GUIs (`uru-gui-linux`, `uru-gui-macos`, `platforms/windows/Uru.App`) and `platforms/windows/Uru.ShellExt` are submitted under **GNU GPL-3.0-or-later**.
+- Contributions to `DungBeetle26/` benchmark datasets are submitted under **CC-BY-4.0**.
+- All branding and product names remain governed by [`TRADEMARKS.md`](TRADEMARKS.md).
+
+---
+
 ## 🛠️ Development Environment & Toolchain Prerequisites
 
 Before working on the codebase, ensure you have the following tools installed:

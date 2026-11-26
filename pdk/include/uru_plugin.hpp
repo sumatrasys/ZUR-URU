@@ -6,7 +6,8 @@
  * Provides RAII, zero-copy std::span abstractions, typed domain metadata,
  * and seamless C-ABI v2 boundary mapping.
  *
- * Licensed under the Apache License, Version 2.0 or the MIT License.
+ * SPDX-License-Identifier: Apache-2.0
+ * Licensed under the Apache License, Version 2.0 (see LICENSE-APACHE & NOTICE).
  */
 
 #ifndef URU_PLUGIN_HPP

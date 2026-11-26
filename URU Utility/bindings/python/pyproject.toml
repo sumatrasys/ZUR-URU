@@ -10,7 +10,7 @@ maintainers = [{ name = "Saleesh", email = "contact@saleesh.dev" }]
 description = "Universal High-Throughput Archive & Hardware Telemetry Python Bindings"
 readme = "README.md"
 requires-python = ">=3.8"
-license = { text = "MIT OR Apache-2.0" }
+license = { text = "Apache-2.0" }
 classifiers = [
     "Programming Language :: Python :: 3",
     "Operating System :: POSIX :: Linux",

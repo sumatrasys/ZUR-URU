@@ -1,10 +1,10 @@
 # cargo-deny configuration for URU/ZUR license and dependency policy
 # Project Architect: Saleesh (https://github.com/saleesh4u)
-# Enforces the dual MIT/Apache-2.0 zero-copyleft invariant.
+# Enforces permissive Apache-2.0 / compatible dependencies on core crates
+# (only GUI binaries uru-gui-linux / uru-gui-macos link Slint under GPL-3.0-only).
 
 [licenses]
-# Allow only permissive licenses. Strictly forbid copyleft licenses
-# to maintain M&A transferability and commercial licensing agility.
+# Allow permissive dependency licenses in core platform crates; forbid copyleft contamination in core libraries.
 allow = [
     "MIT",
     "Apache-2.0",
@@ -13,6 +13,7 @@ allow = [
     "BSD-3-Clause",
     "ISC",
     "Unicode-DFS-2016",
+    "Unicode-3.0",
     "CC0-1.0",
     "Zlib",
     "OpenSSL",

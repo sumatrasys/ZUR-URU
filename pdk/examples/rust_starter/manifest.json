@@ -2,7 +2,7 @@
   "name": "uru-rust-starter",
   "version": "1.0.0",
   "author": "Rust Developer <rustacean@example.com>",
-  "license": "MIT OR Apache-2.0",
+  "license": "Apache-2.0",
   "homepage": "https://github.com/developer/uru-rust-plugin",
   "target_os": "any",
   "target_arch": "any",

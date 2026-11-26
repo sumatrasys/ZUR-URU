@@ -3,7 +3,7 @@ name = "uru-gui-linux"
 version = "0.1.5-alpha1"
 edition = "2021"
 authors = ["Saleesh <https://github.com/saleesh4u>"]
-license = "MIT OR Apache-2.0"
+license = "GPL-3.0-or-later"
 description = "Universal aRchiving Utility (URU) - Native Linux GUI"
 
 [[bin]]

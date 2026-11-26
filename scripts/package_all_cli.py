@@ -187,7 +187,8 @@ if exist UruShellExt_arm64.dll copy /Y UruShellExt_arm64.dll "%TARGET_DIR%\\UruS
 if exist include\\* copy /Y include\\* "%TARGET_DIR%\\include\\" >nul
 if exist docs\\* copy /Y docs\\* "%TARGET_DIR%\\docs\\" >nul
 copy /Y README.md "%TARGET_DIR%\\" >nul
-copy /Y LICENSE-MIT "%TARGET_DIR%\\" >nul
+copy /Y LICENSE-APACHE "%TARGET_DIR%\\" >nul
+if exist NOTICE copy /Y NOTICE "%TARGET_DIR%\\" >nul
 
 echo Registering User Environment PATH...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
@@ -605,7 +606,7 @@ builddate = 1730872800
 packager = URU Release Engineering <engineering@uru-archive.org>
 size = 28540000
 arch = x86_64
-license = GPL-3.0-or-later
+license = Apache-2.0
 depend = glibc
 depend = gcc-libs
 """

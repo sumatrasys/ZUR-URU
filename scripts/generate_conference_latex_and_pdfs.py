@@ -705,11 +705,11 @@ All empirical results in Table~\ref{tab:joss_t1} can be independently reproduced
 \end{itemize}
 
 \section*{Open Source Licensing}
-The URU suite adopts a tiered open-source licensing model:
+The URU suite adopts a clean 2-layer open-source licensing model:
 \begin{itemize}
-    \item The \textbf{URU software application and command-line engine} are licensed under the \textbf{GNU General Public License v3.0 or later (GPL-3.0-or-later)}.
-    \item The \textbf{\texttt{.zur} container specification}, format definition (\texttt{zur-spec}), and reference C99 reader library (\texttt{libzur-minimal}) are dual-licensed under permissive \textbf{MIT and Apache-2.0} licenses to allow unencumbered integration into third-party tools and storage runtimes.
-    \item The \textbf{DungBeetle26} benchmark dataset is licensed under \textbf{Creative Commons Attribution 4.0 International (CC-BY-4.0)}.
+    \item The \textbf{\texttt{.zur} container specification}, \texttt{zur-core}, reference C99 reader library (\texttt{libzur-minimal}), core Rust engine crates, and the \textbf{\texttt{uru} CLI engine} are licensed under \textbf{Apache License 2.0 (Apache-2.0)} with mandatory \texttt{NOTICE} attribution for frictionless systems and third-party integration.
+    \item The \textbf{official desktop GUI applications} (\texttt{uru-gui-linux}, \texttt{uru-gui-macos}, \texttt{Uru.App}) are licensed under \textbf{GNU General Public License v3.0 or later (GPL-3.0-or-later)}.
+    \item The \textbf{DungBeetle26} benchmark dataset is licensed under \textbf{Creative Commons Attribution 4.0 International (CC-BY-4.0)}, and product marks are governed by \texttt{TRADEMARKS.md}.
 \end{itemize}
 
 \section*{Research Impact Statement}
@@ -1560,7 +1560,7 @@ def generate_pdf_proofs():
 
     story_joss.append(Paragraph("<b>Open Source Licensing</b>", heading1_style))
     story_joss.append(Paragraph(
-        "Application and CLI suite: GNU GPLv3; .zur container specification and reference C99 streaming reader (libzur-minimal): dual-licensed MIT and Apache-2.0; DungBeetle26 benchmark corpus: CC-BY-4.0.",
+        "Format spec, core libraries, CLI, C99 reader & PDK: Apache-2.0 (+ NOTICE); Official desktop GUIs: GPL-3.0-or-later; DungBeetle26 corpus: CC-BY-4.0; Brands: TRADEMARKS.md.",
         body_style
     ))
 

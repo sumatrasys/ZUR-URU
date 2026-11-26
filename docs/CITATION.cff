@@ -12,7 +12,7 @@ contact:
     website: "https://github.com/sumatrasys"
 repository-code: "https://github.com/sumatrasys/ZUR-URU"
 url: "https://github.com/sumatrasys/ZUR-URU"
-license: "GPL-3.0-or-later AND Apache-2.0"
+license: "Apache-2.0 AND GPL-3.0-or-later"
 version: "0.4.2-beta1"
 date-released: "2026-11-06"
 keywords:

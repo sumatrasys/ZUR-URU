@@ -24,7 +24,9 @@ This document serves as an authoritative architectural roadmap and LLM navigatio
 ├── release_windows/     # Ephemeral Windows x86_64 installer build staging directory (git-ignored)
 ├── release_windows_arm64/# Ephemeral Windows ARM64 installer build staging directory (git-ignored)
 ├── CHANGELOG.md         # Full project version history
-├── LICENSE              # PolyForm Noncommercial 1.0.0 (Master's) + Apache 2.0 (Community)
+├── LICENSE              # Apache-2.0 (Format/Core/CLI/PDK) + GPL-3.0-or-later (Official GUIs)
+├── NOTICE               # Mandatory Apache-2.0 §4(d) attribution (Saleesh / Sumatra Singularity)
+├── TRADEMARKS.md        # Reserved brand & replica protection policy ("URU", "ZUR", logos)
 └── PROJECT_STRUCTURE.md # This guide
 ```
 
@@ -107,7 +109,7 @@ The **sole authoritative documentation hub** for the entire project:
   - `DEVELOPER_HANDBOOK.md`: Contributor guide, build setups, and C-ABI workflows.
   - `PLUGIN_DEVELOPMENT_GUIDE.md` & `INDUSTRY_PLUGIN_GUIDE.md`: C-ABI PDK reference and domain applications.
   - `PROJECT_STATUS_AND_ROADMAP.md`: Release roadmap, sprint milestones, and component statuses.
-  - `LICENSING_AND_IP_STRATEGY.md`: Dual-licensing model, commercial terms, and trademark governance.
+  - `LICENSING_AND_IP_STRATEGY.md`: Open platform licensing (`Apache-2.0` + `NOTICE`), `GPL-3.0` GUI terms, `CC-BY-4.0` benchmarks, and trademark governance.
   - `ECOSYSTEM_AND_INTEGRATION.md`: Ecosystem integrations and interoperability specifications.
   - `PROJECT_CONTINUITY_AND_IP_DOSSIER.md` & `PATENT_AND_RESEARCH_SPECIFICATION.md`: Continuity ledger and patent claims (git-ignored).
 - **Packaging Templates (`docs/packaging/`):**

@@ -2159,7 +2159,7 @@ fn main() -> anyhow::Result<()> {
                     name: name.clone(),
                     version: "1.0.0".to_string(),
                     author: "Developer Name <developer@example.com>".to_string(),
-                    license: "MIT OR Apache-2.0".to_string(),
+                    license: "Apache-2.0".to_string(),
                     homepage: "https://example.com/my-plugin".to_string(),
                     target_os: std::env::consts::OS.to_string(),
                     target_arch: std::env::consts::ARCH.to_string(),

@@ -5,7 +5,7 @@
  * URU Audio PCM Lossless Predictor Plugin
  * High-performance 16-bit Stereo PCM decorrelation & 2nd-order LPC filter
  *
- * Licensed under the Apache License, Version 2.0 or the MIT License.
+ * SPDX-License-Identifier: Apache-2.0 — Licensed under the Apache License, Version 2.0.
  */
 
 #include "uru_plugin.h"

@@ -1,6 +1,7 @@
 # URU (Universal aRchiving Utility)
 
-[![License: MIT or Apache-2.0](https://img.shields.io/badge/License-MIT%20or%20Apache--2.0-blue.svg)](LICENSE-MIT)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE-APACHE)
+[![GUI License: GPL-3.0](https://img.shields.io/badge/GUI%20License-GPL--3.0--or--later-orange.svg)](../LICENSE-GPL)
 [![Build Status](https://img.shields.io/badge/Build-Passing-brightgreen.svg)]()
 [![Rust](https://img.shields.io/badge/Rust-1.80%2B-orange.svg)]()
 [![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20macOS%20%7C%20Windows-blue.svg)]()
@@ -27,7 +28,7 @@ URU is a next-generation systems archive utility engineered to surpass legacy ar
 * **Cryptographic Signatures (`uru keygen` / `uru verify`):** Ed25519 asymmetric signatures and Argon2id / XChaCha20-Poly1305 authenticated encryption.
 * **Zero-Residue Lifecycle Management (`uru-manifest`):** Clean uninstall support, transactional manifest logging, and atomic shell/registry integration.
 * **Cross-Language Integration:** First-class C ABI shared library (`uru-ffi` / `liburu.so`) and high-level Python bindings (`uru-py`).
-* **Clean-Room & Zero-Copyleft:** Built 100% in safe Rust under dual MIT/Apache-2.0 licenses with zero GPL/LGPL dependencies (enforced by cargo-deny).
+* **Permissive Core & Dependency Hygiene:** Built 100% in safe Rust under **Apache-2.0** (+ `NOTICE`) with zero copyleft dependencies in core crates (enforced by `cargo-deny`), while flagship desktop GUIs (`uru-gui-linux`, `uru-gui-macos`) use **GPL-3.0-or-later** alongside Slint.
 
 ---
 
@@ -272,11 +273,13 @@ print(f"Verified Root Hash: {root_hash}")
 
 ## 📄 License
 
-URU is dual-licensed under:
-* **MIT License** ([LICENSE-MIT](LICENSE-MIT))
-* **Apache License 2.0** ([LICENSE-APACHE](LICENSE-APACHE))
+The `URU Utility` core crates (`uru-core`, `uru-codec`, `uru-crypto`, `uru-hardware`, `uru-policy`, `uru-pronom`, `uru-vfs`, `uru-ffi`, `uru-sfx`, `uru-cli`, `uru-app-state`) and Python bindings are licensed under:
+* **Apache License, Version 2.0** ([LICENSE-APACHE](LICENSE-APACHE)) with mandatory attribution under [NOTICE](NOTICE).
 
-Free for personal, academic, and commercial use.
+The official Slint desktop GUIs (`crates/uru-gui-linux`, `crates/uru-gui-macos`) are licensed under:
+* **GNU General Public License v3.0 or later** ([../LICENSE-GPL](../LICENSE-GPL)).
+
+Free for open-source and commercial integration of the core engine, CLI, and C-ABI libraries while preserving [NOTICE](NOTICE) and respecting [../TRADEMARKS.md](../TRADEMARKS.md).
 
 ---
 

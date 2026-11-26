@@ -197,7 +197,7 @@ namespace UruApp.Views
                 TxtPluginHowToUse.Text = "How to install a plugin:\n1. Switch to the 'PDK Catalog' tab on the left.\n2. Select any plugin to view what it does and how to use it.\n3. Click '⚡ Install This Capability Pack'.\n4. The plugin will be verified and instantly activated.";
                 TxtPluginAbi.Text = "v1 (Frozen C-ABI)";
                 TxtPluginAuthor.Text = "URU Core";
-                TxtPluginLicense.Text = "MIT OR Apache-2.0";
+                TxtPluginLicense.Text = "Apache-2.0";
                 TxtPluginHomepage.Text = "https://github.com/sumatrasys/ZUR-URU";
                 TxtPluginStatus.Text = "Core SIMD Active";
                 TxtPluginPath.Text = PluginManager.PluginsDirectory;

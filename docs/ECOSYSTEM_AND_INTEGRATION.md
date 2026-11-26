@@ -45,21 +45,23 @@ We intentionally separate the core archiving engine from presentation layers. We
 
 ## 2. Licensing & Commercial Bundling Rights
 
-The core archiving engine (`liburu` / `uru-core`) is distributed under the **GNU Lesser General Public License version 3.0 (LGPL-3.0)**, and the `.ZUR` container specification is an **open, royalty-free standard**.
+The core archiving engine (`liburu` / `uru-core`), CLI (`uru`), PDK (`pdk/`), and `.ZUR` container specification & readers (`ZUR Format/`) are distributed under the **Apache License, Version 2.0 (`Apache-2.0`)**, with mandatory attribution under [`NOTICE`](../NOTICE).
 
 ### What Third Parties CAN Freely Do:
-1. **Dynamic Linking Without Copyleft Contagion**:  
-   You may dynamically link to `uru.dll`, `liburu.so`, or `liburu.dylib` from any programming language (C#, Swift, C++, Go, Python, Rust, Java). **Your application, GUI, or bundled solution remains 100% under your own license—including proprietary, commercial, or alternative open-source licenses (MIT, Apache-2.0, BSD).**
+1. **Unrestricted Linking & Embedding**:  
+   You may dynamically or statically link to `uru-core`, `zur-core`, `libzur-minimal`, `uru.dll`, `liburu.so`, or `liburu.dylib`, or invoke `uru` CLI directly from any language (C#, Swift, C++, Go, Python, Rust, Java). **Your application, GUI, plugins, or bundled solution remains 100% under your own license—including proprietary, commercial, or open-source licenses.**
 2. **Commercial Distribution**:  
-   You may sell your GUI, bundle URU inside commercial enterprise software, or distribute it as part of a paid product suite.
-3. **Royalty-Free Usage**:  
-   There are zero licensing fees, royalties, or mandatory vendor agreements required to bundle or distribute the official URU engine.
+   You may sell your GUI, bundle URU libraries or CLI inside commercial enterprise software, or distribute it as part of a paid product suite—provided you retain the copyright notices and reproduce [`NOTICE`](../NOTICE) (Apache-2.0 §4(d)).
+3. **Royalty-Free Usage & Patent Protection**:  
+   Zero licensing fees or vendor contracts are required, and Apache-2.0 §3 provides an express contributor patent grant.
 
 ### What Third Parties CANNOT Do:
-1. **No Tampering with Core Semantics**:  
-   You may not alter internal `.ZUR` container format structures or ABI functions in a manner that breaks universal compatibility across the global ecosystem.
-2. **Core Engine Modifications Must Remain Open**:  
-   If you modify the source code of `liburu` itself, you must share those engine modifications under LGPL-3.0. (Your GUI code and frontend layers remain completely private and yours).
+1. **Do Not Strip Attribution or Hide Modifications**:  
+   You must keep the [`NOTICE`](../NOTICE) attribution file intact in distributions (Apache-2.0 §4(d)) and mark modified source files (§4(b)).
+2. **Respect Reserved Trademarks (`TRADEMARKS.md`)**:  
+   Modified or third-party builds must not use **"URU"**, **"Sumatra Singularity"**, or official URU logos as their product name/brand (see [`TRADEMARKS.md`](../TRADEMARKS.md)), nor break `.zur` wire-format semantics while claiming `.zur` compatibility.
+3. **Official Desktop GUIs Are Separate (`GPL-3.0-or-later`)**:  
+   Building your own GUI over `liburu`/`uru` uses `Apache-2.0`, whereas redistributing modified source/binaries of URU's official desktop UI (`uru-gui-linux`, `uru-gui-macos`, `Uru.App`, `UruShellExt`) is governed by **GPL-3.0-or-later**.
 
 ---
 

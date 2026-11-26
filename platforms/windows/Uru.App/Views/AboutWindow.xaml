@@ -148,8 +148,8 @@
                             <TextBlock Text="Project Architect: Saleesh (https://github.com/saleesh4u)" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4" />
                             <TextBlock Text="Project Contact: Sumatra Singularity (https://github.com/sumatrasys)" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4" />
                             <TextBlock Text="Repository: https://github.com/sumatrasys/ZUR-URU" FontSize="11" Foreground="{DynamicResource GoldBrush}" Margin="0,0,0,4" />
-                            <TextBlock Text="License: Decoupled 3-Tier (Format: Apache-2.0 / Engine: GPL-3.0)" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,2" />
-                            <TextBlock Text="Copyright © 2026 Saleesh &amp; Sumatra Singularity. All rights reserved." FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="License: Core, CLI &amp; .zur: Apache-2.0 (NOTICE) • GUI: GPL-3.0 • Trademarks Reserved" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,2" />
+                            <TextBlock Text="Copyright © 2026 Saleesh — Sumatra Singularity." FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,4,0" HorizontalAlignment="Center">
                             <Image Source="/sumatra_logo.png" Width="48" Height="48" HorizontalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />

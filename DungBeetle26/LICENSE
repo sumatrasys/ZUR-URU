@@ -1,0 +1,33 @@
+DungBeetle26 Standardized Compression & Systems Benchmark Corpus
+
+Curator & Architect: Saleesh (https://github.com/saleesh4u)
+Project Organization: Sumatra Singularity (https://github.com/sumatrasys)
+Canonical Repository: https://github.com/sumatrasys/ZUR-URU
+
+================================================================================
+Corpus Packaging & Empirical Results License: CC-BY-4.0
+Benchmark Harness Scripts (*.py, Makefile): Apache-2.0
+================================================================================
+
+The curated DungBeetle26 corpus packaging, documentation, and empirical
+benchmark results (CSV/JSON tables and Pareto figures) are licensed under the
+Creative Commons Attribution 4.0 International License (CC-BY-4.0):
+
+    https://creativecommons.org/licenses/by/4.0/legalcode
+
+You are free to share and adapt the curated dataset and benchmark results for
+any purpose, including academic publication and commercial evaluation, provided
+you give appropriate credit to Saleesh / Sumatra Singularity and cite the
+DungBeetle26 corpus repository (https://github.com/sumatrasys/ZUR-URU).
+
+Component Provenance Notice:
+Individual upstream corpus payloads (cURL, NYC Taxi Parquet, NCBI FASTA/FASTQ,
+Alpine Linux rootfs, Enwik8) and synthetic stress workloads remain governed by
+their respective public domain, CC0, US Government Open Data, or permissive
+open-source (MIT / Apache-2.0 / Zlib) licenses. No third-party proprietary or
+copyright-restricted datasets are included.
+
+Benchmark execution scripts inside this directory (`benchmark_db26.py`,
+`benchmark_advanced_capabilities.py`, `fetch_dungbeetle.py`,
+`verify_dungbeetle.py`, `package_dungbeetle.py`) are licensed under the
+Apache License, Version 2.0 (../LICENSE-APACHE).

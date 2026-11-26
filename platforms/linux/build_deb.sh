@@ -93,22 +93,20 @@ Upstream-Contact: Sumatra Singularity <https://github.com/sumatrasys>
 Source: https://github.com/sumatrasys/ZUR-URU
 
 Files: *
-Copyright: 2026 Saleesh (https://github.com/saleesh4u) and Sumatra Singularity (https://github.com/sumatrasys)
-License: MIT or Apache-2.0
+Copyright: 2026 Saleesh (https://github.com/saleesh4u) — Sumatra Singularity (https://github.com/sumatrasys)
+License: Apache-2.0
 
-License: MIT
- Permission is hereby granted, free of charge, to any person obtaining a copy
- of this software and associated documentation files (the "Software"), to deal
- in the Software without restriction, including without limitation the rights
- to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- copies of the Software, and to permit persons to whom the Software is
- furnished to do so, subject to the following conditions:
- .
- The above copyright notice and this permission notice shall be included in all
- copies or substantial portions of the Software.
+Files: usr/bin/uru-gui
+Copyright: 2026 Saleesh (https://github.com/saleesh4u) — Sumatra Singularity (https://github.com/sumatrasys)
+License: GPL-3.0-or-later
 
 License: Apache-2.0
- Licensed under the Apache License, Version 2.0.
+ Licensed under the Apache License, Version 2.0. On Debian systems, the complete
+ text is available in `/usr/share/common-licenses/Apache-2.0'.
+
+License: GPL-3.0-or-later
+ Licensed under the GNU General Public License, version 3 or later. On Debian
+ systems, the complete text is available in `/usr/share/common-licenses/GPL-3'.
 EOF
 chmod 644 "${DEB_ROOT}/usr/share/doc/uru/copyright"
 

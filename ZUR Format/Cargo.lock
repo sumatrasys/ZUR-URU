@@ -996,7 +996,7 @@ dependencies = [
 
 [[package]]
 name = "zur-core"
-version = "0.3.0-beta.1"
+version = "0.8.3-beta.1"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1020,7 +1020,7 @@ dependencies = [
 
 [[package]]
 name = "zur-spec"
-version = "0.3.0-beta.1"
+version = "0.8.3-beta.1"
 dependencies = [
  "byteorder",
  "crc32fast",

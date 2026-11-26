@@ -4,7 +4,7 @@
 > **Project Contact & Organization:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 > **Target Repository:** [https://github.com/sumatrasys/ZUR-URU](https://github.com/sumatrasys/ZUR-URU)  
 > **Repository Root:** `/home/saleeshwsl2/VirtualSSD/Projects/PC/URU`  
-> **Current Version:** `0.4.2-beta1` (Decoupled 3-Tier Licensing: Format Apache-2.0 / Engine GPL-3.0 / Brand Proprietary)  
+> **Current Version:** `0.4.2-beta1` (Apache-2.0 Format/Core/CLI/PDK + NOTICE • GPL-3.0 Official GUIs • TRADEMARKS.md)  
 > **Status:** Production-Ready Core, 114 Unit & Integration Tests Passing (100% Pass Rate)  
 > **Authoritative Releases:** `dist/` (16 canonical lean distribution packages, ~446 MB)  
 > **Last Updated:** November 2026  

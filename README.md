@@ -17,7 +17,7 @@
 [![Website](https://img.shields.io/badge/Showcase-Live%20Web%20Landing%20Page-FFB300?style=for-the-badge&logo=googlechrome&logoColor=black)](https://sumatrasys.github.io/ZUR-URU/)
 [![Release](https://img.shields.io/badge/Release-v0.4.2--beta1-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/sumatrasys/ZUR-URU/releases/tag/v0.4.2-beta1)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20Edition%202024-F74C00?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![License](https://img.shields.io/badge/License-GPL--3.0%20%2F%20Apache--2.0-00E676?style=for-the-badge&logo=open-source-initiative&logoColor=black)](LICENSE)
+[![License](https://img.shields.io/badge/License-Apache--2.0%20%2F%20GPL--3.0-00E676?style=for-the-badge&logo=open-source-initiative&logoColor=black)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%E2%80%A2%20macOS%20%E2%80%A2%20Linux-7C4DFF?style=for-the-badge&logo=linux&logoColor=white)](#platform-distributions--downloads)
 [![Security](https://img.shields.io/badge/Security-Post--Quantum%20Safe-FF0055?style=for-the-badge&logo=securityscorecards&logoColor=white)](#quantum-resilient-security--zero-trust)
 [![Tests](https://img.shields.io/badge/Tests-138%2F138%20Passing-00E676?style=for-the-badge&logo=checkmarx&logoColor=white)](#test-suite--quality-engineering)
@@ -328,7 +328,7 @@ d72ef517d948196f56b2faa7cff6a4589460488e9527674456502cd9dc5a0b9d  uru-v0.4.2-bet
 a284775ebe8d93dbeb07e0d512c3e1aabdd9ffd76b3388b04c717d507fc661af  uru-cli-v0.4.2-beta1-macos-x86_64.tar.gz
 823e81346816f149356cbbcf80757dd4ed8a5b8a01c7da4fb770e534f9b3d5aa  dungbeetle26_tier1_basic_v0.7.1.zur
 c670401634c88c9ff53fbb833d84b13cda69d62e86e7568f22b5f017d305e191  dungbeetle26_tier2_standard_v0.7.1.zur
-76c990ae36ccc8653166eae0de27bca0c7487362dd0b5f3f8a205dcb07b416b7  uru_research_papers_and_benchmarks_v1.2.zur
+ffad25f3019ccec6c5026d6dc5c4aac6ee9b852f422b38413757a272eb69d178  uru_research_papers_and_benchmarks_v1.2.zur
 5c93d21fc2cbf2754774253fa93c50c26eac3c3f24fce2f0b1fcf0302ffcca93  URU_STL_files_v0.72.zur
 ```
 
@@ -452,7 +452,7 @@ Comprehensive engineering manuals and architectural specifications are maintaine
 | **Industry Innovation Guide** | FinTech tick streams, DICOM medical imaging & AI foundation model tensor packing | [📖 Read Guide](docs/INDUSTRY_PLUGIN_GUIDE.md) |
 | **Windows Shell Integration** | Windows 11 `IExplorerCommand` context menu & Inno Setup scripts | [📖 Read Guide](docs/WINDOWS_INTEGRATION_AND_INSTALLER.md) |
 | **Distributed Computing Spec** | Peer-to-peer cluster backup, chunk swarms & Raft consensus | [📖 Read Guide](docs/DISTRIBUTED_COMPUTING_SPEC.md) |
-| **Licensing & IP Strategy** | Dual-licensing model, commercial terms, patents & trademarks | [📖 Read Guide](docs/LICENSING_AND_IP_STRATEGY.md) |
+| **Licensing & IP Strategy** | Open platform licensing (`Apache-2.0` + `NOTICE`), `GPL-3.0` GUI terms & trademarks | [📖 Read Guide](docs/LICENSING_AND_IP_STRATEGY.md) |
 | **R&D Focus & 7 Research Frontiers** | Active research tracks: near-duplicate CDC, reversible recompression, AI tensors, and verifiable custody | [📖 Read Guide](docs/RESEARCH_AND_DEVELOPMENT.md) |
 | **Third-Party GUI & Ecosystem Guide** | Building independent GUIs, C-ABI integration, bundling rights, and attribution | [📖 Read Guide](docs/ECOSYSTEM_AND_INTEGRATION.md) |
 | **Community Governance Standard** | Decentralized community governance, zero certification liability, and automated CI test standards | [📖 Read Guide](docs/COMMUNITY_GOVERNANCE.md) |
@@ -466,12 +466,13 @@ Comprehensive engineering manuals and architectural specifications are maintaine
 <a id="license--compliance"></a><a id="-license--compliance"></a><a id="license"></a>
 ## 📜 License & Compliance
 
-URU and the ZUR Container Format use a **Decoupled 3-Tier Licensing Architecture**:
+URU and the ZUR Container Format use a streamlined **2-Layer Open Platform + Trademark Shield** architecture:
 
-* **Tier 1 (The Open Format & Reader):** The `.zur` specification and the zero-allocation C99 decompressor library (`libzur-minimal`) are licensed under the **Apache License, Version 2.0** ([`LICENSE-APACHE`](LICENSE-APACHE)) or **MIT License** ([`LICENSE-MIT`](LICENSE-MIT)) with express patent protection grants to ensure friction-free universal ecosystem adoption across operating systems, `libarchive`, and kernel tools.
-* **Tier 2 (The Core Engine & Archiver):** The `uru` archiving engine, deduplication core, and GUI suites are licensed under the **GNU General Public License, Version 3.0 or later** ([`LICENSE-GPL`](LICENSE-GPL)). Commercial entities requiring closed-source embedding may purchase a commercial dual-licensing exemption from the copyright holder.
-* **Tier 3 (Brand, Trademarks & Educational IP):** The "URU"™ and "ZUR"™ trademarks, conformance test suite, and definitive engineering textbooks are **All Rights Reserved** (Proprietary Author Copyright).
+* **Open Platform, `.zur` Standard, Core Engine, CLI & PDK (`Apache-2.0` + `NOTICE`):** The `.zur` format specification, `zur-core`, `libzur-minimal` (C99 reader), the core `uru` libraries (`uru-core`, `uru-codec`, `uru-crypto`, `uru-vfs`, `uru-ffi`), the `uru` CLI binary, and `pdk/` are licensed under the **Apache License, Version 2.0** ([`LICENSE-APACHE`](LICENSE-APACHE)). All redistributions—open-source or commercial—must retain copyright and [`NOTICE`](NOTICE) attribution crediting **Saleesh** and **Sumatra Singularity** (Apache-2.0 §4(d)) and mark modified files (§4(b)).
+* **Official Desktop GUIs & OS Shell Extension (`GPL-3.0-or-later`):** The reference desktop UI apps (`uru-gui-linux`, `uru-gui-macos`, Windows WPF `Uru.App`) and `UruShellExt` are licensed under the **GNU General Public License, Version 3.0 or later** ([`LICENSE-GPL`](LICENSE-GPL)), aligning natively with Slint (`GPL-3.0-only`) and preventing closed-source rebranded UI clones.
+* **Benchmark Corpus (`CC-BY-4.0`):** The **DungBeetle26** dataset packaging and benchmark results are licensed under **CC-BY-4.0** ([`DungBeetle26/LICENSE`](DungBeetle26/LICENSE)).
+* **Brand Protection (`TRADEMARKS.md`):** The **"URU"**, **"ZUR"** (product/certification marks), and **"Sumatra Singularity"** names and logos are reserved trademarks under [`TRADEMARKS.md`](TRADEMARKS.md). Modified forks must rename binaries and remove official branding.
 
-See [`LICENSE`](LICENSE) and [`docs/LICENSING_AND_IP_STRATEGY.md`](docs/LICENSING_AND_IP_STRATEGY.md) for full legal frameworks and grant eligibility.
+See [`LICENSE`](LICENSE), [`NOTICE`](NOTICE), [`TRADEMARKS.md`](TRADEMARKS.md), and [`docs/LICENSING_AND_IP_STRATEGY.md`](docs/LICENSING_AND_IP_STRATEGY.md) for complete legal details.
 
 *Project Architect: Saleesh (https://github.com/saleesh4u) • Project Contact: Sumatra Singularity (https://github.com/sumatrasys)*

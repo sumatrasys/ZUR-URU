@@ -3,7 +3,7 @@ name = "uru-ship-of-theseus"
 version = "1.0.0"
 edition = "2021"
 authors = ["Saleesh <https://github.com/saleesh4u>"]
-license = "MIT OR Apache-2.0"
+license = "Apache-2.0"
 description = "Ship of Theseus Metaphysical Archive Entry Renamer & Identity Preservation Plugin for URU"
 
 [lib]

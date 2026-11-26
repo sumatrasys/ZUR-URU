@@ -17,7 +17,7 @@ BEGIN
             VALUE "FileDescription", "URU Standalone Self-Extracting Archive (ZUR / Universal Container)"
             VALUE "FileVersion", "0.4.0.0"
             VALUE "InternalName", "uru-sfx"
-            VALUE "LegalCopyright", "Copyright (C) 2026 Saleesh. Licensed under MIT / Apache-2.0."
+            VALUE "LegalCopyright", "Copyright (C) 2026 Saleesh — Sumatra Singularity. Licensed under Apache-2.0."
             VALUE "OriginalFilename", "uru-sfx.exe"
             VALUE "ProductName", "URU Archiving & Deduplication Suite"
             VALUE "ProductVersion", "0.4.0-beta.1"

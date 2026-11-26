@@ -3,7 +3,7 @@
 > **Document Version:** 1.0.0  
 > **Target ABI Version:** 1 (`URU_PLUGIN_ABI_VERSION = 1`)  
 > **Status:** Standard & Frozen C-ABI Specification  
-> **Dual-Licensed:** MIT or Apache-2.0  
+> **License:** Apache-2.0 (with NOTICE attribution)  
 > **Project Architect:** Saleesh ([https://github.com/saleesh4u](https://github.com/saleesh4u))  
 > **Project Contact:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 
@@ -209,7 +209,7 @@ The URU Plugin Manager UI and CLI inspect the manifest to show users **detailed 
 | `name` | string | **Yes** | Unique alphanumeric plugin identifier (e.g. `uru-lidar-spatial`). |
 | `version` | string | **Yes** | Semantic versioning string (e.g. `1.0.0`). |
 | `author` | string | Recommended | Author or organization name and contact link. |
-| `license` | string | Recommended | SPDX license identifier (e.g. `MIT OR Apache-2.0`). |
+| `license` | string | Recommended | SPDX license identifier (e.g. `Apache-2.0`). |
 | `homepage` | string | Optional | Repository or documentation URL. |
 | `capabilities` | string[] | **Yes** | Exported capability tags (e.g. `CHUNK_TRANSFORM`, `CUDA`). |
 | `supported_extensions`| string[] | Recommended | File extensions targeted by this plugin (e.g. `[".las", ".laz"]`). Displayed as badge chips in the UI. |

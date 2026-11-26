@@ -2,7 +2,7 @@
   "name": "uru-fin-tick",
   "version": "1.0.0",
   "author": "Saleesh <https://github.com/saleesh4u>",
-  "license": "MIT OR Apache-2.0",
+  "license": "Apache-2.0",
   "homepage": "https://github.com/sumatrasys/ZUR-URU",
   "target_os": "any",
   "target_arch": "any",
