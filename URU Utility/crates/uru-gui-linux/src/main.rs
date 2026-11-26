@@ -2,16 +2,57 @@
 // Contact: https://github.com/saleesh4u
 // URU Archiving Suite - Native Linux Desktop GUI
 
-use slint::{ComponentHandle, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use uru_app_state::{AppController, ThemeMode};
+use uru_app_state::{
+    classify_selection, AppController, CollisionPolicy, SelectionTracker, ThemeMode,
+};
 
 slint::include_modules!();
+
+fn sync_selection_ui(
+    app: &AppWindow,
+    controller: &AppController,
+    selection: &SelectionTracker,
+) {
+    let entries_model = app.get_entries();
+    let count = entries_model.row_count();
+    for i in 0..count {
+        if let Some(mut item) = entries_model.row_data(i) {
+            let want = selection.selected.contains(&i);
+            if item.is_selected != want {
+                item.is_selected = want;
+                entries_model.set_row_data(i, item);
+            }
+        }
+    }
+
+    let raw_entries = controller.get_entries_in_current_dir();
+    let selected_paths = selection.selected_paths(&raw_entries);
+    let prof = classify_selection(&selected_paths, controller.is_archive_mode());
+
+    app.set_ctx_kind(prof.kind as i32);
+    app.set_ctx_is_dir(prof.is_single_dir);
+    app.set_ctx_single_stem(prof.single_archive_stem.clone().into());
+    app.set_ctx_merge_base(prof.merged_base_name.clone().into());
+    app.set_ctx_sel_count(selected_paths.len() as i32);
+    app.set_ctx_arc_count(prof.archive_paths.len() as i32);
+    app.set_ctx_item_count(raw_entries.len() as i32);
+
+    if !controller.is_archive_mode() && !selected_paths.is_empty() {
+        let out = controller
+            .get_current_local_dir()
+            .join(format!("{}.zur", prof.merged_base_name));
+        app.set_new_arc_dest(out.to_string_lossy().to_string().into());
+    }
+}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = AppWindow::new()?;
     let controller = AppController::new();
+    let selection = Rc::new(RefCell::new(SelectionTracker::default()));
 
     // 1. Initial Hardware Telemetry
     let hw = controller.get_hardware_status();
@@ -22,11 +63,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let refresh_view = {
         let app_weak = app.as_weak();
         let controller = controller.clone();
+        let selection = selection.clone();
         move || {
             let app = match app_weak.upgrade() {
                 Some(a) => a,
                 None => return,
             };
+
+            selection.borrow_mut().clear();
+            app.set_selected_index(-1);
+            app.set_ctx_menu_open(false);
+            app.set_ctx_submenu(0);
 
             let is_arc = controller.is_archive_mode();
             app.set_is_archive_mode(is_arc);
@@ -62,9 +109,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     risk_level: e.risk_level.into(),
                     is_cloaked: e.is_cloaked,
                     modified_str: e.modified_str.into(),
+                    is_selected: false,
                 });
             }
             app.set_entries(ModelRc::from(table_model));
+            sync_selection_ui(&app, &controller, &selection.borrow());
 
             // Populate folder tree
             let raw_folders = controller.get_folder_tree();
@@ -226,6 +275,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Extract All Action
     {
         let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        let selection = selection.clone();
         let app_weak = app.as_weak();
         app.on_extract_dialog(move || {
             if let Some(app) = app_weak.upgrade() {
@@ -238,15 +289,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Some(pwd_str.as_str())
                 };
 
-                app.set_status_message(format!("Extracting to {}...", dest.display()).into());
-                match controller.extract_all(&dest, pwd) {
-                    Ok(()) => {
-                        app.set_status_message(
+                if controller.is_archive_mode() {
+                    app.set_status_message(format!("Extracting to {}...", dest.display()).into());
+                    match controller.extract_all(&dest, pwd) {
+                        Ok(()) => app.set_status_message(
                             format!("Successfully extracted to {}", dest.display()).into(),
-                        );
+                        ),
+                        Err(e) => app.set_status_message(format!("Extraction error: {}", e).into()),
                     }
-                    Err(e) => {
-                        app.set_status_message(format!("Extraction error: {}", e).into());
+                } else {
+                    let entries = controller.get_entries_in_current_dir();
+                    let paths = selection.borrow().selected_paths(&entries);
+                    let prof = classify_selection(&paths, false);
+                    if prof.archive_paths.is_empty() {
+                        app.set_status_message("Select one or more archive files to extract.".into());
+                    } else if prof.archive_paths.len() == 1 {
+                        match controller.extract_archive_file(&prof.archive_paths[0], &dest, pwd) {
+                            Ok(()) => {
+                                app.set_status_message(
+                                    format!("Extracted to {}", dest.display()).into(),
+                                );
+                                refresh();
+                            }
+                            Err(e) => app.set_status_message(format!("Extraction error: {}", e).into()),
+                        }
+                    } else {
+                        let sum = controller.batch_extract_separate(&prof.archive_paths, Some(&dest), false);
+                        app.set_status_message(
+                            format!("Batch extract: {}/{} succeeded ({} failed)", sum.succeeded, sum.total, sum.failed).into(),
+                        );
+                        refresh();
                     }
                 }
             }
@@ -257,11 +329,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let controller = controller.clone();
         let refresh = refresh_view.clone();
+        let selection = selection.clone();
         let app_weak = app.as_weak();
         app.on_create_archive_action(move |dest_name, format, level, password, parity| {
             if let Some(app) = app_weak.upgrade() {
                 let out_path = PathBuf::from(dest_name.as_str());
                 let cur_dir = controller.get_current_local_dir();
+                let entries = controller.get_entries_in_current_dir();
+                let selected_paths = selection.borrow().selected_paths(&entries);
+                let inputs: Vec<PathBuf> = if !selected_paths.is_empty() && !controller.is_archive_mode() {
+                    selected_paths
+                } else {
+                    vec![cur_dir]
+                };
                 let pwd = if password.is_empty() {
                     None
                 } else {
@@ -273,7 +353,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 );
                 match controller.create_archive(
                     &out_path,
-                    &[cur_dir],
+                    &inputs,
                     format.as_str(),
                     level as u32,
                     pwd,
@@ -297,16 +377,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Test Archive Integrity
     {
         let controller = controller.clone();
+        let selection = selection.clone();
         let app_weak = app.as_weak();
         app.on_test_archive(move || {
             if let Some(app) = app_weak.upgrade() {
                 app.set_status_message("Verifying archive integrity...".into());
-                match controller.test_archive(None) {
-                    Ok(msg) => {
-                        app.set_status_message(msg.into());
+                if controller.is_archive_mode() {
+                    match controller.test_archive(None) {
+                        Ok(msg) => app.set_status_message(msg.into()),
+                        Err(e) => app.set_status_message(format!("Verification error: {}", e).into()),
                     }
-                    Err(e) => {
-                        app.set_status_message(format!("Verification error: {}", e).into());
+                } else {
+                    let entries = controller.get_entries_in_current_dir();
+                    let paths = selection.borrow().selected_paths(&entries);
+                    let prof = classify_selection(&paths, false);
+                    if prof.archive_paths.is_empty() {
+                        app.set_status_message("Select one or more archives to test.".into());
+                    } else if prof.archive_paths.len() == 1 {
+                        match controller.test_archive_file(&prof.archive_paths[0], None) {
+                            Ok(msg) => app.set_status_message(msg.into()),
+                            Err(e) => app.set_status_message(format!("Verification error: {}", e).into()),
+                        }
+                    } else {
+                        let sum = controller.batch_test_archives(&prof.archive_paths);
+                        app.set_status_message(
+                            format!("Tested {} archives: {} OK, {} failed", sum.total, sum.succeeded, sum.failed).into(),
+                        );
                     }
                 }
             }
@@ -820,22 +916,231 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Select All
     {
+        let controller = controller.clone();
+        let selection = selection.clone();
         let app_weak = app.as_weak();
         app.on_select_all_action(move || {
             if let Some(app) = app_weak.upgrade() {
-                app.set_selected_index(0);
-                app.set_status_message("Item selected. Use arrow keys to navigate.".into());
+                let len = app.get_entries().row_count();
+                selection.borrow_mut().select_all(len);
+                sync_selection_ui(&app, &controller, &selection.borrow());
+                if len > 0 {
+                    app.set_selected_index(0);
+                }
+                app.set_status_message(format!("Selected all {} items.", len).into());
             }
         });
     }
 
     // Deselect All
     {
+        let controller = controller.clone();
+        let selection = selection.clone();
         let app_weak = app.as_weak();
         app.on_deselect_all_action(move || {
             if let Some(app) = app_weak.upgrade() {
+                selection.borrow_mut().clear();
+                sync_selection_ui(&app, &controller, &selection.borrow());
                 app.set_selected_index(-1);
                 app.set_status_message("Deselected.".into());
+            }
+        });
+    }
+
+    // Multi-Select Row Click
+    {
+        let controller = controller.clone();
+        let selection = selection.clone();
+        let app_weak = app.as_weak();
+        app.on_row_clicked(move |idx, ctrl, shift| {
+            if let Some(app) = app_weak.upgrade() {
+                let len = app.get_entries().row_count();
+                if idx >= 0 {
+                    selection.borrow_mut().click(len, idx as usize, ctrl, shift);
+                    sync_selection_ui(&app, &controller, &selection.borrow());
+                }
+            }
+        });
+    }
+
+    // Context-Aware Right Click
+    {
+        let controller = controller.clone();
+        let selection = selection.clone();
+        let app_weak = app.as_weak();
+        app.on_row_right_clicked(move |idx, x, y| {
+            if let Some(app) = app_weak.upgrade() {
+                let len = app.get_entries().row_count();
+                if idx < 0 {
+                    selection.borrow_mut().clear();
+                    app.set_selected_index(-1);
+                } else {
+                    selection.borrow_mut().right_click(len, idx as usize);
+                }
+                sync_selection_ui(&app, &controller, &selection.borrow());
+                app.set_ctx_menu_x(x);
+                app.set_ctx_menu_y(y);
+                app.set_ctx_submenu(0);
+                app.set_ctx_menu_open(true);
+            }
+        });
+    }
+
+    // Unified Context Action Dispatcher
+    {
+        let controller = controller.clone();
+        let refresh = refresh_view.clone();
+        let selection = selection.clone();
+        let app_weak = app.as_weak();
+        app.on_ctx_action(move |action| {
+            let app = match app_weak.upgrade() {
+                Some(a) => a,
+                None => return,
+            };
+            app.set_ctx_menu_open(false);
+            app.set_ctx_submenu(0);
+
+            let entries = controller.get_entries_in_current_dir();
+            let paths = selection.borrow().selected_paths(&entries);
+            let prof = classify_selection(&paths, controller.is_archive_mode());
+            let cur_dir = controller.get_current_local_dir();
+
+            match action.as_str() {
+                "open" => {
+                    if let Some(p) = paths.first() {
+                        if p.is_dir() {
+                            controller.navigate_to(&p.to_string_lossy());
+                            refresh();
+                        } else if controller.open_archive(p).is_ok() {
+                            app.set_status_message(format!("Opened archive: {}", p.display()).into());
+                            refresh();
+                        }
+                    }
+                }
+                "extract-dialog" => {
+                    if let Some(arc) = prof.archive_paths.first() {
+                        let parent = arc.parent().unwrap_or(&cur_dir);
+                        app.set_extract_dest_path(parent.join(&prof.single_archive_stem).to_string_lossy().to_string().into());
+                    }
+                    app.set_show_extract_dialog(true);
+                }
+                "extract-here" => {
+                    if let Some(arc) = prof.archive_paths.first() {
+                        let dest = arc.parent().unwrap_or(&cur_dir).to_path_buf();
+                        match controller.extract_archive_file(arc, &dest, None) {
+                            Ok(()) => {
+                                app.set_status_message(format!("Extracted {} here.", arc.display()).into());
+                                refresh();
+                            }
+                            Err(e) => app.set_status_message(format!("Extract error: {}", e).into()),
+                        }
+                    }
+                }
+                "extract-subfolder" => {
+                    if let Some(arc) = prof.archive_paths.first() {
+                        let dest = arc.parent().unwrap_or(&cur_dir).join(&prof.single_archive_stem);
+                        match controller.extract_archive_file(arc, &dest, None) {
+                            Ok(()) => {
+                                app.set_status_message(format!("Extracted to {}", dest.display()).into());
+                                refresh();
+                            }
+                            Err(e) => app.set_status_message(format!("Extract error: {}", e).into()),
+                        }
+                    }
+                }
+                "test-single" => {
+                    if controller.is_archive_mode() {
+                        app.invoke_test_archive();
+                    } else if let Some(arc) = prof.archive_paths.first() {
+                        match controller.test_archive_file(arc, None) {
+                            Ok(msg) => app.set_status_message(msg.into()),
+                            Err(e) => app.set_status_message(format!("Test error: {}", e).into()),
+                        }
+                    }
+                }
+                "add-zur" | "add-zip" => {
+                    if !paths.is_empty() {
+                        let ext = if action == "add-zip" { "zip" } else { "zur" };
+                        let out = cur_dir.join(format!("{}.{}", prof.merged_base_name, ext));
+                        match controller.create_archive(&out, &paths, ext, 6, None, if ext == "zur" { 5 } else { 0 }) {
+                            Ok(()) => {
+                                app.set_status_message(format!("Created {}", out.display()).into());
+                                refresh();
+                            }
+                            Err(e) => app.set_status_message(format!("Compression error: {}", e).into()),
+                        }
+                    }
+                }
+                "add-dialog" => {
+                    let base = if prof.merged_base_name.is_empty() { "Archive".to_string() } else { prof.merged_base_name.clone() };
+                    app.set_new_arc_dest(cur_dir.join(format!("{}.zur", base)).to_string_lossy().to_string().into());
+                    app.set_show_new_archive(true);
+                }
+                "batch-add-sep-zur" | "batch-add-sep-zip" | "batch-add-sep-7z" | "batch-add-sep-tarzst" => {
+                    let fmt = match action.as_str() {
+                        "batch-add-sep-zip" => "zip",
+                        "batch-add-sep-7z" => "7z",
+                        "batch-add-sep-tarzst" => "tar.zst",
+                        _ => "zur",
+                    };
+                    let sum = controller.batch_compress_separate(&paths, fmt, 6, if fmt == "zur" { 5 } else { 0 });
+                    app.set_status_message(format!("Separate archives (.{}): {}/{} succeeded ({} failed)", fmt, sum.succeeded, sum.total, sum.failed).into());
+                    refresh();
+                }
+                "batch-extract-sep" => {
+                    let sum = controller.batch_extract_separate(&prof.archive_paths, None, false);
+                    app.set_status_message(format!("Extracted separate folders: {}/{} succeeded ({} failed)", sum.succeeded, sum.total, sum.failed).into());
+                    refresh();
+                }
+                "batch-extract-sep-pick" => {
+                    if let Some(root) = rfd::FileDialog::new().set_title("Choose Destination Root for Separate Folders").pick_folder() {
+                        let sum = controller.batch_extract_separate(&prof.archive_paths, Some(&root), false);
+                        app.set_status_message(format!("Extracted separate folders to {}: {}/{} succeeded", root.display(), sum.succeeded, sum.total).into());
+                        refresh();
+                    }
+                }
+                "batch-extract-here" => {
+                    let sum = controller.batch_extract_separate(&prof.archive_paths, None, true);
+                    app.set_status_message(format!("Extract All Here: {}/{} succeeded ({} failed)", sum.succeeded, sum.total, sum.failed).into());
+                    refresh();
+                }
+                "batch-extract-merged-rename" | "batch-extract-merged-overwrite" | "batch-extract-merged-skip" => {
+                    let policy = match action.as_str() {
+                        "batch-extract-merged-overwrite" => CollisionPolicy::Overwrite,
+                        "batch-extract-merged-skip" => CollisionPolicy::Skip,
+                        _ => CollisionPolicy::AutoRename,
+                    };
+                    if let Some(dest) = rfd::FileDialog::new().set_title("Extract All Archives into Single Folder").pick_folder() {
+                        let sum = controller.batch_extract_merged(&prof.archive_paths, &dest, policy);
+                        app.set_status_message(format!("Merged extraction into {}: {}/{} succeeded ({} failed)", dest.display(), sum.succeeded, sum.total, sum.failed).into());
+                        refresh();
+                    }
+                }
+                "batch-test" => {
+                    let sum = controller.batch_test_archives(&prof.archive_paths);
+                    app.set_status_message(format!("Tested {} archives: {} OK, {} failed", sum.total, sum.succeeded, sum.failed).into());
+                }
+                "compare-two" => {
+                    if prof.archive_paths.len() == 2 {
+                        let a = &prof.archive_paths[0];
+                        let b = &prof.archive_paths[1];
+                        app.set_diff_archive_a_path(a.to_string_lossy().to_string().into());
+                        app.set_diff_archive_b_path(b.to_string_lossy().to_string().into());
+                        app.set_diff_archive_a_name(a.file_name().unwrap_or_default().to_string_lossy().to_string().into());
+                        app.set_diff_archive_b_name(b.file_name().unwrap_or_default().to_string_lossy().to_string().into());
+                        app.set_show_diff(true);
+                        app.invoke_run_diff_action(
+                            a.to_string_lossy().to_string().into(),
+                            b.to_string_lossy().to_string().into(),
+                        );
+                    }
+                }
+                "checksum" => app.invoke_run_checksum_action(),
+                "copy-path" => app.invoke_copy_path_action(),
+                "select-all" => app.invoke_select_all_action(),
+                "refresh" => refresh(),
+                "delete" => app.invoke_delete_entry_action(app.get_selected_index()),
+                _ => {}
             }
         });
     }
@@ -843,66 +1148,76 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Copy Path to Clipboard
     {
         let controller = controller.clone();
+        let selection = selection.clone();
         let app_weak = app.as_weak();
         app.on_copy_path_action(move || {
             if let Some(app) = app_weak.upgrade() {
-                let idx = app.get_selected_index();
-                if idx >= 0 {
-                    let entries = controller.get_entries_in_current_dir();
-                    if let Some(item) = entries.get(idx as usize) {
-                        let path_to_copy = if !controller.is_archive_mode() {
-                            item.path.clone()
-                        } else {
-                            format!(
-                                "{}:/{}",
-                                controller.get_current_archive_path().unwrap_or_default(),
-                                item.path
-                            )
-                        };
-
-                        if let Ok(mut cb) = arboard::Clipboard::new() {
-                            let _ = cb.set_text(&path_to_copy);
-                            app.set_status_message(
-                                format!("Copied to clipboard: {}", path_to_copy).into(),
-                            );
-                        } else {
-                            app.set_status_message(format!("Selected: {}", path_to_copy).into());
-                        }
+                let entries = controller.get_entries_in_current_dir();
+                let paths = selection.borrow().selected_paths(&entries);
+                let text = if !paths.is_empty() {
+                    if !controller.is_archive_mode() {
+                        paths.iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>().join("\n")
+                    } else {
+                        let arc = controller.get_current_archive_path().unwrap_or_default();
+                        paths.iter().map(|p| format!("{}:/{}", arc, p.to_string_lossy())).collect::<Vec<_>>().join("\n")
                     }
                 } else {
-                    let cur = controller.get_current_display_path();
-                    if let Ok(mut cb) = arboard::Clipboard::new() {
-                        let _ = cb.set_text(&cur);
-                        app.set_status_message(
-                            format!("Copied folder to clipboard: {}", cur).into(),
-                        );
+                    let idx = app.get_selected_index();
+                    if idx >= 0 {
+                        if let Some(item) = entries.get(idx as usize) {
+                            if !controller.is_archive_mode() {
+                                item.path.clone()
+                            } else {
+                                format!("{}:/{}", controller.get_current_archive_path().unwrap_or_default(), item.path)
+                            }
+                        } else {
+                            controller.get_current_display_path()
+                        }
+                    } else {
+                        controller.get_current_display_path()
                     }
+                };
+                if let Ok(mut cb) = arboard::Clipboard::new() {
+                    let _ = cb.set_text(&text);
+                    app.set_status_message("Copied path(s) to clipboard.".into());
+                } else {
+                    app.set_status_message(format!("Selected: {}", text).into());
                 }
             }
         });
     }
 
-    // Delete Selected Entry
+    // Delete Selected Entry / Entries
     {
         let controller = controller.clone();
         let refresh = refresh_view.clone();
+        let selection = selection.clone();
         let app_weak = app.as_weak();
         app.on_delete_entry_action(move |idx| {
             if let Some(app) = app_weak.upgrade() {
-                if idx >= 0 {
-                    let entries = controller.get_entries_in_current_dir();
+                let entries = controller.get_entries_in_current_dir();
+                let mut targets = selection.borrow().selected_paths(&entries);
+                if targets.is_empty() && idx >= 0 {
                     if let Some(item) = entries.get(idx as usize) {
-                        match controller.delete_entry(&item.path) {
-                            Ok(()) => {
-                                app.set_status_message(format!("Deleted: {}", item.name).into());
-                                app.set_selected_index(-1);
-                                refresh();
-                            }
-                            Err(e) => {
-                                app.set_status_message(format!("Delete error: {}", e).into());
-                            }
+                        targets.push(PathBuf::from(&item.path));
+                    }
+                }
+                if !targets.is_empty() {
+                    let mut ok = 0usize;
+                    let mut last_err = None;
+                    for p in &targets {
+                        match controller.delete_entry(&p.to_string_lossy()) {
+                            Ok(()) => ok += 1,
+                            Err(e) => last_err = Some(e),
                         }
                     }
+                    if let Some(e) = last_err {
+                        app.set_status_message(format!("Deleted {}, error: {}", ok, e).into());
+                    } else {
+                        app.set_status_message(format!("Deleted {} item(s).", ok).into());
+                    }
+                    app.set_selected_index(-1);
+                    refresh();
                 }
             }
         });

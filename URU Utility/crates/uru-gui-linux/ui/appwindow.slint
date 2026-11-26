@@ -15,6 +15,7 @@ export struct TableItem {
     risk_level: string,
     is_cloaked: bool,
     modified_str: string,
+    is_selected: bool,
 }
 
 component DropdownItem inherits Rectangle {
@@ -232,6 +233,17 @@ export component AppWindow inherits Window {
 
     // Modals & Menu Control
     in-out property <int> active-menu: -1; // -1=Closed, 0=File, 1=Edit, 2=View, 3=Tools, 4=Help
+    in-out property <bool> ctx-menu-open: false;
+    in-out property <length> ctx-menu-x: 0px;
+    in-out property <length> ctx-menu-y: 0px;
+    in-out property <int> ctx-submenu: 0; // 0=None, 1=CompressSep, 2=CompressSingle, 3=ExtractBatch
+    in-out property <int> ctx-kind: 0; // 0=Empty, 1=SingleArchive, 2=SingleFolderOrFile, 3=MultipleArchives, 4=MultipleFoldersOrFiles, 5=MixedSelection, 6=InsideArchive
+    in-out property <bool> ctx-is-dir: false;
+    in-out property <string> ctx-single-stem: "Archive";
+    in-out property <string> ctx-merge-base: "Archive";
+    in-out property <int> ctx-sel-count: 0;
+    in-out property <int> ctx-arc-count: 0;
+    in-out property <int> ctx-item-count: 0;
     in-out property <int> sort-column: 0; // 0=Name, 1=Size, 2=Packed, 3=Ratio, 4=Format, 5=Modified
     in-out property <bool> sort-ascending: true;
     in-out property <bool> show-about: false;
@@ -354,6 +366,9 @@ export component AppWindow inherits Window {
     callback delete-entry-action(int);
     callback sort-by-action(int);
     callback quick-bookmark(string);
+    callback row-clicked(int, bool, bool);
+    callback row-right-clicked(int, length, length);
+    callback ctx-action(string);
 
     VerticalLayout {
         spacing: 0px;
@@ -1149,12 +1164,20 @@ export component AppWindow inherits Window {
 
                             for entry[idx] in root.entries: Rectangle {
                                 height: 26px;
-                                background: root.selected-index == idx ? (active-theme == 3 ? #cbd5e1 : #2b2b36) : (row-touch.has-hover ? b-col : (Math.mod(idx, 2) == 0 ? bg-row-alt : bg-win));
+                                background: (entry.is-selected || root.selected-index == idx) ? (active-theme == 3 ? #cbd5e1 : #2b2b36) : (row-touch.has-hover ? b-col : (Math.mod(idx, 2) == 0 ? bg-row-alt : bg-win));
                                 border-radius: 2px;
+                                border-width: entry.is-selected ? 1px : 0px;
+                                border-color: entry.is-selected ? accent-col : transparent;
 
                                 row-touch := TouchArea {
-                                    clicked => {
-                                        root.selected-index = idx;
+                                    pointer-event(event) => {
+                                        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                                            root.selected-index = idx;
+                                            root.row-clicked(idx, event.modifiers.control || event.modifiers.meta, event.modifiers.shift);
+                                        } else if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                                            root.selected-index = idx;
+                                            root.row-right-clicked(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                                        }
                                     }
                                     double-clicked => {
                                         root.entry-double-clicked(idx);
@@ -1240,6 +1263,21 @@ export component AppWindow inherits Window {
                                         horizontal-stretch: 2;
                                         horizontal-alignment: center;
                                         vertical-alignment: center;
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                min-height: 120px;
+                                vertical-stretch: 1;
+                                background: transparent;
+                                TouchArea {
+                                    pointer-event(event) => {
+                                        if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                                            root.row-right-clicked(-1, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                                        } else if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                                            root.deselect-all-action();
+                                        }
                                     }
                                 }
                             }
@@ -2985,6 +3023,222 @@ export component AppWindow inherits Window {
                         Text { text: "Close"; color: txt-prim; font-size: 11px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
                     }
                 }
+            }
+        }
+    }
+
+    // =========================================================================
+    // CONTEXT-AWARE RIGHT-CLICK MENU & CASCADING SUBMENUS
+    // =========================================================================
+    if root.ctx-menu-open: TouchArea {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 100%;
+        z: 75;
+        clicked => {
+            root.ctx-menu-open = false;
+            root.ctx-submenu = 0;
+        }
+    }
+
+    if root.ctx-menu-open: Rectangle {
+        x: Math.max(8px, Math.min(root.width - 285px, root.ctx-menu-x));
+        y: Math.max(40px, Math.min(root.height - 340px, root.ctx-menu-y));
+        width: 275px;
+        z: 78;
+        background: bg-card-col;
+        border-width: 1px;
+        border-color: b-col;
+        border-radius: 8px;
+        drop-shadow-blur: 18px;
+        drop-shadow-color: #00000099;
+
+        VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+
+            // --- STATE 1: SINGLE ARCHIVE ---
+            if root.ctx-kind == 1: VerticalLayout {
+                spacing: 2px;
+                DropdownItem { icon-text: "📦"; text: "Open Archive in URU"; text-color: txt-prim; hover-bg: b-col; accent-color: accent-col; clicked => { root.ctx-action("open"); } }
+                DropdownSeparator { background: b-col; }
+                DropdownItem { icon-text: "⬇"; text: "Extract Files..."; text-color: txt-prim; hover-bg: b-col; accent-color: #10b981; clicked => { root.ctx-action("extract-dialog"); } }
+                DropdownItem { icon-text: "📂"; text: "Extract Here"; text-color: txt-prim; hover-bg: b-col; accent-color: #10b981; clicked => { root.ctx-action("extract-here"); } }
+                DropdownItem { icon-text: "📁"; text: "Extract to \"" + root.ctx-single-stem + "/\""; text-color: txt-prim; hover-bg: b-col; accent-color: #10b981; clicked => { root.ctx-action("extract-subfolder"); } }
+                DropdownSeparator { background: b-col; }
+                DropdownItem { icon-text: "✓"; text: "Test Archive Integrity"; text-color: txt-prim; hover-bg: b-col; accent-color: #38bdf8; clicked => { root.ctx-action("test-single"); } }
+                DropdownItem { icon-text: "🔒"; text: "Calculate Checksum"; text-color: txt-prim; hover-bg: b-col; accent-color: #a78bfa; clicked => { root.ctx-action("checksum"); } }
+                DropdownSeparator { background: b-col; }
+                DropdownItem { icon-text: "📋"; text: "Copy Path"; text-color: txt-prim; hover-bg: b-col; accent-color: #38bdf8; clicked => { root.ctx-action("copy-path"); } }
+                DropdownItem { icon-text: "🗑"; text: "Delete"; text-color: #f87171; hover-bg: b-col; accent-color: #ef4444; clicked => { root.ctx-action("delete"); } }
+            }
+
+            // --- STATE 2: SINGLE FOLDER OR FILE ---
+            if root.ctx-kind == 2: VerticalLayout {
+                spacing: 2px;
+                if root.ctx-is-dir: DropdownItem { icon-text: "📁"; text: "Open Folder"; text-color: txt-prim; hover-bg: b-col; accent-color: accent-col; clicked => { root.ctx-action("open"); } }
+                if root.ctx-is-dir: DropdownSeparator { background: b-col; }
+                DropdownItem { icon-text: "📦"; text: "Add to \"" + root.ctx-merge-base + ".zur\""; text-color: txt-prim; hover-bg: b-col; accent-color: #f59e0b; clicked => { root.ctx-action("add-zur"); } }
+                DropdownItem { icon-text: "🗜"; text: "Add to \"" + root.ctx-merge-base + ".zip\""; text-color: txt-prim; hover-bg: b-col; accent-color: #38bdf8; clicked => { root.ctx-action("add-zip"); } }
+                DropdownItem { icon-text: "➕"; text: "Add to Archive (Custom)..."; text-color: txt-prim; hover-bg: b-col; accent-color: #10b981; clicked => { root.ctx-action("add-dialog"); } }
+                DropdownSeparator { background: b-col; }
+                if !root.ctx-is-dir: DropdownItem { icon-text: "🔒"; text: "Calculate Checksum"; text-color: txt-prim; hover-bg: b-col; accent-color: #a78bfa; clicked => { root.ctx-action("checksum"); } }
+                DropdownItem { icon-text: "📋"; text: "Copy Path"; text-color: txt-prim; hover-bg: b-col; accent-color: #38bdf8; clicked => { root.ctx-action("copy-path"); } }
+                DropdownItem { icon-text: "🗑"; text: "Delete"; text-color: #f87171; hover-bg: b-col; accent-color: #ef4444; clicked => { root.ctx-action("delete"); } }
+            }
+
+            // --- STATE 3: MULTIPLE ARCHIVES ---
+            if root.ctx-kind == 3: VerticalLayout {
+                spacing: 2px;
+                DropdownItem {
+                    icon-text: "⬇";
+                    text: "Extract All (" + root.ctx-arc-count + " archives)";
+                    shortcut: "▸";
+                    is-checked: root.ctx-submenu == 3;
+                    text-color: txt-prim;
+                    hover-bg: b-col;
+                    accent-color: #10b981;
+                    clicked => { root.ctx-submenu = root.ctx-submenu == 3 ? 0 : 3; }
+                }
+                DropdownItem { icon-text: "✓"; text: "Test All " + root.ctx-arc-count + " Archives"; text-color: txt-prim; hover-bg: b-col; accent-color: #38bdf8; clicked => { root.ctx-action("batch-test"); } }
+                if root.ctx-arc-count == 2: DropdownItem { icon-text: "⚖"; text: "Compare 2 Selected Archives"; text-color: txt-prim; hover-bg: b-col; accent-color: #f59e0b; clicked => { root.ctx-action("compare-two"); } }
+                DropdownSeparator { background: b-col; }
+                DropdownItem { icon-text: "📋"; text: "Copy Selected Paths"; text-color: txt-prim; hover-bg: b-col; accent-color: #38bdf8; clicked => { root.ctx-action("copy-path"); } }
+                DropdownItem { icon-text: "🗑"; text: "Delete Selected (" + root.ctx-sel-count + ")"; text-color: #f87171; hover-bg: b-col; accent-color: #ef4444; clicked => { root.ctx-action("delete"); } }
+            }
+
+            // --- STATE 4: MULTIPLE FOLDERS / FILES ---
+            if root.ctx-kind == 4: VerticalLayout {
+                spacing: 2px;
+                DropdownItem {
+                    icon-text: "📦";
+                    text: "Convert Each to Separate Archive";
+                    shortcut: "▸";
+                    is-checked: root.ctx-submenu == 1;
+                    text-color: txt-prim;
+                    hover-bg: b-col;
+                    accent-color: #f59e0b;
+                    clicked => { root.ctx-submenu = root.ctx-submenu == 1 ? 0 : 1; }
+                }
+                DropdownItem {
+                    icon-text: "🗜";
+                    text: "Compress All into Single Archive";
+                    shortcut: "▸";
+                    is-checked: root.ctx-submenu == 2;
+                    text-color: txt-prim;
+                    hover-bg: b-col;
+                    accent-color: #38bdf8;
+                    clicked => { root.ctx-submenu = root.ctx-submenu == 2 ? 0 : 2; }
+                }
+                DropdownSeparator { background: b-col; }
+                DropdownItem { icon-text: "📋"; text: "Copy Selected Paths"; text-color: txt-prim; hover-bg: b-col; accent-color: #38bdf8; clicked => { root.ctx-action("copy-path"); } }
+                DropdownItem { icon-text: "🗑"; text: "Delete Selected (" + root.ctx-sel-count + ")"; text-color: #f87171; hover-bg: b-col; accent-color: #ef4444; clicked => { root.ctx-action("delete"); } }
+            }
+
+            // --- STATE 5: MIXED SELECTION (ARCHIVES + FOLDERS/FILES) ---
+            if root.ctx-kind == 5: VerticalLayout {
+                spacing: 2px;
+                Text { text: "  Compress (" + root.ctx-sel-count + " selected)"; color: txt-sec; font-size: 10px; font-weight: 700; }
+                DropdownItem {
+                    icon-text: "📦";
+                    text: "Convert Each to Separate Archive";
+                    shortcut: "▸";
+                    is-checked: root.ctx-submenu == 1;
+                    text-color: txt-prim;
+                    hover-bg: b-col;
+                    accent-color: #f59e0b;
+                    clicked => { root.ctx-submenu = root.ctx-submenu == 1 ? 0 : 1; }
+                }
+                DropdownItem {
+                    icon-text: "🗜";
+                    text: "Compress All into Single Archive";
+                    shortcut: "▸";
+                    is-checked: root.ctx-submenu == 2;
+                    text-color: txt-prim;
+                    hover-bg: b-col;
+                    accent-color: #38bdf8;
+                    clicked => { root.ctx-submenu = root.ctx-submenu == 2 ? 0 : 2; }
+                }
+                DropdownSeparator { background: b-col; }
+                Text { text: "  Extract & Test (" + root.ctx-arc-count + " archives)"; color: txt-sec; font-size: 10px; font-weight: 700; }
+                DropdownItem {
+                    icon-text: "⬇";
+                    text: "Extract Selected Archives";
+                    shortcut: "▸";
+                    is-checked: root.ctx-submenu == 3;
+                    text-color: txt-prim;
+                    hover-bg: b-col;
+                    accent-color: #10b981;
+                    clicked => { root.ctx-submenu = root.ctx-submenu == 3 ? 0 : 3; }
+                }
+                DropdownItem { icon-text: "✓"; text: "Test " + root.ctx-arc-count + " Selected Archives"; text-color: txt-prim; hover-bg: b-col; accent-color: #38bdf8; clicked => { root.ctx-action("batch-test"); } }
+            }
+
+            // --- STATE 6: INSIDE OPEN ARCHIVE ---
+            if root.ctx-kind == 6: VerticalLayout {
+                spacing: 2px;
+                DropdownItem { icon-text: "⬇"; text: "Extract Archive..."; text-color: txt-prim; hover-bg: b-col; accent-color: #10b981; clicked => { root.ctx-action("extract-dialog"); } }
+                DropdownItem { icon-text: "✓"; text: "Test Integrity"; text-color: txt-prim; hover-bg: b-col; accent-color: #38bdf8; clicked => { root.ctx-action("test-single"); } }
+                DropdownItem { icon-text: "🔒"; text: "Entry Checksum"; text-color: txt-prim; hover-bg: b-col; accent-color: #a78bfa; clicked => { root.ctx-action("checksum"); } }
+                DropdownItem { icon-text: "📋"; text: "Copy Virtual Path"; text-color: txt-prim; hover-bg: b-col; accent-color: #38bdf8; clicked => { root.ctx-action("copy-path"); } }
+            }
+
+            // --- STATE 0: EMPTY SPACE ---
+            if root.ctx-kind == 0: VerticalLayout {
+                spacing: 2px;
+                DropdownItem { icon-text: "➕"; text: "New Archive Here..."; text-color: txt-prim; hover-bg: b-col; accent-color: #10b981; clicked => { root.ctx-action("add-dialog"); } }
+                DropdownItem { icon-text: "☑"; text: "Select All"; text-color: txt-prim; hover-bg: b-col; accent-color: accent-col; clicked => { root.ctx-action("select-all"); } }
+                DropdownItem { icon-text: "🔄"; text: "Refresh"; text-color: txt-prim; hover-bg: b-col; accent-color: #38bdf8; clicked => { root.ctx-action("refresh"); } }
+            }
+        }
+    }
+
+    // --- DOCKED CASCADING SUBMENU PANEL ---
+    if root.ctx-menu-open && root.ctx-submenu > 0: Rectangle {
+        x: (Math.max(8px, Math.min(root.width - 285px, root.ctx-menu-x)) + 545px > root.width)
+            ? Math.max(8px, Math.min(root.width - 285px, root.ctx-menu-x) - 270px)
+            : Math.max(8px, Math.min(root.width - 285px, root.ctx-menu-x)) + 279px;
+        y: Math.max(40px, Math.min(root.height - 260px, root.ctx-menu-y));
+        width: 266px;
+        z: 79;
+        background: bg-card-col;
+        border-width: 1px;
+        border-color: accent-col;
+        border-radius: 8px;
+        drop-shadow-blur: 18px;
+        drop-shadow-color: #00000099;
+
+        VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+
+            if root.ctx-submenu == 1: VerticalLayout {
+                spacing: 2px;
+                DropdownItem { icon-text: "📦"; text: "Each as .ZUR (*.zur)"; text-color: txt-prim; hover-bg: b-col; accent-color: #f59e0b; clicked => { root.ctx-action("batch-add-sep-zur"); } }
+                DropdownItem { icon-text: "🗜"; text: "Each as .ZIP (*.zip)"; text-color: txt-prim; hover-bg: b-col; accent-color: #38bdf8; clicked => { root.ctx-action("batch-add-sep-zip"); } }
+                DropdownItem { icon-text: "🧱"; text: "Each as .7z (*.7z)"; text-color: txt-prim; hover-bg: b-col; accent-color: #a78bfa; clicked => { root.ctx-action("batch-add-sep-7z"); } }
+                DropdownItem { icon-text: "❄"; text: "Each as .TAR.ZST"; text-color: txt-prim; hover-bg: b-col; accent-color: #10b981; clicked => { root.ctx-action("batch-add-sep-tarzst"); } }
+            }
+
+            if root.ctx-submenu == 2: VerticalLayout {
+                spacing: 2px;
+                DropdownItem { icon-text: "📦"; text: "Add to \"" + root.ctx-merge-base + ".zur\""; text-color: txt-prim; hover-bg: b-col; accent-color: #f59e0b; clicked => { root.ctx-action("add-zur"); } }
+                DropdownItem { icon-text: "🗜"; text: "Add to \"" + root.ctx-merge-base + ".zip\""; text-color: txt-prim; hover-bg: b-col; accent-color: #38bdf8; clicked => { root.ctx-action("add-zip"); } }
+                DropdownSeparator { background: b-col; }
+                DropdownItem { icon-text: "➕"; text: "Custom Archive Dialog..."; text-color: txt-prim; hover-bg: b-col; accent-color: #10b981; clicked => { root.ctx-action("add-dialog"); } }
+            }
+
+            if root.ctx-submenu == 3: VerticalLayout {
+                spacing: 2px;
+                DropdownItem { icon-text: "📁"; text: "Each to Separate Folders (*/)"; text-color: txt-prim; hover-bg: b-col; accent-color: #10b981; clicked => { root.ctx-action("batch-extract-sep"); } }
+                DropdownItem { icon-text: "📌"; text: "Separate Folders in..."; text-color: txt-prim; hover-bg: b-col; accent-color: #10b981; clicked => { root.ctx-action("batch-extract-sep-pick"); } }
+                DropdownSeparator { background: b-col; }
+                DropdownItem { icon-text: "🧩"; text: "Single Folder (Auto-Rename)..."; text-color: txt-prim; hover-bg: b-col; accent-color: #38bdf8; clicked => { root.ctx-action("batch-extract-merged-rename"); } }
+                DropdownItem { icon-text: "🧩"; text: "Single Folder (Overwrite)..."; text-color: txt-prim; hover-bg: b-col; accent-color: #f59e0b; clicked => { root.ctx-action("batch-extract-merged-overwrite"); } }
+                DropdownItem { icon-text: "🧩"; text: "Single Folder (Skip)..."; text-color: txt-prim; hover-bg: b-col; accent-color: #a78bfa; clicked => { root.ctx-action("batch-extract-merged-skip"); } }
+                DropdownSeparator { background: b-col; }
+                DropdownItem { icon-text: "📂"; text: "Extract All Here"; text-color: txt-prim; hover-bg: b-col; accent-color: #10b981; clicked => { root.ctx-action("batch-extract-here"); } }
             }
         }
     }

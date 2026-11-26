@@ -200,7 +200,7 @@ rm -rf "${PREFIX}/include/uru"
 rm -rf "${PREFIX}/etc/uru"
 rm -f "${PREFIX}/share/applications/uru.desktop"
 rm -f "${PREFIX}/share/mime/packages/application-x-zur.xml"
-rm -f "${PREFIX}/share/kio/servicemenus/uru.desktop"
+rm -f "${PREFIX}/share/kio/servicemenus/uru.desktop" "${PREFIX}/share/kio/servicemenus/uru-archives.desktop"
 rm -f "${PREFIX}/share/nautilus-python/extensions/uru_nautilus.py"
 rm -f /etc/bash_completion.d/uru 2>/dev/null || true
 

@@ -155,23 +155,9 @@ static HBITMAP CreateMenuBitmapFromIcon(HICON hIcon) {
 // ============================================================================
 
 CUruShellExt::CUruShellExt(UruCommandType cmdType, const std::wstring& targetPath, const std::vector<std::wstring>& targetPaths)
-    : m_refCount(1), m_cmdType(cmdType), m_targetPath(targetPath), m_targetPaths(targetPaths), m_isArchive(false), m_hMenuBmp(nullptr) {
+    : m_refCount(1), m_cmdType(cmdType), m_targetPath(targetPath), m_targetPaths(targetPaths), m_hMenuBmp(nullptr) {
     InterlockedIncrement(&g_serverLocks);
     InitIconBitmap();
-    if (!m_targetPath.empty() || !m_targetPaths.empty()) {
-        if (m_targetPaths.size() > 1) {
-            bool allArchives = true;
-            for (const auto& p : m_targetPaths) {
-                if (!IsArchiveFile(p)) {
-                    allArchives = false;
-                    break;
-                }
-            }
-            m_isArchive = allArchives;
-        } else if (!m_targetPath.empty()) {
-            m_isArchive = IsArchiveFile(m_targetPath);
-        }
-    }
 }
 
 CUruShellExt::~CUruShellExt() {
@@ -237,9 +223,13 @@ static bool EndsWith(const std::wstring& str, const std::wstring& suffix) {
     return str.compare(str.length() - suffix.length(), suffix.length(), suffix) == 0;
 }
 
-bool CUruShellExt::IsArchiveFile(const std::wstring& path) {
+bool CUruShellExt::IsDirectoryPath(const std::wstring& path) {
     DWORD attr = GetFileAttributesW(path.c_str());
-    if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) {
+    return (attr != INVALID_FILE_ATTRIBUTES) && ((attr & FILE_ATTRIBUTE_DIRECTORY) != 0);
+}
+
+bool CUruShellExt::IsArchiveFile(const std::wstring& path) {
+    if (IsDirectoryPath(path)) {
         return false;
     }
     std::wstring lower = ToLower(path);
@@ -250,6 +240,9 @@ bool CUruShellExt::IsArchiveFile(const std::wstring& path) {
             EndsWith(lower, L".tgz") ||
             EndsWith(lower, L".tar.zst") ||
             EndsWith(lower, L".tzst") ||
+            EndsWith(lower, L".tar.bz2") ||
+            EndsWith(lower, L".tar.xz") ||
+            EndsWith(lower, L".tar.lz4") ||
             EndsWith(lower, L".7z") ||
             EndsWith(lower, L".rar") ||
             EndsWith(lower, L".zst") ||
@@ -261,14 +254,105 @@ bool CUruShellExt::IsArchiveFile(const std::wstring& path) {
             EndsWith(lower, L".wim"));
 }
 
-std::wstring CUruShellExt::GetArchiveBaseName(const std::wstring& path) {
-    size_t lastSlash = path.find_last_of(L"\\/");
-    std::wstring name = (lastSlash == std::wstring::npos) ? path : path.substr(lastSlash + 1);
+static std::wstring FileNameFromPath(const std::wstring& path) {
+    std::wstring trimmed = path;
+    while (!trimmed.empty() && (trimmed.back() == L'\\' || trimmed.back() == L'/')) {
+        trimmed.pop_back();
+    }
+    size_t lastSlash = trimmed.find_last_of(L"\\/");
+    return (lastSlash == std::wstring::npos) ? trimmed : trimmed.substr(lastSlash + 1);
+}
+
+std::wstring CUruShellExt::GetCleanArchiveStem(const std::wstring& path) {
+    std::wstring name = FileNameFromPath(path);
+    std::wstring lower = ToLower(name);
+    const wchar_t* compoundExts[] = { L".tar.gz", L".tar.zst", L".tar.bz2", L".tar.xz", L".tar.lz4" };
+    for (const wchar_t* ext : compoundExts) {
+        size_t elen = wcslen(ext);
+        if (lower.size() > elen && lower.compare(lower.size() - elen, elen, ext) == 0) {
+            return name.substr(0, name.size() - elen);
+        }
+    }
+    size_t dot = name.find_last_of(L'.');
+    if (dot != std::wstring::npos && dot > 0) {
+        return name.substr(0, dot);
+    }
+    return name.empty() ? L"Archive" : name;
+}
+
+std::wstring CUruShellExt::GetItemArchiveBaseName(const std::wstring& path) {
+    std::wstring name = FileNameFromPath(path);
+    if (name.empty()) return L"Archive";
+    if (IsDirectoryPath(path)) {
+        return name; // Preserve dots inside folder names (e.g. v0.4.2)
+    }
     size_t dot = name.find_last_of(L'.');
     if (dot != std::wstring::npos && dot > 0) {
         return name.substr(0, dot);
     }
     return name;
+}
+
+std::wstring CUruShellExt::GetParentFolderBaseName(const std::wstring& path) {
+    std::wstring trimmed = path;
+    while (!trimmed.empty() && (trimmed.back() == L'\\' || trimmed.back() == L'/')) {
+        trimmed.pop_back();
+    }
+    size_t slash = trimmed.find_last_of(L"\\/");
+    if (slash == std::wstring::npos) return L"Archive";
+    std::wstring parent = trimmed.substr(0, slash);
+    std::wstring parentName = FileNameFromPath(parent);
+    if (parentName.empty() || parentName.find(L':') != std::wstring::npos) {
+        return L"Archive";
+    }
+    return parentName;
+}
+
+UruSelectionKind CUruShellExt::ClassifySelection(
+    const std::vector<std::wstring>& paths,
+    std::vector<std::wstring>& archivePaths,
+    std::vector<std::wstring>& nonArchivePaths) {
+    archivePaths.clear();
+    nonArchivePaths.clear();
+    if (paths.empty()) return UruSelectionKind::None;
+
+    for (const auto& p : paths) {
+        if (IsArchiveFile(p)) archivePaths.push_back(p);
+        else nonArchivePaths.push_back(p);
+    }
+
+    if (paths.size() == 1) {
+        return archivePaths.size() == 1 ? UruSelectionKind::SingleArchive : UruSelectionKind::SingleFolderOrFile;
+    }
+    if (archivePaths.size() == paths.size()) return UruSelectionKind::MultipleArchives;
+    if (nonArchivePaths.empty() == false && archivePaths.empty()) return UruSelectionKind::MultipleFoldersOrFiles;
+    return UruSelectionKind::MixedSelection;
+}
+
+std::wstring CUruShellExt::WriteBatchListTempFile(const std::vector<std::wstring>& paths) {
+    wchar_t tempDir[MAX_PATH] = { 0 };
+    if (!GetTempPathW(MAX_PATH, tempDir)) return L"";
+
+    wchar_t fileName[128] = { 0 };
+    swprintf_s(fileName, L"uru_batch_%lu_%llu.lst", GetCurrentProcessId(), GetTickCount64());
+    std::wstring outPath = std::wstring(tempDir) + fileName;
+
+    std::string utf8Body;
+    for (const auto& wp : paths) {
+        int needed = WideCharToMultiByte(CP_UTF8, 0, wp.c_str(), (int)wp.size(), nullptr, 0, nullptr, nullptr);
+        if (needed > 0) {
+            std::string line(needed, '\0');
+            WideCharToMultiByte(CP_UTF8, 0, wp.c_str(), (int)wp.size(), &line[0], needed, nullptr, nullptr);
+            utf8Body += line;
+            utf8Body += "\r\n";
+        }
+    }
+
+    FILE* fp = _wfopen(outPath.c_str(), L"wb");
+    if (!fp) return L"";
+    fwrite(utf8Body.data(), 1, utf8Body.size(), fp);
+    fclose(fp);
+    return outPath;
 }
 
 std::vector<std::wstring> CUruShellExt::GetPathsFromItemArray(IShellItemArray* psiItemArray) {
@@ -353,7 +437,6 @@ void CUruShellExt::LaunchProcess(const std::wstring& appPath, const std::wstring
 IFACEMETHODIMP CUruShellExt::Initialize(PCIDLIST_ABSOLUTE pidlFolder, IDataObject* pdtobj, HKEY hkeyProgID) {
     m_targetPaths.clear();
     m_targetPath.clear();
-    m_isArchive = false;
     m_addedCmdMap.clear();
 
     if (pdtobj) {
@@ -391,15 +474,6 @@ IFACEMETHODIMP CUruShellExt::Initialize(PCIDLIST_ABSOLUTE pidlFolder, IDataObjec
 
     if (!m_targetPaths.empty()) {
         m_targetPath = m_targetPaths[0];
-
-        bool allArchives = true;
-        for (const auto& p : m_targetPaths) {
-            if (!IsArchiveFile(p)) {
-                allArchives = false;
-                break;
-            }
-        }
-        m_isArchive = allArchives;
     }
 
     return S_OK;
@@ -408,18 +482,6 @@ IFACEMETHODIMP CUruShellExt::Initialize(PCIDLIST_ABSOLUTE pidlFolder, IDataObjec
 // ============================================================================
 // IContextMenu & IContextMenu3 Implementation (Classic Windows Explorer)
 // ============================================================================
-
-enum UruMenuActionId {
-    CMD_OPEN = 100,
-    CMD_EXTRACT_DIALOG = 101,
-    CMD_EXTRACT_HERE = 102,
-    CMD_EXTRACT_FOLDER = 103,
-    CMD_TEST = 104,
-    CMD_OPEN_FOLDER = 200,
-    CMD_ADD_DIALOG = 201,
-    CMD_ADD_ZUR = 202,
-    CMD_ADD_ZIP = 203,
-};
 
 struct UruShellSettings {
     bool IntegrateShell = true;
@@ -500,6 +562,17 @@ enum class UruStringId {
     AddZurPrefix,
     AddZipPrefix,
     OpenFolderInUru,
+    GroupCompressSeparate,
+    GroupCompressSingle,
+    GroupExtractBatch,
+    BatchExtractSeparate,
+    BatchExtractSeparatePick,
+    BatchExtractMerged,
+    BatchExtractHere,
+    BatchTest,
+    BatchAddSeparateZur,
+    BatchAddSeparateZip,
+    BatchAddSeparate7z,
     ToolTip
 };
 
@@ -517,6 +590,17 @@ static std::wstring GetLocalizedString(UruStringId id, const std::wstring& param
                 case UruStringId::AddZurPrefix: return L"Zu \"" + param + L".zur\" hinzuf\u00fcgen";
                 case UruStringId::AddZipPrefix: return L"Zu \"" + param + L".zip\" hinzuf\u00fcgen";
                 case UruStringId::OpenFolderInUru: return L"Diesen Ordner in URU \u00f6ffnen";
+                case UruStringId::GroupCompressSeparate: return L"Jedes Element in separates Archiv umwandeln";
+                case UruStringId::GroupCompressSingle: return L"Alle Elemente in ein Archiv packen";
+                case UruStringId::GroupExtractBatch: return L"Alle ausgew\u00e4hlten Archive entpacken";
+                case UruStringId::BatchExtractSeparate: return L"Jedes Archiv in eigenen Ordner entpacken (*\\)";
+                case UruStringId::BatchExtractSeparatePick: return L"Jedes Archiv in eigene Ordner entpacken nach...";
+                case UruStringId::BatchExtractMerged: return L"Alle Archive in einen gemeinsamen Ordner entpacken...";
+                case UruStringId::BatchExtractHere: return L"Alle hier entpacken";
+                case UruStringId::BatchTest: return L"Alle ausgew\u00e4hlten Archive testen";
+                case UruStringId::BatchAddSeparateZur: return L"Jedes als .ZUR (*.zur)";
+                case UruStringId::BatchAddSeparateZip: return L"Jedes als .ZIP (*.zip)";
+                case UruStringId::BatchAddSeparate7z: return L"Jedes als .7z (*.7z)";
                 case UruStringId::ToolTip: return L"Universal aRchiving Utility";
             }
             break;
@@ -532,6 +616,17 @@ static std::wstring GetLocalizedString(UruStringId id, const std::wstring& param
                 case UruStringId::AddZurPrefix: return L"A\u00f1adir a \"" + param + L".zur\"";
                 case UruStringId::AddZipPrefix: return L"A\u00f1adir a \"" + param + L".zip\"";
                 case UruStringId::OpenFolderInUru: return L"Abrir carpeta en URU";
+                case UruStringId::GroupCompressSeparate: return L"Convertir cada elemento en archivo separado";
+                case UruStringId::GroupCompressSingle: return L"Comprimir todos en un solo archivo";
+                case UruStringId::GroupExtractBatch: return L"Extraer todos los archivos seleccionados";
+                case UruStringId::BatchExtractSeparate: return L"Extraer cada archivo en su carpeta (*\\)";
+                case UruStringId::BatchExtractSeparatePick: return L"Extraer cada archivo en carpetas separadas en...";
+                case UruStringId::BatchExtractMerged: return L"Extraer todos en una sola carpeta...";
+                case UruStringId::BatchExtractHere: return L"Extraer todo aqu\u00ed";
+                case UruStringId::BatchTest: return L"Probar integridad de todos los archivos";
+                case UruStringId::BatchAddSeparateZur: return L"Cada uno como .ZUR (*.zur)";
+                case UruStringId::BatchAddSeparateZip: return L"Cada uno como .ZIP (*.zip)";
+                case UruStringId::BatchAddSeparate7z: return L"Cada uno como .7z (*.7z)";
                 case UruStringId::ToolTip: return L"Universal aRchiving Utility";
             }
             break;
@@ -547,6 +642,17 @@ static std::wstring GetLocalizedString(UruStringId id, const std::wstring& param
                 case UruStringId::AddZurPrefix: return L"Ajouter \u00e0 \"" + param + L".zur\"";
                 case UruStringId::AddZipPrefix: return L"Ajouter \u00e0 \"" + param + L".zip\"";
                 case UruStringId::OpenFolderInUru: return L"Ouvrir ce dossier dans URU";
+                case UruStringId::GroupCompressSeparate: return L"Convertir chaque \u00e9l\u00e9ment en archive s\u00e9par\u00e9e";
+                case UruStringId::GroupCompressSingle: return L"Compresser tout dans une seule archive";
+                case UruStringId::GroupExtractBatch: return L"Extraire toutes les archives s\u00e9lectionn\u00e9es";
+                case UruStringId::BatchExtractSeparate: return L"Extraire chaque archive dans un dossier s\u00e9par\u00e9 (*\\)";
+                case UruStringId::BatchExtractSeparatePick: return L"Extraire chaque archive dans des dossiers s\u00e9par\u00e9s vers...";
+                case UruStringId::BatchExtractMerged: return L"Extraire toutes les archives dans un seul dossier...";
+                case UruStringId::BatchExtractHere: return L"Extraire tout ici";
+                case UruStringId::BatchTest: return L"Tester l'int\u00e9grit\u00e9 de toutes les archives";
+                case UruStringId::BatchAddSeparateZur: return L"Chacun en .ZUR (*.zur)";
+                case UruStringId::BatchAddSeparateZip: return L"Chacun en .ZIP (*.zip)";
+                case UruStringId::BatchAddSeparate7z: return L"Chacun en .7z (*.7z)";
                 case UruStringId::ToolTip: return L"Universal aRchiving Utility";
             }
             break;
@@ -562,6 +668,17 @@ static std::wstring GetLocalizedString(UruStringId id, const std::wstring& param
                 case UruStringId::AddZurPrefix: return L"\"" + param + L".zur\" \u306b\u8ffd\u52a0";
                 case UruStringId::AddZipPrefix: return L"\"" + param + L".zip\" \u306b\u8ffd\u52a0";
                 case UruStringId::OpenFolderInUru: return L"URU \u3067\u3053\u306e\u30d5\u30a9\u30eb\u30c0\u30fc\u3092\u958b\u304f";
+                case UruStringId::GroupCompressSeparate: return L"\u5404\u9805\u76ee\u3092\u500b\u5225\u306e\u30a2\u30fc\u30ab\u30a4\u30d6\u306b\u5727\u7e2e";
+                case UruStringId::GroupCompressSingle: return L"\u3059\u3079\u3066\u30921\u3064\u306e\u30a2\u30fc\u30ab\u30a4\u30d6\u306b\u5727\u7e2e";
+                case UruStringId::GroupExtractBatch: return L"\u9078\u629e\u3057\u305f\u3059\u3079\u3066\u306e\u30a2\u30fc\u30ab\u30a4\u30d6\u3092\u5c55\u958b";
+                case UruStringId::BatchExtractSeparate: return L"\u5404\u30a2\u30fc\u30ab\u30a4\u30d6\u3092\u500b\u5225\u306e\u30d5\u30a9\u30eb\u30c0\u306b\u5c55\u958b (*\\)";
+                case UruStringId::BatchExtractSeparatePick: return L"\u6307\u5b9a\u5148\u306e\u500b\u5225\u30d5\u30a9\u30eb\u30c0\u306b\u5c55\u958b...";
+                case UruStringId::BatchExtractMerged: return L"\u3059\u3079\u3066\u30921\u3064\u306e\u30d5\u30a9\u30eb\u30c0\u306b\u5c55\u958b...";
+                case UruStringId::BatchExtractHere: return L"\u3059\u3079\u3066\u3053\u3053\u306b\u5c55\u958b";
+                case UruStringId::BatchTest: return L"\u3059\u3079\u3066\u306e\u30a2\u30fc\u30ab\u30a4\u30d6\u3092\u691c\u8a3c";
+                case UruStringId::BatchAddSeparateZur: return L"\u5404\u9805\u76ee\u3092 .ZUR (*.zur)";
+                case UruStringId::BatchAddSeparateZip: return L"\u5404\u9805\u76ee\u3092 .ZIP (*.zip)";
+                case UruStringId::BatchAddSeparate7z: return L"\u5404\u9805\u76ee\u3092 .7z (*.7z)";
                 case UruStringId::ToolTip: return L"Universal aRchiving Utility";
             }
             break;
@@ -577,6 +694,17 @@ static std::wstring GetLocalizedString(UruStringId id, const std::wstring& param
                 case UruStringId::AddZurPrefix: return L"\u6dfb\u52a0\u5230 \"" + param + L".zur\"";
                 case UruStringId::AddZipPrefix: return L"\u6dfb\u52a0\u5230 \"" + param + L".zip\"";
                 case UruStringId::OpenFolderInUru: return L"\u5728 URU \u4e2d\u6253\u5f00\u6b64\u6587\u4ef6\u5939";
+                case UruStringId::GroupCompressSeparate: return L"\u5c06\u6bcf\u4e2a\u9879\u76ee\u538b\u7f29\u4e3a\u5355\u72ec\u7684\u5f52\u6863";
+                case UruStringId::GroupCompressSingle: return L"\u5c06\u6240\u6709\u9879\u76ee\u538b\u7f29\u4e3a\u5355\u4e2a\u5f52\u6863";
+                case UruStringId::GroupExtractBatch: return L"\u89e3\u538b\u6240\u6709\u9009\u4e2d\u7684\u5f52\u6863";
+                case UruStringId::BatchExtractSeparate: return L"\u6bcf\u4e2a\u5f52\u6863\u89e3\u538b\u5230\u72ec\u7acb\u6587\u4ef6\u5939 (*\\)";
+                case UruStringId::BatchExtractSeparatePick: return L"\u6bcf\u4e2a\u5f52\u6863\u89e3\u538b\u5230\u6307\u5b9a\u76ee\u5f55\u7684\u72ec\u7acb\u6587\u4ef6\u5939...";
+                case UruStringId::BatchExtractMerged: return L"\u5c06\u6240\u6709\u5f52\u6863\u89e3\u538b\u5230\u540c\u4e00\u6587\u4ef6\u5939...";
+                case UruStringId::BatchExtractHere: return L"\u5168\u90e8\u89e3\u538b\u5230\u6b64\u5904";
+                case UruStringId::BatchTest: return L"\u6d4b\u8bd5\u6240\u6709\u5f52\u6863\u5b8c\u6574\u6027";
+                case UruStringId::BatchAddSeparateZur: return L"\u6bcf\u9879\u4fdd\u5b58\u4e3a .ZUR (*.zur)";
+                case UruStringId::BatchAddSeparateZip: return L"\u6bcf\u9879\u4fdd\u5b58\u4e3a .ZIP (*.zip)";
+                case UruStringId::BatchAddSeparate7z: return L"\u6bcf\u9879\u4fdd\u5b58\u4e3a .7z (*.7z)";
                 case UruStringId::ToolTip: return L"Universal aRchiving Utility";
             }
             break;
@@ -592,6 +720,17 @@ static std::wstring GetLocalizedString(UruStringId id, const std::wstring& param
                 case UruStringId::AddZurPrefix: return L"Add to \"" + param + L".zur\"";
                 case UruStringId::AddZipPrefix: return L"Add to \"" + param + L".zip\"";
                 case UruStringId::OpenFolderInUru: return L"Open folder in URU";
+                case UruStringId::GroupCompressSeparate: return L"Convert each to separate archive";
+                case UruStringId::GroupCompressSingle: return L"Compress all into single archive";
+                case UruStringId::GroupExtractBatch: return L"Extract all selected archives";
+                case UruStringId::BatchExtractSeparate: return L"Each archive to separate folders (*\\)";
+                case UruStringId::BatchExtractSeparatePick: return L"Each archive to separate folders in...";
+                case UruStringId::BatchExtractMerged: return L"All archives into a single folder...";
+                case UruStringId::BatchExtractHere: return L"Extract Here (All)";
+                case UruStringId::BatchTest: return L"Test all selected archives";
+                case UruStringId::BatchAddSeparateZur: return L"Each as .ZUR (*.zur)";
+                case UruStringId::BatchAddSeparateZip: return L"Each as .ZIP (*.zip)";
+                case UruStringId::BatchAddSeparate7z: return L"Each as .7z (*.7z)";
                 case UruStringId::ToolTip: return L"Universal aRchiving Utility";
             }
             break;
@@ -599,16 +738,124 @@ static std::wstring GetLocalizedString(UruStringId id, const std::wstring& param
     return L"";
 }
 
-static void AddContextMenuItem(HMENU hMenu, UINT pos, UINT idCmd, const std::wstring& text, HBITMAP hBmp) {
+static bool ContainsShortcutPath(const std::vector<std::wstring>& paths) {
+    for (const auto& p : paths) {
+        std::wstring lower = ToLower(p);
+        if (EndsWith(lower, L".lnk") || EndsWith(lower, L".url")) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static std::wstring QuoteArg(const std::wstring& s) {
+    return L"\"" + s + L"\"";
+}
+
+static std::wstring ParentDirectoryOf(const std::wstring& path) {
+    std::wstring trimmed = path;
+    while (!trimmed.empty() && (trimmed.back() == L'\\' || trimmed.back() == L'/')) {
+        trimmed.pop_back();
+    }
+    size_t slash = trimmed.find_last_of(L"\\/");
+    if (slash == std::wstring::npos) return L"";
+    std::wstring parent = trimmed.substr(0, slash);
+    if (parent.size() == 2 && parent[1] == L':') {
+        parent += L"\\";
+    }
+    return parent;
+}
+
+static void InsertLeafCmd(
+    HMENU hMenu,
+    UINT& cmdOffset,
+    UINT idCmdFirst,
+    const std::wstring& text,
+    HBITMAP hBmp,
+    UruCommandType cmdType,
+    std::map<UINT, UruCommandType>& cmdMap) {
     MENUITEMINFOW mii = { sizeof(mii) };
     mii.fMask = MIIM_STRING | MIIM_ID;
-    mii.wID = idCmd;
+    mii.wID = idCmdFirst + cmdOffset;
     mii.dwTypeData = const_cast<LPWSTR>(text.c_str());
     if (hBmp) {
         mii.fMask |= MIIM_BITMAP;
         mii.hbmpItem = hBmp;
     }
-    InsertMenuItemW(hMenu, pos, TRUE, &mii);
+    InsertMenuItemW(hMenu, GetMenuItemCount(hMenu), TRUE, &mii);
+    cmdMap[cmdOffset] = cmdType;
+    cmdOffset++;
+}
+
+static void InsertSubPopup(
+    HMENU hParent,
+    HMENU hChild,
+    const std::wstring& text,
+    HBITMAP hBmp) {
+    MENUITEMINFOW mii = { sizeof(mii) };
+    mii.fMask = MIIM_STRING | MIIM_SUBMENU;
+    mii.dwTypeData = const_cast<LPWSTR>(text.c_str());
+    mii.hSubMenu = hChild;
+    if (hBmp) {
+        mii.fMask |= MIIM_BITMAP;
+        mii.hbmpItem = hBmp;
+    }
+    InsertMenuItemW(hParent, GetMenuItemCount(hParent), TRUE, &mii);
+}
+
+static void InsertSeparatorItem(HMENU hMenu) {
+    MENUITEMINFOW mii = { sizeof(mii) };
+    mii.fMask = MIIM_FTYPE;
+    mii.fType = MFT_SEPARATOR;
+    InsertMenuItemW(hMenu, GetMenuItemCount(hMenu), TRUE, &mii);
+}
+
+static HMENU BuildCompressSeparatePopup(
+    UINT& cmdOffset,
+    UINT idCmdFirst,
+    HBITMAP bmpToUse,
+    std::map<UINT, UruCommandType>& cmdMap) {
+    HMENU hPopup = CreatePopupMenu();
+    if (!hPopup) return nullptr;
+    InsertLeafCmd(hPopup, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::BatchAddSeparateZur), bmpToUse, UruCommandType::BatchAddSeparateZur, cmdMap);
+    InsertLeafCmd(hPopup, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::BatchAddSeparateZip), bmpToUse, UruCommandType::BatchAddSeparateZip, cmdMap);
+    InsertLeafCmd(hPopup, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::BatchAddSeparate7z), bmpToUse, UruCommandType::BatchAddSeparate7z, cmdMap);
+    return hPopup;
+}
+
+static HMENU BuildCompressSinglePopup(
+    UINT& cmdOffset,
+    UINT idCmdFirst,
+    const std::wstring& singleTargetBase,
+    HBITMAP bmpToUse,
+    const UruShellSettings& cfg,
+    std::map<UINT, UruCommandType>& cmdMap) {
+    HMENU hPopup = CreatePopupMenu();
+    if (!hPopup) return nullptr;
+    if (cfg.MenuAddToZur) {
+        InsertLeafCmd(hPopup, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::AddZurPrefix, singleTargetBase), bmpToUse, UruCommandType::AddZur, cmdMap);
+    }
+    if (cfg.MenuAddToZip) {
+        InsertLeafCmd(hPopup, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::AddZipPrefix, singleTargetBase), bmpToUse, UruCommandType::AddZip, cmdMap);
+    }
+    if (cfg.MenuAddToArchive || GetMenuItemCount(hPopup) == 0) {
+        InsertLeafCmd(hPopup, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::AddArchive), bmpToUse, UruCommandType::AddDialog, cmdMap);
+    }
+    return hPopup;
+}
+
+static HMENU BuildExtractBatchPopup(
+    UINT& cmdOffset,
+    UINT idCmdFirst,
+    HBITMAP bmpToUse,
+    std::map<UINT, UruCommandType>& cmdMap) {
+    HMENU hPopup = CreatePopupMenu();
+    if (!hPopup) return nullptr;
+    InsertLeafCmd(hPopup, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::BatchExtractSeparate), bmpToUse, UruCommandType::BatchExtractSeparate, cmdMap);
+    InsertLeafCmd(hPopup, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::BatchExtractSeparatePick), bmpToUse, UruCommandType::BatchExtractSeparatePick, cmdMap);
+    InsertLeafCmd(hPopup, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::BatchExtractMerged), bmpToUse, UruCommandType::BatchExtractMerged, cmdMap);
+    InsertLeafCmd(hPopup, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::BatchExtractHere), bmpToUse, UruCommandType::BatchExtractHere, cmdMap);
+    return hPopup;
 }
 
 IFACEMETHODIMP CUruShellExt::QueryContextMenu(HMENU hmenu, UINT indexMenu, UINT idCmdFirst, UINT idCmdLast, UINT uFlags) {
@@ -617,17 +864,12 @@ IFACEMETHODIMP CUruShellExt::QueryContextMenu(HMENU hmenu, UINT indexMenu, UINT 
     if (uFlags & CMF_DEFAULTONLY) {
         return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
     }
-    if (m_targetPaths.empty() && m_targetPath.empty()) {
-        return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
-    }
 
-    // Never hook shortcut (.lnk, .url) files
-    for (const auto& p : m_targetPaths) {
-        if (EndsWith(ToLower(p), L".lnk") || EndsWith(ToLower(p), L".url")) {
-            return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
-        }
+    std::vector<std::wstring> paths = m_targetPaths;
+    if (paths.empty() && !m_targetPath.empty()) {
+        paths.push_back(m_targetPath);
     }
-    if (EndsWith(ToLower(m_targetPath), L".lnk") || EndsWith(ToLower(m_targetPath), L".url")) {
+    if (paths.empty() || ContainsShortcutPath(paths)) {
         return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
     }
 
@@ -642,69 +884,79 @@ IFACEMETHODIMP CUruShellExt::QueryContextMenu(HMENU hmenu, UINT indexMenu, UINT 
     }
 
     HBITMAP bmpToUse = cfg.IconsInMenu ? m_hMenuBmp : nullptr;
-    std::wstring baseName = GetArchiveBaseName(m_targetPath);
-    UINT pos = 0;
+    std::vector<std::wstring> archivePaths;
+    std::vector<std::wstring> nonArchivePaths;
+    UruSelectionKind kind = ClassifySelection(paths, archivePaths, nonArchivePaths);
+    UINT cmdOffset = 0;
 
-    DWORD attrs = GetFileAttributesW(m_targetPath.c_str());
-    bool isDirectory = (attrs != INVALID_FILE_ATTRIBUTES) && (attrs & FILE_ATTRIBUTE_DIRECTORY);
-
-    if (m_isArchive) {
-        // 1. ARCHIVE FILES: ONLY EXTRACTION & INTEGRITY ACTIONS
+    if (kind == UruSelectionKind::SingleArchive) {
+        std::wstring arcStem = GetCleanArchiveStem(paths[0]);
         if (cfg.MenuOpenArchive) {
-            AddContextMenuItem(hSubMenu, pos, idCmdFirst + pos, GetLocalizedString(UruStringId::OpenWithUru), bmpToUse);
-            m_addedCmdMap[pos] = CMD_OPEN;
-            pos++;
+            InsertLeafCmd(hSubMenu, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::OpenWithUru), bmpToUse, UruCommandType::OpenArchive, m_addedCmdMap);
         }
         if (cfg.MenuExtractFiles) {
-            AddContextMenuItem(hSubMenu, pos, idCmdFirst + pos, GetLocalizedString(UruStringId::ExtractFiles), bmpToUse);
-            m_addedCmdMap[pos] = CMD_EXTRACT_DIALOG;
-            pos++;
+            InsertLeafCmd(hSubMenu, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::ExtractFiles), bmpToUse, UruCommandType::ExtractDialog, m_addedCmdMap);
         }
         if (cfg.MenuExtractHere) {
-            AddContextMenuItem(hSubMenu, pos, idCmdFirst + pos, GetLocalizedString(UruStringId::ExtractHere), bmpToUse);
-            m_addedCmdMap[pos] = CMD_EXTRACT_HERE;
-            pos++;
+            InsertLeafCmd(hSubMenu, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::ExtractHere), bmpToUse, UruCommandType::ExtractHere, m_addedCmdMap);
         }
         if (cfg.MenuExtractToFolder) {
-            AddContextMenuItem(hSubMenu, pos, idCmdFirst + pos, GetLocalizedString(UruStringId::ExtractFolderPrefix, baseName), bmpToUse);
-            m_addedCmdMap[pos] = CMD_EXTRACT_FOLDER;
-            pos++;
+            InsertLeafCmd(hSubMenu, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::ExtractFolderPrefix, arcStem), bmpToUse, UruCommandType::ExtractSubfolder, m_addedCmdMap);
         }
         if (cfg.MenuTestArchive) {
-            AddContextMenuItem(hSubMenu, pos, idCmdFirst + pos, GetLocalizedString(UruStringId::TestIntegrity), bmpToUse);
-            m_addedCmdMap[pos] = CMD_TEST;
-            pos++;
+            InsertLeafCmd(hSubMenu, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::TestIntegrity), bmpToUse, UruCommandType::TestArchive, m_addedCmdMap);
         }
-    } else {
-        // 2. FOLDERS & REGULAR FILES: OPEN FOLDER & COMPRESSION ACTIONS
-        if (isDirectory && m_targetPaths.size() <= 1) {
-            AddContextMenuItem(hSubMenu, pos, idCmdFirst + pos, GetLocalizedString(UruStringId::OpenFolderInUru), bmpToUse);
-            m_addedCmdMap[pos] = CMD_OPEN_FOLDER;
-            pos++;
-        }
-        if (cfg.MenuAddToArchive) {
-            AddContextMenuItem(hSubMenu, pos, idCmdFirst + pos, GetLocalizedString(UruStringId::AddArchive), bmpToUse);
-            m_addedCmdMap[pos] = CMD_ADD_DIALOG;
-            pos++;
+    } else if (kind == UruSelectionKind::SingleFolderOrFile) {
+        std::wstring itemBase = GetItemArchiveBaseName(paths[0]);
+        if (IsDirectoryPath(paths[0])) {
+            InsertLeafCmd(hSubMenu, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::OpenFolderInUru), bmpToUse, UruCommandType::OpenFolder, m_addedCmdMap);
         }
         if (cfg.MenuAddToZur) {
-            AddContextMenuItem(hSubMenu, pos, idCmdFirst + pos, GetLocalizedString(UruStringId::AddZurPrefix, baseName), bmpToUse);
-            m_addedCmdMap[pos] = CMD_ADD_ZUR;
-            pos++;
+            InsertLeafCmd(hSubMenu, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::AddZurPrefix, itemBase), bmpToUse, UruCommandType::AddZur, m_addedCmdMap);
         }
         if (cfg.MenuAddToZip) {
-            AddContextMenuItem(hSubMenu, pos, idCmdFirst + pos, GetLocalizedString(UruStringId::AddZipPrefix, baseName), bmpToUse);
-            m_addedCmdMap[pos] = CMD_ADD_ZIP;
-            pos++;
+            InsertLeafCmd(hSubMenu, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::AddZipPrefix, itemBase), bmpToUse, UruCommandType::AddZip, m_addedCmdMap);
+        }
+        if (cfg.MenuAddToArchive) {
+            InsertLeafCmd(hSubMenu, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::AddArchive), bmpToUse, UruCommandType::AddDialog, m_addedCmdMap);
+        }
+    } else if (kind == UruSelectionKind::MultipleArchives) {
+        if (HMENU hExtractPop = BuildExtractBatchPopup(cmdOffset, idCmdFirst, bmpToUse, m_addedCmdMap)) {
+            InsertSubPopup(hSubMenu, hExtractPop, GetLocalizedString(UruStringId::GroupExtractBatch), bmpToUse);
+        }
+        if (cfg.MenuTestArchive) {
+            InsertLeafCmd(hSubMenu, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::BatchTest), bmpToUse, UruCommandType::BatchTest, m_addedCmdMap);
+        }
+    } else if (kind == UruSelectionKind::MultipleFoldersOrFiles) {
+        std::wstring parentBase = GetParentFolderBaseName(paths[0]);
+        if (HMENU hSepPop = BuildCompressSeparatePopup(cmdOffset, idCmdFirst, bmpToUse, m_addedCmdMap)) {
+            InsertSubPopup(hSubMenu, hSepPop, GetLocalizedString(UruStringId::GroupCompressSeparate), bmpToUse);
+        }
+        if (HMENU hSinglePop = BuildCompressSinglePopup(cmdOffset, idCmdFirst, parentBase, bmpToUse, cfg, m_addedCmdMap)) {
+            InsertSubPopup(hSubMenu, hSinglePop, GetLocalizedString(UruStringId::GroupCompressSingle), bmpToUse);
+        }
+    } else if (kind == UruSelectionKind::MixedSelection) {
+        std::wstring parentBase = GetParentFolderBaseName(paths[0]);
+        if (HMENU hSepPop = BuildCompressSeparatePopup(cmdOffset, idCmdFirst, bmpToUse, m_addedCmdMap)) {
+            InsertSubPopup(hSubMenu, hSepPop, GetLocalizedString(UruStringId::GroupCompressSeparate), bmpToUse);
+        }
+        if (HMENU hSinglePop = BuildCompressSinglePopup(cmdOffset, idCmdFirst, parentBase, bmpToUse, cfg, m_addedCmdMap)) {
+            InsertSubPopup(hSubMenu, hSinglePop, GetLocalizedString(UruStringId::GroupCompressSingle), bmpToUse);
+        }
+        InsertSeparatorItem(hSubMenu);
+        if (HMENU hExtractPop = BuildExtractBatchPopup(cmdOffset, idCmdFirst, bmpToUse, m_addedCmdMap)) {
+            InsertSubPopup(hSubMenu, hExtractPop, GetLocalizedString(UruStringId::GroupExtractBatch), bmpToUse);
+        }
+        if (cfg.MenuTestArchive) {
+            InsertLeafCmd(hSubMenu, cmdOffset, idCmdFirst, GetLocalizedString(UruStringId::BatchTest), bmpToUse, UruCommandType::BatchTest, m_addedCmdMap);
         }
     }
 
-    if (pos == 0) {
+    if (cmdOffset == 0) {
         DestroyMenu(hSubMenu);
         return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
     }
 
-    // Insert root "URU" menu item into Explorer's hmenu
     MENUITEMINFOW mii = { sizeof(mii) };
     mii.fMask = MIIM_STRING | MIIM_SUBMENU;
     mii.dwTypeData = const_cast<LPWSTR>(L"URU");
@@ -720,114 +972,165 @@ IFACEMETHODIMP CUruShellExt::QueryContextMenu(HMENU hmenu, UINT indexMenu, UINT 
         return HRESULT_FROM_WIN32(GetLastError());
     }
 
-    return MAKE_HRESULT(SEVERITY_SUCCESS, 0, pos);
+    return MAKE_HRESULT(SEVERITY_SUCCESS, 0, cmdOffset);
+}
+
+void CUruShellExt::ExecuteCommandAction(UruCommandType action, const std::vector<std::wstring>& rawPaths) {
+    if (rawPaths.empty() || ContainsShortcutPath(rawPaths)) {
+        return;
+    }
+
+    std::wstring appExe = FindUruAppExe();
+    std::wstring firstPath = rawPaths[0];
+    std::wstring parentDir = ParentDirectoryOf(firstPath);
+
+    std::vector<std::wstring> archivePaths;
+    std::vector<std::wstring> nonArchivePaths;
+    ClassifySelection(rawPaths, archivePaths, nonArchivePaths);
+
+    std::wstring singleArchive = archivePaths.empty() ? firstPath : archivePaths[0];
+    std::wstring singleArcStem = GetCleanArchiveStem(singleArchive);
+    std::wstring singleArcParent = ParentDirectoryOf(singleArchive);
+    std::wstring mergedBase = rawPaths.size() > 1 ? GetParentFolderBaseName(firstPath) : GetItemArchiveBaseName(firstPath);
+
+    auto launchWithBatchOrInline = [&](const std::wstring& prefixArgs, const std::vector<std::wstring>& listPaths, const std::wstring& workDir) {
+        std::wstring args = prefixArgs;
+        if (listPaths.size() > 8) {
+            std::wstring lst = WriteBatchListTempFile(listPaths);
+            if (!lst.empty()) {
+                args += L" --batch-list " + QuoteArg(lst);
+                LaunchProcess(appExe, args, workDir, false);
+                return;
+            }
+        }
+        for (const auto& p : listPaths) {
+            args += L" " + QuoteArg(p);
+        }
+        LaunchProcess(appExe, args, workDir, false);
+    };
+
+    switch (action) {
+        case UruCommandType::OpenArchive:
+            LaunchProcess(appExe, QuoteArg(singleArchive), singleArcParent, false);
+            break;
+        case UruCommandType::ExtractDialog:
+            LaunchProcess(appExe, L"--extract " + QuoteArg(singleArchive), singleArcParent, false);
+            break;
+        case UruCommandType::ExtractHere:
+            LaunchProcess(appExe, L"--progress-extract " + QuoteArg(singleArchive) + L" \".\"", singleArcParent, false);
+            break;
+        case UruCommandType::ExtractSubfolder: {
+            std::wstring destDir = singleArcParent + L"\\" + singleArcStem;
+            LaunchProcess(appExe, L"--progress-extract " + QuoteArg(singleArchive) + L" " + QuoteArg(destDir), singleArcParent, false);
+            break;
+        }
+        case UruCommandType::TestArchive:
+            LaunchProcess(appExe, L"--progress-test " + QuoteArg(singleArchive), singleArcParent, false);
+            break;
+        case UruCommandType::OpenFolder:
+            LaunchProcess(appExe, QuoteArg(firstPath), firstPath, false);
+            break;
+        case UruCommandType::AddDialog:
+            launchWithBatchOrInline(L"--add", rawPaths, parentDir);
+            break;
+        case UruCommandType::AddZur: {
+            std::wstring targetArc = parentDir + L"\\" + mergedBase + L".zur";
+            launchWithBatchOrInline(L"--progress-add " + QuoteArg(targetArc), rawPaths, parentDir);
+            break;
+        }
+        case UruCommandType::AddZip: {
+            std::wstring targetArc = parentDir + L"\\" + mergedBase + L".zip";
+            launchWithBatchOrInline(L"--progress-add " + QuoteArg(targetArc), rawPaths, parentDir);
+            break;
+        }
+        case UruCommandType::BatchAddSeparateZur:
+            launchWithBatchOrInline(L"--batch-add-separate --format zur", rawPaths, parentDir);
+            break;
+        case UruCommandType::BatchAddSeparateZip:
+            launchWithBatchOrInline(L"--batch-add-separate --format zip", rawPaths, parentDir);
+            break;
+        case UruCommandType::BatchAddSeparate7z:
+            launchWithBatchOrInline(L"--batch-add-separate --format 7z", rawPaths, parentDir);
+            break;
+        case UruCommandType::BatchExtractSeparate:
+            if (!archivePaths.empty()) {
+                launchWithBatchOrInline(L"--batch-extract-separate", archivePaths, singleArcParent);
+            }
+            break;
+        case UruCommandType::BatchExtractSeparatePick:
+            if (!archivePaths.empty()) {
+                launchWithBatchOrInline(L"--batch-extract-separate --pick-root", archivePaths, singleArcParent);
+            }
+            break;
+        case UruCommandType::BatchExtractMerged:
+            if (!archivePaths.empty()) {
+                launchWithBatchOrInline(L"--batch-extract-single", archivePaths, singleArcParent);
+            }
+            break;
+        case UruCommandType::BatchExtractHere:
+            if (!archivePaths.empty()) {
+                launchWithBatchOrInline(L"--batch-extract-separate --here", archivePaths, singleArcParent);
+            }
+            break;
+        case UruCommandType::BatchTest:
+            if (!archivePaths.empty()) {
+                launchWithBatchOrInline(L"--batch-test", archivePaths, singleArcParent);
+            }
+            break;
+        default:
+            break;
+    }
 }
 
 IFACEMETHODIMP CUruShellExt::InvokeCommand(LPCMINVOKECOMMANDINFO pici) {
     if (!pici) return E_POINTER;
 
-    UINT cmdId = 0;
+    UruCommandType action = UruCommandType::Root;
     if (HIWORD(pici->lpVerb) == 0) {
         UINT offset = LOWORD(pici->lpVerb);
         auto it = m_addedCmdMap.find(offset);
         if (it == m_addedCmdMap.end()) {
-            // Not a command ID added by URU - pass through to Windows default handler!
             return E_FAIL;
         }
-        cmdId = it->second;
+        action = it->second;
     } else {
         LPCSTR pszVerb = pici->lpVerb;
-        // ONLY accept explicit, URU-namespaced verbs.
-        // NEVER accept generic "open" or "runas" which would hijack default file/shortcut actions!
-        if (_stricmp(pszVerb, "uru.open") == 0) cmdId = CMD_OPEN;
-        else if (_stricmp(pszVerb, "uru.extract") == 0) cmdId = CMD_EXTRACT_DIALOG;
-        else if (_stricmp(pszVerb, "uru.extracthere") == 0) cmdId = CMD_EXTRACT_HERE;
-        else if (_stricmp(pszVerb, "uru.extractfolder") == 0) cmdId = CMD_EXTRACT_FOLDER;
-        else if (_stricmp(pszVerb, "uru.test") == 0) cmdId = CMD_TEST;
-        else if (_stricmp(pszVerb, "uru.openfolder") == 0) cmdId = CMD_OPEN_FOLDER;
-        else if (_stricmp(pszVerb, "uru.add") == 0) cmdId = CMD_ADD_DIALOG;
-        else if (_stricmp(pszVerb, "uru.addzur") == 0) cmdId = CMD_ADD_ZUR;
-        else if (_stricmp(pszVerb, "uru.addzip") == 0) cmdId = CMD_ADD_ZIP;
-        else return E_FAIL;
-    }
-
-    std::wstring appExe = FindUruAppExe();
-    std::wstring cliExe = FindUruCliExe();
-
-    if (m_targetPath.empty() && !m_targetPaths.empty()) {
-        m_targetPath = m_targetPaths[0];
-    }
-
-    std::wstring firstPath = m_targetPath;
-    std::wstring parentDir;
-    size_t slash = firstPath.find_last_of(L"\\/");
-    if (slash != std::wstring::npos) {
-        parentDir = firstPath.substr(0, slash);
-    }
-    std::wstring baseName = GetArchiveBaseName(firstPath);
-
-    switch (cmdId) {
-        case CMD_OPEN: {
-            std::wstring args = L"\"" + firstPath + L"\"";
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
-        }
-        case CMD_EXTRACT_DIALOG: {
-            std::wstring args = L"--extract \"" + firstPath + L"\"";
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
-        }
-        case CMD_EXTRACT_HERE: {
-            std::wstring args = L"--progress-extract \"" + firstPath + L"\" \".\"";
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
-        }
-        case CMD_EXTRACT_FOLDER: {
-            std::wstring destDir = parentDir + L"\\" + baseName;
-            std::wstring args = L"--progress-extract \"" + firstPath + L"\" \"" + destDir + L"\"";
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
-        }
-        case CMD_TEST: {
-            std::wstring args = L"--progress-test \"" + firstPath + L"\"";
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
-        }
-        case CMD_OPEN_FOLDER: {
-            std::wstring args = L"\"" + firstPath + L"\"";
-            LaunchProcess(appExe, args, firstPath, false);
-            break;
-        }
-        case CMD_ADD_DIALOG: {
-            std::wstring args = L"--add";
-            for (const auto& p : m_targetPaths) {
-                args += L" \"" + p + L"\"";
+        struct VerbEntry { const char* verb; UruCommandType cmd; };
+        static const VerbEntry kVerbs[] = {
+            { "uru.open", UruCommandType::OpenArchive },
+            { "uru.extract", UruCommandType::ExtractDialog },
+            { "uru.extracthere", UruCommandType::ExtractHere },
+            { "uru.extractfolder", UruCommandType::ExtractSubfolder },
+            { "uru.test", UruCommandType::TestArchive },
+            { "uru.openfolder", UruCommandType::OpenFolder },
+            { "uru.add", UruCommandType::AddDialog },
+            { "uru.addzur", UruCommandType::AddZur },
+            { "uru.addzip", UruCommandType::AddZip },
+            { "uru.batch.addzur", UruCommandType::BatchAddSeparateZur },
+            { "uru.batch.addzip", UruCommandType::BatchAddSeparateZip },
+            { "uru.batch.add7z", UruCommandType::BatchAddSeparate7z },
+            { "uru.batch.extractsep", UruCommandType::BatchExtractSeparate },
+            { "uru.batch.extractseppick", UruCommandType::BatchExtractSeparatePick },
+            { "uru.batch.extractmerged", UruCommandType::BatchExtractMerged },
+            { "uru.batch.extracthere", UruCommandType::BatchExtractHere },
+            { "uru.batch.test", UruCommandType::BatchTest },
+        };
+        bool matched = false;
+        for (const auto& entry : kVerbs) {
+            if (_stricmp(pszVerb, entry.verb) == 0) {
+                action = entry.cmd;
+                matched = true;
+                break;
             }
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
         }
-        case CMD_ADD_ZUR: {
-            std::wstring targetArc = parentDir + L"\\" + baseName + L".zur";
-            std::wstring args = L"--progress-add \"" + targetArc + L"\"";
-            for (const auto& p : m_targetPaths) {
-                args += L" \"" + p + L"\"";
-            }
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
-        }
-        case CMD_ADD_ZIP: {
-            std::wstring targetArc = parentDir + L"\\" + baseName + L".zip";
-            std::wstring args = L"--progress-add \"" + targetArc + L"\"";
-            for (const auto& p : m_targetPaths) {
-                args += L" \"" + p + L"\"";
-            }
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
-        }
-        default:
-            return E_FAIL;
+        if (!matched) return E_FAIL;
     }
 
+    std::vector<std::wstring> paths = m_targetPaths;
+    if (paths.empty() && !m_targetPath.empty()) {
+        paths.push_back(m_targetPath);
+    }
+    ExecuteCommandAction(action, paths);
     return S_OK;
 }
 
@@ -858,43 +1161,42 @@ IFACEMETHODIMP CUruShellExt::GetTitle(IShellItemArray* psiItemArray, LPWSTR* pps
         m_targetPaths = paths;
     }
 
-    std::wstring baseName = L"Archive";
-    if (!m_targetPath.empty()) {
-        baseName = GetArchiveBaseName(m_targetPath);
+    std::wstring arcStem = L"Archive";
+    std::wstring addBase = L"Archive";
+    if (!paths.empty()) {
+        std::vector<std::wstring> arcPaths, nonArcPaths;
+        ClassifySelection(paths, arcPaths, nonArcPaths);
+        if (!arcPaths.empty()) {
+            arcStem = GetCleanArchiveStem(arcPaths[0]);
+        } else {
+            arcStem = GetCleanArchiveStem(paths[0]);
+        }
+        addBase = paths.size() > 1 ? GetParentFolderBaseName(paths[0]) : GetItemArchiveBaseName(paths[0]);
     }
 
     std::wstring title;
     switch (m_cmdType) {
-        case UruCommandType::Root:
-            title = L"URU";
-            break;
-        case UruCommandType::AddDialog:
-            title = GetLocalizedString(UruStringId::AddArchive);
-            break;
-        case UruCommandType::AddZur:
-            title = GetLocalizedString(UruStringId::AddZurPrefix, baseName);
-            break;
-        case UruCommandType::AddZip:
-            title = GetLocalizedString(UruStringId::AddZipPrefix, baseName);
-            break;
-        case UruCommandType::OpenArchive:
-            title = GetLocalizedString(UruStringId::OpenWithUru);
-            break;
-        case UruCommandType::ExtractDialog:
-            title = GetLocalizedString(UruStringId::ExtractFiles);
-            break;
-        case UruCommandType::ExtractHere:
-            title = GetLocalizedString(UruStringId::ExtractHere);
-            break;
-        case UruCommandType::ExtractSubfolder:
-            title = GetLocalizedString(UruStringId::ExtractFolderPrefix, baseName);
-            break;
-        case UruCommandType::TestArchive:
-            title = GetLocalizedString(UruStringId::TestIntegrity);
-            break;
-        case UruCommandType::OpenFolder:
-            title = GetLocalizedString(UruStringId::OpenFolderInUru);
-            break;
+        case UruCommandType::Root: title = L"URU"; break;
+        case UruCommandType::GroupCompressSeparate: title = GetLocalizedString(UruStringId::GroupCompressSeparate); break;
+        case UruCommandType::GroupCompressSingle: title = GetLocalizedString(UruStringId::GroupCompressSingle); break;
+        case UruCommandType::GroupExtractBatch: title = GetLocalizedString(UruStringId::GroupExtractBatch); break;
+        case UruCommandType::OpenArchive: title = GetLocalizedString(UruStringId::OpenWithUru); break;
+        case UruCommandType::ExtractDialog: title = GetLocalizedString(UruStringId::ExtractFiles); break;
+        case UruCommandType::ExtractHere: title = GetLocalizedString(UruStringId::ExtractHere); break;
+        case UruCommandType::ExtractSubfolder: title = GetLocalizedString(UruStringId::ExtractFolderPrefix, arcStem); break;
+        case UruCommandType::TestArchive: title = GetLocalizedString(UruStringId::TestIntegrity); break;
+        case UruCommandType::BatchExtractSeparate: title = GetLocalizedString(UruStringId::BatchExtractSeparate); break;
+        case UruCommandType::BatchExtractSeparatePick: title = GetLocalizedString(UruStringId::BatchExtractSeparatePick); break;
+        case UruCommandType::BatchExtractMerged: title = GetLocalizedString(UruStringId::BatchExtractMerged); break;
+        case UruCommandType::BatchExtractHere: title = GetLocalizedString(UruStringId::BatchExtractHere); break;
+        case UruCommandType::BatchTest: title = GetLocalizedString(UruStringId::BatchTest); break;
+        case UruCommandType::OpenFolder: title = GetLocalizedString(UruStringId::OpenFolderInUru); break;
+        case UruCommandType::AddDialog: title = GetLocalizedString(UruStringId::AddArchive); break;
+        case UruCommandType::AddZur: title = GetLocalizedString(UruStringId::AddZurPrefix, addBase); break;
+        case UruCommandType::AddZip: title = GetLocalizedString(UruStringId::AddZipPrefix, addBase); break;
+        case UruCommandType::BatchAddSeparateZur: title = GetLocalizedString(UruStringId::BatchAddSeparateZur); break;
+        case UruCommandType::BatchAddSeparateZip: title = GetLocalizedString(UruStringId::BatchAddSeparateZip); break;
+        case UruCommandType::BatchAddSeparate7z: title = GetLocalizedString(UruStringId::BatchAddSeparate7z); break;
     }
 
     return SHStrDupW(title.c_str(), ppszName);
@@ -930,23 +1232,20 @@ IFACEMETHODIMP CUruShellExt::GetState(IShellItemArray* psiItemArray, BOOL fOkToB
     if (!pCmdState) return E_POINTER;
     *pCmdState = ECS_ENABLED;
 
-    if (psiItemArray) {
-        std::vector<std::wstring> paths = GetPathsFromItemArray(psiItemArray);
-        for (const auto& p : paths) {
-            if (EndsWith(ToLower(p), L".lnk") || EndsWith(ToLower(p), L".url")) {
-                *pCmdState = ECS_HIDDEN;
-                return S_OK;
-            }
+    std::vector<std::wstring> paths = GetPathsFromItemArray(psiItemArray);
+    if (!paths.empty()) {
+        if (ContainsShortcutPath(paths)) {
+            *pCmdState = ECS_HIDDEN;
+            return S_OK;
         }
-        if (!paths.empty()) {
-            m_targetPath = paths[0];
-            m_targetPaths = paths;
+        m_targetPath = paths[0];
+        m_targetPaths = paths;
+    } else if (!m_targetPath.empty()) {
+        std::wstring lower = ToLower(m_targetPath);
+        if (EndsWith(lower, L".lnk") || EndsWith(lower, L".url")) {
+            *pCmdState = ECS_HIDDEN;
+            return S_OK;
         }
-    }
-
-    if (EndsWith(ToLower(m_targetPath), L".lnk") || EndsWith(ToLower(m_targetPath), L".url")) {
-        *pCmdState = ECS_HIDDEN;
-        return S_OK;
     }
 
     return S_OK;
@@ -954,7 +1253,10 @@ IFACEMETHODIMP CUruShellExt::GetState(IShellItemArray* psiItemArray, BOOL fOkToB
 
 IFACEMETHODIMP CUruShellExt::GetFlags(EXPCMDFLAGS* pFlags) {
     if (!pFlags) return E_POINTER;
-    if (m_cmdType == UruCommandType::Root) {
+    if (m_cmdType == UruCommandType::Root ||
+        m_cmdType == UruCommandType::GroupCompressSeparate ||
+        m_cmdType == UruCommandType::GroupCompressSingle ||
+        m_cmdType == UruCommandType::GroupExtractBatch) {
         *pFlags = ECF_HASSUBCOMMANDS;
     } else {
         *pFlags = ECF_DEFAULT;
@@ -966,59 +1268,85 @@ IFACEMETHODIMP CUruShellExt::EnumSubCommands(IEnumExplorerCommand** ppEnum) {
     if (!ppEnum) return E_POINTER;
     *ppEnum = nullptr;
 
-    if (m_cmdType != UruCommandType::Root) {
-        return E_NOTIMPL;
-    }
-
-    for (const auto& p : m_targetPaths) {
-        if (EndsWith(ToLower(p), L".lnk") || EndsWith(ToLower(p), L".url")) {
-            *ppEnum = new CUruEnumExplorerCommand({});
-            return S_OK;
-        }
-    }
-    if (EndsWith(ToLower(m_targetPath), L".lnk") || EndsWith(ToLower(m_targetPath), L".url")) {
-        *ppEnum = new CUruEnumExplorerCommand({});
-        return S_OK;
-    }
-
     UruShellSettings cfg = LoadShellSettings();
     if (!cfg.IntegrateShell) {
         *ppEnum = new CUruEnumExplorerCommand({});
         return S_OK;
     }
 
-    std::vector<CUruShellExt*> subCmds;
-    bool isArchive = false;
-    if (m_targetPaths.size() > 1) {
-        bool allArchives = true;
-        for (const auto& p : m_targetPaths) {
-            if (!IsArchiveFile(p)) {
-                allArchives = false;
-                break;
-            }
-        }
-        isArchive = allArchives;
-    } else if (!m_targetPath.empty()) {
-        isArchive = IsArchiveFile(m_targetPath);
+    std::vector<std::wstring> paths = m_targetPaths;
+    if (paths.empty() && !m_targetPath.empty()) {
+        paths.push_back(m_targetPath);
     }
 
-    if (isArchive) {
-        // 1. ARCHIVE FILES: ONLY EXTRACTION & INTEGRITY ACTIONS
-        if (cfg.MenuOpenArchive) subCmds.push_back(new CUruShellExt(UruCommandType::OpenArchive, m_targetPath, m_targetPaths));
-        if (cfg.MenuExtractFiles) subCmds.push_back(new CUruShellExt(UruCommandType::ExtractDialog, m_targetPath, m_targetPaths));
-        if (cfg.MenuExtractHere) subCmds.push_back(new CUruShellExt(UruCommandType::ExtractHere, m_targetPath, m_targetPaths));
-        if (cfg.MenuExtractToFolder) subCmds.push_back(new CUruShellExt(UruCommandType::ExtractSubfolder, m_targetPath, m_targetPaths));
-        if (cfg.MenuTestArchive) subCmds.push_back(new CUruShellExt(UruCommandType::TestArchive, m_targetPath, m_targetPaths));
-    } else {
-        // 2. FOLDERS & REGULAR FILES: OPEN FOLDER & COMPRESSION ACTIONS
-        DWORD attrs = GetFileAttributesW(m_targetPath.c_str());
-        bool isDirectory = (attrs != INVALID_FILE_ATTRIBUTES) && (attrs & FILE_ATTRIBUTE_DIRECTORY);
-        if (isDirectory && m_targetPaths.size() <= 1) {
-            subCmds.push_back(new CUruShellExt(UruCommandType::OpenFolder, m_targetPath, m_targetPaths));
+    if (m_cmdType == UruCommandType::GroupCompressSeparate) {
+        std::vector<CUruShellExt*> sub = {
+            new CUruShellExt(UruCommandType::BatchAddSeparateZur, m_targetPath, paths),
+            new CUruShellExt(UruCommandType::BatchAddSeparateZip, m_targetPath, paths),
+            new CUruShellExt(UruCommandType::BatchAddSeparate7z, m_targetPath, paths),
+        };
+        *ppEnum = new CUruEnumExplorerCommand(sub);
+        return S_OK;
+    }
+
+    if (m_cmdType == UruCommandType::GroupCompressSingle) {
+        std::vector<CUruShellExt*> sub;
+        if (cfg.MenuAddToZur) sub.push_back(new CUruShellExt(UruCommandType::AddZur, m_targetPath, paths));
+        if (cfg.MenuAddToZip) sub.push_back(new CUruShellExt(UruCommandType::AddZip, m_targetPath, paths));
+        if (cfg.MenuAddToArchive || sub.empty()) sub.push_back(new CUruShellExt(UruCommandType::AddDialog, m_targetPath, paths));
+        *ppEnum = new CUruEnumExplorerCommand(sub);
+        return S_OK;
+    }
+
+    if (m_cmdType == UruCommandType::GroupExtractBatch) {
+        std::vector<CUruShellExt*> sub = {
+            new CUruShellExt(UruCommandType::BatchExtractSeparate, m_targetPath, paths),
+            new CUruShellExt(UruCommandType::BatchExtractSeparatePick, m_targetPath, paths),
+            new CUruShellExt(UruCommandType::BatchExtractMerged, m_targetPath, paths),
+            new CUruShellExt(UruCommandType::BatchExtractHere, m_targetPath, paths),
+        };
+        *ppEnum = new CUruEnumExplorerCommand(sub);
+        return S_OK;
+    }
+
+    if (m_cmdType != UruCommandType::Root) {
+        return E_NOTIMPL;
+    }
+
+    if (paths.empty() || ContainsShortcutPath(paths)) {
+        *ppEnum = new CUruEnumExplorerCommand({});
+        return S_OK;
+    }
+
+    std::vector<std::wstring> archivePaths;
+    std::vector<std::wstring> nonArchivePaths;
+    UruSelectionKind kind = ClassifySelection(paths, archivePaths, nonArchivePaths);
+    std::vector<CUruShellExt*> subCmds;
+
+    if (kind == UruSelectionKind::SingleArchive) {
+        if (cfg.MenuOpenArchive) subCmds.push_back(new CUruShellExt(UruCommandType::OpenArchive, m_targetPath, paths));
+        if (cfg.MenuExtractFiles) subCmds.push_back(new CUruShellExt(UruCommandType::ExtractDialog, m_targetPath, paths));
+        if (cfg.MenuExtractHere) subCmds.push_back(new CUruShellExt(UruCommandType::ExtractHere, m_targetPath, paths));
+        if (cfg.MenuExtractToFolder) subCmds.push_back(new CUruShellExt(UruCommandType::ExtractSubfolder, m_targetPath, paths));
+        if (cfg.MenuTestArchive) subCmds.push_back(new CUruShellExt(UruCommandType::TestArchive, m_targetPath, paths));
+    } else if (kind == UruSelectionKind::SingleFolderOrFile) {
+        if (IsDirectoryPath(paths[0])) {
+            subCmds.push_back(new CUruShellExt(UruCommandType::OpenFolder, m_targetPath, paths));
         }
-        if (cfg.MenuAddToArchive) subCmds.push_back(new CUruShellExt(UruCommandType::AddDialog, m_targetPath, m_targetPaths));
-        if (cfg.MenuAddToZur) subCmds.push_back(new CUruShellExt(UruCommandType::AddZur, m_targetPath, m_targetPaths));
-        if (cfg.MenuAddToZip) subCmds.push_back(new CUruShellExt(UruCommandType::AddZip, m_targetPath, m_targetPaths));
+        if (cfg.MenuAddToZur) subCmds.push_back(new CUruShellExt(UruCommandType::AddZur, m_targetPath, paths));
+        if (cfg.MenuAddToZip) subCmds.push_back(new CUruShellExt(UruCommandType::AddZip, m_targetPath, paths));
+        if (cfg.MenuAddToArchive) subCmds.push_back(new CUruShellExt(UruCommandType::AddDialog, m_targetPath, paths));
+    } else if (kind == UruSelectionKind::MultipleArchives) {
+        subCmds.push_back(new CUruShellExt(UruCommandType::GroupExtractBatch, m_targetPath, paths));
+        if (cfg.MenuTestArchive) subCmds.push_back(new CUruShellExt(UruCommandType::BatchTest, m_targetPath, paths));
+    } else if (kind == UruSelectionKind::MultipleFoldersOrFiles) {
+        subCmds.push_back(new CUruShellExt(UruCommandType::GroupCompressSeparate, m_targetPath, paths));
+        subCmds.push_back(new CUruShellExt(UruCommandType::GroupCompressSingle, m_targetPath, paths));
+    } else if (kind == UruSelectionKind::MixedSelection) {
+        subCmds.push_back(new CUruShellExt(UruCommandType::GroupCompressSeparate, m_targetPath, paths));
+        subCmds.push_back(new CUruShellExt(UruCommandType::GroupCompressSingle, m_targetPath, paths));
+        subCmds.push_back(new CUruShellExt(UruCommandType::GroupExtractBatch, m_targetPath, paths));
+        if (cfg.MenuTestArchive) subCmds.push_back(new CUruShellExt(UruCommandType::BatchTest, m_targetPath, paths));
     }
 
     *ppEnum = new CUruEnumExplorerCommand(subCmds);
@@ -1027,94 +1355,7 @@ IFACEMETHODIMP CUruShellExt::EnumSubCommands(IEnumExplorerCommand** ppEnum) {
 
 IFACEMETHODIMP CUruShellExt::Invoke(IShellItemArray* psiItemArray, IBindCtx* pbc) {
     std::vector<std::wstring> paths = GetPathsFromItemArray(psiItemArray);
-    if (paths.empty()) {
-        paths = m_targetPaths;
-    }
-    if (paths.empty() && !m_targetPath.empty()) {
-        paths.push_back(m_targetPath);
-    }
-    if (paths.empty()) return S_OK;
-
-    // Never execute URU commands on shortcut (.lnk, .url) files
-    for (const auto& p : paths) {
-        if (EndsWith(ToLower(p), L".lnk") || EndsWith(ToLower(p), L".url")) {
-            return S_OK;
-        }
-    }
-
-    std::wstring appExe = FindUruAppExe();
-    std::wstring cliExe = FindUruCliExe();
-
-    std::wstring firstPath = paths[0];
-    std::wstring parentDir;
-    size_t slash = firstPath.find_last_of(L"\\/");
-    if (slash != std::wstring::npos) {
-        parentDir = firstPath.substr(0, slash);
-    }
-    std::wstring baseName = GetArchiveBaseName(firstPath);
-
-    switch (m_cmdType) {
-        case UruCommandType::AddDialog: {
-            std::wstring args = L"--add";
-            for (const auto& p : paths) {
-                args += L" \"" + p + L"\"";
-            }
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
-        }
-        case UruCommandType::AddZur: {
-            std::wstring targetArc = parentDir + L"\\" + baseName + L".zur";
-            std::wstring args = L"--progress-add \"" + targetArc + L"\"";
-            for (const auto& p : paths) {
-                args += L" \"" + p + L"\"";
-            }
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
-        }
-        case UruCommandType::AddZip: {
-            std::wstring targetArc = parentDir + L"\\" + baseName + L".zip";
-            std::wstring args = L"--progress-add \"" + targetArc + L"\"";
-            for (const auto& p : paths) {
-                args += L" \"" + p + L"\"";
-            }
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
-        }
-        case UruCommandType::OpenArchive: {
-            std::wstring args = L"\"" + firstPath + L"\"";
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
-        }
-        case UruCommandType::ExtractDialog: {
-            std::wstring args = L"--extract \"" + firstPath + L"\"";
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
-        }
-        case UruCommandType::ExtractHere: {
-            std::wstring args = L"--progress-extract \"" + firstPath + L"\" \".\"";
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
-        }
-        case UruCommandType::ExtractSubfolder: {
-            std::wstring destDir = parentDir + L"\\" + baseName;
-            std::wstring args = L"--progress-extract \"" + firstPath + L"\" \"" + destDir + L"\"";
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
-        }
-        case UruCommandType::TestArchive: {
-            std::wstring args = L"--progress-test \"" + firstPath + L"\"";
-            LaunchProcess(appExe, args, parentDir, false);
-            break;
-        }
-        case UruCommandType::OpenFolder: {
-            std::wstring args = L"\"" + firstPath + L"\"";
-            LaunchProcess(appExe, args, firstPath, false);
-            break;
-        }
-        default:
-            break;
-    }
-
+    ExecuteCommandAction(m_cmdType, paths);
     return S_OK;
 }
 

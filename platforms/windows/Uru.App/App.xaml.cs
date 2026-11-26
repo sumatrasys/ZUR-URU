@@ -68,7 +68,8 @@ namespace UruApp
 
             var cmdArgs = Environment.GetCommandLineArgs();
             var rawArgs = (cmdArgs.Length > 1) ? cmdArgs.Skip(1).ToArray() : e.Args;
-            StartupArgs = NormalizeArgs(rawArgs);
+            var (expandedArgs, tempBatchListToDelete) = ExpandBatchListArgs(NormalizeArgs(rawArgs));
+            StartupArgs = expandedArgs;
 
             // Handle background right-click operations with visual progress bar dialog
             if (StartupArgs.Length > 0 && IsProgressOperation(StartupArgs))
@@ -82,7 +83,7 @@ namespace UruApp
 
                 try
                 {
-                    ExecuteProgressOperation(StartupArgs);
+                    ExecuteProgressOperation(StartupArgs, tempBatchListToDelete);
                 }
                 catch (Exception ex)
                 {
@@ -92,6 +93,7 @@ namespace UruApp
                             $"[ExecuteProgressOperation] {DateTime.Now}: {ex}\n");
                     }
                     catch { }
+                    CleanupTempBatchList(tempBatchListToDelete);
                     Shutdown();
                 }
                 return;
@@ -110,6 +112,7 @@ namespace UruApp
             {
                 mainWin.ProcessCommandLine(StartupArgs);
             }
+            CleanupTempBatchList(tempBatchListToDelete);
         }
 
         private void Application_Exit(object sender, ExitEventArgs e)
@@ -145,6 +148,31 @@ namespace UruApp
             return list.ToArray();
         }
 
+        private static (string[] expanded, string? tempListFile) ExpandBatchListArgs(string[] args)
+        {
+            var result = new List<string>();
+            string? batchFile = null;
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i].Equals("--batch-list", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                {
+                    batchFile = args[++i];
+                    result.AddRange(UruApp.Models.BatchWorkflowService.LoadBatchListFile(batchFile));
+                }
+                else
+                {
+                    result.Add(args[i]);
+                }
+            }
+            return (result.ToArray(), batchFile);
+        }
+
+        private static void CleanupTempBatchList(string? tempFile)
+        {
+            if (string.IsNullOrWhiteSpace(tempFile)) return;
+            try { if (File.Exists(tempFile)) File.Delete(tempFile); } catch { }
+        }
+
         private static bool IsProgressOperation(string[] args)
         {
             if (args.Length == 0) return false;
@@ -153,7 +181,10 @@ namespace UruApp
                 string v = a.Trim().ToLowerInvariant();
                 if (v == "--progress-add" || v == "/add-zur" || v == "/add-zip" ||
                     v == "--progress-extract" || v == "/extract-here" || v == "/extract" ||
-                    v == "--progress-test" || v == "/test")
+                    v == "--progress-test" || v == "/test" ||
+                    v == "--batch-add-separate" || v == "--batch-add-single" ||
+                    v == "--batch-extract-separate" || v == "--batch-extract-single" ||
+                    v == "--batch-test")
                 {
                     return true;
                 }
@@ -161,7 +192,7 @@ namespace UruApp
             return false;
         }
 
-        private void ExecuteProgressOperation(string[] args)
+        private void ExecuteProgressOperation(string[] args, string? tempBatchListToDelete = null)
         {
             int verbIdx = -1;
             string verb = "";
@@ -170,7 +201,10 @@ namespace UruApp
                 string v = args[i].Trim().ToLowerInvariant();
                 if (v == "--progress-add" || v == "/add-zur" || v == "/add-zip" ||
                     v == "--progress-extract" || v == "/extract-here" || v == "/extract" ||
-                    v == "--progress-test" || v == "/test")
+                    v == "--progress-test" || v == "/test" ||
+                    v == "--batch-add-separate" || v == "--batch-add-single" ||
+                    v == "--batch-extract-separate" || v == "--batch-extract-single" ||
+                    v == "--batch-test")
                 {
                     verbIdx = i;
                     verb = v;
@@ -178,7 +212,124 @@ namespace UruApp
                 }
             }
 
-            if (verbIdx == -1) { Shutdown(); return; }
+            if (verbIdx == -1) { CleanupTempBatchList(tempBatchListToDelete); Shutdown(); return; }
+
+            try
+            {
+                if (verb == "--batch-add-separate")
+                {
+                    string format = "zur";
+                    var items = new List<string>();
+                    for (int i = verbIdx + 1; i < args.Length; i++)
+                    {
+                        if (args[i].Equals("--format", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                        {
+                            format = args[++i].Trim().TrimStart('.').ToLowerInvariant();
+                        }
+                        else if (!string.IsNullOrWhiteSpace(args[i]))
+                        {
+                            items.Add(args[i]);
+                        }
+                    }
+                    CleanupTempBatchList(tempBatchListToDelete);
+                    UruApp.Models.BatchWorkflowService.RunBatchCompressSeparate(null, items, format, shutdownOnComplete: true);
+                    return;
+                }
+
+                if (verb == "--batch-add-single")
+                {
+                    string format = "zur";
+                    string? targetArchive = null;
+                    var items = new List<string>();
+                    for (int i = verbIdx + 1; i < args.Length; i++)
+                    {
+                        if (args[i].Equals("--format", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                        {
+                            format = args[++i].Trim().TrimStart('.').ToLowerInvariant();
+                        }
+                        else if (args[i].Equals("--target", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                        {
+                            targetArchive = args[++i];
+                        }
+                        else if (!string.IsNullOrWhiteSpace(args[i]))
+                        {
+                            items.Add(args[i]);
+                        }
+                    }
+                    if (string.IsNullOrWhiteSpace(targetArchive) && items.Count > 0)
+                    {
+                        string parent = Path.GetDirectoryName(items[0].TrimEnd('\\', '/')) ?? Directory.GetCurrentDirectory();
+                        string stem = UruApp.Models.SelectionProfile.GetParentFolderArchiveBaseName(items, parent);
+                        targetArchive = Path.Combine(parent, $"{stem}.{format}");
+                    }
+                    CleanupTempBatchList(tempBatchListToDelete);
+                    if (string.IsNullOrWhiteSpace(targetArchive)) { Shutdown(); return; }
+                    UruApp.Models.BatchWorkflowService.RunBatchCompressSingle(null, items, targetArchive, format, shutdownOnComplete: true);
+                    return;
+                }
+
+                if (verb == "--batch-extract-separate")
+                {
+                    bool pickRoot = false;
+                    bool here = false;
+                    var items = new List<string>();
+                    for (int i = verbIdx + 1; i < args.Length; i++)
+                    {
+                        if (args[i].Equals("--pick-root", StringComparison.OrdinalIgnoreCase)) pickRoot = true;
+                        else if (args[i].Equals("--here", StringComparison.OrdinalIgnoreCase)) here = true;
+                        else if (!string.IsNullOrWhiteSpace(args[i])) items.Add(args[i]);
+                    }
+                    CleanupTempBatchList(tempBatchListToDelete);
+                    string? rootOut = null;
+                    if (pickRoot && items.Count > 0)
+                    {
+                        var dlg = new Microsoft.Win32.OpenFolderDialog
+                        {
+                            Title = $"Select root folder for {items.Count} separate extracted archive folders...",
+                            InitialDirectory = Path.GetDirectoryName(items[0]) ?? @"C:\"
+                        };
+                        if (dlg.ShowDialog() != true) { Shutdown(); return; }
+                        rootOut = dlg.FolderName;
+                    }
+                    UruApp.Models.BatchWorkflowService.RunBatchExtractSeparate(null, items, rootOut, extractHereOnly: here, shutdownOnComplete: true);
+                    return;
+                }
+
+                if (verb == "--batch-extract-single")
+                {
+                    string? destDir = null;
+                    var items = new List<string>();
+                    for (int i = verbIdx + 1; i < args.Length; i++)
+                    {
+                        if (args[i].Equals("--dest", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                        {
+                            destDir = args[++i];
+                        }
+                        else if (!string.IsNullOrWhiteSpace(args[i]))
+                        {
+                            items.Add(args[i]);
+                        }
+                    }
+                    CleanupTempBatchList(tempBatchListToDelete);
+                    UruApp.Models.BatchWorkflowService.RunBatchExtractMerged(null, items, destDir, shutdownOnComplete: true);
+                    return;
+                }
+
+                if (verb == "--batch-test")
+                {
+                    var items = args.Skip(verbIdx + 1).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+                    CleanupTempBatchList(tempBatchListToDelete);
+                    UruApp.Models.BatchWorkflowService.RunBatchTest(null, items, shutdownOnComplete: true);
+                    return;
+                }
+
+                CleanupTempBatchList(tempBatchListToDelete);
+            }
+            catch
+            {
+                CleanupTempBatchList(tempBatchListToDelete);
+                throw;
+            }
 
             if (verb == "--progress-add" || verb == "/add-zur" || verb == "/add-zip")
             {

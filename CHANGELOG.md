@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Project Contact & Organization:** Sumatra Singularity ([https://github.com/sumatrasys](https://github.com/sumatrasys))  
 **Repository:** [https://github.com/sumatrasys/ZUR-URU](https://github.com/sumatrasys/ZUR-URU)  
 
+## [Unreleased] — Context-Aware Right-Click Menus, Cascading Submenus & Batch Processing
+
+### Added & UX Improvements
+- **5-State Context-Aware Menu Classification (All Platforms):** Right-click context menus in Windows Explorer (`UruShellExt`), Windows WPF dual-pane manager (`Uru.App`), Linux & macOS Slint GUIs (`uru-gui-linux`, `uru-gui-macos`), and GNOME Files (`uru_nautilus.py`) now inspect every selected path and adapt across five distinct states:
+  1. **Single Archive:** Shows extraction (`Extract files...`, `Extract Here`, `Extract to "<cleanStem>/"`), verification, and inspection actions without showing misplaced compression items.
+  2. **Single Folder or File:** Shows archival creation (`Add to "<name>.zur"`, `.zip`, custom dialog) and folder navigation without showing extraction or integrity-test actions.
+  3. **Multiple Archives:** Adds cascading batch extraction submenus (`Each archive to separate folders (*/)`, `Separate folders in...`, `All archives into a single folder...` with Overwrite/Auto-Rename/Skip conflict handling, and `Extract All Here`) plus `Test all selected archives` and 2-archive diff comparison.
+  4. **Multiple Folders / Files / Both:** Separates `Convert each to separate archive` (`.zur`, `.zip`, `.7z`, `.tar.zst`) from `Compress all into single archive` using cascading submenus.
+  5. **Mixed Selection:** Splits menus into clearly labeled Compression (all items) and Extraction/Verification (archives only) sections.
+- **WPF & Explorer Batch Orchestration:** Added `BatchWorkflowService.cs` and `ContextMenuBuilder.cs` in `Uru.App`, dual-bar progress reporting (`UpdateBatchProgress`), and `--batch-list` temporary manifest handoff in `UruShellExt.cpp` (with full multi-language strings for English, German, Spanish, French, Japanese, and Chinese).
+- **Slint Multi-Select & KDE Service Menus:** Added Ctrl/Shift multi-select (`SelectionTracker`), batch extract/compress/test APIs in `uru-app-state`, floating right-click + docked submenu panels in `uru-gui-linux` and `uru-gui-macos`, and dedicated archive actions in `uru-archives.desktop` alongside `uru.desktop`.
+
 ## [0.4.6beta] - 2026-11-14 — Organization Rebrand, GUI Header Modernization, Workspace Sanitization & Agent Resumption Architecture
 
 ### Architectural & Project Continuity

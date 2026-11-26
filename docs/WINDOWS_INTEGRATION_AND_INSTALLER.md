@@ -113,17 +113,16 @@ When the user right-clicks on one or more items:
        ReleaseStgMedium(&medium);
    }
    ```
-2. **File Classification Engine:**
-   * It scans the file extension against known archive formats: `.zur`, `.zip`, `.tar`, `.gz`, `.zst`, `.bz2`, `.xz`, `.7z`, `.rar`, `.iso`, `.cab`, `.cpio`.
-   * **If the selection contains an archive:** The context menu dynamically builds:
-     * `Extract files...` (Launches `UruApp.exe --extract`)
-     * `Extract Here` (Silent background extraction via `uru.exe x`)
-     * `Extract to "<ArchiveName>\"` (Silent extraction to named folder)
-     * `Test archive integrity` (Silent verification via `uru.exe t`)
-   * **If the selection contains normal files or folders:** The context menu dynamically builds:
-     * `Add to archive...` (Launches `UruApp.exe --add`)
-     * `Add to "<TargetName>.zur"` (Silent high-throughput `.zur` compression via `uru.exe c`)
-     * `Add to "<TargetName>.zip"` (Silent zip compression via `uru.exe c`)
+2. **Selection Classification Engine (`ClassifySelection`):**
+   * Scans extensions against known archive formats (`.zur`, `.zip`, `.tar`, `.tar.gz`/`.tgz`, `.tar.zst`/`.tzst`, `.tar.bz2`, `.tar.xz`, `.tar.lz4`, `.7z`, `.rar`, `.zst`, `.gz`, `.xz`, `.bz2`, `.iso`, `.cab`, `.wim`) while treating directories purely as non-archives.
+   * Classifies every Explorer and WPF dual-pane selection into 5 distinct states:
+     1. **Single Archive:** `Open with URU`, `Extract files...`, `Extract Here`, `Extract to "<cleanStem>\"`, and `Test archive integrity` (zero top-level compression clutter).
+     2. **Single Folder or Regular File:** `Open folder in URU` (directories only), `Add to "<name>.zur"`, `Add to "<name>.zip"`, and `Add to archive...` (zero extraction or integrity test items).
+     3. **Multiple Archives:** Cascading `Extract all selected archives` submenu (`Each archive to separate folders (*\)`, `Each archive to separate folders in...`, `All archives into a single folder...` with collision policy resolution, `Extract Here (All)`), `Test all selected archives`, and `Compare selected archives` (WPF GUI when 2 archives are selected).
+     4. **Multiple Folders / Files / Both:** Dual cascading compression submenus separating `Convert each to separate archive` (`.ZUR`, `.ZIP`, `.7z`) from `Compress all into single archive` (`.ZUR`, `.ZIP`, `Add to archive...`).
+     5. **Mixed Selection (Archives + Folders/Files):** Clearly separated compression section (`Convert each...` & `Compress all...`) and extraction/verification section targeting the selected archives.
+   * Large Explorer selections (>8 paths) serialize cleanly via temporary UTF-8 `--batch-list` files rather than hitting Win32 command-line length limits, and `Uru.App` cleans up temporary `.lst` files upon startup ingestion.
+   * Within `Uru.App`, `Models/ContextMenuBuilder.cs` and `Models/BatchWorkflowService.cs` share this 5-state menu & progress orchestration uniformly across both file-manager panes (`DataGridFiles` and `DataGridFilesSecondary`).
 
 ### 5. High-DPI Dynamic Icon Bitmaps
 
@@ -389,7 +388,7 @@ To permanently eliminate this vulnerability and ensure zero shell collisions:
 3. **Consolidated Non-Zero Command Enums:**
    Command IDs are assigned non-zero, distinct integers (`CMD_OPEN = 100`, `CMD_EXTRACT_DIALOG = 101`, `CMD_OPEN_FOLDER = 200`, etc.). Command index `0` is never valid.
 4. **Command Offset Verification Map (`m_addedCmdMap`):**
-   In `QueryContextMenu`, every menu item successfully inserted into Explorer's menu records its relative offset in `std::map<UINT, UINT> m_addedCmdMap`. In `InvokeCommand`, if `HIWORD(pici->lpVerb) == 0`:
+   In `QueryContextMenu`, every menu item successfully inserted into Explorer's menu records its relative offset in `std::map<UINT, UruCommandType> m_addedCmdMap`. In `InvokeCommand`, if `HIWORD(pici->lpVerb) == 0`:
    ```cpp
    UINT offset = LOWORD(pici->lpVerb);
    auto it = m_addedCmdMap.find(offset);

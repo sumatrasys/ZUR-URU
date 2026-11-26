@@ -1,27 +1,34 @@
 [Desktop Entry]
 Type=Service
 ServiceTypes=KonqPopupMenu/Plugin
-MimeType=all/allfiles;inode/directory;application/x-zur;application/zip;application/x-tar;application/x-zstd;application/x-gzip;
-Actions=UruCompress;UruExtract;UruTest;UruDlpScan;
-X-KDE-Submenu=URU Archiving Suite
-X-KDE-Priority=TopLevel
+MimeType=inode/directory;all/allfiles;
+X-KDE-Submenu=URU Compress
+X-KDE-Submenu[de]=URU Komprimieren
+X-KDE-Submenu[es]=URU Comprimir
+X-KDE-Submenu[fr]=URU Compresser
+Actions=CompressSingleZur;CompressSingleZip;CompressSeparateZur;CompressSeparateZip;OpenGui;
 
-[Desktop Action UruCompress]
-Name=Compress to .ZUR (High-Ratio Deduplication)
+[Desktop Action CompressSingleZur]
+Name=Compress all into single .ZUR archive
 Icon=uru
-Exec=uru a "%f.zur" %F
+Exec=uru a "%d/$(basename '%d').zur" -p 5 %F
 
-[Desktop Action UruExtract]
-Name=Extract Here (Sanitized with Zero-Trust)
+[Desktop Action CompressSingleZip]
+Name=Compress all into single .ZIP archive
 Icon=uru
-Exec=uru x %f
+Exec=uru a "%d/$(basename '%d').zip" %F
 
-[Desktop Action UruTest]
-Name=Test Archive Integrity & Checksums
+[Desktop Action CompressSeparateZur]
+Name=Convert each to separate .ZUR archives
 Icon=uru
-Exec=uru t %f
+Exec=bash -lc 'for f in "$@"; do b=$(basename "${f%/}"); d=$(dirname "${f%/}"); uru a "$d/$b.zur" -p 5 "$f"; done' _ %F
 
-[Desktop Action UruDlpScan]
-Name=Audit for Leaked Secrets & Tokens (DLP)
+[Desktop Action CompressSeparateZip]
+Name=Convert each to separate .ZIP archives
 Icon=uru
-Exec=uru dlp %f
+Exec=bash -lc 'for f in "$@"; do b=$(basename "${f%/}"); d=$(dirname "${f%/}"); uru a "$d/$b.zip" "$f"; done' _ %F
+
+[Desktop Action OpenGui]
+Name=Open in URU File Manager
+Icon=uru
+Exec=uru-gui %u

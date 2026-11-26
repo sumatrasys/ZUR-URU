@@ -1,6 +1,7 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
  * Project Architect: Saleesh (https://github.com/saleesh4u)
- * Contact: https://github.com/saleesh4u
+ * Sumatra Singularity (https://github.com/sumatrasys)
  *
  * URU Windows Shell Extension
  * Implements IShellExtInit, IContextMenu3, IContextMenu2, IContextMenu, and IExplorerCommand
@@ -26,17 +27,42 @@
 inline const CLSID CLSID_UruShellExt = 
     { 0xc57e88f0, 0x24b6, 0x4e87, { 0x9b, 0x3b, 0x09, 0x4d, 0xe7, 0x0c, 0x15, 0xf6 } };
 
+enum class UruSelectionKind {
+    None,
+    SingleArchive,
+    SingleFolderOrFile,
+    MultipleArchives,
+    MultipleFoldersOrFiles,
+    MixedSelection
+};
+
 enum class UruCommandType {
     Root,
-    AddDialog,
-    AddZur,
-    AddZip,
+    // Submenu group nodes (Windows 11 IExplorerCommand cascades)
+    GroupCompressSeparate,
+    GroupCompressSingle,
+    GroupExtractBatch,
+    // Single archive actions
     OpenArchive,
     ExtractDialog,
     ExtractHere,
     ExtractSubfolder,
     TestArchive,
-    OpenFolder
+    // Batch archive extraction & verification
+    BatchExtractSeparate,
+    BatchExtractSeparatePick,
+    BatchExtractMerged,
+    BatchExtractHere,
+    BatchTest,
+    // Single & merged compression actions
+    OpenFolder,
+    AddDialog,
+    AddZur,
+    AddZip,
+    // Batch per-item compression actions
+    BatchAddSeparateZur,
+    BatchAddSeparateZip,
+    BatchAddSeparate7z
 };
 
 class CUruShellExt : public IShellExtInit, public IContextMenu3, public IExplorerCommand {
@@ -80,14 +106,21 @@ private:
     UruCommandType m_cmdType;
     std::wstring m_targetPath;
     std::vector<std::wstring> m_targetPaths;
-    bool m_isArchive;
     HBITMAP m_hMenuBmp;
-    std::map<UINT, UINT> m_addedCmdMap;
+    std::map<UINT, UruCommandType> m_addedCmdMap;
 
     void InitIconBitmap();
     std::vector<std::wstring> GetPathsFromItemArray(IShellItemArray* psiItemArray);
-    bool IsArchiveFile(const std::wstring& path);
-    std::wstring GetArchiveBaseName(const std::wstring& path);
+    static bool IsArchiveFile(const std::wstring& path);
+    static bool IsDirectoryPath(const std::wstring& path);
+    static UruSelectionKind ClassifySelection(const std::vector<std::wstring>& paths,
+                                              std::vector<std::wstring>& archivePaths,
+                                              std::vector<std::wstring>& nonArchivePaths);
+    static std::wstring GetCleanArchiveStem(const std::wstring& path);
+    static std::wstring GetItemArchiveBaseName(const std::wstring& path);
+    static std::wstring GetParentFolderBaseName(const std::wstring& path);
+    static std::wstring WriteBatchListTempFile(const std::vector<std::wstring>& paths);
+    void ExecuteCommandAction(UruCommandType action, const std::vector<std::wstring>& rawPaths);
     void LaunchProcess(const std::wstring& appPath, const std::wstring& arguments, const std::wstring& workDir, bool silent = false);
 };
 

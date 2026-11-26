@@ -896,12 +896,169 @@ namespace UruApp
             }
         }
 
-        private bool IsArchiveFile(string path)
+        private bool IsArchiveFile(string path) => SelectionProfile.IsArchiveFile(path);
+
+        private void DataGridFiles_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
-            string lower = path.ToLowerInvariant();
-            return lower.EndsWith(".zur") || lower.EndsWith(".zip") || lower.EndsWith(".tar.zst") ||
-                   lower.EndsWith(".tar.gz") || lower.EndsWith(".tgz") || lower.EndsWith(".tar") ||
-                   lower.EndsWith(".tzst");
+            if (MainGridContextMenu == null) return;
+            var selected = DataGridFiles.SelectedItems.Cast<ArchiveItem>();
+            var profile = SelectionProfile.Classify(selected, m_isInsideArchive, m_currentPath);
+            ContextMenuBuilder.Populate(MainGridContextMenu, profile, m_currentPath, CreateCallbacksForPane(isSecondary: false));
+        }
+
+        private void DataGridFilesSecondary_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+        {
+            if (SecondaryGridContextMenu == null) return;
+            var selected = DataGridFilesSecondary.SelectedItems.Cast<ArchiveItem>();
+            var profile = SelectionProfile.Classify(selected, false, m_secondaryPath);
+            ContextMenuBuilder.Populate(SecondaryGridContextMenu, profile, m_secondaryPath, CreateCallbacksForPane(isSecondary: true));
+        }
+
+        private PaneMenuCallbacks CreateCallbacksForPane(bool isSecondary)
+        {
+            var grid = isSecondary ? DataGridFilesSecondary : DataGridFiles;
+            string currentDir = isSecondary ? m_secondaryPath : m_currentPath;
+            Action refreshTarget = () =>
+            {
+                if (isSecondary) NavigateSecondary(m_secondaryPath);
+                else if (!m_isInsideArchive) NavigateTo(m_currentPath);
+            };
+
+            return new PaneMenuCallbacks
+            {
+                OpenSelected = () =>
+                {
+                    if (isSecondary && grid.SelectedItem is ArchiveItem sItem)
+                    {
+                        if (sItem.IsDirectory) NavigateSecondary(sItem.FullPath);
+                        else if (IsArchiveFile(sItem.FullPath)) OpenArchive(sItem.FullPath);
+                        else try { Process.Start(new ProcessStartInfo(sItem.FullPath) { UseShellExecute = true }); } catch { }
+                    }
+                    else
+                    {
+                        BtnView_Click(this, null!);
+                    }
+                },
+                ExtractWithDialog = arcPath =>
+                {
+                    string target = string.IsNullOrEmpty(arcPath) ? (m_isInsideArchive ? m_currentArchivePath : "") : arcPath;
+                    if (!string.IsNullOrEmpty(target)) OpenExtractDialog(target);
+                },
+                ExtractHereSingle = arcPath =>
+                {
+                    string dest = Directory.Exists(currentDir) ? currentDir : (Path.GetDirectoryName(arcPath) ?? @"C:\");
+                    QuickExtract(arcPath, dest);
+                },
+                ExtractToFolderSingle = arcPath =>
+                {
+                    string parentDir = Directory.Exists(currentDir) ? currentDir : (Path.GetDirectoryName(arcPath) ?? @"C:\");
+                    string dest = Path.Combine(parentDir, SelectionProfile.GetCleanArchiveStem(arcPath));
+                    QuickExtract(arcPath, dest);
+                },
+                ExtractSelectedInsideArchive = () => MenuExtractSelected_Click(this, null!),
+                BatchExtractSeparate = (arcs, pickRoot) =>
+                {
+                    string? rootDir = null;
+                    if (pickRoot && arcs.Count > 0)
+                    {
+                        var dlg = new OpenFolderDialog
+                        {
+                            Title = $"Select root folder for {arcs.Count} extracted folders...",
+                            InitialDirectory = Directory.Exists(currentDir) ? currentDir : @"C:\"
+                        };
+                        if (dlg.ShowDialog(this) != true) return;
+                        rootDir = dlg.FolderName;
+                    }
+                    BatchWorkflowService.RunBatchExtractSeparate(this, arcs, rootDir, extractHereOnly: false, onCompleteUi: refreshTarget);
+                },
+                BatchExtractMerged = arcs =>
+                {
+                    BatchWorkflowService.RunBatchExtractMerged(this, arcs, null, onCompleteUi: refreshTarget);
+                },
+                BatchExtractHereAll = arcs =>
+                {
+                    string dest = Directory.Exists(currentDir) ? currentDir : (Path.GetDirectoryName(arcs[0]) ?? @"C:\");
+                    BatchWorkflowService.RunBatchExtractMerged(this, arcs, dest, onCompleteUi: refreshTarget);
+                },
+                TestArchives = arcs =>
+                {
+                    if (arcs.Count == 1) TestArchive(arcs[0]);
+                    else BatchWorkflowService.RunBatchTest(this, arcs);
+                },
+                OpenAddDialog = (paths, defaultName) =>
+                {
+                    string baseDir = paths.Count > 0
+                        ? (Path.GetDirectoryName(paths[0].TrimEnd('\\', '/')) ?? currentDir)
+                        : currentDir;
+                    var dlg = new AddArchiveDialog(defaultName, baseDir, paths.ToList()) { Owner = this };
+                    if (dlg.ShowDialog() == true)
+                    {
+                        BatchWorkflowService.RunBatchCompressSingle(this, dlg.FinalInputPaths.ToList(), dlg.ArchivePath, dlg.Format, dlg.Level, dlg.Password, onSuccessUi: refreshTarget);
+                    }
+                },
+                CompressSingleQuick = (paths, targetArc, fmt) =>
+                {
+                    BatchWorkflowService.RunBatchCompressSingle(this, paths, targetArc, fmt, onSuccessUi: refreshTarget);
+                },
+                BatchCompressSeparate = (paths, defaultFmt, promptOptions) =>
+                {
+                    string chosenFmt = defaultFmt;
+                    string? outDir = null;
+                    if (promptOptions)
+                    {
+                        var fdlg = new OpenFolderDialog
+                        {
+                            Title = $"Select destination folder for {paths.Count} separate {defaultFmt.ToUpperInvariant()} archives...",
+                            InitialDirectory = Directory.Exists(currentDir) ? currentDir : @"C:\"
+                        };
+                        if (fdlg.ShowDialog(this) != true) return;
+                        outDir = fdlg.FolderName;
+                    }
+                    BatchWorkflowService.RunBatchCompressSeparate(this, paths, chosenFmt, outputDir: outDir, onCompleteUi: refreshTarget);
+                },
+                CompareTwoArchives = (arcA, arcB) =>
+                {
+                    var win = new ArchiveDiffWindow(arcA) { Owner = this };
+                    win.ShowDialog();
+                },
+                IntelligenceAudit = () => MenuIntelligenceAudit_Click(this, null!),
+                SpaceLens = () => MenuSpaceLens_Click(this, null!),
+                EntropyAudit = () => BtnEntropy_Click(this, null!),
+                MountArchive = () => MenuMountVirtualFolder_Click(this, null!),
+                FileUnlocker = () => MenuFileUnlocker_Click(this, null!),
+                ChecksumAlgo = algo =>
+                {
+                    string mapped = algo switch
+                    {
+                        "CRC32" => "CRC-32",
+                        "SHA256" => "SHA-256",
+                        "BLAKE3" => "BLAKE3",
+                        _ => "ALL CHECKSUMS"
+                    };
+                    ComputeChecksum(mapped);
+                },
+                AddToFavorites = path =>
+                {
+                    if (Directory.Exists(path))
+                    {
+                        AddToFavorites(path);
+                        BuildSidebarTree();
+                    }
+                },
+                CreateNewFolder = () => MenuNewFolder_Click(this, null!),
+                RenameSelected = () => MenuRename_Click(this, null!),
+                CopyPaths = () =>
+                {
+                    var selected = grid.SelectedItems.Cast<ArchiveItem>()
+                        .Where(x => x.Name != ".." && !x.Name.StartsWith(".. ["))
+                        .Select(x => x.FullPath)
+                        .ToList();
+                    if (selected.Count > 0) Clipboard.SetText(string.Join(Environment.NewLine, selected));
+                },
+                DeleteSelected = () => BtnDelete_Click(this, null!),
+                PropertiesSelected = () => BtnInfo_Click(this, null!),
+                RefreshPane = refreshTarget
+            };
         }
 
         // ====================================================================
@@ -2154,20 +2311,31 @@ namespace UruApp
 
         private void BtnExtract_Click(object sender, RoutedEventArgs e)
         {
-            string targetArchive = m_isInsideArchive ? m_currentArchivePath : "";
-            if (string.IsNullOrEmpty(targetArchive))
+            if (m_isInsideArchive && !string.IsNullOrEmpty(m_currentArchivePath))
             {
-                var sel = DataGridFiles.SelectedItems.Cast<ArchiveItem>().FirstOrDefault(x => IsArchiveFile(x.FullPath));
-                if (sel != null) targetArchive = sel.FullPath;
-            }
-
-            if (string.IsNullOrEmpty(targetArchive))
-            {
-                MessageBox.Show(this, "Please select or open an archive to extract.", "Extract", MessageBoxButton.OK, MessageBoxImage.Information);
+                OpenExtractDialog(m_currentArchivePath);
                 return;
             }
 
-            OpenExtractDialog(targetArchive);
+            var selectedArchives = DataGridFiles.SelectedItems.Cast<ArchiveItem>()
+                .Where(x => x.Name != ".." && IsArchiveFile(x.FullPath))
+                .Select(x => x.FullPath)
+                .ToList();
+
+            if (selectedArchives.Count == 0)
+            {
+                MessageBox.Show(this, "Please select one or more archives (or open an archive) to extract.", "Extract", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (selectedArchives.Count == 1)
+            {
+                OpenExtractDialog(selectedArchives[0]);
+            }
+            else
+            {
+                BatchWorkflowService.RunBatchExtractSeparate(this, selectedArchives, null, false, onCompleteUi: () => NavigateTo(m_currentPath));
+            }
         }
 
         private void OpenExtractDialog(string archivePath)
@@ -2223,33 +2391,45 @@ namespace UruApp
 
         private void MenuExtractHere_Click(object sender, RoutedEventArgs e)
         {
-            var sel = DataGridFiles.SelectedItems.Cast<ArchiveItem>().FirstOrDefault(x => IsArchiveFile(x.FullPath));
-            if (sel == null && m_isInsideArchive) sel = new ArchiveItem { FullPath = m_currentArchivePath };
-            if (sel == null)
+            var arcs = DataGridFiles.SelectedItems.Cast<ArchiveItem>()
+                .Where(x => x.Name != ".." && IsArchiveFile(x.FullPath))
+                .Select(x => x.FullPath)
+                .ToList();
+            if (arcs.Count == 0 && m_isInsideArchive) arcs.Add(m_currentArchivePath);
+            if (arcs.Count == 0)
             {
-                MessageBox.Show(this, "Please select an archive to extract.", "Extract", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, "Please select one or more archives to extract.", "Extract", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            string dest = Directory.Exists(m_currentPath) ? m_currentPath : (Path.GetDirectoryName(sel.FullPath) ?? @"C:\");
-            QuickExtract(sel.FullPath, dest);
+            string dest = Directory.Exists(m_currentPath) ? m_currentPath : (Path.GetDirectoryName(arcs[0]) ?? @"C:\");
+            if (arcs.Count == 1) QuickExtract(arcs[0], dest);
+            else BatchWorkflowService.RunBatchExtractMerged(this, arcs, dest, onCompleteUi: () => { if (!m_isInsideArchive) NavigateTo(m_currentPath); });
         }
 
         private void MenuExtractToFolder_Click(object sender, RoutedEventArgs e)
         {
-            var sel = DataGridFiles.SelectedItems.Cast<ArchiveItem>().FirstOrDefault(x => IsArchiveFile(x.FullPath));
-            if (sel == null && m_isInsideArchive) sel = new ArchiveItem { FullPath = m_currentArchivePath };
-            if (sel == null)
+            var arcs = DataGridFiles.SelectedItems.Cast<ArchiveItem>()
+                .Where(x => x.Name != ".." && IsArchiveFile(x.FullPath))
+                .Select(x => x.FullPath)
+                .ToList();
+            if (arcs.Count == 0 && m_isInsideArchive) arcs.Add(m_currentArchivePath);
+            if (arcs.Count == 0)
             {
-                MessageBox.Show(this, "Please select an archive to extract.", "Extract", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, "Please select one or more archives to extract.", "Extract", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            string baseName = Path.GetFileNameWithoutExtension(sel.FullPath);
-            if (baseName.EndsWith(".tar", StringComparison.OrdinalIgnoreCase)) baseName = Path.GetFileNameWithoutExtension(baseName);
-            string parentDir = Directory.Exists(m_currentPath) ? m_currentPath : (Path.GetDirectoryName(sel.FullPath) ?? @"C:\");
-            string dest = Path.Combine(parentDir, baseName);
-            QuickExtract(sel.FullPath, dest);
+            if (arcs.Count == 1)
+            {
+                string stem = SelectionProfile.GetCleanArchiveStem(arcs[0]);
+                string parentDir = Directory.Exists(m_currentPath) ? m_currentPath : (Path.GetDirectoryName(arcs[0]) ?? @"C:\");
+                QuickExtract(arcs[0], Path.Combine(parentDir, stem));
+            }
+            else
+            {
+                BatchWorkflowService.RunBatchExtractSeparate(this, arcs, null, false, onCompleteUi: () => { if (!m_isInsideArchive) NavigateTo(m_currentPath); });
+            }
         }
 
         private void QuickExtract(string archivePath, string destDir)
@@ -2282,20 +2462,25 @@ namespace UruApp
 
         private void BtnTest_Click(object sender, RoutedEventArgs e)
         {
-            string targetArchive = m_isInsideArchive ? m_currentArchivePath : "";
-            if (string.IsNullOrEmpty(targetArchive))
+            if (m_isInsideArchive && !string.IsNullOrEmpty(m_currentArchivePath))
             {
-                var sel = DataGridFiles.SelectedItems.Cast<ArchiveItem>().FirstOrDefault(x => IsArchiveFile(x.FullPath));
-                if (sel != null) targetArchive = sel.FullPath;
-            }
-
-            if (string.IsNullOrEmpty(targetArchive))
-            {
-                MessageBox.Show(this, "Please select an archive to verify integrity.", "Test Integrity", MessageBoxButton.OK, MessageBoxImage.Information);
+                TestArchive(m_currentArchivePath);
                 return;
             }
 
-            TestArchive(targetArchive);
+            var arcs = DataGridFiles.SelectedItems.Cast<ArchiveItem>()
+                .Where(x => x.Name != ".." && IsArchiveFile(x.FullPath))
+                .Select(x => x.FullPath)
+                .ToList();
+
+            if (arcs.Count == 0)
+            {
+                MessageBox.Show(this, "Please select one or more archives to verify integrity.", "Test Integrity", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (arcs.Count == 1) TestArchive(arcs[0]);
+            else BatchWorkflowService.RunBatchTest(this, arcs);
         }
 
         private void TestArchive(string archivePath)

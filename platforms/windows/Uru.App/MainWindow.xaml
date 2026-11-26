@@ -405,33 +405,11 @@
                           BorderThickness="0"
                           RowHeight="28"
                           SelectionChanged="DataGridFiles_SelectionChanged"
-                          MouseDoubleClick="DataGridFiles_MouseDoubleClick">
+                          MouseDoubleClick="DataGridFiles_MouseDoubleClick"
+                          ContextMenuOpening="DataGridFiles_ContextMenuOpening">
 
                     <DataGrid.ContextMenu>
-                        <ContextMenu Background="{DynamicResource BgCardBrush}" Foreground="{DynamicResource TextPrimaryBrush}">
-                            <MenuItem Header="Open" Click="BtnView_Click" FontWeight="SemiBold" />
-                            <MenuItem Header="Extract files..." Click="BtnExtract_Click" />
-                            <MenuItem Header="Extract Here" Click="MenuExtractHere_Click" />
-                            <MenuItem Header="Extract to subfolder" Click="MenuExtractToFolder_Click" />
-                            <MenuItem x:Name="MenuGridExtractSelected" Header="Extract Selected to..." Click="MenuExtractSelected_Click" />
-                            <Separator />
-                            <MenuItem Header="Rename" Click="MenuRename_Click" InputGestureText="F2" />
-                            <MenuItem Header="New Folder" Click="MenuNewFolder_Click" InputGestureText="Ctrl+Shift+N" />
-                            <MenuItem Header="Copy Path" Click="MenuCopyPath_Click" InputGestureText="Ctrl+Shift+C" />
-                            <Separator />
-                            <MenuItem Header="Add to Favorites" Click="MenuGridAddToFavorites_Click" />
-                            <Separator />
-                            <MenuItem Header="Audit Intelligence &amp; Preservation" Click="MenuIntelligenceAudit_Click" />
-                            <MenuItem Header="Archive SpaceLens (TreeSize)..." Click="MenuSpaceLens_Click" />
-                            <MenuItem Header="Unlock File (MasterKey)..." Click="MenuFileUnlocker_Click" />
-                            <MenuItem Header="Test Integrity" Click="BtnTest_Click" />
-                            <MenuItem Header="Audit Entropy" Click="BtnEntropy_Click" />
-                            <Separator />
-                            <MenuItem Header="Add to Archive..." Click="BtnAdd_Click" />
-                            <MenuItem Header="Delete" Click="BtnDelete_Click" InputGestureText="Del" />
-                            <Separator />
-                            <MenuItem Header="Properties" Click="BtnInfo_Click" InputGestureText="Alt+Enter" />
-                        </ContextMenu>
+                        <ContextMenu x:Name="MainGridContextMenu" Background="{DynamicResource BgCardBrush}" Foreground="{DynamicResource TextPrimaryBrush}" />
                     </DataGrid.ContextMenu>
 
                     <DataGrid.Resources>
@@ -586,7 +564,11 @@
                               Foreground="{DynamicResource TextPrimaryBrush}"
                               BorderThickness="0"
                               RowHeight="28"
-                              MouseDoubleClick="DataGridFilesSecondary_MouseDoubleClick">
+                              MouseDoubleClick="DataGridFilesSecondary_MouseDoubleClick"
+                              ContextMenuOpening="DataGridFilesSecondary_ContextMenuOpening">
+                        <DataGrid.ContextMenu>
+                            <ContextMenu x:Name="SecondaryGridContextMenu" Background="{DynamicResource BgCardBrush}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </DataGrid.ContextMenu>
                         <DataGrid.ColumnHeaderStyle>
                             <Style TargetType="DataGridColumnHeader">
                                 <Setter Property="Background" Value="{DynamicResource BgCardBrush}" />

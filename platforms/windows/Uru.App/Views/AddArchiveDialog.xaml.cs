@@ -44,12 +44,19 @@ namespace UruApp.Views
             }
             UpdateItemSummary();
 
-            if (FinalInputPaths.Count > 0)
+            if (FinalInputPaths.Count == 1)
             {
                 string first = FinalInputPaths[0];
                 string baseDir = Directory.Exists(first) ? Path.GetDirectoryName(first.TrimEnd('\\', '/')) ?? defaultFolder : Path.GetDirectoryName(first) ?? defaultFolder;
                 defaultFolder = baseDir;
-                defaultTargetName = Path.GetFileNameWithoutExtension(first.TrimEnd('\\', '/')) + ".zur";
+                defaultTargetName = UruApp.Models.SelectionProfile.GetItemArchiveBaseName(first) + ".zur";
+            }
+            else if (FinalInputPaths.Count > 1)
+            {
+                string first = FinalInputPaths[0];
+                string baseDir = Path.GetDirectoryName(first.TrimEnd('\\', '/')) ?? defaultFolder;
+                defaultFolder = baseDir;
+                defaultTargetName = UruApp.Models.SelectionProfile.GetParentFolderArchiveBaseName(FinalInputPaths, defaultFolder) + ".zur";
             }
 
             TxtArchivePath.Text = Path.Combine(defaultFolder, defaultTargetName);

@@ -1681,3 +1681,580 @@ fn format_bytes(bytes: u64) -> String {
         format!("{} B", bytes)
     }
 }
+
+// --- CONTEXT-AWARE SELECTION CLASSIFICATION & BATCH OPERATIONS ---
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SelectionKind {
+    Empty = 0,
+    SingleArchive = 1,
+    SingleFolderOrFile = 2,
+    MultipleArchives = 3,
+    MultipleFoldersOrFiles = 4,
+    MixedSelection = 5,
+    InsideArchive = 6,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CollisionPolicy {
+    Overwrite,
+    AutoRename,
+    Skip,
+}
+
+#[derive(Debug, Clone)]
+pub struct SelectionProfile {
+    pub kind: SelectionKind,
+    pub all_paths: Vec<PathBuf>,
+    pub archive_paths: Vec<PathBuf>,
+    pub non_archive_paths: Vec<PathBuf>,
+    pub dir_count: usize,
+    pub is_single_dir: bool,
+    pub single_archive_stem: String,
+    pub merged_base_name: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct BatchSummary {
+    pub total: usize,
+    pub succeeded: usize,
+    pub failed: usize,
+    pub details: Vec<String>,
+}
+
+const ARCHIVE_EXTENSIONS: &[&str] = &[
+    ".tar.gz", ".tar.zst", ".tar.bz2", ".tar.xz", ".tar.lz4",
+    ".zur", ".zip", ".tar", ".tgz", ".tzst", ".7z", ".rar",
+    ".zst", ".gz", ".xz", ".bz2", ".iso", ".cab", ".wim",
+];
+
+/// Returns true when the path refers to a file (not directory) whose extension is a recognized archive format.
+pub fn is_archive_path(path: &Path) -> bool {
+    if path.is_dir() {
+        return false;
+    }
+    let lower = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    ARCHIVE_EXTENSIONS.iter().any(|ext| lower.ends_with(ext))
+}
+
+/// Strips single or compound archive extensions (e.g. `.tar.zst`, `.tar.gz`, `.zur`).
+pub fn clean_archive_stem(path: &Path) -> String {
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("Archive");
+    let lower = name.to_lowercase();
+    for compound in &[".tar.gz", ".tar.zst", ".tar.bz2", ".tar.xz", ".tar.lz4"] {
+        if lower.len() > compound.len() && lower.ends_with(compound) {
+            return name[..name.len() - compound.len()].to_string();
+        }
+    }
+    Path::new(name)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or(name)
+        .to_string()
+}
+
+/// Preserves dots inside folder names (e.g. `v0.4.2`) while stripping only the extension for regular files.
+pub fn item_archive_base_name(path: &Path) -> String {
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("Archive");
+    if path.is_dir() {
+        return name.to_string();
+    }
+    clean_archive_stem(path)
+}
+
+/// Returns the default archive base name when compressing a selection into a single container.
+pub fn merged_archive_base_name(paths: &[PathBuf]) -> String {
+    if paths.len() == 1 {
+        return item_archive_base_name(&paths[0]);
+    }
+    paths
+        .first()
+        .and_then(|p| p.parent())
+        .and_then(|dir| dir.file_name())
+        .and_then(|n| n.to_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Archive")
+        .to_string()
+}
+
+/// Classifies the active selection across archives, folders, files, or mixed items.
+pub fn classify_selection(paths: &[PathBuf], is_inside_archive: bool) -> SelectionProfile {
+    let mut archive_paths = Vec::new();
+    let mut non_archive_paths = Vec::new();
+    let mut dir_count = 0usize;
+
+    for p in paths {
+        if p.is_dir() {
+            dir_count += 1;
+        }
+        if is_archive_path(p) {
+            archive_paths.push(p.clone());
+        } else {
+            non_archive_paths.push(p.clone());
+        }
+    }
+
+    let kind = if is_inside_archive {
+        SelectionKind::InsideArchive
+    } else if paths.is_empty() {
+        SelectionKind::Empty
+    } else if paths.len() == 1 {
+        if archive_paths.len() == 1 {
+            SelectionKind::SingleArchive
+        } else {
+            SelectionKind::SingleFolderOrFile
+        }
+    } else if archive_paths.len() == paths.len() {
+        SelectionKind::MultipleArchives
+    } else if archive_paths.is_empty() {
+        SelectionKind::MultipleFoldersOrFiles
+    } else {
+        SelectionKind::MixedSelection
+    };
+
+    let single_archive_stem = archive_paths
+        .first()
+        .map(|p| clean_archive_stem(p))
+        .unwrap_or_else(|| "Archive".to_string());
+    let merged_base_name = merged_archive_base_name(paths);
+    let is_single_dir = paths.len() == 1 && paths[0].is_dir();
+
+    SelectionProfile {
+        kind,
+        all_paths: paths.to_vec(),
+        archive_paths,
+        non_archive_paths,
+        dir_count,
+        is_single_dir,
+        single_archive_stem,
+        merged_base_name,
+    }
+}
+
+fn format_extension(format_str: &str) -> (&'static str, ArchiveFormat) {
+    match format_str.trim().trim_start_matches('.').to_lowercase().as_str() {
+        "zip" => ("zip", ArchiveFormat::Zip),
+        "tar" => ("tar", ArchiveFormat::Tar),
+        "tar.gz" | "tgz" => ("tar.gz", ArchiveFormat::TarGz),
+        "tar.zst" | "tzst" => ("tar.zst", ArchiveFormat::TarZst),
+        "7z" => ("7z", ArchiveFormat::SevenZip),
+        _ => ("zur", ArchiveFormat::Zur),
+    }
+}
+
+fn unique_non_colliding_path(target: &Path) -> PathBuf {
+    if !target.exists() {
+        return target.to_path_buf();
+    }
+    let parent = target.parent().unwrap_or_else(|| Path::new("."));
+    let file_name = target
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("item");
+    let (stem, ext_suffix) = if let Some(dot) = file_name.rfind('.') {
+        (&file_name[..dot], &file_name[dot..])
+    } else {
+        (file_name, "")
+    };
+    let mut counter = 1usize;
+    loop {
+        let candidate = parent.join(format!("{} ({}){}", stem, counter, ext_suffix));
+        if !candidate.exists() {
+            return candidate;
+        }
+        counter += 1;
+    }
+}
+
+fn merge_staged_dir(src: &Path, dst: &Path, policy: CollisionPolicy) -> Result<(), String> {
+    fs::create_dir_all(dst).map_err(|e| format!("Failed to create destination {}: {}", dst.display(), e))?;
+    let entries = fs::read_dir(src).map_err(|e| format!("Failed to read staging {}: {}", src.display(), e))?;
+    for entry_res in entries {
+        let entry = entry_res.map_err(|e| format!("Directory entry error: {}", e))?;
+        let src_item = entry.path();
+        let mut dst_item = dst.join(entry.file_name());
+        if src_item.is_dir() {
+            merge_staged_dir(&src_item, &dst_item, policy)?;
+        } else {
+            if dst_item.exists() {
+                match policy {
+                    CollisionPolicy::Skip => continue,
+                    CollisionPolicy::AutoRename => dst_item = unique_non_colliding_path(&dst_item),
+                    CollisionPolicy::Overwrite => {
+                        let _ = fs::remove_file(&dst_item);
+                    }
+                }
+            }
+            if let Some(parent) = dst_item.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            if fs::rename(&src_item, &dst_item).is_err() {
+                fs::copy(&src_item, &dst_item)
+                    .map_err(|e| format!("Failed copying {}: {}", dst_item.display(), e))?;
+                let _ = fs::remove_file(&src_item);
+            }
+        }
+    }
+    Ok(())
+}
+
+impl AppController {
+    /// Extracts any standalone archive path without disturbing the active browser state.
+    pub fn extract_archive_file(
+        &self,
+        archive_path: &Path,
+        dest_dir: &Path,
+        password: Option<&str>,
+    ) -> Result<(), String> {
+        fs::create_dir_all(dest_dir)
+            .map_err(|e| format!("Failed to create output folder: {}", e))?;
+        let policy = ExtractionPolicy::default();
+        UruEngine::extract_with_password(archive_path, dest_dir, &policy, password)
+            .map(|_| ())
+            .map_err(|e| format!("Extraction failed for {}: {:?}", archive_path.display(), e))
+    }
+
+    /// Tests integrity of any standalone archive path on disk.
+    pub fn test_archive_file(&self, archive_path: &Path, password: Option<&str>) -> Result<String, String> {
+        let report = UruEngine::test_archive(archive_path, password)
+            .map_err(|e| format!("{}: {:?}", archive_path.display(), e))?;
+        Ok(format!(
+            "{}: {} ({} files, {} bytes)",
+            archive_path.file_name().and_then(|n| n.to_str()).unwrap_or("archive"),
+            if report.is_valid { "OK" } else { "FAILED" },
+            report.files_tested,
+            report.bytes_tested
+        ))
+    }
+
+    /// Converts each selected file or folder into its own separate archive in its parent folder.
+    pub fn batch_compress_separate(
+        &self,
+        items: &[PathBuf],
+        format_str: &str,
+        compression_level: u32,
+        parity_percent: u8,
+    ) -> BatchSummary {
+        let (ext, fmt) = format_extension(format_str);
+        let mut summary = BatchSummary {
+            total: items.len(),
+            succeeded: 0,
+            failed: 0,
+            details: Vec::new(),
+        };
+
+        for item in items {
+            let parent = item.parent().unwrap_or_else(|| Path::new("."));
+            let base = item_archive_base_name(item);
+            let desired = parent.join(format!("{}.{}", base, ext));
+            let out_arc = unique_non_colliding_path(&desired);
+
+            match UruEngine::create_with_parity_and_password(
+                &out_arc,
+                std::slice::from_ref(item),
+                fmt,
+                compression_level,
+                parity_percent,
+                None,
+            ) {
+                Ok(_) => {
+                    summary.succeeded += 1;
+                    summary.details.push(format!("Created {}", out_arc.display()));
+                }
+                Err(e) => {
+                    summary.failed += 1;
+                    summary.details.push(format!("Failed {}: {:?}", item.display(), e));
+                }
+            }
+        }
+        summary
+    }
+
+    /// Extracts each selected archive into its own clean subfolder (or flatly here when `extract_here`).
+    pub fn batch_extract_separate(
+        &self,
+        archives: &[PathBuf],
+        target_root: Option<&Path>,
+        extract_here: bool,
+    ) -> BatchSummary {
+        let mut summary = BatchSummary {
+            total: archives.len(),
+            succeeded: 0,
+            failed: 0,
+            details: Vec::new(),
+        };
+        let policy = ExtractionPolicy::default();
+
+        for arc in archives {
+            let parent = arc.parent().unwrap_or_else(|| Path::new("."));
+            let dest_dir = if extract_here {
+                parent.to_path_buf()
+            } else {
+                let root = target_root.unwrap_or(parent);
+                root.join(clean_archive_stem(arc))
+            };
+            if let Err(e) = fs::create_dir_all(&dest_dir) {
+                summary.failed += 1;
+                summary.details.push(format!("Failed mkdir {}: {}", dest_dir.display(), e));
+                continue;
+            }
+            match UruEngine::extract_with_password(arc, &dest_dir, &policy, None) {
+                Ok(_) => {
+                    summary.succeeded += 1;
+                    summary.details.push(format!("Extracted {}", dest_dir.display()));
+                }
+                Err(e) => {
+                    summary.failed += 1;
+                    summary.details.push(format!("Failed {}: {:?}", arc.display(), e));
+                }
+            }
+        }
+        summary
+    }
+
+    /// Extracts all selected archives into a single shared destination folder using `policy`.
+    pub fn batch_extract_merged(
+        &self,
+        archives: &[PathBuf],
+        dest_dir: &Path,
+        policy: CollisionPolicy,
+    ) -> BatchSummary {
+        let mut summary = BatchSummary {
+            total: archives.len(),
+            succeeded: 0,
+            failed: 0,
+            details: Vec::new(),
+        };
+        if let Err(e) = fs::create_dir_all(dest_dir) {
+            summary.failed = archives.len();
+            summary.details.push(format!("Failed to create destination: {}", e));
+            return summary;
+        }
+        let extract_policy = ExtractionPolicy::default();
+        let stage_base = std::env::temp_dir().join(format!(
+            "uru_merge_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or(0)
+        ));
+
+        for (i, arc) in archives.iter().enumerate() {
+            let stage = stage_base.join(format!("item_{}", i));
+            if let Err(e) = fs::create_dir_all(&stage) {
+                summary.failed += 1;
+                summary.details.push(format!("Staging error: {}", e));
+                continue;
+            }
+            match UruEngine::extract_with_password(arc, &stage, &extract_policy, None) {
+                Ok(_) => match merge_staged_dir(&stage, dest_dir, policy) {
+                    Ok(()) => {
+                        summary.succeeded += 1;
+                        summary.details.push(format!("Merged {}", arc.display()));
+                    }
+                    Err(e) => {
+                        summary.failed += 1;
+                        summary.details.push(e);
+                    }
+                },
+                Err(e) => {
+                    summary.failed += 1;
+                    summary.details.push(format!("Failed {}: {:?}", arc.display(), e));
+                }
+            }
+            let _ = fs::remove_dir_all(&stage);
+        }
+        let _ = fs::remove_dir_all(&stage_base);
+        summary
+    }
+
+    /// Verifies cryptographic & structural integrity of all selected archives.
+    pub fn batch_test_archives(&self, archives: &[PathBuf]) -> BatchSummary {
+        let mut summary = BatchSummary {
+            total: archives.len(),
+            succeeded: 0,
+            failed: 0,
+            details: Vec::new(),
+        };
+        for arc in archives {
+            match self.test_archive_file(arc, None) {
+                Ok(msg) => {
+                    summary.succeeded += 1;
+                    summary.details.push(msg);
+                }
+                Err(e) => {
+                    summary.failed += 1;
+                    summary.details.push(e);
+                }
+            }
+        }
+        summary
+    }
+}
+
+/// Reusable multi-selection state tracker for GUI file tables (Linux & macOS Slint frontends).
+#[derive(Debug, Default, Clone)]
+pub struct SelectionTracker {
+    pub selected: HashSet<usize>,
+    pub primary: Option<usize>,
+    pub anchor: Option<usize>,
+}
+
+impl SelectionTracker {
+    pub fn clear(&mut self) {
+        self.selected.clear();
+        self.primary = None;
+        self.anchor = None;
+    }
+
+    pub fn select_all(&mut self, len: usize) {
+        self.selected.clear();
+        for i in 0..len {
+            self.selected.insert(i);
+        }
+        self.primary = if len > 0 { Some(0) } else { None };
+        self.anchor = self.primary;
+    }
+
+    /// Handles left-click selection with optional Ctrl (toggle) and Shift (range) modifiers.
+    pub fn click(&mut self, len: usize, idx: usize, ctrl: bool, shift: bool) {
+        if idx >= len {
+            return;
+        }
+        if shift {
+            let start = self.anchor.unwrap_or(idx).min(idx);
+            let end = self.anchor.unwrap_or(idx).max(idx);
+            if !ctrl {
+                self.selected.clear();
+            }
+            for i in start..=end {
+                if i < len {
+                    self.selected.insert(i);
+                }
+            }
+            self.primary = Some(idx);
+        } else if ctrl {
+            if self.selected.contains(&idx) {
+                self.selected.remove(&idx);
+                self.primary = self.selected.iter().copied().next();
+            } else {
+                self.selected.insert(idx);
+                self.primary = Some(idx);
+                self.anchor = Some(idx);
+            }
+        } else {
+            self.selected.clear();
+            self.selected.insert(idx);
+            self.primary = Some(idx);
+            self.anchor = Some(idx);
+        }
+    }
+
+    /// Preserves existing multi-selection when right-clicking a selected row; otherwise selects `idx`.
+    pub fn right_click(&mut self, len: usize, idx: usize) {
+        if idx >= len {
+            self.clear();
+            return;
+        }
+        if !self.selected.contains(&idx) {
+            self.selected.clear();
+            self.selected.insert(idx);
+            self.anchor = Some(idx);
+        }
+        self.primary = Some(idx);
+    }
+
+    pub fn selected_paths(&self, entries: &[GuiEntry]) -> Vec<PathBuf> {
+        let mut indices: Vec<usize> = self.selected.iter().copied().filter(|&i| i < entries.len()).collect();
+        indices.sort_unstable();
+        indices.into_iter().map(|i| PathBuf::from(&entries[i].path)).collect()
+    }
+}
+
+#[cfg(test)]
+mod selection_and_batch_tests {
+    use super::*;
+
+    #[test]
+    fn clean_stem_handles_compound_and_folder_dots() {
+        assert_eq!(clean_archive_stem(Path::new("/tmp/release.tar.zst")), "release");
+        assert_eq!(clean_archive_stem(Path::new("/tmp/src.tar.gz")), "src");
+        assert_eq!(clean_archive_stem(Path::new("/tmp/bundle.zur")), "bundle");
+    }
+
+    #[test]
+    fn classify_selection_distinguishes_all_five_states() {
+        let tmp = std::env::temp_dir().join(format!("uru_cls_test_{}", std::process::id()));
+        let dir_a = tmp.join("Project.v1.0");
+        let file_a = tmp.join("notes.txt");
+        let arc_a = tmp.join("alpha.zur");
+        let arc_b = tmp.join("beta.zip");
+        let _ = fs::create_dir_all(&dir_a);
+        let _ = fs::write(&file_a, b"hello");
+        let _ = fs::write(&arc_a, b"zur");
+        let _ = fs::write(&arc_b, b"zip");
+
+        assert_eq!(item_archive_base_name(&dir_a), "Project.v1.0");
+        assert_eq!(classify_selection(&[], false).kind, SelectionKind::Empty);
+        assert_eq!(classify_selection(&[arc_a.clone()], false).kind, SelectionKind::SingleArchive);
+        assert_eq!(classify_selection(&[dir_a.clone()], false).kind, SelectionKind::SingleFolderOrFile);
+        assert_eq!(classify_selection(&[file_a.clone()], false).kind, SelectionKind::SingleFolderOrFile);
+        assert_eq!(classify_selection(&[arc_a.clone(), arc_b.clone()], false).kind, SelectionKind::MultipleArchives);
+        assert_eq!(classify_selection(&[dir_a.clone(), file_a.clone()], false).kind, SelectionKind::MultipleFoldersOrFiles);
+        assert_eq!(classify_selection(&[arc_a.clone(), dir_a.clone()], false).kind, SelectionKind::MixedSelection);
+        assert_eq!(classify_selection(&[file_a.clone()], true).kind, SelectionKind::InsideArchive);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn batch_compress_extract_separate_and_merged_work() {
+        let tmp = std::env::temp_dir().join(format!("uru_batch_test_{}", std::process::id()));
+        let folder1 = tmp.join("alpha");
+        let folder2 = tmp.join("beta.v2");
+        let _ = fs::create_dir_all(&folder1);
+        let _ = fs::create_dir_all(&folder2);
+        fs::write(folder1.join("shared.txt"), b"from alpha").unwrap();
+        fs::write(folder2.join("shared.txt"), b"from beta").unwrap();
+        fs::write(folder2.join("only_beta.txt"), b"beta file").unwrap();
+
+        let ctrl = AppController::new();
+        let comp = ctrl.batch_compress_separate(&[folder1.clone(), folder2.clone()], "zip", 3, 0);
+        assert_eq!(comp.succeeded, 2);
+        assert_eq!(comp.failed, 0);
+
+        let z1 = tmp.join("alpha.zip");
+        let z2 = tmp.join("beta.v2.zip");
+        assert!(z1.exists());
+        assert!(z2.exists());
+
+        let test_res = ctrl.batch_test_archives(&[z1.clone(), z2.clone()]);
+        assert_eq!(test_res.succeeded, 2);
+        assert_eq!(test_res.failed, 0);
+
+        let sep_root = tmp.join("sep_out");
+        let ext_sep = ctrl.batch_extract_separate(&[z1.clone(), z2.clone()], Some(&sep_root), false);
+        assert_eq!(ext_sep.succeeded, 2);
+        assert!(sep_root.join("alpha").is_dir());
+        assert!(sep_root.join("beta.v2").is_dir());
+
+        let merged_root = tmp.join("merged_out");
+        let ext_merged = ctrl.batch_extract_merged(&[z1.clone(), z2.clone()], &merged_root, CollisionPolicy::AutoRename);
+        assert_eq!(ext_merged.succeeded, 2);
+        assert!(merged_root.join("only_beta.txt").exists() || merged_root.join("beta.v2").exists() || merged_root.join("shared.txt").exists());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+}

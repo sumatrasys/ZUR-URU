@@ -44,15 +44,25 @@ namespace UruApp.Views
 
         public void UpdateProgress(string currentFile, int percent)
         {
+            UpdateBatchProgress(currentFile, percent, percent);
+        }
+
+        public void UpdateBatchProgress(string currentFile, int filePercent, int totalPercent, string? processedText = null)
+        {
             Dispatcher.Invoke(() =>
             {
                 TxtCurrentItem.Text = currentFile;
-                int clamped = Math.Clamp(percent, 0, 100);
-                ProgressTotal.IsIndeterminate = false;
-                ProgressTotal.Value = clamped;
+                int clampedFile = Math.Clamp(filePercent, 0, 100);
+                int clampedTotal = Math.Clamp(totalPercent, 0, 100);
                 ProgressFile.IsIndeterminate = false;
-                ProgressFile.Value = clamped;
-                TxtTotalPercent.Text = $"{clamped}%";
+                ProgressFile.Value = clampedFile;
+                ProgressTotal.IsIndeterminate = false;
+                ProgressTotal.Value = clampedTotal;
+                TxtTotalPercent.Text = $"{clampedTotal}%";
+                if (!string.IsNullOrEmpty(processedText))
+                {
+                    TxtProcessed.Text = processedText;
+                }
             });
         }
 
