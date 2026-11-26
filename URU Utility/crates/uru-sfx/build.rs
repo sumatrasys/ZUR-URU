@@ -25,11 +25,12 @@ fn main() {
             "llvm-windres"
         };
 
-        let status = Command::new(windres_bin)
-            .current_dir(&manifest_dir)
-            .arg(&rc_path)
-            .arg(&obj_path)
-            .status();
+        let mut cmd = Command::new(windres_bin);
+        cmd.current_dir(&manifest_dir);
+        if windres_bin.contains("llvm-windres") && !target.is_empty() {
+            cmd.arg(format!("--target={}", target));
+        }
+        let status = cmd.arg(&rc_path).arg(&obj_path).status();
 
         if let Ok(s) = status {
             if s.success() {
