@@ -718,6 +718,51 @@ begin
   end;
 end;
 
+function PlainTextToThemedRtf(const PlainText: String; IsDark: Boolean): AnsiString;
+var
+  i, Code: Integer;
+  Ch: Char;
+  Body: String;
+  ColorTable: String;
+begin
+  Body := '';
+  i := 1;
+  while i <= Length(PlainText) do
+  begin
+    Ch := PlainText[i];
+    if Ch = #13 then
+    begin
+      if (i < Length(PlainText)) and (PlainText[i + 1] = #10) then
+        i := i + 1;
+      Body := Body + '\par' + #13#10;
+    end
+    else if Ch = #10 then
+    begin
+      Body := Body + '\par' + #13#10;
+    end
+    else if (Ch = '\') or (Ch = '{') or (Ch = '}') then
+    begin
+      Body := Body + '\' + Ch;
+    end
+    else
+    begin
+      Code := Ord(Ch);
+      if Code > 127 then
+        Body := Body + '\u' + IntToStr(Code) + '?'
+      else
+        Body := Body + Ch;
+    end;
+    i := i + 1;
+  end;
+
+  if IsDark then
+    ColorTable := '{\colortbl ;\red248\green250\blue252;}'
+  else
+    ColorTable := '{\colortbl ;\red15\green23\blue42;}';
+
+  Result := '{\rtf1\ansi\deff0{\fonttbl{\f0\fmodern Consolas;}}' + ColorTable + '\viewkind4\uc1\pard\cf1\f0\fs15 ' + Body + '}';
+end;
+
 // ==============================================================================
 // COMPREHENSIVE THEME ENGINE (DARK / LIGHT MODE ADAPTIVE CONTRAST)
 // ==============================================================================
@@ -834,7 +879,7 @@ begin
     SendMessageInt(WizardForm.InfoBeforeMemo.Handle, EM_SETBKGNDCOLOR, 0, InputBgColor);
     if g_LastRichEditDark <> IsDark then
     begin
-      WizardForm.InfoBeforeMemo.Lines.Text := g_InfoBeforeOrigText;
+      WizardForm.InfoBeforeMemo.RTFText := PlainTextToThemedRtf(g_InfoBeforeOrigText, IsDark);
       g_LastRichEditDark := IsDark;
     end;
   end;
@@ -1663,7 +1708,7 @@ begin
       SendMessageInt(WizardForm.InfoBeforeMemo.Handle, EM_SETBKGNDCOLOR, 0, LIGHT_INPUT_BG);
     end;
     if g_RichEditInitialized then
-      WizardForm.InfoBeforeMemo.Lines.Text := g_InfoBeforeOrigText;
+      WizardForm.InfoBeforeMemo.RTFText := PlainTextToThemedRtf(g_InfoBeforeOrigText, CurrentThemeIsDark);
   end;
 
   if WizardForm.PageNameLabel <> nil then
@@ -2012,17 +2057,35 @@ begin
   end;
 end;
 
-procedure ForceReloadWindowsExplorer;
+procedure RunShellFinalizeAsync(ReloadExplorer, RunSparsePkg: Boolean; const SparseScript: String);
 var
+  PsCmd: String;
+  EscapedScript: String;
   ResultCode: Integer;
 begin
   try
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
+    PsCmd := '$ProgressPreference=''SilentlyContinue''; Start-Sleep -Milliseconds 300; ';
+    if ReloadExplorer then
+      PsCmd := PsCmd + 'Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 1200; ';
+    if RunSparsePkg and (SparseScript <> '') and FileExists(SparseScript) then
+    begin
+      EscapedScript := SparseScript;
+      StringChangeEx(EscapedScript, '''', '''''', True);
+      PsCmd := PsCmd + 'try { & ''' + EscapedScript + ''' -Silent } catch {}; ';
+    end;
+    if ReloadExplorer then
+      PsCmd := PsCmd + 'if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process (Join-Path $env:windir ''explorer.exe'') }';
     Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-         '-NoProfile -ExecutionPolicy Bypass -Command "Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process (Join-Path $env:windir ''explorer.exe'') }"',
-         '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+         '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "' + PsCmd + '"',
+         '', SW_HIDE, ewNoWait, ResultCode);
   except
   end;
+end;
+
+procedure ForceReloadWindowsExplorer;
+begin
+  RunShellFinalizeAsync(True, False, '');
 end;
 
 procedure TerminateUruProcesses;
@@ -2261,6 +2324,7 @@ begin
     // Dynamic context menu for both Classic Windows Explorer and Windows 11 Modern Explorer
     if IsDefaultsMode or WizardIsTaskSelected('shellext') then
     begin
+      WizardForm.StatusLabel.Caption := 'Integrating Windows Explorer shell extension...';
       // Purge any legacy or static shell\URU keys that create duplicate iconless entries in Explorer
       RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\*\shell\URU');
       RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\Directory\shell\URU');
@@ -2286,12 +2350,6 @@ begin
         Exec('regsvr32.exe', '/s "' + ShellExtDll + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
       end;
 
-      // Register Windows 11 Modern Top-Level Context Menu (Sparse Package MSIX)
-      if FileExists(AppDir + '\register_sparse_package.ps1') then
-      begin
-        Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + AppDir + '\register_sparse_package.ps1" -Silent', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-      end;
-
       // Register "Open folder in URU" context menu verb for folders and backgrounds
       RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Classes\Directory\shell\OpenInUru', '', 'Open folder in URU');
       RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Classes\Directory\shell\OpenInUru', 'Icon', AppIcon);
@@ -2303,6 +2361,7 @@ begin
     end;
 
     // 3. Add to User PATH
+    WizardForm.StatusLabel.Caption := 'Configuring CLI PATH and file associations...';
     if IsDefaultsMode or WizardIsTaskSelected('addtopath') then
     begin
       AddAppToUserPath(AppDir);
@@ -2333,12 +2392,11 @@ begin
       end;
     end;
 
-    // 6. Notify Explorer of Shell/Association Changes
-    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
-
-    // 7. Reload Windows Explorer so newly installed UruShellExt.dll and AppX sparse package
-    //    take effect immediately without leaving an older COM DLL mapped in Explorer memory
-    if g_ExplorerRestartNeeded or ExistingInstallFound or IsDefaultsMode or WizardIsTaskSelected('shellext') then
+    // 6. Finalize Shell Notification, Non-Blocking Sparse Package Registration & Explorer Refresh
+    WizardForm.StatusLabel.Caption := 'Finalizing installation...';
+    if IsDefaultsMode or WizardIsTaskSelected('shellext') then
+      RunShellFinalizeAsync(g_ExplorerRestartNeeded or ExistingInstallFound or IsDefaultsMode or WizardIsTaskSelected('shellext'), FileExists(AppDir + '\register_sparse_package.ps1'), AppDir + '\register_sparse_package.ps1')
+    else if g_ExplorerRestartNeeded then
       ForceReloadWindowsExplorer
     else
       RestartWindowsExplorer;

@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Registers URU as a Windows 11 Sparse MSIX Package (Package with External Location).
     Enables native, top-level Windows 11 File Explorer context menu integration without "Show more options".
@@ -14,6 +14,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
 
 if (-not $Silent) {
     Write-Host "==================================================================" -ForegroundColor Cyan
@@ -38,9 +39,18 @@ if (-not (Test-Path -LiteralPath $manifestPath)) {
     exit 1
 }
 
-# 2. If already registered, refresh registration so updated AppxManifest / COM CLSID handlers take effect
+# 2. Only remove/re-register if installed from a different directory; same-location upgrades refresh in-place cleanly via COM DLL + Explorer reload
 $existing = Get-AppxPackage -Name "URU.Archiving.Suite" -ErrorAction SilentlyContinue
 if ($existing) {
+    $normExisting = ""
+    if ($existing.InstallLocation) { $normExisting = $existing.InstallLocation.TrimEnd('\') }
+    $normApp = $AppDir.TrimEnd('\')
+    if ($normExisting -ieq $normApp) {
+        if (-not $Silent) {
+            Write-Host "[i] Sparse package URU.Archiving.Suite is already registered at $AppDir." -ForegroundColor Gray
+        }
+        exit 0
+    }
     try {
         Remove-AppxPackage -Package $existing.PackageFullName -ErrorAction SilentlyContinue
     }
