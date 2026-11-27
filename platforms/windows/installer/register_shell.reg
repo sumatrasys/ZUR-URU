@@ -14,7 +14,6 @@ Windows Registry Editor Version 5.00
 [-HKEY_CURRENT_USER\Software\Classes\Drive\shell\URU]
 [-HKEY_CURRENT_USER\Software\Classes\Directory\Background\shell\URU]
 [-HKEY_CURRENT_USER\Software\Classes\AllFilesystemObjects\shell\URU]
-[-HKEY_CURRENT_USER\Software\Classes\AllFilesystemObjects\shellex\ContextMenuHandlers\UruShellExt]
 [-HKEY_CURRENT_USER\Software\Classes\AllFilesystemObjects\shellex\ContextMenuHandlers\URU]
 
 ; --- COM In-Process Server Registration ---
@@ -40,6 +39,9 @@ Windows Registry Editor Version 5.00
 @="{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}"
 
 [HKEY_CURRENT_USER\Software\Classes\Directory\Background\shellex\ContextMenuHandlers\UruShellExt]
+@="{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}"
+
+[HKEY_CURRENT_USER\Software\Classes\AllFilesystemObjects\shellex\ContextMenuHandlers\UruShellExt]
 @="{C57E88F0-24B6-4E87-9B3B-094DE70C15F6}"
 
 

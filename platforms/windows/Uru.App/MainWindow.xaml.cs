@@ -52,6 +52,8 @@ namespace UruApp
             InitializeComponent();
             DataGridFiles.ItemsSource = m_items;
             TreeFolders.ItemsSource = m_treeRoots;
+            UruApp.Models.DataGridMarqueeHelper.Attach(DataGridFiles, CanvasMarqueePrimary, RectMarqueePrimary);
+            UruApp.Models.DataGridMarqueeHelper.Attach(DataGridFilesSecondary, CanvasMarqueeSecondary, RectMarqueeSecondary);
 
             try
             {

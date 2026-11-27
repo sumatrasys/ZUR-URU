@@ -127,6 +127,11 @@ Source: "{#SourceDir}\UruShellExt.dll"; DestDir: "{app}"; Flags: ignoreversion r
 Source: "{#SourceDir}\uru.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\zur.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\uru_sfx.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "wizard_small_light.bmp"; Flags: dontcopy
+Source: "wizard_small_light_150.bmp"; Flags: dontcopy
+Source: "wizard_small_light_200.bmp"; Flags: dontcopy
+Source: "wizard_small_light_250.bmp"; Flags: dontcopy
+Source: "wizard_small_light_300.bmp"; Flags: dontcopy
 Source: "{#SourceDir}\UruApp.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\UruApp.runtimeconfig.json"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\UruApp.deps.json"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
@@ -211,6 +216,9 @@ external 'MoveFileExW@kernel32.dll stdcall';
 function MoveFileExNull(lpExistingFileName: String; lpNewFileName: LongInt; dwFlags: DWORD): Boolean;
 external 'MoveFileExW@kernel32.dll stdcall';
 
+function SendMessageInt(hWnd: HWND; Msg: Cardinal; wParam: LongInt; lParam: LongInt): LongInt;
+external 'SendMessageW@user32.dll stdcall';
+
 procedure Sleep(Milliseconds: LongInt);
 external 'Sleep@kernel32.dll stdcall';
 
@@ -218,9 +226,16 @@ var
   // Global reboot prevention and user consent enforcement variables
   g_SetupRequiresRestart: Boolean;
   g_UninstallRequiresRestart: Boolean;
+  g_ExplorerRestartNeeded: Boolean;
+  g_DarkSmallBmpPath: String;
+  g_LightSmallBmpPath: String;
+  g_InfoBeforeOrigText: String;
+  g_RichEditInitialized: Boolean;
+  g_LastRichEditDark: Boolean;
 
 const
   WM_SETTINGCHANGE = $001A;
+  EM_SETBKGNDCOLOR = $0443;
   SMTO_ABORTIFHUNG = $0002;
   SHCNE_ASSOCCHANGED = $08000000;
   SHCNF_IDLIST = $0000;
@@ -679,6 +694,13 @@ begin
     TNewMemo(AControl).Color := InputBg;
     TNewMemo(AControl).Font.Color := PrimaryText;
   end
+  else if AControl is TRichEditViewer then
+  begin
+    TRichEditViewer(AControl).StyleElements := TRichEditViewer(AControl).StyleElements - [seFont, seClient];
+    TRichEditViewer(AControl).Color := InputBg;
+    TRichEditViewer(AControl).Font.Color := PrimaryText;
+    SendMessageInt(TRichEditViewer(AControl).Handle, EM_SETBKGNDCOLOR, 0, InputBg);
+  end
   else if AControl is TNewEdit then
   begin
     TNewEdit(AControl).StyleElements := TNewEdit(AControl).StyleElements - [seFont, seClient];
@@ -775,12 +797,47 @@ begin
   if WizardForm.Bevel <> nil then WizardForm.Bevel.Visible := False;
   if WizardForm.Bevel1 <> nil then WizardForm.Bevel1.Visible := False;
 
-  // 5. Left Bitmap Background
+  // 5. Left Bitmap Background & Header Small Logo (Dark vs Enclosed Light Badge)
   if WizardForm.WizardBitmapImage <> nil then
     WizardForm.WizardBitmapImage.BackColor := PageBgColor;
 
+  if WizardForm.WizardSmallBitmapImage <> nil then
+  begin
+    WizardForm.WizardSmallBitmapImage.BackColor := HeaderBgColor;
+    if IsDark then
+    begin
+      if (g_DarkSmallBmpPath <> '') and FileExists(g_DarkSmallBmpPath) then
+        WizardForm.WizardSmallBitmapImage.Bitmap.LoadFromFile(g_DarkSmallBmpPath);
+    end
+    else
+    begin
+      if (g_LightSmallBmpPath <> '') and FileExists(g_LightSmallBmpPath) then
+        WizardForm.WizardSmallBitmapImage.Bitmap.LoadFromFile(g_LightSmallBmpPath);
+    end;
+  end;
+
   // 6. Recursively Traverse and Theme Every Control on WizardForm
   ApplyThemeToControl(WizardForm, IsDark, PrimaryTextColor, SecondaryTextColor, CardBgColor, InputBgColor, PageBgColor);
+
+  // 6b. Explicit RichEdit background & text-color refresh for InfoBeforeMemo / LicenseMemo
+  if WizardForm.InfoBeforeMemo <> nil then
+  begin
+    if not g_RichEditInitialized then
+    begin
+      g_InfoBeforeOrigText := WizardForm.InfoBeforeMemo.Lines.Text;
+      g_RichEditInitialized := True;
+      g_LastRichEditDark := not IsDark;
+    end;
+    WizardForm.InfoBeforeMemo.StyleElements := [];
+    WizardForm.InfoBeforeMemo.Color := InputBgColor;
+    WizardForm.InfoBeforeMemo.Font.Color := PrimaryTextColor;
+    SendMessageInt(WizardForm.InfoBeforeMemo.Handle, EM_SETBKGNDCOLOR, 0, InputBgColor);
+    if g_LastRichEditDark <> IsDark then
+    begin
+      WizardForm.InfoBeforeMemo.Lines.Text := g_InfoBeforeOrigText;
+      g_LastRichEditDark := IsDark;
+    end;
+  end;
 
   // 7. Explicit Styling for Custom Container Cards
   if PnlExistingInfo <> nil then
@@ -1035,6 +1092,7 @@ end;
 procedure InitializeWizard;
 var
   PageWidth: Integer;
+  SmallLogoW: Integer;
 begin
   PageWidth := ScaleX(405);
   CurrentThemeIsDark := IsDarkInstallMode;
@@ -1550,6 +1608,32 @@ begin
     WizardForm.NoIconsCheck.ParentBackground := False;
   end;
 
+  // Prepare DPI-matched Dark / Light Header Logo assets before initial theme pass
+  if WizardForm.WizardSmallBitmapImage <> nil then
+  begin
+    g_DarkSmallBmpPath := ExpandConstant('{tmp}\wizard_small_dark.bmp');
+    WizardForm.WizardSmallBitmapImage.Bitmap.SaveToFile(g_DarkSmallBmpPath);
+
+    if WizardForm.WizardSmallBitmapImage.Bitmap.Width > 0 then
+      SmallLogoW := WizardForm.WizardSmallBitmapImage.Bitmap.Width
+    else
+      SmallLogoW := WizardForm.WizardSmallBitmapImage.Width;
+
+    if SmallLogoW <= 68 then
+      g_LightSmallBmpPath := 'wizard_small_light.bmp'
+    else if SmallLogoW <= 96 then
+      g_LightSmallBmpPath := 'wizard_small_light_150.bmp'
+    else if SmallLogoW <= 124 then
+      g_LightSmallBmpPath := 'wizard_small_light_200.bmp'
+    else if SmallLogoW <= 151 then
+      g_LightSmallBmpPath := 'wizard_small_light_250.bmp'
+    else
+      g_LightSmallBmpPath := 'wizard_small_light_300.bmp';
+
+    ExtractTemporaryFile(g_LightSmallBmpPath);
+    g_LightSmallBmpPath := ExpandConstant('{tmp}\') + g_LightSmallBmpPath;
+  end;
+
   // Sizing and positioning setup
   ResizeWelcomeElements;
 
@@ -1562,6 +1646,25 @@ var
   TargetWidth: Integer;
 begin
   ApplyModernTheme;
+
+  if (CurPageID = wpInfoBefore) and (WizardForm.InfoBeforeMemo <> nil) then
+  begin
+    WizardForm.InfoBeforeMemo.StyleElements := [];
+    if CurrentThemeIsDark then
+    begin
+      WizardForm.InfoBeforeMemo.Color := DARK_INPUT_BG;
+      WizardForm.InfoBeforeMemo.Font.Color := DARK_TEXT_PRIMARY;
+      SendMessageInt(WizardForm.InfoBeforeMemo.Handle, EM_SETBKGNDCOLOR, 0, DARK_INPUT_BG);
+    end
+    else
+    begin
+      WizardForm.InfoBeforeMemo.Color := LIGHT_INPUT_BG;
+      WizardForm.InfoBeforeMemo.Font.Color := LIGHT_TEXT_PRIMARY;
+      SendMessageInt(WizardForm.InfoBeforeMemo.Handle, EM_SETBKGNDCOLOR, 0, LIGHT_INPUT_BG);
+    end;
+    if g_RichEditInitialized then
+      WizardForm.InfoBeforeMemo.Lines.Text := g_InfoBeforeOrigText;
+  end;
 
   if WizardForm.PageNameLabel <> nil then
   begin
@@ -1909,6 +2012,19 @@ begin
   end;
 end;
 
+procedure ForceReloadWindowsExplorer;
+var
+  ResultCode: Integer;
+begin
+  try
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
+    Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+         '-NoProfile -ExecutionPolicy Bypass -Command "Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process (Join-Path $env:windir ''explorer.exe'') }"',
+         '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  except
+  end;
+end;
+
 procedure TerminateUruProcesses;
 var
   ResultCode: Integer;
@@ -1966,6 +2082,8 @@ begin
   if RenameFile(DllPath, OldTempPath) or MoveFileEx(DllPath, OldTempPath, MOVEFILE_REPLACE_EXISTING) then
   begin
     // Rename succeeded! The path DllPath is now completely free and vacant for immediate writing!
+    // Mark Explorer restart required so Explorer unloads the old in-memory DLL after install finishes.
+    g_ExplorerRestartNeeded := True;
     // Register OldTempPath for silent kernel cleanup on future reboot (does not force or request reboot now):
     MoveFileExNull(OldTempPath, 0, MOVEFILE_DELAY_UNTIL_REBOOT);
     Result := True;
@@ -1973,6 +2091,7 @@ begin
   end;
 
   // 5. If rename failed, gracefully terminate explorer to release the in-memory handle, then retry
+  g_ExplorerRestartNeeded := True;
   Exec('taskkill.exe', '/f /im explorer.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(400); // Allow OS to release open file handles
 
@@ -2217,8 +2336,12 @@ begin
     // 6. Notify Explorer of Shell/Association Changes
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
 
-    // 7. Gracefully reload Windows Explorer to reflect registered shell extensions & associations
-    RestartWindowsExplorer;
+    // 7. Reload Windows Explorer so newly installed UruShellExt.dll and AppX sparse package
+    //    take effect immediately without leaving an older COM DLL mapped in Explorer memory
+    if g_ExplorerRestartNeeded or ExistingInstallFound or IsDefaultsMode or WizardIsTaskSelected('shellext') then
+      ForceReloadWindowsExplorer
+    else
+      RestartWindowsExplorer;
   end;
 end;
 

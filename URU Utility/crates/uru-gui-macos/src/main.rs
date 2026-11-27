@@ -962,15 +962,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Multi-Select Row Click
+    let drag_base = Rc::new(RefCell::new(Vec::<usize>::new()));
     {
         let controller = controller.clone();
         let selection = selection.clone();
+        let drag_base = drag_base.clone();
         let app_weak = app.as_weak();
         app.on_row_clicked(move |idx, ctrl, shift| {
             if let Some(app) = app_weak.upgrade() {
                 let len = app.get_entries().row_count();
                 if idx >= 0 {
+                    if ctrl {
+                        *drag_base.borrow_mut() = selection.borrow().selected.iter().copied().collect();
+                    } else {
+                        drag_base.borrow_mut().clear();
+                    }
                     selection.borrow_mut().click(len, idx as usize, ctrl, shift);
+                    sync_selection_ui(&app, &controller, &selection.borrow());
+                }
+            }
+        });
+    }
+
+    // Left-Click Marquee Drag Selection
+    {
+        let controller = controller.clone();
+        let selection = selection.clone();
+        let drag_base = drag_base.clone();
+        let app_weak = app.as_weak();
+        app.on_row_drag_select(move |anchor, current| {
+            if let Some(app) = app_weak.upgrade() {
+                let len = app.get_entries().row_count();
+                if len > 0 && anchor >= 0 {
+                    let a = (anchor as usize).min(len - 1);
+                    let c = if current < 0 { 0 } else { (current as usize).min(len - 1) };
+                    selection.borrow_mut().drag_select(len, a, c, &drag_base.borrow());
                     sync_selection_ui(&app, &controller, &selection.borrow());
                 }
             }

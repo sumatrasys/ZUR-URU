@@ -244,6 +244,13 @@ export component AppWindow inherits Window {
     in-out property <int> ctx-sel-count: 0;
     in-out property <int> ctx-arc-count: 0;
     in-out property <int> ctx-item-count: 0;
+    in-out property <bool> drag-selecting: false;
+    in-out property <bool> drag-active-box: false;
+    in-out property <int> drag-anchor-idx: -1;
+    in-out property <length> drag-start-x: 0px;
+    in-out property <length> drag-start-y: 0px;
+    in-out property <length> drag-cur-x: 0px;
+    in-out property <length> drag-cur-y: 0px;
     in-out property <int> sort-column: 0; // 0=Name, 1=Size, 2=Packed, 3=Ratio, 4=Format, 5=Modified
     in-out property <bool> sort-ascending: true;
     in-out property <bool> show-about: false;
@@ -367,6 +374,7 @@ export component AppWindow inherits Window {
     callback sort-by-action(int);
     callback quick-bookmark(string);
     callback row-clicked(int, bool, bool);
+    callback row-drag-select(int, int);
     callback row-right-clicked(int, length, length);
     callback ctx-action(string);
 
@@ -1173,13 +1181,35 @@ export component AppWindow inherits Window {
                                     pointer-event(event) => {
                                         if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
                                             root.selected-index = idx;
+                                            root.drag-selecting = true;
+                                            root.drag-active-box = false;
+                                            root.drag-anchor-idx = idx;
+                                            root.drag-start-x = self.absolute-position.x + self.mouse-x;
+                                            root.drag-start-y = self.absolute-position.y + self.mouse-y;
+                                            root.drag-cur-x = root.drag-start-x;
+                                            root.drag-cur-y = root.drag-start-y;
                                             root.row-clicked(idx, event.modifiers.control || event.modifiers.meta, event.modifiers.shift);
+                                        } else if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                                            root.drag-selecting = false;
+                                            root.drag-active-box = false;
                                         } else if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
                                             root.selected-index = idx;
                                             root.row-right-clicked(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
                                         }
                                     }
+                                    moved => {
+                                        if (root.drag-selecting && self.pressed) {
+                                            root.drag-cur-x = self.absolute-position.x + self.mouse-x;
+                                            root.drag-cur-y = self.absolute-position.y + self.mouse-y;
+                                            if (Math.abs(root.drag-cur-x - root.drag-start-x) > 5px || Math.abs(root.drag-cur-y - root.drag-start-y) > 5px) {
+                                                root.drag-active-box = true;
+                                                root.row-drag-select(root.drag-anchor-idx, root.drag-anchor-idx + Math.floor(self.mouse-y / 27px));
+                                            }
+                                        }
+                                    }
                                     double-clicked => {
+                                        root.drag-selecting = false;
+                                        root.drag-active-box = false;
                                         root.entry-double-clicked(idx);
                                     }
                                 }
@@ -3028,8 +3058,19 @@ export component AppWindow inherits Window {
     }
 
     // =========================================================================
-    // CONTEXT-AWARE RIGHT-CLICK MENU & CASCADING SUBMENUS
+    // MARQUEE DRAG SELECTION RECTANGLE & CONTEXT-AWARE RIGHT-CLICK MENU
     // =========================================================================
+    if root.drag-active-box: Rectangle {
+        x: Math.min(root.drag-start-x, root.drag-cur-x);
+        y: Math.min(root.drag-start-y, root.drag-cur-y);
+        width: Math.max(2px, Math.abs(root.drag-cur-x - root.drag-start-x));
+        height: Math.max(2px, Math.abs(root.drag-cur-y - root.drag-start-y));
+        background: #38bdf833;
+        border-width: 1px;
+        border-color: #38bdf8;
+        z: 70;
+    }
+
     if root.ctx-menu-open: TouchArea {
         x: 0px;
         y: 0px;

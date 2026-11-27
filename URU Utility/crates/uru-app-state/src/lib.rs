@@ -2176,6 +2176,27 @@ impl SelectionTracker {
         self.primary = Some(idx);
     }
 
+    /// Selects a contiguous row range `[min(anchor, current)..=max(anchor, current)]` during left-click drag.
+    pub fn drag_select(&mut self, len: usize, anchor: usize, current: usize, base: &[usize]) {
+        self.selected.clear();
+        for &i in base {
+            if i < len {
+                self.selected.insert(i);
+            }
+        }
+        if len == 0 {
+            return;
+        }
+        let a = anchor.min(len - 1);
+        let b = current.min(len - 1);
+        let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+        for i in lo..=hi {
+            self.selected.insert(i);
+        }
+        self.anchor = Some(a);
+        self.primary = Some(b);
+    }
+
     pub fn selected_paths(&self, entries: &[GuiEntry]) -> Vec<PathBuf> {
         let mut indices: Vec<usize> = self.selected.iter().copied().filter(|&i| i < entries.len()).collect();
         indices.sort_unstable();

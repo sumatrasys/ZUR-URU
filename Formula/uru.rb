@@ -23,7 +23,7 @@ class Uru < Formula
       sha256 "62672fd669fb1ec9c2d0d23655f5fe4f23b3454f91086c456e66416d14e137fe"
     else
       url "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.4.2-beta1/uru-v0.4.2-beta1-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "c949d946a51a9aaa8c593d274773ff2acb62ab3601d651f6d8ad4a0817a03d1a"
+      sha256 "c826363e5ee224e9d7c0bb63f093570905954a59ef3b325cb0f79c423c89ded8"
     end
   end
 

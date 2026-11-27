@@ -390,8 +390,9 @@
                     </DockPanel>
                 </Border>
 
-                <!-- File Grid -->
-                <DataGrid Grid.Row="1" x:Name="DataGridFiles"
+                <!-- File Grid + Marquee Drag Overlay -->
+                <Grid Grid.Row="1">
+                <DataGrid x:Name="DataGridFiles"
                           AutoGenerateColumns="False"
                           CanUserAddRows="False"
                           CanUserDeleteRows="False"
@@ -528,6 +529,10 @@
                         <DataGridTextColumn x:Name="ColCrc" Header="CRC / Hash" Binding="{Binding Crc}" Width="95" />
                     </DataGrid.Columns>
                 </DataGrid>
+                <Canvas x:Name="CanvasMarqueePrimary" IsHitTestVisible="False" ClipToBounds="True">
+                    <Rectangle x:Name="RectMarqueePrimary" Fill="#3338BDF8" Stroke="#FF38BDF8" StrokeThickness="1" Visibility="Collapsed" />
+                </Canvas>
+                </Grid>
             </Grid>
 
             <!-- DUAL PANE SPLITTER -->
@@ -550,8 +555,9 @@
                         </DockPanel>
                     </Border>
 
-                    <!-- Secondary DataGrid -->
-                    <DataGrid Grid.Row="1" x:Name="DataGridFilesSecondary"
+                    <!-- Secondary DataGrid + Marquee Drag Overlay -->
+                    <Grid Grid.Row="1">
+                    <DataGrid x:Name="DataGridFilesSecondary"
                               AutoGenerateColumns="False"
                               CanUserAddRows="False"
                               CanUserDeleteRows="False"
@@ -608,6 +614,10 @@
                             <DataGridTextColumn Header="Modified" Binding="{Binding DisplayModified}" Width="130" />
                         </DataGrid.Columns>
                     </DataGrid>
+                    <Canvas x:Name="CanvasMarqueeSecondary" IsHitTestVisible="False" ClipToBounds="True">
+                        <Rectangle x:Name="RectMarqueeSecondary" Fill="#3338BDF8" Stroke="#FF38BDF8" StrokeThickness="1" Visibility="Collapsed" />
+                    </Canvas>
+                    </Grid>
                 </Grid>
             </Border>
 

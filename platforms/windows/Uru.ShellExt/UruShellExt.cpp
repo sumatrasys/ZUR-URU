@@ -463,9 +463,10 @@ IFACEMETHODIMP CUruShellExt::Initialize(PCIDLIST_ABSOLUTE pidlFolder, IDataObjec
         }
     }
 
-    // Immediately reject shortcuts (.lnk, .url) - NEVER hook taskbar or desktop shortcuts!
+    // Immediately reject shortcuts (.lnk, .url) and non-filesystem virtual items
     for (const auto& p : m_targetPaths) {
-        if (EndsWith(ToLower(p), L".lnk") || EndsWith(ToLower(p), L".url")) {
+        if (EndsWith(ToLower(p), L".lnk") || EndsWith(ToLower(p), L".url") ||
+            GetFileAttributesW(p.c_str()) == INVALID_FILE_ATTRIBUTES) {
             m_targetPaths.clear();
             m_targetPath.clear();
             return E_FAIL;
@@ -995,7 +996,7 @@ void CUruShellExt::ExecuteCommandAction(UruCommandType action, const std::vector
 
     auto launchWithBatchOrInline = [&](const std::wstring& prefixArgs, const std::vector<std::wstring>& listPaths, const std::wstring& workDir) {
         std::wstring args = prefixArgs;
-        if (listPaths.size() > 8) {
+        if (listPaths.size() >= 2) {
             std::wstring lst = WriteBatchListTempFile(listPaths);
             if (!lst.empty()) {
                 args += L" --batch-list " + QuoteArg(lst);
@@ -1224,7 +1225,11 @@ IFACEMETHODIMP CUruShellExt::GetToolTip(IShellItemArray* psiItemArray, LPWSTR* p
 
 IFACEMETHODIMP CUruShellExt::GetCanonicalName(GUID* pguidCommandName) {
     if (!pguidCommandName) return E_POINTER;
-    *pguidCommandName = CLSID_UruShellExt;
+    GUID g = CLSID_UruShellExt;
+    if (m_cmdType != UruCommandType::Root) {
+        g.Data1 ^= (0xA5000000u + static_cast<DWORD>(m_cmdType) * 0x101u);
+    }
+    *pguidCommandName = g;
     return S_OK;
 }
 
@@ -1526,8 +1531,7 @@ STDAPI DllRegisterServer(void) {
     wchar_t modulePath[MAX_PATH] = { 0 };
     GetModuleFileNameW(g_hInst, modulePath, MAX_PATH);
 
-    // 1. Thoroughly purge any legacy or static shell\URU keys from both HKCU and HKLM
-    // Also explicitly purge AllFilesystemObjects handlers so shortcuts (.lnk/.url) and taskbar jump lists are never intercepted!
+    // 1. Purge legacy static shell\URU keys (we use dynamic COM IContextMenu3 + IExplorerCommand)
     const wchar_t* staleShellTargets[] = {
         L"Software\\Classes\\*\\shell\\URU",
         L"Software\\Classes\\Directory\\shell\\URU",
@@ -1535,7 +1539,6 @@ STDAPI DllRegisterServer(void) {
         L"Software\\Classes\\Drive\\shell\\URU",
         L"Software\\Classes\\Directory\\Background\\shell\\URU",
         L"Software\\Classes\\AllFilesystemObjects\\shell\\URU",
-        L"Software\\Classes\\AllFilesystemObjects\\shellex\\ContextMenuHandlers\\UruShellExt",
         L"Software\\Classes\\AllFilesystemObjects\\shellex\\ContextMenuHandlers\\URU"
     };
 
@@ -1566,14 +1569,15 @@ STDAPI DllRegisterServer(void) {
     }
 
     // 3. Register Classic Context Menu Handlers (shellex)
-    // Only register on files (*), directories, folders, and drives.
-    // NEVER register on AllFilesystemObjects as it intercepts .lnk shortcuts, taskbar jump lists, and system shell items.
+    // Include AllFilesystemObjects so mixed file+folder multi-selections trigger URU cleanly;
+    // Initialize()/GetState()/QueryContextMenu() explicitly reject .lnk/.url & virtual items.
     const wchar_t* shellexTargets[] = {
         L"Software\\Classes\\*\\shellex\\ContextMenuHandlers\\UruShellExt",
         L"Software\\Classes\\Directory\\shellex\\ContextMenuHandlers\\UruShellExt",
         L"Software\\Classes\\Folder\\shellex\\ContextMenuHandlers\\UruShellExt",
         L"Software\\Classes\\Drive\\shellex\\ContextMenuHandlers\\UruShellExt",
-        L"Software\\Classes\\Directory\\Background\\shellex\\ContextMenuHandlers\\UruShellExt"
+        L"Software\\Classes\\Directory\\Background\\shellex\\ContextMenuHandlers\\UruShellExt",
+        L"Software\\Classes\\AllFilesystemObjects\\shellex\\ContextMenuHandlers\\UruShellExt"
     };
 
     for (const auto& target : shellexTargets) {
