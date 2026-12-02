@@ -1,0 +1,765 @@
+<!DOCTYPE html><html lang="en" class="dark"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Interactive Cockpit, Benchmarks &amp; File Inspector | ZUR-URU</title><meta name="title" content="Interactive Cockpit, Benchmarks &#38; File Inspector | ZUR-URU"><meta name="description" content="Test ZUR-URU CLI examples, inspect DungBeetle26 compression and write-amplification benchmarks, and run client-side .ZUR container hash checks."><meta name="keywords" content="ZUR-URU, URU, ZUR, DungBeetle26, archiver, data compression, deduplication, FastCDC, Reed-Solomon, post-quantum cryptography, ML-KEM, Cloud Files API, FUSE, ProjFS, 7-Zip alternative, WinRAR alternative, Rust, C99"><meta name="author" content="Saleesh"><meta name="robots" content="index, follow"><meta name="referrer" content="strict-origin-when-cross-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://giscus.app; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://giscus.app https://api.github.com; frame-src https://giscus.app; object-src 'none'; base-uri 'self'; form-action 'self';"><link rel="canonical" href="https://uru.sumatrasys.com/workbench/"><!-- Open Graph / Facebook --><meta property="og:type" content="website"><meta property="og:url" content="https://uru.sumatrasys.com/workbench/"><meta property="og:title" content="Interactive Cockpit, Benchmarks &#38; File Inspector | ZUR-URU"><meta property="og:description" content="Test ZUR-URU CLI examples, inspect DungBeetle26 compression and write-amplification benchmarks, and run client-side .ZUR container hash checks."><meta property="og:image" content="https://uru.sumatrasys.com/brand/uru-og-image.png"><!-- Twitter --><meta property="twitter:card" content="summary_large_image"><meta property="twitter:url" content="https://uru.sumatrasys.com/workbench/"><meta property="twitter:title" content="Interactive Cockpit, Benchmarks &#38; File Inspector | ZUR-URU"><meta property="twitter:description" content="Test ZUR-URU CLI examples, inspect DungBeetle26 compression and write-amplification benchmarks, and run client-side .ZUR container hash checks."><meta property="twitter:image" content="https://uru.sumatrasys.com/brand/uru-og-image.png"><!-- Favicon & Fonts --><link rel="icon" type="image/png" href="/brand/uru-logo-64.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"><!-- Schema.org JSON-LD Structured Data for High-Ranking Technical SEO --><script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "SoftwareApplication",
+          "name": "URU Archiving Utility (ZUR-URU)",
+          "operatingSystem": "Windows 11, Windows 10, Linux (Debian, Ubuntu, Fedora, Arch), macOS",
+          "applicationCategory": "SystemApplication",
+          "applicationSubCategory": "File Compression & Storage Virtualization",
+          "downloadUrl": "https://github.com/sumatrasys/ZUR-URU/releases",
+          "softwareVersion": "v0.4.2-beta1",
+          "author": {
+            "@type": "Person",
+            "name": "Saleesh",
+            "identifier": "0009-0009-5026-0306",
+            "url": "https://github.com/saleesh4u"
+          },
+          "license": "https://github.com/sumatrasys/ZUR-URU/blob/main/LICENSE-APACHE",
+          "description": "High-throughput systems archiver combining FastCDC deduplication, post-quantum ML-KEM encryption, Cauchy Reed-Solomon self-healing, and driverless virtual filesystem mounting."
+        },
+        {
+          "@type": "Dataset",
+          "name": "DungBeetle26 Benchmark Corpus",
+          "description": "20.1 GB canonical non-synthetic empirical benchmark dataset spanning 10 modern compute stress categories.",
+          "version": "0.7.1",
+          "distribution": [
+            {
+              "@type": "DataDownload",
+              "encodingFormat": "application/octet-stream",
+              "contentUrl": "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.7.1/dungbeetle26_tier1_basic_v0.7.1.zur",
+              "name": "DungBeetle26 Tier 1 Basic (.zur)"
+            },
+            {
+              "@type": "DataDownload",
+              "encodingFormat": "application/octet-stream",
+              "contentUrl": "https://github.com/sumatrasys/ZUR-URU/releases/download/v0.7.1/dungbeetle26_tier2_standard_v0.7.1.zur",
+              "name": "DungBeetle26 Tier 2 Standard (.zur)"
+            }
+          ]
+        }
+      ]
+    }
+    </script><link rel="stylesheet" href="/_astro/3d-model.Bv1wbpXa.css"></head> <body class="min-h-screen flex flex-col bg-[#090b10] text-slate-100 font-sans selection:bg-amber-500/20 selection:text-amber-300 relative"> <!-- Background Canvas for Subtle Vector Grid --> <canvas id="bg-canvas" class="fixed inset-0 pointer-events-none z-0 opacity-20"></canvas> <!-- Global Ecosystem Bar --> <div class="w-full bg-[#06070B] border-b border-white/5 text-xs text-slate-400 py-0 px-4 font-mono select-none z-50 relative min-h-[36px] flex items-center"> <div class="max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-2 py-1.5"> <!-- Left: Identity --> <div class="flex items-center gap-2"> <a href="https://sumatrasys.com" class="flex items-center gap-2 group hover:text-white transition-colors"> <span class="inline-block w-2 h-2 rounded-full bg-[#430F1A] border border-[#791b30] shadow-[0_0_8px_#791b30] flex-shrink-0"></span> <span class="font-bold tracking-wider text-slate-300 group-hover:text-cyan-400 transition-colors uppercase">Sumatra Singularity</span> </a> <span class="text-slate-600">/</span> <span class="text-slate-500 hidden sm:inline">Advanced Systems R&amp;D</span> </div> <!-- Center/Right: Subdomain Quick Switcher --> <div class="flex items-center gap-3 md:gap-5 overflow-x-auto py-0.5"> <span class="text-slate-600 text-[11px] uppercase tracking-wider hidden lg:inline">Ecosystem:</span> <a href="https://uru.sumatrasys.com" class="flex items-center gap-1.5 px-2 py-1 min-h-[28px] rounded transition-all hover:text-amber-300 bg-amber-500/10 text-amber-300 border border-amber-500/30"> <span class="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0"></span> <span>URU</span> </a> <a href="https://borneo.sumatrasys.com" title="BORNEO — Under construction · Will be available soon" class="flex items-center gap-1.5 px-2 py-1 min-h-[28px] rounded transition-all hover:text-emerald-300 text-slate-400"> <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0"></span> <span>BORNEO</span> </a> <a href="https://bonaire.sumatrasys.com" title="BONAIRE — Under construction · Will be available soon" class="flex items-center gap-1.5 px-2 py-1 min-h-[28px] rounded transition-all hover:text-indigo-300 text-slate-400"> <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 flex-shrink-0"></span> <span>BONAIRE</span> </a> <span class="text-slate-700 hidden sm:inline">|</span>  <a href="https://sumatrasys.com/status" class="flex items-center gap-1.5 hover:text-white transition-colors text-slate-400 py-1 min-h-[28px]"> <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0"></span> <span>Status</span> </a> </div> </div> </div> <!-- URU App Navigation Header --> <header class="sticky top-0 z-40 bg-[#090b10]/90 backdrop-blur-md border-b border-white/5 py-2 px-4 sm:px-6"> <div class="max-w-7xl mx-auto flex items-center justify-between gap-4"> <a href="/" class="flex items-center gap-3 group"> <img src="/brand/uru-logo-64.png" alt="URU Logo" class="w-8 h-8 rounded-lg object-contain bg-[#121624] p-1 border border-amber-500/30 shadow-[0_0_12px_rgba(245,158,11,0.25)] group-hover:border-amber-400 transition-colors"> <div class="flex flex-col"> <span class="font-bold text-sm tracking-wider text-white group-hover:text-amber-300 transition-colors">
+ZUR-URU
+</span> <span class="text-[10px] text-slate-400 font-mono tracking-tight">Content-Addressed Archiver (.zur)</span> </div> </a> <!-- Main Nav Links --> <nav class="hidden md:flex items-center gap-3 lg:gap-4 text-xs font-mono"> <a href="/#triad" class="text-slate-400 hover:text-white transition-colors">Architecture</a> <!-- Grouped Workbench Dropdown (reduces nav width on smaller desktops) --> <div class="relative group"> <a href="/workbench" class="text-slate-400 hover:text-white transition-colors inline-flex items-center gap-1 py-1"> <span>Workbench</span> <svg class="w-3 h-3 opacity-60 transition-transform group-hover:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path> </svg> </a> <div class="uru-nav-dropdown absolute top-full left-0 pt-1.5 w-48 opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible transition-all z-50"> <div class="bg-[#0d1017] border border-white/10 rounded-xl shadow-2xl overflow-hidden py-1"> <a href="/workbench#terminal" class="block px-4 py-2 text-xs font-mono text-slate-300 hover:text-white hover:bg-white/5 transition-colors">
+CLI Preview
+</a> <a href="/workbench#benchmarks" class="block px-4 py-2 text-xs font-mono text-slate-300 hover:text-white hover:bg-white/5 transition-colors">
+Benchmarks
+</a> <a href="/workbench#inspector" class="flex items-center gap-2 px-4 py-2 text-xs font-mono text-slate-300 hover:text-amber-300 hover:bg-white/5 transition-colors"> <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> <span>Header Inspector</span> </a> </div> </div> </div> <a href="/#spec" class="text-slate-400 hover:text-white transition-colors">ZUR Spec</a> <a href="/changelog" class="text-slate-400 hover:text-white transition-colors">Changelog</a> <a href="/rnd" class="text-amber-400 hover:text-amber-300 transition-colors font-semibold">
+R&amp;D Focus
+</a> <a href="/downloads" class="downloads-breathing-btn px-2.5 py-1 rounded-md font-semibold flex items-center gap-1.5 transition-all"> <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> <span>Downloads</span> </a> <a href="/community" class="text-amber-300 hover:text-amber-200 transition-colors bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+Discussions
+</a> <a href="https://github.com/sumatrasys/ZUR-URU" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors bg-[#141824] hover:bg-[#1a2030] px-2 py-0.5 rounded border border-white/10" aria-label="ZUR-URU GitHub Repository"> <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"> <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"></path> </svg> <span>GitHub</span> </a> </nav> <!-- Right Side Actions & Palette Switcher --> <div class="flex items-center gap-2 sm:gap-3"> <!-- Palette Dots --> <div class="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-full bg-[#111420] border border-white/10" title="Select UI Accent Theme"> <button id="tdot-sky" class="w-3 h-3 rounded-full bg-sky-400 hover:scale-125 transition-all" onclick="setTheme('sky')" aria-label="Sky Blue Accent" title="Sky Blue"></button> <button id="tdot-emerald" class="w-3 h-3 rounded-full bg-emerald-400 hover:scale-125 transition-all" onclick="setTheme('emerald')" aria-label="Emerald Green Accent" title="Emerald Green"></button> <button id="tdot-gold" class="w-3 h-3 rounded-full bg-amber-400 hover:scale-125 transition-all" onclick="setTheme('gold')" aria-label="Gold Accent" title="Amber Gold"></button> <button id="tdot-purple" class="w-3 h-3 rounded-full bg-purple-400 hover:scale-125 transition-all" onclick="setTheme('purple')" aria-label="Purple Accent" title="Purple"></button> <button id="tdot-light" class="w-3 h-3 rounded-full bg-slate-100 hover:scale-125 border border-slate-300 transition-all shadow-sm" onclick="setTheme('light')" aria-label="Light Theme" title="Clean Light Theme"></button> </div> <a href="/3d-model" title="3D Print your URU" aria-label="3D Print your URU" class="group inline-flex items-center px-2.5 py-1.5 rounded-lg bg-[#141824] hover:bg-[#1a2030] text-slate-300 hover:text-white border border-white/10 hover:border-white/20 text-xs font-mono transition-all duration-300 whitespace-nowrap"> <span class="shrink-0">⛵</span> <span class="ml-1 shrink-0 font-semibold">3D</span> <span class="max-w-0 overflow-hidden opacity-0 group-hover:max-w-[130px] group-hover:opacity-100 group-focus-visible:max-w-[130px] group-focus-visible:opacity-100 transition-all duration-300 ease-out">&nbsp;Print your URU</span> </a> <!-- Mobile Navigation Toggle --> <button id="uru-mobile-menu-btn" class="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-white bg-[#141824] border border-white/10 transition-colors" aria-label="Toggle URU navigation menu" aria-expanded="false" aria-controls="uru-mobile-menu"> <svg id="uru-menu-open" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path> </svg> <svg id="uru-menu-close" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path> </svg> </button> </div> </div> <!-- Mobile Dropdown Drawer --> <div id="uru-mobile-menu" class="hidden md:hidden border-t border-white/10 mt-2 pt-3 pb-2 space-y-1 font-mono text-xs"> <a href="/#triad" class="block px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/5">Architecture</a> <a href="/workbench#terminal" class="block px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/5">CLI Preview</a> <a href="/workbench#benchmarks" class="block px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/5">Benchmarks</a> <a href="/workbench#inspector" class="block px-3 py-2 rounded-lg text-slate-300 hover:text-amber-300 hover:bg-white/5">Header Inspector</a> <a href="/#spec" class="block px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/5">ZUR Spec</a> <a href="/changelog" class="block px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/5">Changelog</a> <a href="/rnd" class="block px-3 py-2 rounded-lg text-amber-400 hover:text-amber-300 hover:bg-white/5 font-semibold">R&amp;D Focus</a> <a href="/downloads" class="block px-3 py-2 rounded-lg text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 font-semibold">Downloads</a> <a href="/community" class="block px-3 py-2 rounded-lg text-amber-300 hover:bg-white/5">Discussions</a> <a href="https://github.com/sumatrasys/ZUR-URU" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/5"> <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"> <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"></path> </svg> <span>GitHub (ZUR-URU)</span> </a> <div class="sm:hidden flex items-center justify-between px-3 pt-2 border-t border-white/10 mt-2"> <span class="text-[11px] text-slate-400">Theme:</span> <div class="flex items-center gap-2"> <button class="w-3.5 h-3.5 rounded-full bg-sky-400" onclick="setTheme('sky')" aria-label="Sky Blue Accent"></button> <button class="w-3.5 h-3.5 rounded-full bg-emerald-400" onclick="setTheme('emerald')" aria-label="Emerald Green Accent"></button> <button class="w-3.5 h-3.5 rounded-full bg-amber-400" onclick="setTheme('gold')" aria-label="Gold Accent"></button> <button class="w-3.5 h-3.5 rounded-full bg-purple-400" onclick="setTheme('purple')" aria-label="Purple Accent"></button> <button class="w-3.5 h-3.5 rounded-full bg-slate-100 border border-slate-300" onclick="setTheme('light')" aria-label="Light Theme"></button> </div> </div> </div> </header> <!-- Main Page Content --> <main id="top" class="flex-grow z-10 relative">   <section class="py-10 sm:py-12 px-4 sm:px-6 border-b border-white/5 bg-[#090b10]"> <div class="max-w-7xl mx-auto space-y-5"> <div class="flex flex-wrap items-center gap-2 text-xs font-mono"> <a href="/" class="text-slate-400 hover:text-white transition-colors flex items-center gap-1"> <span>&larr;</span> <span>Back to URU Home</span> </a> <span class="text-slate-600">/</span> <span class="px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-300 font-semibold">
+Workbench &amp; Benchmarks
+</span> </div> <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4"> <div class="space-y-2 max-w-3xl"> <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-white">
+Cockpit, Benchmarks &amp; <span class="theme-accent-text">File Inspector</span> </h1> <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+Explore ZUR-URU CLI workflows, measured DungBeetle26 corpus benchmarks, and client-side WebCrypto SHA-256 verification.
+</p> </div> <div class="flex flex-wrap items-center gap-2 font-mono text-xs shrink-0"> <a href="#terminal" class="px-3.5 py-2 rounded-lg bg-[#141824] hover:bg-[#1a2030] text-slate-200 border border-white/10 transition-colors">
+&gt;_ Cockpit
+</a> <a href="#benchmarks" class="px-3.5 py-2 rounded-lg bg-[#141824] hover:bg-[#1a2030] text-slate-200 border border-white/10 transition-colors">
+Benchmarks
+</a> <a href="#inspector" class="px-3.5 py-2 rounded-lg bg-[#141824] hover:bg-[#1a2030] text-amber-300 border border-amber-500/25 transition-colors">
+Inspector
+</a> </div> </div> </div> </section>  <section class="py-12 sm:py-16 px-4 sm:px-6 border-t border-white/5 bg-[#080a11]" id="terminal"> <div class="max-w-7xl mx-auto space-y-6"> <div class="text-center sm:text-left space-y-2"> <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-sky-500/10 border border-sky-500/20 text-xs font-mono text-sky-300"> <span>CLI WORKFLOW PREVIEW (STATIC EXAMPLES)</span> </div> <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+URU Command-Line Overview
+</h2> <p class="text-xs sm:text-sm text-slate-400 max-w-2xl">
+Example command invocations and output structure for FastCDC archiving, VFS mounting, Reed-Solomon scrubbing, semantic diffs, and benchmarking.
+</p> </div> <!-- Terminal Window Box --> <div class="rounded-xl overflow-hidden border border-white/10 bg-[#0c101b] shadow-2xl"> <!-- Title Bar & Tabs --> <div class="bg-[#121624] px-4 py-2.5 border-b border-white/5 flex flex-wrap items-center justify-between gap-3"> <!-- Mac/Window Dots --> <div class="flex items-center gap-1.5 flex-shrink-0"> <div class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></div> <div class="w-2.5 h-2.5 rounded-full bg-amber-500/80"></div> <div class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></div> <span class="text-[11px] font-mono text-slate-400 ml-2 hidden sm:inline">uru-cli &mdash; bash &mdash; 80x24</span> </div> <!-- 5 Interactive Tabs --> <div class="flex items-center gap-1 overflow-x-auto py-0.5"> <button class="term-tab px-2.5 py-1 rounded text-xs font-mono transition-all bg-sky-500/20 text-sky-300 border border-sky-500/40" onclick="switchTerm(0)" id="ttab-0">
+1. FastCDC Create
+</button> <button class="term-tab px-2.5 py-1 rounded text-xs font-mono transition-all text-slate-400 hover:text-white hover:bg-white/5 border border-transparent" onclick="switchTerm(1)" id="ttab-1">
+2. Ghost Mount VFS
+</button> <button class="term-tab px-2.5 py-1 rounded text-xs font-mono transition-all text-slate-400 hover:text-white hover:bg-white/5 border border-transparent" onclick="switchTerm(2)" id="ttab-2">
+3. Self-Healing Scrub
+</button> <button class="term-tab px-2.5 py-1 rounded text-xs font-mono transition-all text-slate-400 hover:text-white hover:bg-white/5 border border-transparent" onclick="switchTerm(3)" id="ttab-3">
+4. Semantic Diff
+</button> <button class="term-tab px-2.5 py-1 rounded text-xs font-mono transition-all text-slate-400 hover:text-white hover:bg-white/5 border border-transparent" onclick="switchTerm(4)" id="ttab-4">
+5. Hardware Telemetry
+</button> </div> </div> <!-- Terminal Body Content --> <div id="term-display" class="p-5 font-mono text-xs sm:text-[13px] leading-relaxed text-slate-200 min-h-[280px] overflow-x-auto whitespace-pre-wrap select-text"> <!-- Rendered by client script below --> </div> </div> </div> </section> <script>
+  const terminalLogs = [
+    `$ <span class="term-prompt">uru a</span> <span class="term-cmd">dataset.zur /var/data/ --fastcdc --level 6 --quantum</span>
+<span class="term-gold">[URU] FastCDC chunking (16 KiB - 64 KiB)...</span>
+  ├─ SIMD path: AVX2 (16 worker threads)
+  ├─ RAM limit: 8.0 GB ceiling (384 MB active)
+  ├─ Deduplication: 24,190 / 61,020 chunks (<span class="term-emerald">4.77x ratio</span>)
+  ├─ Compression: Zstandard (level 6) + LZMA2
+  ├─ Encryption: ML-KEM-1024 + Argon2id KDF
+  ├─ Parity: Cauchy Reed-Solomon GF(2^8)
+  └─ BLAKE3 root: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+<span class="term-emerald">[OK] Created dataset.zur in 0.842s (1,248.6 MB/s)</span>`,
+
+    `$ <span class="term-prompt">uru mount</span> <span class="term-cmd">dataset.zur C:\\Mount\\Archive</span>
+<span class="term-sky">[VFS] Mounting via Windows Cloud Files API (cfapi.dll)...</span>
+  ├─ Provider: cldflt.sys (no third-party kernel driver)
+  ├─ Placeholders: 18,492 entries registered in 0.011s
+  ├─ Hydrated footprint: 0 bytes until file read
+  └─ Mount point: C:\\Mount\\Archive
+<span class="term-emerald">[OK] Mounted C:\\Mount\\Archive</span>`,
+
+    `$ <span class="term-prompt">uru scrub</span> <span class="term-cmd">dataset.zur --repair</span>
+<span class="term-gold">[SCRUB] Verifying 61,020 chunk digests...</span>
+  ├─ Merkle check: mismatch at macro-block 0x004A
+  ├─ Recovery: Cauchy GF(2^8) parity decode
+  ├─ Restored: 65,536 bytes (BLAKE3 digest matched)
+  └─ Archive parity status: intact
+<span class="term-emerald">[OK] Repair completed with zero lost blocks</span>`,
+
+    `$ <span class="term-prompt">uru diff</span> <span class="term-cmd">release_v1.zur release_v2.zur --semantic</span>
+<span class="term-sky">[DIFF] Comparing Merkle chunk indices...</span>
+  ├─ Shared FastCDC chunks: 91.4% byte overlap
+  ├─ Changes: 42 updated, 14 added, 3 removed
+  ├─ Delta payload: +4.2 MB (vs 240 MB full re-archive)
+  └─ Elapsed: 14.8 ms
+<span class="term-emerald">[OK] Semantic diff complete</span>`,
+
+    `$ <span class="term-prompt">uru bench</span> <span class="term-cmd">--all --threads 16 --waf-audit</span>
+<span class="term-gold">[BENCH] Running DungBeetle26 profile...</span>
+  ├─ CPU threads: 16 cores / 32 threads (AVX2)
+  ├─ Write throughput: <span class="term-emerald">1,318.4 MB/s</span> (FastCDC + Zstd L6)
+  ├─ Read stream speed: <span class="term-sky">2,940.1 MB/s</span>
+  ├─ Selective read WAF: <span class="term-emerald">1.00x</span> (direct macro-block seek)
+  └─ Peak RAM (Tier 1 Ultra-Dense): 727.8 MB
+<span class="term-emerald">[OK] Benchmark run finished</span>`
+  ];
+
+  function switchTerm(index) {
+    const disp = document.getElementById('term-display');
+    if (disp && terminalLogs[index]) {
+      disp.innerHTML = terminalLogs[index];
+    }
+    for (let i = 0; i < 5; i++) {
+      const tab = document.getElementById('ttab-' + i);
+      if (tab) {
+        if (i === index) {
+          tab.className = "term-tab px-2.5 py-1 rounded text-xs font-mono transition-all bg-sky-500/20 text-sky-300 border border-sky-500/40";
+        } else {
+          tab.className = "term-tab px-2.5 py-1 rounded text-xs font-mono transition-all text-slate-400 hover:text-white hover:bg-white/5 border border-transparent";
+        }
+      }
+    }
+  }
+
+  // Initialize with tab 0
+  switchTerm(0);
+</script>  <section class="py-12 sm:py-16 px-4 sm:px-6 border-t border-white/5 bg-[#090b10]" id="benchmarks"> <div class="max-w-7xl mx-auto space-y-6"> <div class="text-center sm:text-left space-y-2"> <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 text-xs font-mono text-emerald-300"> <span>EMPIRICAL VALIDATION</span> </div> <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+DungBeetle26 Benchmark Results
+</h2> <p class="text-xs sm:text-sm text-slate-400 max-w-2xl">
+Measured compression ratios, decompression throughput, and peak RAM on multi-modal corpora against 7-Zip, WinRAR, and TAR.
+<a href="https://github.com/sumatrasys/ZUR-URU/blob/main/docs/research_papers_and_benchmarks/REPRODUCIBILITY.md" target="_blank" rel="noopener noreferrer" class="text-amber-400 hover:underline font-mono text-xs ml-1">Reproducibility &amp; methodology &rarr;</a> </p> </div> <!-- Benchmark Controls --> <div class="flex flex-wrap items-center gap-2 pt-1 font-mono text-xs"> <button id="btn-t1" class="px-3.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold transition-all" onclick="switchBench('t1')">
+Tier 1: Basic (982.9 MB)
+</button> <button id="btn-t2" class="px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-white bg-[#121624] border border-white/5 hover:border-white/20 transition-all" onclick="switchBench('t2')">
+Tier 2: Standard (8.86 GB)
+</button> <button id="btn-t3" class="px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-white bg-[#121624] border border-white/5 hover:border-white/20 transition-all flex items-center gap-1.5" onclick="switchBench('t3')"> <span>Tier 3: Extended (~50 GB)</span> <span class="text-[9px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded border border-amber-500/30">Under Development</span> </button> <button id="btn-waf" class="px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-white bg-[#121624] border border-white/5 hover:border-white/20 transition-all" onclick="switchBench('waf')">
+Flash SSD Longevity &amp; WAF
+</button> </div> <!-- Table Container --> <div class="bg-[#0f131f] border border-white/10 rounded-xl overflow-hidden shadow-xl"> <div class="overflow-x-auto" id="bench-content"> <!-- Rendered by client script below --> </div> </div> </div> </section> <script>
+  const benchData = {
+    t1: `
+      <table class="w-full text-left font-mono text-xs">
+        <thead>
+          <tr class="bg-[#141928] text-slate-400 border-b border-white/10 text-[11px] uppercase tracking-wider">
+            <th class="py-3 px-4">Format / Archiver</th>
+            <th class="py-3 px-4">Compression Profile</th>
+            <th class="py-3 px-4">Compressed Size</th>
+            <th class="py-3 px-4 text-emerald-400">Ratio (CR)</th>
+            <th class="py-3 px-4">Decomp Speed</th>
+            <th class="py-3 px-4">Peak RAM</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5 text-slate-300">
+          <tr class="bg-amber-500/10 font-semibold text-white">
+            <td class="py-3 px-4 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              <strong>URU</strong> <span class="text-[10px] bg-amber-400/20 text-amber-300 px-1.5 py-0.5 rounded">Highest Ratio</span>
+            </td>
+            <td class="py-3 px-4 text-amber-200">Profile: Ultra-Dense</td>
+            <td class="py-3 px-4 font-bold text-white">190.9 MB</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 sm:w-24 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-emerald-400" style="width: 85.8%;"></div></div><span class="font-bold text-emerald-400 text-sm">5.15x</span></div></td>
+            <td class="py-3 px-4">135.9 MB/s</td>
+            <td class="py-3 px-4">727.8 MB</td>
+          </tr>
+          <tr class="bg-amber-500/5 text-slate-200">
+            <td class="py-3 px-4 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400/50"></span>
+              <strong>URU</strong> <span class="text-[10px] bg-amber-400/10 text-amber-400 px-1.5 py-0.5 rounded">Balanced</span>
+            </td>
+            <td class="py-3 px-4 text-amber-300/80">Profile: Balanced</td>
+            <td class="py-3 px-4">201.4 MB</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 sm:w-24 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-emerald-400/85" style="width: 81.3%;"></div></div><span class="text-emerald-400 font-semibold">4.88x</span></div></td>
+            <td class="py-3 px-4">104.9 MB/s</td>
+            <td class="py-3 px-4">350.3 MB</td>
+          </tr>
+          <tr class="bg-amber-500/5 text-slate-200">
+            <td class="py-3 px-4 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400/50"></span>
+              <strong>URU</strong> <span class="text-[10px] bg-amber-400/10 text-amber-400 px-1.5 py-0.5 rounded">Fast</span>
+            </td>
+            <td class="py-3 px-4 text-amber-300/80">Profile: Fast</td>
+            <td class="py-3 px-4">226.7 MB</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 sm:w-24 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-emerald-400/75" style="width: 72.3%;"></div></div><span class="text-emerald-400 font-semibold">4.34x</span></div></td>
+            <td class="py-3 px-4">122.4 MB/s</td>
+            <td class="py-3 px-4">348.4 MB</td>
+          </tr>
+          <tr class="hover:bg-white/[0.02]">
+            <td class="py-3 px-4 text-slate-300">7-Zip (LZMA2)</td>
+            <td class="py-3 px-4 text-slate-400">Solid Level 9</td>
+            <td class="py-3 px-4">348.5 MB</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 sm:w-24 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-slate-400" style="width: 47.0%;"></div></div><span class="text-slate-300">2.82x</span></div></td>
+            <td class="py-3 px-4 text-slate-400">96.8 MB/s</td>
+            <td class="py-3 px-4 text-rose-300">3,635.9 MB</td>
+          </tr>
+          <tr class="hover:bg-white/[0.02]">
+            <td class="py-3 px-4 text-slate-300">WinRAR (RAR5)</td>
+            <td class="py-3 px-4 text-slate-400">Solid Method 5</td>
+            <td class="py-3 px-4">360.0 MB</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 sm:w-24 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-slate-400/80" style="width: 45.5%;"></div></div><span class="text-slate-300">2.73x</span></div></td>
+            <td class="py-3 px-4 text-slate-400">150.2 MB/s</td>
+            <td class="py-3 px-4 text-slate-400">575.8 MB</td>
+          </tr>
+          <tr class="hover:bg-white/[0.02]">
+            <td class="py-3 px-4 text-slate-300">TAR.ZST (Zstd)</td>
+            <td class="py-3 px-4 text-slate-400">Level 3 Fast</td>
+            <td class="py-3 px-4">399.6 MB</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 sm:w-24 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-slate-500" style="width: 41.0%;"></div></div><span class="text-slate-300">2.46x</span></div></td>
+            <td class="py-3 px-4 text-slate-400">132.4 MB/s</td>
+            <td class="py-3 px-4 text-slate-400">11.8 MB</td>
+          </tr>
+          <tr class="hover:bg-white/[0.02]">
+            <td class="py-3 px-4 text-slate-300">Standard ZIP</td>
+            <td class="py-3 px-4 text-slate-400">Deflate Level 6</td>
+            <td class="py-3 px-4">500.4 MB</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 sm:w-24 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-slate-500/80" style="width: 32.7%;"></div></div><span class="text-slate-300">1.96x</span></div></td>
+            <td class="py-3 px-4 text-slate-400">106.4 MB/s</td>
+            <td class="py-3 px-4 text-slate-400">11.9 MB</td>
+          </tr>
+        </tbody>
+      </table>
+    `,
+    t2: `
+      <table class="w-full text-left font-mono text-xs">
+        <thead>
+          <tr class="bg-[#141928] text-slate-400 border-b border-white/10 text-[11px] uppercase tracking-wider">
+            <th class="py-3 px-4">Format / Archiver</th>
+            <th class="py-3 px-4">Compression Profile</th>
+            <th class="py-3 px-4">Compressed Size</th>
+            <th class="py-3 px-4 text-emerald-400">Ratio (CR)</th>
+            <th class="py-3 px-4">Decomp Speed</th>
+            <th class="py-3 px-4">Peak RAM</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5 text-slate-300">
+          <tr class="bg-amber-500/10 font-semibold text-white">
+            <td class="py-3 px-4 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              <strong>URU</strong> <span class="text-[10px] bg-amber-400/20 text-amber-300 px-1.5 py-0.5 rounded">Highest Ratio</span>
+            </td>
+            <td class="py-3 px-4 text-amber-200">Profile: Ultra-Dense</td>
+            <td class="py-3 px-4 font-bold text-white">887.1 MB</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 sm:w-24 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-emerald-400" style="width: 85.2%;"></div></div><span class="font-bold text-emerald-400 text-sm">10.23x</span></div></td>
+            <td class="py-3 px-4">145.2 MB/s</td>
+            <td class="py-3 px-4">2,147.9 MB</td>
+          </tr>
+          <tr class="bg-amber-500/5 text-slate-200">
+            <td class="py-3 px-4 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400/50"></span>
+              <strong>URU</strong> <span class="text-[10px] bg-amber-400/10 text-amber-400 px-1.5 py-0.5 rounded">Balanced</span>
+            </td>
+            <td class="py-3 px-4 text-amber-300/80">Profile: Balanced</td>
+            <td class="py-3 px-4">927.8 MB</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 sm:w-24 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-emerald-400/85" style="width: 81.5%;"></div></div><span class="text-emerald-400 font-semibold">9.78x</span></div></td>
+            <td class="py-3 px-4">110.8 MB/s</td>
+            <td class="py-3 px-4">2,203.1 MB</td>
+          </tr>
+          <tr class="bg-amber-500/5 text-slate-200">
+            <td class="py-3 px-4 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400/50"></span>
+              <strong>URU</strong> <span class="text-[10px] bg-amber-400/10 text-amber-400 px-1.5 py-0.5 rounded">Fast</span>
+            </td>
+            <td class="py-3 px-4 text-amber-300/80">Profile: Fast</td>
+            <td class="py-3 px-4">954.3 MB</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 sm:w-24 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-emerald-400/75" style="width: 79.3%;"></div></div><span class="text-emerald-400 font-semibold">9.51x</span></div></td>
+            <td class="py-3 px-4">131.2 MB/s</td>
+            <td class="py-3 px-4">2,152.4 MB</td>
+          </tr>
+          <tr class="hover:bg-white/[0.02]">
+            <td class="py-3 px-4 text-slate-300">7-Zip (LZMA2)</td>
+            <td class="py-3 px-4 text-slate-400">Solid Level 9</td>
+            <td class="py-3 px-4">1,142.6 MB</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 sm:w-24 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-slate-400" style="width: 66.2%;"></div></div><span class="text-slate-300">7.94x</span></div></td>
+            <td class="py-3 px-4 text-slate-400">102.5 MB/s</td>
+            <td class="py-3 px-4 text-rose-300">4,084.2 MB</td>
+          </tr>
+          <tr class="hover:bg-white/[0.02]">
+            <td class="py-3 px-4 text-slate-300">WinRAR (RAR5)</td>
+            <td class="py-3 px-4 text-slate-400">Solid Method 5</td>
+            <td class="py-3 px-4">1,204.3 MB</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 sm:w-24 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-slate-400/80" style="width: 62.8%;"></div></div><span class="text-slate-300">7.53x</span></div></td>
+            <td class="py-3 px-4 text-slate-400">158.4 MB/s</td>
+            <td class="py-3 px-4 text-slate-400">578.4 MB</td>
+          </tr>
+          <tr class="hover:bg-white/[0.02]">
+            <td class="py-3 px-4 text-slate-300">TAR.ZST (Zstd)</td>
+            <td class="py-3 px-4 text-slate-400">Level 3 Fast</td>
+            <td class="py-3 px-4">3,742.9 MB</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 sm:w-24 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-slate-500" style="width: 20.2%;"></div></div><span class="text-slate-300">2.42x</span></div></td>
+            <td class="py-3 px-4 text-slate-400">142.1 MB/s</td>
+            <td class="py-3 px-4 text-slate-400">12.2 MB</td>
+          </tr>
+          <tr class="hover:bg-white/[0.02]">
+            <td class="py-3 px-4 text-slate-300">TAR.GZ (Gzip)</td>
+            <td class="py-3 px-4 text-slate-400">Level 6 Default</td>
+            <td class="py-3 px-4">4,583.9 MB</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 sm:w-24 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-slate-500/80" style="width: 16.5%;"></div></div><span class="text-slate-300">1.98x</span></div></td>
+            <td class="py-3 px-4 text-slate-400">98.6 MB/s</td>
+            <td class="py-3 px-4 text-slate-400">12.1 MB</td>
+          </tr>
+        </tbody>
+      </table>
+    `,
+    waf: `
+      <table class="w-full text-left font-mono text-xs">
+        <thead>
+          <tr class="bg-[#141928] text-slate-400 border-b border-white/10 text-[11px] uppercase tracking-wider">
+            <th class="py-3 px-4">Archival System</th>
+            <th class="py-3 px-4 text-emerald-400">Write Amplification (WAF)</th>
+            <th class="py-3 px-4">Selective Extract Latency</th>
+            <th class="py-3 px-4">Flash SSD Longevity</th>
+            <th class="py-3 px-4">Bit-Rot Self Healing</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5 text-slate-300">
+          <tr class="bg-amber-500/10 font-semibold text-white">
+            <td class="py-3 px-4 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              <strong>URU</strong> <span class="text-[10px] bg-amber-400/20 text-amber-300 px-1.5 py-0.5 rounded">WAF = 1.00</span>
+            </td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-emerald-400" style="width: 4%;"></div></div><span class="font-bold text-emerald-400">1.00x (Zero Spooling)</span></div></td>
+            <td class="py-3 px-4 font-bold text-sky-400">0.53 s (Direct Stream)</td>
+            <td class="py-3 px-4 text-emerald-300">Lowest Write Wear</td>
+            <td class="py-3 px-4 text-emerald-300">100.0% In-Band RS</td>
+          </tr>
+          <tr class="hover:bg-white/[0.02]">
+            <td class="py-3 px-4 text-slate-300">7-Zip (LZMA2 Solid)</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-rose-500" style="width: 100%;"></div></div><span class="text-rose-400 font-bold">37,615.2x (Full Rewrite)</span></div></td>
+            <td class="py-3 px-4 text-rose-400">138.34 s (Full Spool)</td>
+            <td class="py-3 px-4 text-rose-400">Accelerated Flash Wear</td>
+            <td class="py-3 px-4 text-slate-500">0.0% (Unrecoverable CRC)</td>
+          </tr>
+          <tr class="hover:bg-white/[0.02]">
+            <td class="py-3 px-4 text-slate-300">TAR.ZST (Zstandard)</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-amber-400" style="width: 24%;"></div></div><span class="text-slate-400">9.74x (Stream Scan)</span></div></td>
+            <td class="py-3 px-4">0.97 s</td>
+            <td class="py-3 px-4 text-amber-400/80">Moderate Wear</td>
+            <td class="py-3 px-4 text-slate-500">0.0% (No Parity)</td>
+          </tr>
+          <tr class="hover:bg-white/[0.02]">
+            <td class="py-3 px-4 text-slate-300">TAR.GZ (Gzip)</td>
+            <td class="py-3 px-4"><div class="flex items-center gap-2.5"><div class="relative h-2 w-20 bg-white/10 rounded-full overflow-hidden shrink-0"><div class="absolute inset-y-0 left-0 rounded-full bg-rose-400/80" style="width: 58%;"></div></div><span class="text-slate-400">82.80x (Stream Scan)</span></div></td>
+            <td class="py-3 px-4">8.28 s</td>
+            <td class="py-3 px-4 text-rose-400/80">High Wear</td>
+            <td class="py-3 px-4 text-slate-500">0.0% (No Parity)</td>
+          </tr>
+        </tbody>
+      </table>
+    `,
+    t3: `
+      <div class="p-6 sm:p-8 space-y-6 font-mono text-xs">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span class="text-sm sm:text-base font-bold text-white">DungBeetle26: Tier 3 Extended Corpus (~50 GB)</span>
+            </div>
+            <p class="text-slate-400 text-xs">
+              Extended non-synthetic stress corpus for sustained NVMe throughput and multi-gigabyte working-set testing.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <span class="px-2.5 py-1 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold text-[11px]">
+              IN DEVELOPMENT
+            </span>
+            <span class="px-2 py-1 rounded bg-sky-500/10 border border-sky-500/20 text-sky-300 text-[11px]">
+              Target: Q2 2027 (v0.6.0)
+            </span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div class="bg-[#141928] border border-white/5 p-3.5 rounded-lg space-y-1">
+            <div class="flex items-center justify-between text-slate-300 font-bold">
+              <span>4K Cinematics &amp; RAW YUV</span>
+              <span class="text-amber-400 text-[11px]">~18.4 GB</span>
+            </div>
+            <p class="text-slate-400 text-[11px] leading-relaxed">
+              Uncompressed ProRes 4444 XQ and raw sensor arrays testing SIMD AVX-512 byte-plane shuffling.
+            </p>
+          </div>
+
+          <div class="bg-[#141928] border border-white/5 p-3.5 rounded-lg space-y-1">
+            <div class="flex items-center justify-between text-slate-300 font-bold">
+              <span>Genomics BAM / FASTQ</span>
+              <span class="text-amber-400 text-[11px]">~12.2 GB</span>
+            </div>
+            <p class="text-slate-400 text-[11px] leading-relaxed">
+              Whole-genome sequencing alignments testing FastCDC variable-chunk deduplication across repeated sequences.
+            </p>
+          </div>
+
+          <div class="bg-[#141928] border border-white/5 p-3.5 rounded-lg space-y-1">
+            <div class="flex items-center justify-between text-slate-300 font-bold">
+              <span>Geospatial Vector DBs</span>
+              <span class="text-amber-400 text-[11px]">~9.5 GB</span>
+            </div>
+            <p class="text-slate-400 text-[11px] leading-relaxed">
+              100M+ row SQLite geospatial datasets with R-Tree indexes evaluating sparse selective block retrieval.
+            </p>
+          </div>
+
+          <div class="bg-[#141928] border border-white/5 p-3.5 rounded-lg space-y-1">
+            <div class="flex items-center justify-between text-slate-300 font-bold">
+              <span>LLVM IR &amp; Monorepo Trees</span>
+              <span class="text-amber-400 text-[11px]">~6.1 GB</span>
+            </div>
+            <p class="text-slate-400 text-[11px] leading-relaxed">
+              Full Chromium and Linux build trees evaluating CruftScanner triage and small-file inode indexing.
+            </p>
+          </div>
+
+          <div class="bg-[#141928] border border-white/5 p-3.5 rounded-lg space-y-1">
+            <div class="flex items-center justify-between text-slate-300 font-bold">
+              <span>High-Freq Financial PCAP</span>
+              <span class="text-amber-400 text-[11px]">~3.8 GB</span>
+            </div>
+            <p class="text-slate-400 text-[11px] leading-relaxed">
+              Microsecond-timestamped network packet captures benchmarking streaming Zstandard cascade ratios.
+            </p>
+          </div>
+
+          <div class="bg-[#141928] border border-white/5 p-3.5 rounded-lg space-y-1">
+            <div class="flex items-center justify-between text-slate-300 font-bold">
+              <span>Bit-Rot Stress Matrix</span>
+              <span class="text-emerald-400 text-[11px]">100% RS Scrub</span>
+            </div>
+            <p class="text-slate-400 text-[11px] leading-relaxed">
+              Simulated 5% random bit-flip entropy field to stress-test Cauchy GF(2^8) in-band error correction.
+            </p>
+          </div>
+        </div>
+
+        <div class="bg-[#090c14] border border-amber-500/20 p-4 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div class="text-slate-300 text-xs">
+            <strong class="text-amber-300">Target Objective:</strong> Evaluating sustained NVMe throughput (&gt; 2.5 GB/s) and WAF = 1.00 write amplification across 50 GB continuous working sets.
+          </div>
+          <a
+            href="https://github.com/sumatrasys/ZUR-URU/discussions"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-3.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] transition-colors whitespace-nowrap"
+          >
+            Track Ingestion on GitHub &rarr;
+          </a>
+        </div>
+      </div>
+    `
+  };
+
+  function switchBench(tier) {
+    const el = document.getElementById('bench-content');
+    if (el && benchData[tier]) {
+      el.innerHTML = benchData[tier];
+    }
+    const btns = ['t1', 't2', 't3', 'waf'];
+    btns.forEach(b => {
+      const btn = document.getElementById('btn-' + b);
+      if (btn) {
+        if (b === tier) {
+          btn.className = "px-3.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold transition-all flex items-center gap-1.5";
+        } else {
+          btn.className = "px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-white bg-[#121624] border border-white/5 hover:border-white/20 transition-all flex items-center gap-1.5";
+        }
+      }
+    });
+  }
+
+  // Initialize with Tier 1
+  switchBench('t1');
+</script>  <section class="py-12 sm:py-16 px-4 sm:px-6 border-t border-white/5 bg-[#0a0d16]" id="inspector"> <div class="max-w-7xl mx-auto space-y-6"> <div class="text-center sm:text-left space-y-2"> <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-amber-500/10 border border-amber-500/20 text-xs font-mono text-amber-300"> <span>LOCAL BROWSER UTILITY (WEBCRYPTO)</span> </div> <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+In-Browser Header &amp; SHA-256 Inspector
+</h2> <p class="text-xs sm:text-sm text-slate-400 max-w-2xl">
+Read the first 16 magic bytes, identify container headers, and compute local SHA-256 digests in the browser sandbox &mdash; no bytes are uploaded.
+</p> </div> <!-- Drop Zone & Inspector Box --> <div class="bg-[#0f1422] border border-white/10 rounded-xl p-5 sm:p-6 space-y-5 shadow-2xl"> <!-- File Drop Area --> <div id="drop-area" class="border-2 border-dashed border-white/15 hover:border-amber-400/50 rounded-xl p-6 sm:p-8 text-center transition-all cursor-pointer bg-[#0a0d17]/60 group"> <input type="file" id="file-input" class="hidden"> <div class="space-y-2"> <div class="text-sm font-mono uppercase tracking-wider text-amber-400">[ Select Local File ]</div> <div class="text-sm font-semibold text-white">
+Drag &amp; drop a file here, or <span class="text-amber-400 underline">browse locally</span> </div> <div class="text-[11px] font-mono text-slate-400">
+Supports archives (.zur, .zip, .7z, .tar), binaries (.exe, ELF), SQLite, or raw files.
+</div> </div> </div> <!-- Quick Sample Buttons for Instant Testing --> <div class="flex flex-wrap items-center gap-2 text-xs font-mono"> <span class="text-slate-500 text-[11px]">Or simulate sample format headers:</span> <button onclick="simulateSample('zur')" class="px-2.5 py-1 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition-colors">
+Sample: ZUR Container (.zur)
+</button> <button onclick="simulateSample('zip')" class="px-2.5 py-1 rounded bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 transition-colors">
+Sample: Standard ZIP (.zip)
+</button> <button onclick="simulateSample('elf')" class="px-2.5 py-1 rounded bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 transition-colors">
+Sample: Linux ELF64 Binary
+</button> </div> <!-- Results Display Grid (Hidden until file selected or sample simulated) --> <div id="inspector-results" class="space-y-4 pt-2"> <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"> <div class="bg-[#080b12] border border-white/5 rounded-lg p-3 space-y-1"> <span class="text-[10px] uppercase font-mono text-slate-500">Target File Name</span> <div id="res-target-name" class="text-xs font-mono font-bold text-white truncate">None Selected</div> </div> <div class="bg-[#080b12] border border-white/5 rounded-lg p-3 space-y-1"> <span class="text-[10px] uppercase font-mono text-slate-500">Payload Size</span> <div id="res-target-size" class="text-xs font-mono font-bold text-amber-300">0 Bytes</div> </div> <div class="bg-[#080b12] border border-white/5 rounded-lg p-3 space-y-1"> <span class="text-[10px] uppercase font-mono text-slate-500">Identified Container Format</span> <div id="res-target-format" class="text-xs font-mono font-bold text-sky-300">Awaiting Analysis</div> </div> <div class="bg-[#080b12] border border-white/5 rounded-lg p-3 space-y-1"> <span class="text-[10px] uppercase font-mono text-slate-500">FastCDC Slicing Estimate</span> <div id="res-target-chunks" class="text-xs font-mono font-bold text-emerald-400">Pending</div> </div> </div> <!-- Magic Bytes Hex & ASCII Dump --> <div class="bg-[#06080e] border border-white/10 rounded-lg p-4 font-mono text-xs space-y-2"> <div class="flex items-center justify-between text-[11px] text-slate-400 border-b border-white/5 pb-2"> <span>First 16 Magic Header Bytes (Hex / ASCII)</span> <span class="text-amber-400">Offset: 0x00000000 &mdash; 0x0000000F</span> </div> <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-slate-300"> <div class="bg-black/50 p-2.5 rounded border border-white/5 overflow-x-auto text-amber-300" id="hex-dump">
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+</div> <div class="bg-black/50 p-2.5 rounded border border-white/5 overflow-x-auto text-slate-400" id="ascii-dump">
+................
+</div> </div> </div> <!-- Computed SHA-256 Digest --> <div class="bg-[#06080e] border border-white/10 rounded-lg p-3.5 font-mono text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"> <div class="space-y-1 min-w-0"> <span class="text-[10px] uppercase tracking-wider text-slate-500">WebCrypto Calculated SHA-256 Digest:</span> <div id="res-target-sha" class="text-amber-300 font-bold break-all text-[11px]">
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+</div> </div> <button id="btn-copy-digest" onclick="copyDigest()" class="flex-shrink-0 px-3 py-1.5 rounded bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-xs transition-colors flex items-center gap-1.5"> <span>Copy Hash</span> </button> </div> </div> </div> </div> </section> <script>
+  const dropArea = document.getElementById('drop-area');
+  const fileInput = document.getElementById('file-input');
+
+  if (dropArea && fileInput) {
+    dropArea.addEventListener('click', () => fileInput.click());
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+      dropArea.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropArea.classList.add('border-amber-400');
+      }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+      dropArea.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropArea.classList.remove('border-amber-400');
+      }, false);
+    });
+
+    dropArea.addEventListener('drop', (e) => {
+      const dt = e.dataTransfer;
+      const files = dt.files;
+      if (files.length > 0) handleFile(files[0]);
+    });
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length > 0) handleFile(fileInput.files[0]);
+    });
+  }
+
+  async function handleFile(file) {
+    document.getElementById('res-target-name').textContent = file.name;
+    document.getElementById('res-target-size').textContent = formatBytes(file.size);
+
+    // Read first 16 bytes for magic analysis
+    const slice = file.slice(0, 16);
+    const arrayBuffer = await slice.arrayBuffer();
+    const bytes = new Uint8Array(arrayBuffer);
+
+    // Compute hex and ascii dump
+    let hex = "";
+    let ascii = "";
+    for (let i = 0; i < bytes.length; i++) {
+      const b = bytes[i];
+      hex += b.toString(16).padStart(2, '0').toUpperCase() + " ";
+      ascii += (b >= 32 && b <= 126) ? String.fromCharCode(b) : ".";
+    }
+    document.getElementById('hex-dump').textContent = hex.trim();
+    document.getElementById('ascii-dump').textContent = ascii;
+
+    // Detect format
+    const format = identifyFormat(bytes, file.name);
+    document.getElementById('res-target-format').textContent = format;
+
+    // FastCDC chunking estimate
+    const estimatedChunks = Math.max(1, Math.round(file.size / (64 * 1024)));
+    document.getElementById('res-target-chunks').textContent = `~${estimatedChunks} Chunks (64 KiB Target)`;
+
+    // Compute full SHA-256 via WebCrypto API
+    try {
+      const fullBuffer = await file.arrayBuffer();
+      const hashBuffer = await crypto.subtle.digest('SHA-256', fullBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+      document.getElementById('res-target-sha').textContent = hashHex;
+    } catch (err) {
+      document.getElementById('res-target-sha').textContent = "File too large for inline WebCrypto RAM buffer";
+    }
+  }
+
+  function identifyFormat(bytes, filename) {
+    if (bytes[0] === 0x5A && bytes[1] === 0x55 && bytes[2] === 0x52) return "ZUR Content-Addressed Container (.zur)";
+    if (bytes[0] === 0x50 && bytes[1] === 0x4B && bytes[2] === 0x03 && bytes[3] === 0x04) return "Standard ZIP Archive (.zip)";
+    if (bytes[0] === 0x37 && bytes[1] === 0x7A && bytes[2] === 0xBC && bytes[3] === 0xAF) return "7-Zip Container (.7z)";
+    if (bytes[0] === 0x52 && bytes[1] === 0x61 && bytes[2] === 0x72 && bytes[3] === 0x21) return "RAR Compressed Archive (.rar)";
+    if (bytes[0] === 0x1F && bytes[1] === 0x8B) return "GZIP Compressed Stream (.gz)";
+    if (bytes[0] === 0x7F && bytes[1] === 0x45 && bytes[2] === 0x4C && bytes[3] === 0x46) return "Linux ELF Executable / Shared Object";
+    if (bytes[0] === 0x4D && bytes[1] === 0x5A) return "Windows Portable Executable (PE32 / .exe)";
+    if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return "PDF Document (.pdf)";
+    if (bytes[0] === 0x53 && bytes[1] === 0x51 && bytes[2] === 0x4C && bytes[3] === 0x69) return "SQLite 3 Database (.db)";
+    if (bytes[0] === 0x28 && bytes[1] === 0xB5 && bytes[2] === 0x2F && bytes[3] === 0xFD) return "Zstandard Compressed Frame (.zst)";
+    return "Generic Binary / Unindexed Stream";
+  }
+
+  function simulateSample(type) {
+    if (type === 'zur') {
+      document.getElementById('res-target-name').textContent = "dungbeetle26_tier2_standard_v0.7.1.zur";
+      document.getElementById('res-target-size').textContent = "921.4 MB (966,164,480 Bytes)";
+      document.getElementById('res-target-format').textContent = "ZUR Merkle Container v0.8.3 (FastCDC + Reed-Solomon)";
+      document.getElementById('res-target-chunks').textContent = "14,740 Macro-Chunks (WAF=1.00)";
+      document.getElementById('hex-dump').textContent = "5A 55 52 01 08 03 00 00 A4 7F 12 00 00 40 00 00";
+      document.getElementById('ascii-dump').textContent = "ZUR.....~......";
+      document.getElementById('res-target-sha').textContent = "c670401634c88c9ff53fbb833d84b13cda69d62e86e7568f22b5f017d305e191";
+    } else if (type === 'zip') {
+      document.getElementById('res-target-name').textContent = "dungbeetle26_tier1_basic_v0.7.1.zip";
+      document.getElementById('res-target-size').textContent = "157.2 MB (164,835,328 Bytes)";
+      document.getElementById('res-target-format').textContent = "Standard ZIP Archive (Deflate / Store)";
+      document.getElementById('res-target-chunks').textContent = "2,514 Chunks (Legacy Static Stream)";
+      document.getElementById('hex-dump').textContent = "50 4B 03 04 14 00 00 00 08 00 5A 7B 4E 58 00 00";
+      document.getElementById('ascii-dump').textContent = "PK........Z{NX..";
+      document.getElementById('res-target-sha').textContent = "46aa7e930e04942816a45769fea107dfd21a0e3b4c6a3c103dd1f90ade20ff02";
+    } else if (type === 'elf') {
+      document.getElementById('res-target-name').textContent = "bin/uru (x86_64)";
+      document.getElementById('res-target-size').textContent = "9.8 MB (10,276,048 Bytes)";
+      document.getElementById('res-target-format').textContent = "ELF 64-bit LSB pie executable, x86-64";
+      document.getElementById('res-target-chunks').textContent = "156 Chunks (SIMD AVX-512 Enabled)";
+      document.getElementById('hex-dump').textContent = "7F 45 4C 46 02 01 01 00 00 00 00 00 00 00 00 00";
+      document.getElementById('ascii-dump').textContent = ".ELF............";
+      document.getElementById('res-target-sha').textContent = "ecfcee4ee893a39e47763215cd1b4ff484879fcee8377e4a3c72dfd34e4256f9";
+    }
+  }
+
+  function formatBytes(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  function copyDigest() {
+    const text = document.getElementById('res-target-sha').textContent.trim();
+    navigator.clipboard.writeText(text);
+    const btn = document.getElementById('btn-copy-digest');
+    btn.innerHTML = '<span>Copied!</span>';
+    setTimeout(() => {
+      btn.innerHTML = '<span>Copy Hash</span>';
+    }, 2000);
+  }
+</script>  </main> <!-- URU Specialized Footer --> <footer class="z-10 relative bg-[#06080e] border-t border-white/5 py-12 px-4 sm:px-6 text-xs text-slate-400 font-mono"> <div class="max-w-7xl mx-auto space-y-8"> <div class="grid grid-cols-1 md:grid-cols-4 gap-8"> <div class="space-y-3"> <div class="flex items-center gap-2 text-white font-bold tracking-wider text-sm"> <span class="w-2 h-2 rounded-full bg-amber-400"></span> <span>SUMATRA SINGULARITY</span> </div> <p class="text-slate-400 leading-relaxed text-[11px]">
+Content-addressed archiver and .zur container utility written in Rust and ANSI C99 with Reed-Solomon parity and post-quantum encryption.
+</p> <div class="text-[11px] text-slate-500">
+Showcase: <span class="text-slate-300">uru.sumatrasys.com</span> </div> <div class="pt-1"> <a href="https://github.com/sumatrasys" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141824] hover:bg-[#1a2030] text-slate-300 hover:text-white border border-white/10 text-xs font-mono transition-all"> <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"></path></svg> <span>GitHub</span> </a> </div> </div> <div> <h5 class="text-slate-200 font-semibold uppercase tracking-wider mb-3 text-[11px]">Core Architecture</h5> <ul class="space-y-2 text-[11px]"> <li><a href="/#triad" class="hover:text-amber-300 transition-colors">URU Utility Engine</a></li> <li><a href="/#triad" class="hover:text-amber-300 transition-colors">ZUR Container Standard (.zur)</a></li> <li><a href="/workbench#benchmarks" class="hover:text-amber-300 transition-colors">DungBeetle26 Corpus</a></li> <li><a href="/workbench#terminal" class="hover:text-amber-300 transition-colors">Live Virtual Mount (VFS)</a></li> <li><a href="/workbench#benchmarks" class="hover:text-amber-300 transition-colors">WAF=1.00 Flash Preservation</a></li> </ul> </div> <div> <h5 class="text-slate-200 font-semibold uppercase tracking-wider mb-3 text-[11px]">Research &amp; Specs</h5> <ul class="space-y-2 text-[11px]"> <li><a href="/rnd" class="text-amber-400 hover:text-amber-300 font-semibold transition-colors">R&amp;D Roadmap (7 Areas)</a></li> <li><a href="https://github.com/sumatrasys/ZUR-URU/blob/main/docs/ZUR_CONTAINER_SPECIFICATION.md" target="_blank" rel="noopener noreferrer" class="hover:text-cyan-400 transition-colors">ZUR Spec Draft 4</a></li> <li><a href="https://github.com/sumatrasys/ZUR-URU/blob/main/docs/CRYPTOGRAPHIC_SPECIFICATION.md" target="_blank" rel="noopener noreferrer" class="hover:text-cyan-400 transition-colors">ML-KEM-1024 Security</a></li> <li><a href="https://github.com/sumatrasys/ZUR-URU/blob/main/docs/DEVELOPER_HANDBOOK.md" target="_blank" rel="noopener noreferrer" class="hover:text-cyan-400 transition-colors">Developer Handbook</a></li> <li><a href="https://github.com/sumatrasys/ZUR-URU/blob/main/docs/research_papers_and_benchmarks/REPRODUCIBILITY.md" target="_blank" rel="noopener noreferrer" class="hover:text-cyan-400 transition-colors">Benchmark Reproducibility</a></li> <li><a href="https://github.com/sumatrasys/ZUR-URU/releases/tag/v1.2" target="_blank" rel="noopener noreferrer" class="hover:text-cyan-400 transition-colors">Research Papers &amp; Showcase (v1.2)</a></li> </ul> </div> <div> <h5 class="text-slate-200 font-semibold uppercase tracking-wider mb-3 text-[11px]">Community &amp; Code</h5> <ul class="space-y-2 text-[11px]"> <li><a href="/3d-model" class="text-sky-400 hover:text-sky-300 font-semibold transition-colors flex items-center gap-1"><span>⛵ 3D Print your URU</span></a></li> <li><a href="/changelog" class="hover:text-white transition-colors">Release Changelog</a></li> <li><a href="https://github.com/sumatrasys/ZUR-URU" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">GitHub Repository</a></li> <li><a href="https://github.com/sumatrasys/ZUR-URU/releases" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">All Release Artifacts</a></li> <li><a href="https://github.com/sumatrasys/ZUR-URU/issues" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">Issue Tracker</a></li> <li><a href="https://github.com/sumatrasys/ZUR-URU/discussions" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">Discussions</a></li> <li><a href="https://github.com/sponsors/saleesh4u" target="_blank" rel="noopener noreferrer" class="hover:text-rose-400 transition-colors">GitHub Sponsors ❤️</a></li> </ul> </div> </div> <div class="pt-6 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500"> <div>
+Project Architect: <strong class="text-slate-300">Saleesh</strong> (<a href="https://github.com/saleesh4u" target="_blank" rel="noopener noreferrer" class="text-amber-400 hover:underline">github.com/saleesh4u</a>, ORCID: <a href="https://orcid.org/0009-0009-5026-0306" target="_blank" rel="noopener noreferrer" class="text-amber-400 hover:underline">0009-0009-5026-0306</a>) • Studio: <a href="https://sumatrasys.com" class="text-slate-300 hover:underline">Sumatra Singularity</a><br>
+&copy; 2026 Saleesh &amp; Sumatra Singularity. Dual-Licensed under <a href="https://github.com/sumatrasys/ZUR-URU/blob/main/LICENSE-APACHE" target="_blank" rel="noopener noreferrer" class="text-slate-300 hover:text-white underline underline-offset-2">Apache-2.0</a> &amp; <a href="https://github.com/sumatrasys/ZUR-URU/blob/main/LICENSE-GPL" target="_blank" rel="noopener noreferrer" class="text-slate-300 hover:text-white underline underline-offset-2">GPL-3.0</a> · Zero Telemetry · Hosted on GitHub Pages.
+</div> <div class="text-slate-600">
+FastCDC &bull; BLAKE3 &bull; Zstandard &bull; Cauchy Reed-Solomon &bull; ML-KEM-1024
+</div> </div> </div> </footer> <!-- Background Particle Simulation & Theme Switcher Script --> <script>
+      const THEME_COLORS = {
+        sky: { r: 56, g: 189, b: 248 },
+        emerald: { r: 16, g: 185, b: 129 },
+        gold: { r: 245, g: 158, b: 11 },
+        purple: { r: 168, g: 85, b: 247 },
+        light: { r: 2, g: 132, b: 199 }
+      };
+
+      let activeThemeRgb = THEME_COLORS.gold;
+
+      function getDotBg(t) {
+        if (t === 'sky') return 'bg-sky-400';
+        if (t === 'emerald') return 'bg-emerald-400';
+        if (t === 'gold') return 'bg-amber-400';
+        if (t === 'purple') return 'bg-purple-400';
+        if (t === 'light') return 'bg-slate-100 border border-slate-300';
+        return 'bg-amber-400';
+      }
+
+      function setTheme(theme) {
+        if (!theme || !THEME_COLORS[theme]) theme = 'gold';
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('uru-theme', theme);
+        activeThemeRgb = THEME_COLORS[theme] || THEME_COLORS.gold;
+
+        ['sky', 'emerald', 'gold', 'purple', 'light'].forEach(t => {
+          const dot = document.getElementById('tdot-' + t);
+          if (dot) {
+            if (t === theme) {
+              dot.className = "w-3.5 h-3.5 rounded-full ring-2 ring-white ring-offset-2 ring-offset-[#090b10] scale-125 transition-all shadow-lg " + getDotBg(t);
+            } else {
+              dot.className = "w-3 h-3 rounded-full hover:scale-125 opacity-70 hover:opacity-100 transition-all " + getDotBg(t);
+            }
+          }
+        });
+      }
+
+      // Initialize saved theme on page script execution (respect OS light-mode preference on first visit)
+      const savedTheme = localStorage.getItem('uru-theme') ||
+        (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'gold');
+      setTheme(savedTheme);
+
+      // Mobile navigation drawer toggle
+      (function() {
+        const mBtn = document.getElementById('uru-mobile-menu-btn');
+        const mMenu = document.getElementById('uru-mobile-menu');
+        const mOpen = document.getElementById('uru-menu-open');
+        const mClose = document.getElementById('uru-menu-close');
+        if (mBtn && mMenu && mOpen && mClose) {
+          mBtn.addEventListener('click', () => {
+            const expanded = mBtn.getAttribute('aria-expanded') === 'true';
+            mBtn.setAttribute('aria-expanded', String(!expanded));
+            mMenu.classList.toggle('hidden');
+            mOpen.classList.toggle('hidden');
+            mClose.classList.toggle('hidden');
+          });
+        }
+      })();
+
+      // Minimalistic vector particle background
+      (function() {
+        const canvas = document.getElementById('bg-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        let w, h;
+        const particles = [];
+        const count = 35;
+
+        function resize() {
+          w = canvas.width = window.innerWidth;
+          h = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            vx: (Math.random() - 0.5) * 0.3,
+            vy: (Math.random() - 0.5) * 0.3,
+            radius: Math.random() * 1.5 + 0.5
+          });
+        }
+
+        function render() {
+          ctx.clearRect(0, 0, w, h);
+          ctx.fillStyle = `rgba(${activeThemeRgb.r}, ${activeThemeRgb.g}, ${activeThemeRgb.b}, 0.35)`;
+          ctx.strokeStyle = `rgba(${activeThemeRgb.r}, ${activeThemeRgb.g}, ${activeThemeRgb.b}, 0.05)`;
+
+          for (let i = 0; i < count; i++) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            if (p.x < 0) p.x = w;
+            if (p.x > w) p.x = 0;
+            if (p.y < 0) p.y = h;
+            if (p.y > h) p.y = 0;
+
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            for (let j = i + 1; j < count; j++) {
+              const p2 = particles[j];
+              const dx = p.x - p2.x;
+              const dy = p.y - p2.y;
+              const dist = Math.sqrt(dx * dx + dy * dy);
+              if (dist < 120) {
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(p2.x, p2.y);
+                ctx.stroke();
+              }
+            }
+          }
+          requestAnimationFrame(render);
+        }
+        render();
+      })();
+    </script> </body> </html>

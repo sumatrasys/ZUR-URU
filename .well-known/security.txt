@@ -1,0 +1,7 @@
+Contact: https://github.com/sumatrasys/ZUR-URU/security/advisories/new
+Contact: https://github.com/sumatrasys
+Expires: 2027-11-01T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://uru.sumatrasys.com/.well-known/security.txt
+Policy: https://sumatrasys.com/security#vulnerability-disclosure
+Encryption: https://uru.sumatrasys.com/downloads#verification

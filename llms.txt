@@ -1,0 +1,40 @@
+# URU — ZUR-URU Systems Archiving & Compression Suite
+> https://uru.sumatrasys.com — Part of the Sumatra Singularity ecosystem (https://sumatrasys.com)
+
+## Overview
+URU is a content-addressed archiver implementing the .zur container format (v0.8.3-beta.1), combining:
+- FastCDC content-defined chunking and deduplication
+- ML-KEM-1024 post-quantum encryption
+- Cauchy Reed-Solomon in-band error-correction parity with BLAKE3 Merkle trees
+- Write-Amplification-Factor of 1.00 (WAF=1.00) on selective extraction
+- Virtual filesystem mounting (Windows ProjFS / Linux & macOS FUSE)
+
+## Site Pages
+- / — URU overview, architecture (URU Engine, ZUR Container, DungBeetle26), and ZUR binary layout
+- /workbench — CLI workflow examples, DungBeetle26 benchmark tables, and client-side WebCrypto inspector
+- /downloads — Signed v0.4.2-beta1 release packages (Windows, Linux, macOS), OS detection, and PGP/Cosign verification
+- /changelog — Release timeline and version notes for URU, ZUR Spec, and DungBeetle26
+- /community — GitHub Discussions links and Linux & macOS GUI contributor guide
+- /rnd — 7 active R&D tracks, design invariants, and GitHub Sponsors support
+- /3d-model — 450mm 24-part 3D-printable URU sailing vessel model and assembly manual
+
+## Current Versions
+- URU Suite: v0.4.2-beta1 (Public Beta)
+- ZUR Container Spec: v0.8.3-beta.1 (Draft 4)
+- DungBeetle26 Empirical Corpus: v0.7.1 (Tier 1: 56.82 MB .zur / 516 MB uncompressed, Tier 2: 920.96 MB .zur / 8.9 GB uncompressed, Tier 3 Extended ~50 GB under development)
+
+## Quick Install
+curl -fsSL https://uru.sumatrasys.com/install.sh | sh
+brew tap sumatrasys/tap && brew install uru
+
+## CLI Quick Reference
+uru compress --profile ultra-dense <input> <output.zur>
+uru extract <archive.zur>
+uru inspect <archive.zur>
+uru mount <archive.zur> <mountpoint>
+uru verify --pgp <archive.zur>
+
+## Source & License
+- GitHub: https://github.com/sumatrasys/ZUR-URU
+- Organization: https://github.com/sumatrasys
+- License: Dual-licensed under Apache-2.0 and GPL-3.0
