@@ -4,8 +4,7 @@ on:
   push:
     branches: ["main"]
     paths:
-      - 'Academic Research/Papers/JOSS_URU_Software_Paper.md'
-      - '.github/workflows/joss-paper.yml'
+      - 'paper/paper.md'
   workflow_dispatch:
 
 jobs:
@@ -16,20 +15,25 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Stage Paper in Space-Free Path
+      - name: Check JOSS Manuscript Presence
+        id: check_paper
         run: |
-          rm -rf .paper_build
-          mkdir -p .paper_build
-          cp -r "Academic Research/Papers/." .paper_build/
-          mv .paper_build/JOSS_URU_Software_Paper.md .paper_build/paper.md
+          if [ -f "paper/paper.md" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No tracked paper/paper.md found (manuscripts ship in release archives)."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Build JOSS PDF via OpenJournals Inara
+        if: steps.check_paper.outputs.exists == 'true'
         uses: openjournals/inara@main
         with:
-          args: -o pdf,crossref .paper_build/paper.md
+          args: -o pdf,crossref paper/paper.md
 
       - name: Upload Compiled JOSS PDF Artefact
+        if: steps.check_paper.outputs.exists == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: uru-joss-paper-pdf
-          path: .paper_build/paper.pdf
+          path: paper/paper.pdf

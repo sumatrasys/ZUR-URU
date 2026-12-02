@@ -54,7 +54,7 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Install Linux Build Dependencies
-        if: matrix.os == 'ubuntu-latest' && !matrix.use_cross
+        if: ${{ matrix.os == 'ubuntu-latest' && !matrix.use_cross }}
         run: |
           sudo apt-get update
           sudo apt-get install -y musl-tools libfuse-dev
@@ -64,7 +64,7 @@ jobs:
         run: cargo install cross --git https://github.com/cross-rs/cross
 
       - name: Run Test Suite
-        if: !matrix.use_cross
+        if: ${{ !matrix.use_cross }}
         run: |
           cd "URU Utility"
           cargo test --workspace --target ${{ matrix.target }} || cargo test -p uru-core -p uru-codec -p uru-policy

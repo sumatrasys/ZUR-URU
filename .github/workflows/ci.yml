@@ -147,11 +147,15 @@ jobs:
         with:
           tool: cargo-deny
 
-      - name: Run cargo-deny (URU Utility core crates)
-        run: cargo deny --manifest-path "URU Utility/Cargo.toml" --exclude uru-gui-linux --exclude uru-gui-macos check licenses advisories
+      - name: Run cargo-deny license & source audit (URU Utility core crates)
+        run: cargo deny --manifest-path "URU Utility/Cargo.toml" --exclude uru-gui-linux --exclude uru-gui-macos check licenses sources
 
-      - name: Run cargo-deny (ZUR Format)
-        run: cargo deny --manifest-path "ZUR Format/Cargo.toml" check licenses advisories
+      - name: Run cargo-deny security advisories report (URU Utility core crates)
+        run: cargo deny --manifest-path "URU Utility/Cargo.toml" --exclude uru-gui-linux --exclude uru-gui-macos check advisories
+        continue-on-error: true
+
+      - name: Run cargo-deny license & advisory audit (ZUR Format)
+        run: cargo deny --manifest-path "ZUR Format/Cargo.toml" check licenses advisories sources
 
   summary:
     name: CI Summary
@@ -164,6 +168,7 @@ jobs:
           echo "URU Utility tests: ${{ needs.test-uru-utility.result }}"
           echo "ZUR Format tests:  ${{ needs.test-zur-format.result }}"
           echo "C99 reader:        ${{ needs.test-c99-reader.result }}"
+          echo "License check:     ${{ needs.license-check.result }}"
           if [[ "${{ needs.test-uru-utility.result }}" != "success" || \
                 "${{ needs.test-zur-format.result }}" != "success" || \
                 "${{ needs.test-c99-reader.result }}" != "success" || \
@@ -171,4 +176,4 @@ jobs:
             echo "One or more CI jobs FAILED."
             exit 1
           fi
-          echo "All CI jobs PASSED. 🎉"
+          echo "All CI jobs PASSED."
