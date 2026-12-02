@@ -9,7 +9,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use thiserror::Error;
 use tracing::{info, warn};
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(target_os = "linux")]
 use fuser::{
     FileAttr, FileType, Filesystem, ReplyAttr, ReplyData, ReplyDirectory, ReplyEntry, Request,
 };
@@ -440,7 +440,7 @@ impl GhostArchiveVfs {
     }
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(target_os = "linux")]
 impl Filesystem for GhostArchiveVfs {
     fn lookup(&mut self, _req: &Request, parent: u64, name: &std::ffi::OsStr, reply: ReplyEntry) {
         let name_str = name.to_string_lossy();
@@ -530,7 +530,7 @@ impl Filesystem for GhostArchiveVfs {
     }
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(target_os = "linux")]
 fn make_attr(node: &InodeEntry) -> FileAttr {
     // Use the real process uid/gid so mounted files show correct ownership
     let uid = unsafe { libc::getuid() };

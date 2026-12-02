@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/logo.png" width="110" alt="URU Logo" />
+
 ```
 ██╗   ██╗██████╗ ██╗   ██╗    ███████╗██╗   ██╗██╗████████╗███████╗
 ██║   ██║██╔══██╗██║   ██║    ██╔════╝██║   ██║██║╚══██╔══╝██╔════╝
@@ -9,20 +11,20 @@
  ╚═════╝ ╚═╝  ╚═╝ ╚═════╝     ╚══════╝ ╚═════╝ ╚═╝   ╚═╝   ╚══════╝
 ```
 
-### **Universal aRchiving Utility & Next-Gen ZUR Container Engine**
-*Hardware-Saturating Multi-Engine Compression • FastCDC Stream Deduplication • Post-Quantum Cryptography • Reed-Solomon Bit-Rot Healing • Zero-Trust Quarantine • Driverless Instant VFS Mounting*
+### **Universal aRchiving Utility & .ZUR Container Engine**
+*Content-Addressed Multi-Codec Compression • FastCDC Stream Deduplication • Post-Quantum ML-KEM-1024 • Reed-Solomon Parity • Quarantine Verification • Virtual Filesystem Mounting*
 
 ---
 
-[![Website](https://img.shields.io/badge/Showcase-Live%20Web%20Landing%20Page-FFB300?style=for-the-badge&logo=googlechrome&logoColor=black)](https://sumatrasys.github.io/ZUR-URU/)
+[![Website](https://img.shields.io/badge/Portal-uru.sumatrasys.com-FFB300?style=for-the-badge&logo=googlechrome&logoColor=black)](https://uru.sumatrasys.com/)
 [![Release](https://img.shields.io/badge/Release-v0.4.2--beta1-00E5FF?style=for-the-badge&logo=rocket&logoColor=black)](https://github.com/sumatrasys/ZUR-URU/releases/tag/v0.4.2-beta1)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20Edition%202024-F74C00?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-Apache--2.0%20%2F%20GPL--3.0-00E676?style=for-the-badge&logo=open-source-initiative&logoColor=black)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%E2%80%A2%20macOS%20%E2%80%A2%20Linux-7C4DFF?style=for-the-badge&logo=linux&logoColor=white)](#platform-distributions--downloads)
-[![Security](https://img.shields.io/badge/Security-Post--Quantum%20Safe-FF0055?style=for-the-badge&logo=securityscorecards&logoColor=white)](#quantum-resilient-security--zero-trust)
-[![Tests](https://img.shields.io/badge/Tests-138%2F138%20Passing-00E676?style=for-the-badge&logo=checkmarx&logoColor=white)](#test-suite--quality-engineering)
+[![Security](https://img.shields.io/badge/Security-ML--KEM--1024%20Hybrid-FF0055?style=for-the-badge&logo=securityscorecards&logoColor=white)](#quantum-resilient-security--zero-trust)
+[![Tests](https://img.shields.io/badge/Tests-CI%20Verified-00E676?style=for-the-badge&logo=checkmarx&logoColor=white)](#test-suite--quality-engineering)
 
-[🌐 Web Showcase](https://sumatrasys.github.io/ZUR-URU/) • [⚡ Key Features](#key-features) • [🌐 Architecture](#systems-architecture) • [📊 Benchmarks](#competitive-benchmarks) • [📦 Downloads](#platform-distributions--downloads) • [💻 Terminal Cockpit](#visual-terminal-cockpit) • [🛡️ Security](#quantum-resilient-security--zero-trust) • [🔌 PDK](#plugin-development-kit-pdk) • [📖 Docs](#technical-documentation)
+[Web Portal](https://uru.sumatrasys.com/) • [Key Features](#key-features) • [Architecture](#systems-architecture) • [Benchmarks](#competitive-benchmarks) • [Downloads](#platform-distributions--downloads) • [Terminal CLI](#visual-terminal-cockpit) • [Security](#quantum-resilient-security--zero-trust) • [PDK](#plugin-development-kit-pdk) • [Docs](#technical-documentation)
 
 </div>
 
@@ -62,7 +64,7 @@
 
 <br>
 
-### 🔹 Next-Generation Architecture Highlights
+### Core Architecture Highlights
 * **Content-Defined Chunk Deduplication (FastCDC):** Identifies identical data blocks across files and versions using rolling Rabin fingerprints. Files with shifted offsets or minor edits share chunks with zero disk consumption.
 * **Autonomous Bit-Rot Self-Healing (Cauchy RS16):** Employs Reed-Solomon erasure coding. Damaged blocks, bit-flips, or media rot are detected via BLAKE3 Merkle roots and reconstructed automatically in memory without failing extraction.
 * **Post-Quantum Cryptographic Envelope:** Combines FIPS 203 **ML-KEM** (Kyber lattice-based key encapsulation) with **Argon2id** and **AES-256-GCM / ChaCha20-Poly1305** to safeguard critical archives against future quantum decryption.
@@ -200,7 +202,7 @@ Official release packages are hosted on [GitHub Releases](https://github.com/sum
 
 > [!TIP]
 > **Prefer an Interactive Web Selector?**  
-> Use the 3-stage dropdown picker on [**sumatrasys.github.io/ZUR-URU/#download-picker**](https://sumatrasys.github.io/ZUR-URU/#download-picker) for automatic OS detection, instant package matching, and one-click SHA-256 copy.
+> Use the 3-stage dropdown picker on [**uru.sumatrasys.com/downloads**](https://uru.sumatrasys.com/downloads) for OS detection, package matching, and SHA-256 verification.
 
 ### 🎯 Lean Distribution Selector
 
@@ -350,7 +352,7 @@ URU maintains rigorous verification standards with continuous automated regressi
 <a id="quickstart-cli-guide"></a><a id="-quickstart-cli-guide"></a><a id="quickstart"></a>
 ## 🚀 Quickstart CLI Guide
 
-### 1. Creating Next-Gen `.ZUR` Archives with Content Deduplication
+### 1. Creating `.ZUR` Archives with Content Deduplication
 ```bash
 # Ultra-fast parallel compression with FastCDC deduplication
 uru a backup.zur /path/to/data/

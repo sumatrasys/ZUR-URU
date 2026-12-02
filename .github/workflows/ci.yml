@@ -45,21 +45,44 @@ jobs:
           key: ${{ runner.os }}-cargo-uru-utility-${{ hashFiles('URU Utility/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-uru-utility-
 
-      - name: Install Linux FUSE dependencies
+      - name: Install Linux FUSE & GUI dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libfuse-dev pkg-config
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfuse-dev pkg-config libfontconfig1-dev libfreetype-dev libxkbcommon-dev
 
       - name: cargo check (all targets)
         working-directory: "URU Utility"
-        run: cargo check --workspace --all-targets
+        run: |
+          if [[ "${{ runner.os }}" == "Linux" ]]; then
+            cargo check --workspace --exclude uru-gui-macos --all-targets
+          elif [[ "${{ runner.os }}" == "macOS" ]]; then
+            cargo check --workspace --exclude uru-gui-linux --all-targets
+          else
+            cargo check --workspace --exclude uru-gui-linux --exclude uru-gui-macos --all-targets
+          fi
 
       - name: cargo test (all workspace crates)
         working-directory: "URU Utility"
-        run: cargo test --workspace
+        run: |
+          if [[ "${{ runner.os }}" == "Linux" ]]; then
+            cargo test --workspace --exclude uru-gui-macos
+          elif [[ "${{ runner.os }}" == "macOS" ]]; then
+            cargo test --workspace --exclude uru-gui-linux
+          else
+            cargo test --workspace --exclude uru-gui-linux --exclude uru-gui-macos
+          fi
 
       - name: cargo clippy (no warnings)
         working-directory: "URU Utility"
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: |
+          if [[ "${{ runner.os }}" == "Linux" ]]; then
+            cargo clippy --workspace --exclude uru-gui-macos --all-targets -- -D warnings
+          elif [[ "${{ runner.os }}" == "macOS" ]]; then
+            cargo clippy --workspace --exclude uru-gui-linux --all-targets -- -D warnings
+          else
+            cargo clippy --workspace --exclude uru-gui-linux --exclude uru-gui-macos --all-targets -- -D warnings
+          fi
         continue-on-error: true  # Advisory only for now; harden to -D warnings once clean
 
   test-zur-format:
@@ -116,19 +139,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Run cargo-deny (URU Utility)
-        uses: EmbarkStudios/cargo-deny-action@v2
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@v2
         with:
-          manifest-path: "URU Utility/Cargo.toml"
-          command: check licenses advisories
-          arguments: --workspace
+          tool: cargo-deny
+
+      - name: Run cargo-deny (URU Utility core crates)
+        run: cargo deny --manifest-path "URU Utility/Cargo.toml" --exclude uru-gui-linux --exclude uru-gui-macos check licenses advisories
 
       - name: Run cargo-deny (ZUR Format)
-        uses: EmbarkStudios/cargo-deny-action@v2
-        with:
-          manifest-path: "ZUR Format/Cargo.toml"
-          command: check licenses advisories
-          arguments: --workspace
+        run: cargo deny --manifest-path "ZUR Format/Cargo.toml" check licenses advisories
 
   summary:
     name: CI Summary

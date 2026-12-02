@@ -1,0 +1,4 @@
+# Exclude generated documentation HTML and staging binaries from GitHub Linguist language statistics
+docs/*.html linguist-documentation
+release_windows/** linguist-generated=true
+release_windows_arm64/** linguist-generated=true
