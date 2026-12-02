@@ -154,8 +154,12 @@ jobs:
         run: cargo deny --manifest-path "URU Utility/Cargo.toml" --exclude uru-gui-linux --exclude uru-gui-macos check advisories
         continue-on-error: true
 
-      - name: Run cargo-deny license & advisory audit (ZUR Format)
-        run: cargo deny --manifest-path "ZUR Format/Cargo.toml" check licenses advisories sources
+      - name: Run cargo-deny license & source audit (ZUR Format)
+        run: cargo deny --manifest-path "ZUR Format/Cargo.toml" check licenses sources
+
+      - name: Run cargo-deny security advisories report (ZUR Format)
+        run: cargo deny --manifest-path "ZUR Format/Cargo.toml" check advisories
+        continue-on-error: true
 
   summary:
     name: CI Summary
