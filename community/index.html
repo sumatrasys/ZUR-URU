@@ -78,7 +78,33 @@ GH
 Use your GitHub credentials to reply, post threads, vote on RFCs, and comment.
 </p> </div> </div> <a href="https://github.com/login?return_to=https%3A%2F%2Fgithub.com%2Fsumatrasys%2FZUR-URU%2Fdiscussions" target="_blank" rel="noopener noreferrer" class="flex-shrink-0 px-3.5 py-2 rounded-lg bg-[#141928] hover:bg-[#1a2034] text-slate-200 hover:text-white border border-white/10 font-mono text-xs transition-colors flex items-center gap-2"> <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"></path></svg> <span>GitHub Sign In</span> </a> </div> <!-- Live Giscus Mount Container (or Clean GitHub Discussions Bridge when unconfigured) --> <div id="giscus-container" class="w-full"> <div class="p-6 text-center text-slate-500 font-mono text-xs space-y-3 bg-[#080b12] rounded-xl border border-white/5"> <div class="text-slate-300 font-bold">GitHub Discussions Board</div> <p class="max-w-lg mx-auto text-[11px] text-slate-400 leading-relaxed">
 Discussions are hosted on <code class="text-amber-300">sumatrasys/ZUR-URU</code>. Browse RFCs, benchmark reports, and issue threads directly on GitHub.
-</p> <div class="pt-2 flex flex-wrap items-center justify-center gap-3"> <a href="https://github.com/sumatrasys/ZUR-URU/discussions" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors text-xs font-semibold"> <span>Explore Active Discussions on GitHub</span> <span>&rarr;</span> </a> <a href="https://github.com/sumatrasys/ZUR-URU/discussions/new" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 transition-colors text-xs"> <span>+ Open New Thread</span> </a> </div> </div> </div> </div> </div> </section>   <section class="py-12 sm:py-16 px-4 sm:px-6 border-t border-white/5 bg-[#0a0d16]" id="community"> <div class="max-w-7xl mx-auto space-y-8"> <!-- Call for Linux & macOS Desktop Developers --> <div class="bg-gradient-to-br from-sky-500/10 via-amber-500/5 to-transparent border border-sky-500/30 rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-xl"> <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-500/30 text-xs font-mono font-bold text-sky-400"> <span>Community Development Call</span> </div> <h3 class="text-xl sm:text-2xl font-extrabold text-white">
+</p> <div class="pt-2 flex flex-wrap items-center justify-center gap-3"> <a href="https://github.com/sumatrasys/ZUR-URU/discussions" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors text-xs font-semibold"> <span>Explore Active Discussions on GitHub</span> <span>&rarr;</span> </a> <a href="https://github.com/sumatrasys/ZUR-URU/discussions/new" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 transition-colors text-xs"> <span>+ Open New Thread</span> </a> </div> </div> </div> </div> </div> </section> <script>(function(){const giscusRepoId = "R_kgDOWBojQw";
+const giscusCategoryId = "DIC_kwDOWBojQ84DMY1Q";
+
+    (function() {
+      const container = document.getElementById('giscus-container');
+      if (!container) return;
+
+      const script = document.createElement('script');
+      script.src = 'https://giscus.app/client.js';
+      script.setAttribute('data-repo', 'sumatrasys/ZUR-URU');
+      script.setAttribute('data-repo-id', giscusRepoId);
+      script.setAttribute('data-category', 'General');
+      script.setAttribute('data-category-id', giscusCategoryId);
+      script.setAttribute('data-mapping', 'pathname');
+      script.setAttribute('data-strict', '0');
+      script.setAttribute('data-reactions-enabled', '1');
+      script.setAttribute('data-emit-metadata', '0');
+      script.setAttribute('data-input-position', 'top');
+      script.setAttribute('data-theme', 'transparent_dark');
+      script.setAttribute('data-lang', 'en');
+      script.crossOrigin = 'anonymous';
+      script.async = true;
+
+      container.innerHTML = '';
+      container.appendChild(script);
+    })();
+  })();</script>  <section class="py-12 sm:py-16 px-4 sm:px-6 border-t border-white/5 bg-[#0a0d16]" id="community"> <div class="max-w-7xl mx-auto space-y-8"> <!-- Call for Linux & macOS Desktop Developers --> <div class="bg-gradient-to-br from-sky-500/10 via-amber-500/5 to-transparent border border-sky-500/30 rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-xl"> <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-500/30 text-xs font-mono font-bold text-sky-400"> <span>Community Development Call</span> </div> <h3 class="text-xl sm:text-2xl font-extrabold text-white">
 Call for Contributors: Linux &amp; macOS Desktop GUIs
 </h3> <p class="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto leading-relaxed">
 While URU includes a Windows 11 desktop GUI alongside its cross-platform CLI, the Linux (Slint/Wayland) and macOS (Slint/Cocoa) graphical frontends are in active development. Systems and UI contributors are welcome to help with platform integration and desktop shell support.
