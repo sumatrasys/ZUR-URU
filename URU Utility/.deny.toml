@@ -1,11 +1,11 @@
 # Project Architect: Saleesh (https://github.com/saleesh4u)
 # Organization: Sumatra Singularity (https://github.com/sumatrasys)
 
-# cargo-deny configuration for URU Utility
+# cargo-deny v2 configuration for URU Utility
 # Enforces permissive dependency hygiene across Apache-2.0 core crates
 
 [licenses]
-unlicensed = "deny"
+version = 2
 allow = [
     "MIT",
     "Apache-2.0",
@@ -17,23 +17,17 @@ allow = [
     "Unicode-DFS-2016",
     "Unicode-3.0",
     "ISC",
+    "OpenSSL",
 ]
-deny = [
-    "GPL-1.0",
-    "GPL-2.0",
-    "GPL-3.0",
-    "LGPL-2.0",
-    "LGPL-2.1",
-    "LGPL-3.0",
-    "AGPL-3.0",
-    "SSPL-1.0",
-]
-copyleft = "deny"
 confidence-threshold = 0.92
 
 [bans]
 multiple-versions = "warn"
 wildcards = "allow"
+
+[advisories]
+version = 2
+yanked = "warn"
 
 [sources]
 unknown-registry = "deny"

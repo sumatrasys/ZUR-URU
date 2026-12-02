@@ -53,6 +53,7 @@ jobs:
 
       - name: cargo check (all targets)
         working-directory: "URU Utility"
+        shell: bash
         run: |
           if [[ "${{ runner.os }}" == "Linux" ]]; then
             cargo check --workspace --exclude uru-gui-macos --all-targets
@@ -64,6 +65,7 @@ jobs:
 
       - name: cargo test (all workspace crates)
         working-directory: "URU Utility"
+        shell: bash
         run: |
           if [[ "${{ runner.os }}" == "Linux" ]]; then
             cargo test --workspace --exclude uru-gui-macos
@@ -75,6 +77,7 @@ jobs:
 
       - name: cargo clippy (no warnings)
         working-directory: "URU Utility"
+        shell: bash
         run: |
           if [[ "${{ runner.os }}" == "Linux" ]]; then
             cargo clippy --workspace --exclude uru-gui-macos --all-targets -- -D warnings

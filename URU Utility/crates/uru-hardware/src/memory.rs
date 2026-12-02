@@ -257,6 +257,22 @@ impl MemoryGovernor {
             }
         }
 
+        #[cfg(target_os = "macos")]
+        {
+            if let Ok(output) = std::process::Command::new("ps")
+                .args(["-o", "rss=", "-p", &std::process::id().to_string()])
+                .output()
+            {
+                if output.status.success() {
+                    if let Ok(kb_str) = String::from_utf8(output.stdout) {
+                        if let Ok(kb) = kb_str.trim().parse::<u64>() {
+                            return Some(kb * 1024);
+                        }
+                    }
+                }
+            }
+        }
+
         None
     }
 

@@ -163,11 +163,22 @@ jobs:
           }
         shell: pwsh
 
-      - name: Sign Windows Installer & Binaries with SignPath.io (Free OSS Signing)
-        if: matrix.os == 'windows-latest' && env.SIGNPATH_API_TOKEN != ''
-        uses: signpath/github-action-submit-signing-request@v1
+      - name: Check SignPath Configuration
+        if: matrix.os == 'windows-latest'
+        id: signpath_check
         env:
           SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        run: |
+          if [ -n "$SIGNPATH_API_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+        shell: bash
+
+      - name: Sign Windows Installer & Binaries with SignPath.io (Free OSS Signing)
+        if: matrix.os == 'windows-latest' && steps.signpath_check.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
         with:
           api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
           org-id: '${{ vars.SIGNPATH_ORGANIZATION_ID }}'
@@ -181,14 +192,12 @@ jobs:
           output-artifact-directory: 'signed-output'
 
       - name: Copy Signed Artifacts
-        if: matrix.os == 'windows-latest' && env.SIGNPATH_API_TOKEN != ''
+        if: matrix.os == 'windows-latest' && steps.signpath_check.outputs.enabled == 'true'
         run: |
           if (Test-Path "signed-output") {
               Copy-Item "signed-output\*" -Destination "." -Force
           }
         shell: pwsh
-        env:
-          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
