@@ -179,11 +179,17 @@ int32_t uru_secret_scrub_process(
 }
 
 static const UruPluginInterface g_plugin = {
-    URU_PLUGIN_ABI_VERSION,
-    PLUGIN_NAME,
-    scrub_init,
-    scrub_shutdown,
-    uru_secret_scrub_process
+    .abi_version = URU_PLUGIN_ABI_VERSION,
+    .plugin_name = PLUGIN_NAME,
+    .domain_id = URU_DOMAIN_SECURITY_HSM,
+    .init = scrub_init,
+    .shutdown = scrub_shutdown,
+    .process_chunk = uru_secret_scrub_process,
+    .init_v2 = NULL,
+    .invert_chunk = NULL,
+    .build_domain_index = NULL,
+    .query_domain_index = NULL,
+    .security_redact = NULL
 };
 
 URU_PLUGIN_EXPORT const UruPluginInterface* uru_plugin_entry(void) {

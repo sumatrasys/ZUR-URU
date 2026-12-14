@@ -216,11 +216,17 @@ static int32_t process_chunk_entry(
 }
 
 static const UruPluginInterface g_plugin = {
-    URU_PLUGIN_ABI_VERSION,
-    PLUGIN_NAME,
-    dna_init,
-    dna_shutdown,
-    process_chunk_entry
+    .abi_version = URU_PLUGIN_ABI_VERSION,
+    .plugin_name = PLUGIN_NAME,
+    .domain_id = URU_DOMAIN_HEALTHCARE,
+    .init = dna_init,
+    .shutdown = dna_shutdown,
+    .process_chunk = process_chunk_entry,
+    .init_v2 = NULL,
+    .invert_chunk = uru_dna_decode,
+    .build_domain_index = NULL,
+    .query_domain_index = NULL,
+    .security_redact = NULL
 };
 
 URU_PLUGIN_EXPORT const UruPluginInterface* uru_plugin_entry(void) {

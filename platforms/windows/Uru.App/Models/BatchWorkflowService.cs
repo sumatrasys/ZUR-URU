@@ -498,16 +498,26 @@ namespace UruApp.Models
                     try
                     {
                         Directory.CreateDirectory(dest);
-                        var sw = Stopwatch.StartNew();
                         var t = Task.Run(() => UruNative.ExtractArchive(arc, dest, null), cts.Token);
+                        string eng = ProgressWindow.DetectEngineLabel(arc);
+                        long expBytes = 0;
+                        try
+                        {
+                            foreach (var e in UruNative.ListArchive(arc))
+                                if (!e.IsDir) expBytes += (long)e.UncompressedSize;
+                        }
+                        catch { }
 
                         while (!t.IsCompleted)
                         {
                             if (cts.IsCancellationRequested) break;
-                            await Task.Delay(70);
-                            int itemPct = Math.Clamp((int)((1.0 - Math.Exp(-sw.Elapsed.TotalSeconds / 2.5)) * 92.0), 5, 95);
+                            await Task.Delay(150);
+                            int itemPct = expBytes > 0
+                                ? Math.Clamp((int)((ProgressWindow.MeasureDirectoryBytes(dest) * 99.0) / expBytes), 1, 99)
+                                : 0;
                             int overallPct = (int)(((idx + (itemPct / 100.0)) * 100.0) / total);
                             progress.UpdateBatchProgress($"[{idx + 1}/{total}] Extracting '{label}' → {Path.GetFileName(dest)}\\", itemPct, Math.Clamp(overallPct, 1, 99), $"{idx + 1}/{total} archives");
+                            progress.SetEngineLabel(eng);
                         }
 
                         if (cts.IsCancellationRequested) break;
@@ -593,14 +603,23 @@ namespace UruApp.Models
                     try
                     {
                         Directory.CreateDirectory(stageDir);
-                        var sw = Stopwatch.StartNew();
                         var t = Task.Run(() => UruNative.ExtractArchive(arc, stageDir, null), cts.Token);
+                        progress.SetEngineLabel(ProgressWindow.DetectEngineLabel(arc));
+                        long expBytes = 0;
+                        try
+                        {
+                            foreach (var e in UruNative.ListArchive(arc))
+                                if (!e.IsDir) expBytes += (long)e.UncompressedSize;
+                        }
+                        catch { }
 
                         while (!t.IsCompleted)
                         {
                             if (cts.IsCancellationRequested) break;
-                            await Task.Delay(70);
-                            int itemPct = Math.Clamp((int)((1.0 - Math.Exp(-sw.Elapsed.TotalSeconds / 2.5)) * 85.0), 5, 85);
+                            await Task.Delay(150);
+                            int itemPct = expBytes > 0
+                                ? Math.Clamp((int)((ProgressWindow.MeasureDirectoryBytes(stageDir) * 85.0) / expBytes), 1, 85)
+                                : 0;
                             int overallPct = (int)(((idx + (itemPct / 100.0)) * 100.0) / total);
                             progress.UpdateBatchProgress($"[{idx + 1}/{total}] Unpacking '{label}'...", itemPct, Math.Clamp(overallPct, 1, 99), $"{idx + 1}/{total} archives");
                         }

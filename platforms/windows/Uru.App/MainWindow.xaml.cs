@@ -330,6 +330,10 @@ namespace UruApp
                 return;
             }
 
+            string packageLine = string.IsNullOrWhiteSpace(result.PackageName)
+                ? ""
+                : $"• Package: {result.PackageName}\n";
+
             string notesBlock = string.IsNullOrWhiteSpace(result.ReleaseNotes)
                 ? ""
                 : $"\nRelease Highlights:\n{result.ReleaseNotes.Trim()}\n";
@@ -338,9 +342,10 @@ namespace UruApp
                 $"A newer version of URU - Universal aRchiving Utility is available!\n\n" +
                 $"• Installed Version: v{result.CurrentVersion}\n" +
                 $"• Available Version: v{result.LatestVersion}\n" +
+                packageLine +
                 notesBlock + "\n" +
                 $"What would you like to do?\n" +
-                $"  • Click [Yes] to open the download page and upgrade\n" +
+                $"  • Click [Yes] to download the Windows installer and upgrade\n" +
                 $"  • Click [No] to skip this update (do not notify again for v{result.LatestVersion})\n" +
                 $"  • Click [Cancel] to remind me later";
 
@@ -353,7 +358,7 @@ namespace UruApp
                 {
                     Process.Start(new ProcessStartInfo
                     {
-                        FileName = result.ReleaseUrl,
+                        FileName = result.PreferredActionUrl,
                         UseShellExecute = true
                     });
                 }
@@ -2353,11 +2358,15 @@ namespace UruApp
                 var progress = new ProgressWindow($"Extracting {Path.GetFileName(archivePath)}", $"Extracting to {destDir}...") { Owner = this };
                 progress.Show();
 
-                Task.Run(() =>
+                Task.Run(async () =>
                 {
                     try
                     {
-                        UruNative.ExtractArchive(archivePath, destDir, maxMemory);
+                        var cts = progress.CancellationSource;
+                        var extractTask = Task.Run(() => UruNative.ExtractArchive(archivePath, destDir, maxMemory), cts.Token);
+                        await ProgressWindow.MonitorExtractionTaskAsync(progress, extractTask, archivePath, destDir, cts.Token);
+                        if (cts.IsCancellationRequested) return;
+                        await extractTask;
 
                         if (deleteArchive && File.Exists(archivePath))
                         {
@@ -2439,11 +2448,15 @@ namespace UruApp
             var progress = new ProgressWindow($"Extracting {Path.GetFileName(archivePath)}", $"Extracting to {destDir}...") { Owner = this };
             progress.Show();
 
-            Task.Run(() =>
+            Task.Run(async () =>
             {
                 try
                 {
-                    UruNative.ExtractArchive(archivePath, destDir, null);
+                    var cts = progress.CancellationSource;
+                    var extractTask = Task.Run(() => UruNative.ExtractArchive(archivePath, destDir, null), cts.Token);
+                    await ProgressWindow.MonitorExtractionTaskAsync(progress, extractTask, archivePath, destDir, cts.Token);
+                    if (cts.IsCancellationRequested) return;
+                    await extractTask;
                     Dispatcher.Invoke(() =>
                     {
                         progress.Close();

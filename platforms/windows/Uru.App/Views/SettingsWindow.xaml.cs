@@ -437,12 +437,17 @@ namespace UruApp.Views
                         TxtUpdateStatus.Text = $"Update available: v{result.LatestVersion}!";
                         TxtUpdateStatus.Foreground = (System.Windows.Media.Brush)FindResource("GoldBrush");
 
+                        string packageLine = string.IsNullOrWhiteSpace(result.PackageName)
+                            ? ""
+                            : $"• Package: {result.PackageName}\n";
+
                         var choice = MessageBox.Show(this,
                             $"A newer version of URU is available!\n\n" +
                             $"• Installed Version: v{result.CurrentVersion}\n" +
-                            $"• Available Version: v{result.LatestVersion}\n\n" +
+                            $"• Available Version: v{result.LatestVersion}\n" +
+                            packageLine + "\n" +
                             $"What would you like to do?\n" +
-                            $"  • Click [Yes] to open the download page and upgrade\n" +
+                            $"  • Click [Yes] to download the Windows installer and upgrade\n" +
                             $"  • Click [No] to skip this update (do not notify again for v{result.LatestVersion})\n" +
                             $"  • Click [Cancel] to keep current settings",
                             "Update Available", MessageBoxButton.YesNoCancel, MessageBoxImage.Information);
@@ -453,7 +458,7 @@ namespace UruApp.Views
                             {
                                 Process.Start(new ProcessStartInfo
                                 {
-                                    FileName = result.ReleaseUrl,
+                                    FileName = result.PreferredActionUrl,
                                     UseShellExecute = true
                                 });
                             }

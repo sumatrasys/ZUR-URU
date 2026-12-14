@@ -5,7 +5,7 @@ use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use std::fs::{self, File};
-use std::io::{BufReader, BufWriter, Read, Write};
+use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 use tracing::{info, warn};
@@ -273,6 +273,139 @@ pub struct ArchiveDiffReport {
     pub total_bytes_b: u64,
     pub net_byte_delta: i64,
     pub content_similarity_percentage: f64,
+}
+
+/// Multi-page in-memory block cache over `std::fs::File` implementing `Read + Seek`.
+///
+/// Solid `.7z` archives using multi-stream filters such as `BCJ2` issue interleaved
+/// small reads across four concurrent sub-streams at different file offsets. A single
+/// `BufReader` discards its buffer on every `seek()`, whereas `PagedFileReader` keeps
+/// the active 256 KiB pages for all sub-streams resident in memory with zero syscalls.
+struct PagedFileReader {
+    file: File,
+    len: u64,
+    pos: u64,
+    tick: u64,
+    last_page_idx: u64,
+    last_page_slot: usize,
+    pages: Vec<(u64, u64, Vec<u8>)>,
+}
+
+impl PagedFileReader {
+    const PAGE_SIZE: usize = 256 * 1024;
+    const MAX_CACHED_PAGES: usize = 32;
+
+    fn open(path: &Path) -> std::io::Result<(Self, u64)> {
+        let file = File::open(path)?;
+        let len = file.metadata()?.len();
+        Ok((
+            Self {
+                file,
+                len,
+                pos: 0,
+                tick: 0,
+                last_page_idx: u64::MAX,
+                last_page_slot: 0,
+                pages: Vec::with_capacity(Self::MAX_CACHED_PAGES),
+            },
+            len,
+        ))
+    }
+
+    #[inline]
+    fn get_or_load_page(&mut self, page_idx: u64) -> std::io::Result<usize> {
+        if page_idx == self.last_page_idx {
+            return Ok(self.last_page_slot);
+        }
+
+        self.tick = self.tick.wrapping_add(1);
+        let now = self.tick;
+        if let Some(slot) = self.pages.iter().position(|(idx, _, _)| *idx == page_idx) {
+            self.pages[slot].1 = now;
+            self.last_page_idx = page_idx;
+            self.last_page_slot = slot;
+            return Ok(slot);
+        }
+
+        let page_start = page_idx * Self::PAGE_SIZE as u64;
+        self.file.seek(SeekFrom::Start(page_start))?;
+        let remaining = self.len.saturating_sub(page_start) as usize;
+        let target_len = remaining.min(Self::PAGE_SIZE);
+        let mut data = vec![0u8; target_len];
+        let mut filled = 0;
+        while filled < target_len {
+            let n = self.file.read(&mut data[filled..])?;
+            if n == 0 {
+                break;
+            }
+            filled += n;
+        }
+        data.truncate(filled);
+
+        let slot = if self.pages.len() < Self::MAX_CACHED_PAGES {
+            self.pages.push((page_idx, now, data));
+            self.pages.len() - 1
+        } else {
+            let evict_slot = self
+                .pages
+                .iter()
+                .enumerate()
+                .min_by_key(|(_, (_, last_tick, _))| *last_tick)
+                .map(|(i, _)| i)
+                .unwrap_or(0);
+            self.pages[evict_slot] = (page_idx, now, data);
+            evict_slot
+        };
+        self.last_page_idx = page_idx;
+        self.last_page_slot = slot;
+        Ok(slot)
+    }
+}
+
+impl Read for PagedFileReader {
+    #[inline]
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if buf.is_empty() || self.pos >= self.len {
+            return Ok(0);
+        }
+
+        let page_idx = self.pos / Self::PAGE_SIZE as u64;
+        let in_page = (self.pos % Self::PAGE_SIZE as u64) as usize;
+        let slot = self.get_or_load_page(page_idx)?;
+        let page_data = &self.pages[slot].2;
+        if in_page >= page_data.len() {
+            return Ok(0);
+        }
+
+        let to_copy = buf.len().min(page_data.len() - in_page);
+        if to_copy == 1 {
+            buf[0] = page_data[in_page];
+        } else {
+            buf[..to_copy].copy_from_slice(&page_data[in_page..in_page + to_copy]);
+        }
+        self.pos += to_copy as u64;
+        Ok(to_copy)
+    }
+}
+
+impl Seek for PagedFileReader {
+    fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
+        let next: Option<u64> = match pos {
+            SeekFrom::Start(offset) => Some(offset),
+            SeekFrom::End(delta) => self.len.checked_add_signed(delta),
+            SeekFrom::Current(delta) => self.pos.checked_add_signed(delta),
+        };
+        match next {
+            Some(new_pos) => {
+                self.pos = new_pos;
+                Ok(self.pos)
+            }
+            None => Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "invalid seek to a negative or overflowing position",
+            )),
+        }
+    }
 }
 
 fn get_pe_overlay_offset(data: &[u8]) -> Option<usize> {
@@ -931,11 +1064,13 @@ impl UruEngine {
                     Some(p) => sevenz_rust::Password::from(p),
                     None => sevenz_rust::Password::empty(),
                 };
-                let mut reader =
-                    sevenz_rust::SevenZReader::open(archive_path, pwd).map_err(|e| {
+                let (paged_reader, arc_len) = PagedFileReader::open(archive_path)?;
+                let mut reader = sevenz_rust::SevenZReader::new(paged_reader, arc_len, pwd)
+                    .map_err(|e| {
                         CoreError::Corruption(format!("Failed to open .7z archive: {}", e))
                     })?;
 
+                let mut stream_chunk = vec![0u8; 256 * 1024];
                 reader
                     .for_each_entries(|entry, entry_reader| {
                         let rel_path = entry.name.replace('\\', "/");
@@ -967,19 +1102,27 @@ impl UruEngine {
                                 return Ok(true);
                             }
 
-                            let mut buf = Vec::new();
-                            entry_reader.read_to_end(&mut buf).map_err(|e| {
-                                sevenz_rust::Error::other(format!(
-                                    "Failed to read .7z entry: {}",
-                                    e
-                                ))
-                            })?;
+                            // Peek BOF header (up to 8 KiB) for cloaked executable detection without buffering multi-hundred-MB files.
+                            let mut bof = [0u8; uru_pronom::matcher::BOF_SAMPLE_LEN];
+                            let mut bof_len = 0usize;
+                            while bof_len < bof.len() {
+                                let n = entry_reader.read(&mut bof[bof_len..]).map_err(|e| {
+                                    sevenz_rust::Error::other(format!(
+                                        "Failed to read .7z entry: {}",
+                                        e
+                                    ))
+                                })?;
+                                if n == 0 {
+                                    break;
+                                }
+                                bof_len += n;
+                            }
 
                             if policy.quarantine_cloaked_files {
                                 let id_res = uru_pronom::PronomMatcher::identify_buffers(
-                                    &buf,
+                                    &bof[..bof_len],
                                     None,
-                                    buf.len() as u64,
+                                    entry.size.max(bof_len as u64),
                                     Some(&rel_path),
                                 );
                                 if id_res.is_cloaked {
@@ -996,6 +1139,16 @@ impl UruEngine {
                             }
 
                             if policy.sanitize_documents {
+                                let prealloc = (entry.size as usize).min(64 * 1024 * 1024);
+                                let mut buf = Vec::with_capacity(prealloc.max(bof_len));
+                                buf.extend_from_slice(&bof[..bof_len]);
+                                entry_reader.read_to_end(&mut buf).map_err(|e| {
+                                    sevenz_rust::Error::other(format!(
+                                        "Failed to read .7z entry: {}",
+                                        e
+                                    ))
+                                })?;
+
                                 let file_name = target_path
                                     .file_name()
                                     .unwrap_or_default()
@@ -1028,13 +1181,64 @@ impl UruEngine {
                                 }
                                 bytes_extracted += clean_bytes.len() as u64;
                                 files_extracted += 1;
-                            } else if let Some(ref writer) = batch_writer {
-                                let _ = writer.write_file(&target_path, &buf);
+                            } else if batch_writer.is_some() && entry.size <= 4 * 1024 * 1024 {
+                                let mut buf = Vec::with_capacity(entry.size as usize);
+                                buf.extend_from_slice(&bof[..bof_len]);
+                                entry_reader.read_to_end(&mut buf).map_err(|e| {
+                                    sevenz_rust::Error::other(format!(
+                                        "Failed to read .7z entry: {}",
+                                        e
+                                    ))
+                                })?;
+                                if let Some(ref writer) = batch_writer {
+                                    let _ = writer.write_file(&target_path, &buf);
+                                }
                                 bytes_extracted += buf.len() as u64;
                                 files_extracted += 1;
                             } else {
-                                let _ = std::fs::write(&target_path, &buf);
-                                bytes_extracted += buf.len() as u64;
+                                let out_file = File::create(&target_path).map_err(|e| {
+                                    sevenz_rust::Error::other(format!(
+                                        "Failed to create '{}': {}",
+                                        target_path.display(),
+                                        e
+                                    ))
+                                })?;
+                                let mut out = BufWriter::with_capacity(256 * 1024, out_file);
+                                out.write_all(&bof[..bof_len]).map_err(|e| {
+                                    sevenz_rust::Error::other(format!(
+                                        "Failed to write '{}': {}",
+                                        target_path.display(),
+                                        e
+                                    ))
+                                })?;
+                                let mut written = bof_len as u64;
+                                loop {
+                                    let n = entry_reader.read(&mut stream_chunk).map_err(|e| {
+                                        sevenz_rust::Error::other(format!(
+                                            "Failed to read .7z entry: {}",
+                                            e
+                                        ))
+                                    })?;
+                                    if n == 0 {
+                                        break;
+                                    }
+                                    out.write_all(&stream_chunk[..n]).map_err(|e| {
+                                        sevenz_rust::Error::other(format!(
+                                            "Failed to write '{}': {}",
+                                            target_path.display(),
+                                            e
+                                        ))
+                                    })?;
+                                    written += n as u64;
+                                }
+                                out.flush().map_err(|e| {
+                                    sevenz_rust::Error::other(format!(
+                                        "Failed to flush '{}': {}",
+                                        target_path.display(),
+                                        e
+                                    ))
+                                })?;
+                                bytes_extracted += written;
                                 files_extracted += 1;
                             }
                         }
@@ -1326,13 +1530,15 @@ impl UruEngine {
                 }
             }
             ArchiveFormat::SevenZip => {
-                let file = File::open(archive_path)?;
-                let len = file.metadata()?.len();
-                let reader =
-                    sevenz_rust::SevenZReader::new(file, len, sevenz_rust::Password::empty())
-                        .map_err(|e| {
-                            CoreError::Corruption(format!("Failed to open .7z archive: {}", e))
-                        })?;
+                let (paged_reader, len) = PagedFileReader::open(archive_path)?;
+                let reader = sevenz_rust::SevenZReader::new(
+                    paged_reader,
+                    len,
+                    sevenz_rust::Password::empty(),
+                )
+                .map_err(|e| {
+                    CoreError::Corruption(format!("Failed to open .7z archive: {}", e))
+                })?;
                 for entry in &reader.archive().files {
                     let name = entry.name.clone();
                     let is_dir = entry.is_directory;
@@ -2910,10 +3116,10 @@ impl UruEngine {
                     Some(p) => sevenz_rust::Password::from(p),
                     None => sevenz_rust::Password::empty(),
                 };
-                let mut reader =
-                    sevenz_rust::SevenZReader::open(archive_path, pwd).map_err(|e| {
-                        CoreError::Corruption(format!("Failed to open .7z archive: {}", e))
-                    })?;
+                let (paged_reader, len) = PagedFileReader::open(archive_path)?;
+                let mut reader = sevenz_rust::SevenZReader::new(paged_reader, len, pwd).map_err(|e| {
+                    CoreError::Corruption(format!("Failed to open .7z archive: {}", e))
+                })?;
                 let mut found_bytes = None;
                 reader
                     .for_each_entries(|entry, entry_reader| {
@@ -3152,10 +3358,10 @@ impl UruEngine {
                     Some(p) => sevenz_rust::Password::from(p),
                     None => sevenz_rust::Password::empty(),
                 };
-                let mut reader =
-                    sevenz_rust::SevenZReader::open(archive_path, pwd).map_err(|e| {
-                        CoreError::Corruption(format!("Failed to open .7z archive: {}", e))
-                    })?;
+                let (paged_reader, len) = PagedFileReader::open(archive_path)?;
+                let mut reader = sevenz_rust::SevenZReader::new(paged_reader, len, pwd).map_err(|e| {
+                    CoreError::Corruption(format!("Failed to open .7z archive: {}", e))
+                })?;
                 let mut found_bytes = None;
                 reader
                     .for_each_entries(|entry, entry_reader| {
@@ -3169,7 +3375,7 @@ impl UruEngine {
                                 return Err(sevenz_rust::Error::other("Entry is a directory"));
                             }
                             let mut out = match File::create(dest_path) {
-                                Ok(f) => BufWriter::new(f),
+                                Ok(f) => BufWriter::with_capacity(256 * 1024, f),
                                 Err(e) => return Err(sevenz_rust::Error::other(e.to_string())),
                             };
                             match std::io::copy(entry_reader, &mut out) {
@@ -3247,10 +3453,10 @@ impl UruEngine {
                     Some(p) => sevenz_rust::Password::from(p),
                     None => sevenz_rust::Password::empty(),
                 };
-                let mut reader =
-                    sevenz_rust::SevenZReader::open(archive_path, pwd).map_err(|e| {
-                        CoreError::Corruption(format!("Failed to open .7z archive: {}", e))
-                    })?;
+                let (paged_reader, len) = PagedFileReader::open(archive_path)?;
+                let mut reader = sevenz_rust::SevenZReader::new(paged_reader, len, pwd).map_err(|e| {
+                    CoreError::Corruption(format!("Failed to open .7z archive: {}", e))
+                })?;
 
                 let res = reader.for_each_entries(|entry, entry_reader| {
                     if !entry.is_directory {
@@ -4191,5 +4397,32 @@ mod tests {
         UruEngine::extract(&archive_slim, &extract_slim, &ExtractionPolicy::default()).unwrap();
         assert!(extract_slim.join("demo_project/src/main.rs").exists());
         assert!(!extract_slim.join("demo_project/target").exists());
+    }
+
+    #[test]
+    fn test_paged_file_reader_random_seeks() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let file_path = temp_dir.path().join("paged.bin");
+        let total_len = PagedFileReader::PAGE_SIZE * 3 + 1234;
+        let payload: Vec<u8> = (0..total_len).map(|i| (i.wrapping_mul(31) & 0xFF) as u8).collect();
+        std::fs::write(&file_path, &payload).unwrap();
+
+        let (mut reader, len) = PagedFileReader::open(&file_path).unwrap();
+        assert_eq!(len as usize, total_len);
+
+        // Interleaved seeks across 4 distant offsets (simulating BCJ2 multi-stream reads)
+        let offsets = [
+            0usize,
+            PagedFileReader::PAGE_SIZE + 17,
+            PagedFileReader::PAGE_SIZE * 2 + 500,
+            PagedFileReader::PAGE_SIZE * 3 + 100,
+            PagedFileReader::PAGE_SIZE - 5,
+        ];
+        for &off in &offsets {
+            reader.seek(SeekFrom::Start(off as u64)).unwrap();
+            let mut buf = [0u8; 64];
+            reader.read_exact(&mut buf).unwrap();
+            assert_eq!(&buf[..], &payload[off..off + 64]);
+        }
     }
 }

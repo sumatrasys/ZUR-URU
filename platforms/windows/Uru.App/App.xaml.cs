@@ -525,20 +525,8 @@ namespace UruApp
                         UruApp.Native.UruNative.ExtractArchive(archivePath, destDir, null);
                     }, cts.Token);
 
-                    var sw = Stopwatch.StartNew();
-
-                    while (!extractTask.IsCompleted)
-                    {
-                        if (cts.IsCancellationRequested) break;
-
-                        await Task.Delay(80);
-
-                        double elapsedSec = sw.Elapsed.TotalSeconds;
-                        double timeCurvePercent = (1.0 - Math.Exp(-elapsedSec / 2.5)) * 92.0;
-                        int displayPercent = Math.Clamp((int)timeCurvePercent, 5, 96);
-
-                        progress.UpdateProgress($"Unpacking {fileName}...", displayPercent);
-                    }
+                    await UruApp.Views.ProgressWindow.MonitorExtractionTaskAsync(
+                        progress, extractTask, archivePath, destDir, cts.Token);
 
                     if (cts.IsCancellationRequested)
                     {
